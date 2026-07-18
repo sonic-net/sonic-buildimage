@@ -49,7 +49,7 @@ module sonic-vlan {
 		prefix ipv6nd;
 	}
 
-	description "VLAN yang Module for SONiC OS";
+	description "VLAN configuration";
 
 	revision 2026-12-02 {
 		description

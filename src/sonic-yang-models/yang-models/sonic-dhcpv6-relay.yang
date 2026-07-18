@@ -18,7 +18,7 @@ module sonic-dhcpv6-relay {
 
 	contact "SONiC";
 
-	description "DHCPv6 Relay yang Module for SONiC OS";
+	description "DHCPv6 Relay configuration";
 
 	revision 2026-12-10 {
 		description "Require at least one DHCPv6 server in each DHCP_RELAY entry";

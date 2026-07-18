@@ -37,7 +37,7 @@ module sonic-route-map {
         "SONiC";
 
     description
-        "SONIC Route map YANG";
+        "Route map configuration";
 
     revision 2026-11-19 {
         description
