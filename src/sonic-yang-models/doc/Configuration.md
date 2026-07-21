@@ -37,6 +37,7 @@
   * [BMP](#bmp)
   * [DSCP_TO_TC_MAP](#dscp_to_tc_map)
   * [EVPN](#evpn)
+  * [FDB](#fdb)
   * [FDB_SYNC](#fdb_sync)
   * [FG_NHG](#fg_nhg)
   * [FG_NHG_MEMBER](#fg_nhg_member)
@@ -1516,6 +1517,20 @@ The **EVPN_MH_GLOBAL** table has a single `default` entry for device-wide EVPN m
             "startup_delay": "1800",
             "mac_holdtime": "1000",
             "neigh_holdtime": "600"
+        }
+    }
+}
+```
+
+### FDB
+
+The **FDB** table holds static MAC entries. The key is `<vlan>|<mac>`, where the MAC must be a unicast address, and `port` is the port or PortChannel the MAC is bound to. vlanmgr publishes each entry to APPL_DB `FDB_TABLE` with `type` `static`.
+
+```json
+{
+    "FDB": {
+        "Vlan100|00:11:22:33:44:55": {
+            "port": "Ethernet8"
         }
     }
 }
