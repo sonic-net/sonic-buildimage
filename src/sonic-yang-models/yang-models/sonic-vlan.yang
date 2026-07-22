@@ -51,9 +51,9 @@ module sonic-vlan {
 
 	description "VLAN yang Module for SONiC OS";
 
-        revision 2026-12-23 {
-                description "Add leaf mac_learning to VLAN_LIST";
-        }
+	revision 2026-12-23 {
+		description "Add per-VLAN mac_learning and BUM flood control leaves to VLAN_LIST";
+	}
 
 	revision 2026-12-02 {
 		description
@@ -324,7 +324,8 @@ module sonic-vlan {
 						"Per-VLAN dynamic MAC learning control. vlanmgr propagates this
 						 value from CONFIG_DB to APPL_DB VLAN_TABLE, and PortsOrch applies
 						 it to the SAI VLAN object (SAI_VLAN_ATTR_LEARN_DISABLE). Default is
-						 enabled, preserving current behavior.";
+						 enabled, preserving current behavior. disabled is refused on platforms
+						 that report SAI_VLAN_ATTR_LEARN_DISABLE as not settable.";
 					type enumeration {
 						enum enabled {
 							description "Dynamic MAC learning is enabled on the VLAN. This is the default.";
@@ -332,6 +333,41 @@ module sonic-vlan {
 						enum disabled {
 							description "Dynamic MAC learning is disabled on the VLAN.";
 						}
+					}
+					default enabled;
+				}
+				leaf unknown_unicast_flood {
+					description
+						"Per-VLAN unknown-unicast flood control. While the VLAN has VXLAN/EVPN
+						 remote VTEPs (P2P or P2MP), the overlay owns this flooding and disabled
+						 takes effect when the last remote VTEP is removed. disabled is refused on
+						 platforms that do not support it.";
+					type enumeration {
+						enum enabled;
+						enum disabled;
+					}
+					default enabled;
+				}
+				leaf unknown_multicast_flood {
+					description
+						"Per-VLAN unknown-multicast flood control. While proxy_arp is enabled on
+						 the VLAN interface, this value takes effect when proxy_arp is disabled.
+						 disabled is refused on platforms that do not support it.";
+					type enumeration {
+						enum enabled;
+						enum disabled;
+					}
+					default enabled;
+				}
+				leaf broadcast_flood {
+					description
+						"Per-VLAN broadcast flood control. While the VLAN has VXLAN/EVPN remote
+						 VTEPs (P2P or P2MP), or proxy_arp is enabled on the VLAN interface, this
+						 value takes effect once they are removed and proxy_arp is disabled.
+						 disabled is refused on platforms that do not support it.";
+					type enumeration {
+						enum enabled;
+						enum disabled;
 					}
 					default enabled;
 				}

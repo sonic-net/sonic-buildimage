@@ -3250,9 +3250,23 @@ DHCP relay is required for this VLAN, a dhcp_servers attribute must be
 specified for that VLAN, the value of which is a list that must contain
 the domain name or IP address of one or more DHCP servers.
 
+The optional `mac_learning`, `unknown_unicast_flood`, `unknown_multicast_flood`
+and `broadcast_flood` attributes (`enabled` or `disabled`, default `enabled`)
+control dynamic MAC learning and BUM flooding per VLAN. While VXLAN/EVPN remote
+VTEPs are present on the VLAN, they own unknown-unicast and broadcast flooding,
+and while `proxy_arp` is enabled it owns broadcast and unknown-multicast
+flooding; the configured value takes effect once they are removed.
+
 ```
 {
 "VLAN": {
+	"Vlan100": {
+		"vlanid": "100",
+		"mac_learning": "disabled",
+		"unknown_unicast_flood": "disabled",
+		"unknown_multicast_flood": "disabled",
+		"broadcast_flood": "disabled"
+	},
 	"Vlan1000": {
 		"dhcp_servers": [
 			"192.0.0.1",
