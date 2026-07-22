@@ -87,12 +87,17 @@ def db_connect_configdb(namespace=None):
         config_db = None
     return config_db
 
-def get_hwsku_file_name(hwsku=None, platform=None):
+def get_hwsku_file_name(hwsku=None, platform=None, asic=None):
     hwsku_candidates_Json = []
     hwsku_candidates_Json.append(os.path.join(HWSKU_ROOT_PATH, HWSKU_JSON))
     if hwsku:
         if platform:
+            if asic:
+                hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH, platform, hwsku, asic, HWSKU_JSON))
             hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH, platform, hwsku, HWSKU_JSON))
+        if asic:
+            hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, hwsku, asic, HWSKU_JSON))
+            hwsku_candidates_Json.append(os.path.join(SONIC_ROOT_PATH, hwsku, asic, HWSKU_JSON))
         hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, hwsku, HWSKU_JSON))
         hwsku_candidates_Json.append(os.path.join(SONIC_ROOT_PATH, hwsku, HWSKU_JSON))
     for candidate in hwsku_candidates_Json:
@@ -199,7 +204,7 @@ def get_port_config(hwsku=None, platform=None, port_config_file=None, hwsku_conf
     # Read from 'platform.json' file
     if port_config_file.endswith('.json'):
         if not hwsku_config_file:
-             hwsku_json_file = get_hwsku_file_name(hwsku, platform)
+             hwsku_json_file = get_hwsku_file_name(hwsku, platform, asic_id)
              if not hwsku_json_file:
                 return ({}, {}, {})
         else:
@@ -575,13 +580,13 @@ def parse_platform_json_file(hwsku_json_file, platform_json_file):
     return (ports, port_alias_map, port_alias_asic_map)
 
 
-def get_breakout_mode(hwsku=None, platform=None, port_config_file=None):
+def get_breakout_mode(hwsku=None, platform=None, port_config_file=None, asic=None):
     if not port_config_file:
-        port_config_file = device_info.get_path_to_port_config_file(hwsku)
+        port_config_file = device_info.get_path_to_port_config_file(hwsku, asic)
         if not port_config_file:
             return None
     if port_config_file.endswith('.json'):
-        hwsku_json_file = get_hwsku_file_name(hwsku, platform)
+        hwsku_json_file = get_hwsku_file_name(hwsku, platform, asic)
         if not hwsku_json_file:
             raise Exception("'hwsku_json' file does not exist!!! This file is necessary to proceed forward.")
 
