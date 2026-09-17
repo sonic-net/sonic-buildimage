@@ -1,5 +1,8 @@
 {
     "interfaces": {
+        "Ethernet0": {
+            "default_brkout_mode": "1x400G"
+        },
         "Ethernet1": {
             "default_brkout_mode": "1x400G"
         },
@@ -379,9 +382,6 @@
             "default_brkout_mode": "1x400G"
         },
         "Ethernet127": {
-            "default_brkout_mode": "1x400G"
-        },
-        "Ethernet128": {
             "default_brkout_mode": "1x400G"
         }
     }

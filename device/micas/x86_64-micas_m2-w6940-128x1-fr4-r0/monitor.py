@@ -5,7 +5,7 @@
 #
 import os
 import re
-from defusedxml import ElementTree as ET
+from lxml import etree as ET
 import glob
 import json
 from decimal import Decimal
@@ -238,8 +238,10 @@ class status():
 
     @staticmethod
     def getETroot(filename):
-        tree = ET.parse(filename)
-        root = tree.getroot()
+        safe_parser = ET.XMLParser(resolve_entities=False, no_network=True, load_dtd=False,)
+        with open(filename, 'rb') as f:
+            xml_bytes = f.read()
+        root = ET.fromstring(xml_bytes, parser=safe_parser)
         return root
 
     @staticmethod
@@ -262,7 +264,7 @@ class status():
         root = status.getETroot(filename)
         for neighbor in root.iter(tagname):
             prob_t = {}
-            prob_t = neighbor.attrib
+            prob_t = dict(neighbor.attrib)
             prob_t['errcode'] = 0
             prob_t['errmsg'] = ''
             for pros in neighbor.iter("property"):
@@ -410,3 +412,4 @@ class status():
         _filename = status.getFileName()
         _tagname = "macpower"
         status.getETValue(ret, _filename, _tagname)
+
