@@ -133,6 +133,8 @@ def main():
             supervisor.read_string(rendered)
             require(supervisor["program:lldp-syncd"]["command"] == "/usr/bin/env python3 -m lldp_syncd" and
                     supervisor["program:lldpmgrd"]["command"] == "/usr/bin/lldpmgrd", "installed supervisor contract differs")
+            require(supervisor["program:lldpd"]["dependent_startup_wait_for"] == "start:exited",
+                    "lldpd no longer waits for this docker's start program")
             # Match the private fixture's local owner. The unchanged startup
             # guard deliberately blocks a kube launch when CONFIG_DB says local.
             startup = subprocess.run(["/usr/bin/env", "RUNTIME_OWNER=local", "/usr/bin/start.sh"],

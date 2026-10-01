@@ -148,11 +148,33 @@ COPY --from=snmp start.sh /usr/bin/start-snmp.sh
 RUN chmod +x /usr/bin/start-snmp.sh
 COPY --from=teamd start.sh /usr/bin/start-teamd.sh
 RUN chmod +x /usr/bin/start-teamd.sh
+# sonic-utilities and sonic-mgmt reach features with `docker exec <feature>` and
+# `docker ps`; the shim maps both onto this single namespace.
+COPY ["docker-shim", "/usr/local/bin/docker"]
+RUN chmod +x /usr/local/bin/docker && \
+    docker ps --format '{{ '{{' }}.Names{{ '}}' }}' | grep -qx macsec && \
+    ! docker exec nosuchfeature true 2>/dev/null
+
 COPY ["files/configdb-load.sh", "/usr/bin/"]
 COPY ["files/buffers_config.j2", "files/qos_config.j2", "files/copp_cfg.j2", "/usr/share/sonic/templates/"]
 
 COPY ["files/sonic_version.yml", "/etc/sonic/"]
 COPY ["constants.yml", "/etc/sonic/"]
+# macsecmgrd forks /sbin/wpa_supplicant per port and points it at this file.
+COPY --from=macsec etc/wpa_supplicant.conf /etc/
+
+# Install docker-macsec's CLI plugins as <command>/plugins/macsec.py, the name
+# sonic-package-manager gives them on a switch: the clear plugin imports
+# show.plugins.macsec. Resolve dist-packages from the sonic-utilities wheel
+# rather than hardcoding a python version.
+COPY --from=macsec cli /tmp/macsec-cli
+RUN set -e; for m in config show clear; do \
+      d=$(python3 -c "import os,$m; print(os.path.join(os.path.dirname($m.__file__),'plugins'))"); \
+      cp -f /tmp/macsec-cli/$m/plugins/*.py "$d/macsec.py"; \
+    done; rm -rf /tmp/macsec-cli; \
+    SONIC_CLI_CACHE_DIR=/tmp/import-check python3 -c \
+      "import config.plugins.macsec, show.plugins.macsec, clear.plugins.macsec"; \
+    rm -rf /tmp/import-check
 COPY ["port_breakout_config_db.json", "/etc/sonic/"]
 COPY ["database_config.json", "/etc/default/sonic-db/"]
 COPY ["hostname.j2", "/usr/share/sonic/templates/"]

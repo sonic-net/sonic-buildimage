@@ -9,6 +9,8 @@ DEP_FILES   += $(shell git ls-files $(DPATH))
 # Spelled literally: an undefined variable here would expand to a bare `git ls-files`
 # and silently hash the whole tree.
 DEP_FILES   += $(shell git ls-files dockers/docker-snmp)
+# Same for the docker-macsec plugins and conf, and docker-lldp's supervisord fragment.
+DEP_FILES   += $(shell git ls-files dockers/docker-macsec dockers/docker-lldp)
 # Both Dockerfile.j2 templates import dockers/dockerfile-macros.j2, but it lives
 # outside $(DPATH) and is listed by neither SONIC_COMMON_FILES_LIST (.platform,
 # rules/functions, Makefile.cache) nor SONIC_COMMON_BASE_FILES_LIST (slave
