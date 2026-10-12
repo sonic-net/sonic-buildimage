@@ -54,3 +54,4 @@
 0131-SONiC-ONLY-zebra-Copy-the-VxLAN-encap-data-to-a-nexthop-resolved-through-EVPN.patch
 0132-zebra-delete-an-ES-port-s-VLAN-br-port-entry-when-th.patch
 0133-bgpd-withdraw-stale-adj-out-entries-in-subgroup_announce_table.patch
+0134-lib-zebra-store-resolving-nexthop-group-id-with-recursive-nexthops.patch
