@@ -42,6 +42,14 @@ if [ ! -d "$PLATFORM_DEVICE_DIR" ]; then
     exit 1
 fi
 
+# Install the platform's SONiC U-Boot variable preservation policy.
+policySource="$PLATFORM_DEVICE_DIR/bmc-sonic-uboot-vars.json"
+if [ -f "$policySource" ]; then
+    install -D -o root -g root -m 0644 "$policySource" \
+        /etc/sonic/bmc-sonic-uboot-vars.json
+    log "Installed SONiC U-Boot preservation policy"
+fi
+
 # Create platform symlink for host services (watchdog-control, etc.)
 log "Creating platform symlink..."
 
