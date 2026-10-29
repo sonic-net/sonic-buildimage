@@ -29,9 +29,11 @@ engine, EEPROM reaching the module through it, the engine carrying the port's
 bank and the laser source its single one.
 """
 
+import fcntl
 import inspect
 import os
 import sys
+import threading
 if sys.version_info.major == 3:
     from unittest import mock
 else:
@@ -59,6 +61,7 @@ from sonic_platform.sfp import SFP
 # upstream means adding it here; the point of the list is that the addition is
 # a deliberate edit rather than a surprise in pmon.
 CALLED_BY_XCVRD = (
+    'freeze_vdm_stats',
     'get_lpmode',
     'get_presence',
     'get_temperature',
@@ -79,6 +82,7 @@ CALLED_BY_XCVRD = (
     'is_vdm_statistic_supported',
     'remove_xcvr_api',
     'set_lpmode',
+    'unfreeze_vdm_stats',
     'write_eeprom',
 )
 
@@ -292,6 +296,124 @@ class TestComposition:
         # identity, which hw-management's per-ASIC tree consumes.
         assert port.get_asic_index() == 1
         assert port._module_attr_path('status') == '/sys/module/sx_core/asic0/module5/status'
+
+
+class TestCdbLock:
+    def test_the_firmware_lock_is_the_cdb_lock_of_the_module(self, cpo):
+        assert cpo.oe.CDB_LOCK_DIR == cpo.elsfp.CDB_LOCK_DIR == '/var/lock/nvidia-cpo'
+        assert cpo.oe.FIRMWARE_CDB_LOCK_TIMEOUT == cpo.elsfp.FIRMWARE_CDB_LOCK_TIMEOUT == 2
+
+    @staticmethod
+    def _device(kind, index):
+        device_class = NvidiaSysfsOe if kind == 'oe' else NvidiaSysfsElsfp
+        return device_class(mock.MagicMock(), sdk_index=index)
+
+    @staticmethod
+    def _held_by_another_process(lock_file):
+        fd = os.open(lock_file, os.O_RDWR | os.O_CREAT)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return False
+        except BlockingIOError:
+            return True
+        finally:
+            os.close(fd)
+
+    @pytest.mark.parametrize('first, second, blocked', [
+        (('els', 0), ('els', 0), True),
+        (('els', 0), ('oe', 0), True),
+        (('oe', 0), ('oe', 0), True),
+        (('els', 0), ('els', 1), False),
+        (('els', 0), ('oe', 1), False),
+        (('oe', 0), ('oe', 1), False),
+    ])
+    def test_one_firmware_operation_per_module(self, tmp_path, first, second, blocked):
+        """Run in another thread, as another process would, the second waits 0.1 s and fails."""
+        result = []
+
+        def second_operation():
+            try:
+                with self._device(*second)._firmware_lock():
+                    result.append('ran')
+            except RuntimeError as err:
+                result.append(str(err))
+
+        with mock.patch.object(NvidiaSysfsOe, 'CDB_LOCK_DIR', str(tmp_path)), \
+                mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)), \
+                mock.patch.object(NvidiaSysfsOe, 'FIRMWARE_CDB_LOCK_TIMEOUT', 0.1), \
+                mock.patch.object(NvidiaSysfsElsfp, 'FIRMWARE_CDB_LOCK_TIMEOUT', 0.1):
+            with self._device(*first)._firmware_lock():
+                thread = threading.Thread(target=second_operation)
+                thread.start()
+                thread.join(5)
+        if blocked:
+            assert result == ['The CDB of the module is busy: another firmware operation is in progress']
+        else:
+            assert result == ['ran']
+
+    def test_a_firmware_operation_holds_the_cdb_lock_file_of_its_module(self, tmp_path):
+        elsfp = self._device('els', 9)
+        with mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)):
+            with elsfp._firmware_lock():
+                assert self._held_by_another_process(str(tmp_path / 'cdb9.lock'))
+                assert not self._held_by_another_process(str(tmp_path / 'cdb8.lock'))
+            assert not self._held_by_another_process(str(tmp_path / 'cdb9.lock'))
+
+    def test_a_firmware_operation_waits_for_a_command_of_another_process(self, tmp_path):
+        lock_file = str(tmp_path / 'cdb9.lock')
+        fd = os.open(lock_file, os.O_RDWR | os.O_CREAT)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        timer = threading.Timer(0.3, os.close, (fd,))
+        timer.start()
+        with mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)):
+            with self._device('els', 9)._firmware_lock():
+                pass
+        timer.join()
+
+    @pytest.mark.parametrize('method, args', [
+        ('download_firmware', ('/tmp/fw.bin',)),
+        ('upgrade_firmware', ('/tmp/fw.bin',)),
+        ('run_firmware', ()),
+        ('commit_firmware', ()),
+        ('get_firmware_info', ()),
+    ])
+    def test_each_firmware_operation_holds_the_lock_throughout(self, tmp_path, method, args):
+        from sonic_platform_base.sonic_xcvr.cdb_firmware import CdbFirmwareMixin
+
+        lock_file = str(tmp_path / 'cdb9.lock')
+        held = []
+
+        def operation(device, *args):
+            held.append(self._held_by_another_process(lock_file))
+            return True
+
+        def blocks(device, *args):
+            for block in (1, 2):
+                held.append(self._held_by_another_process(lock_file))
+                yield block
+
+        generator = method in ('download_firmware', 'upgrade_firmware')
+        with mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)), \
+                mock.patch.object(CdbFirmwareMixin, method, blocks if generator else operation):
+            result = getattr(self._device('els', 9), method)(*args)
+            if generator:
+                assert list(result) == [1, 2]
+            else:
+                assert result is True
+        assert held and all(held)
+        assert not self._held_by_another_process(lock_file)
+
+    def test_the_commands_of_a_firmware_operation_reenter_its_lock(self, tmp_path):
+        from sonic_platform_base.sonic_xcvr.api.nvidia.cpo_els import NvidiaCpoElsCmisApi
+
+        elsfp = self._device('els', 9)
+        api = NvidiaCpoElsCmisApi.__new__(NvidiaCpoElsCmisApi)
+        api.xcvr_eeprom = mock.MagicMock(reader=elsfp.read_eeprom, writer=elsfp.write_eeprom)
+        with mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)):
+            with elsfp._firmware_lock():
+                with api.cdb_lock():
+                    pass
+                assert self._held_by_another_process(str(tmp_path / 'cdb9.lock'))
 
 
 class TestEeprom:

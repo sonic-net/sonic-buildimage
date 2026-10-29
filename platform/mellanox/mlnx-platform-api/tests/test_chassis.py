@@ -110,10 +110,10 @@ class TestChassis:
     @mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode', mock.MagicMock(return_value=False))
     @mock.patch('sonic_platform.chassis.Chassis.wait_sfp_ready_for_use', mock.MagicMock(return_value=True))
     def test_sfp(self):
-        # Test get_num_sfps, it should not create any SFP objects
+        # Test get_num_ports, it should not create any SFP objects
         DeviceDataManager.get_sfp_count = mock.MagicMock(return_value=3)
         chassis = Chassis()
-        assert chassis.get_num_sfps() == 3
+        assert chassis.get_num_ports() == 3
         assert len(chassis._sfp_list) == 0
 
 
@@ -134,14 +134,14 @@ class TestChassis:
         sonic_platform.chassis.extract_RJ45_ports_index = mock.MagicMock(return_value=[0,1,2])
         DeviceDataManager.get_sfp_count = mock.MagicMock(return_value=3)
         chassis = Chassis()
-        assert chassis.get_num_sfps() == 6
+        assert chassis.get_num_ports() == 6
         sonic_platform.chassis.extract_RJ45_ports_index = mock.MagicMock(return_value=[])
 
         # Get all SFPs, with CPO ports
         sonic_platform.chassis.build_cpo_port_map = mock.MagicMock(return_value={3: (0, 0, 0), 4: (1, 1, 0)})
         DeviceDataManager.get_sfp_count = mock.MagicMock(return_value=3)
         chassis = Chassis()
-        assert chassis.get_num_sfps() == 5
+        assert chassis.get_num_ports() == 5
         sonic_platform.chassis.build_cpo_port_map = mock.MagicMock(return_value=None)
 
     @mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode', mock.MagicMock(return_value=False))
@@ -188,7 +188,7 @@ class TestChassis:
         sonic_platform.chassis.build_cpo_service_port_map = mock.MagicMock(return_value={5: 16})
 
         chassis = Chassis()
-        assert chassis.get_num_sfps() == 6
+        assert chassis.get_num_ports() == 6
         chassis.initialize_sfp()
 
         # Both lists are port indexed and hold None where the other one owns the port.
@@ -207,7 +207,9 @@ class TestChassis:
 
         # The community accessors report each technology on its own.
         assert chassis.get_all_sfps() == [chassis._sfp_list[5]]
+        assert chassis.get_num_sfps() == len(chassis.get_all_sfps()) == 1
         assert chassis.get_all_cpos() == chassis._cpo_list[:5]
+        assert chassis.get_num_cpos() == len(chassis.get_all_cpos()) == 5
         assert chassis.get_cpo(1) is chassis._cpo_list[0]
         assert chassis.get_cpo(6) is None
         assert chassis.get_sfp(6) is chassis._sfp_list[5]
@@ -243,7 +245,7 @@ class TestChassis:
         chassis = Chassis()
         chassis._RJ45_port_list = [2]
         chassis._RJ45_port_inited = True
-        assert chassis.get_num_sfps() == 5
+        assert chassis.get_num_ports() == 5
         chassis.initialize_sfp()
 
         asked = []
@@ -1079,7 +1081,6 @@ class TestChassis:
 
         mock_ensure.assert_called_once()
         assert len(chassis._fan_drawer_list) == 1
-
 
 class TestElsfpChangeEvent:
     """The laser source event source exists to be scoped: its own poll object

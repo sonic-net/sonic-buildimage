@@ -76,6 +76,15 @@ AGGREGATE_GETTERS = (
     'is_vdm_statistic_supported',
 )
 
+# The VDM freeze handshake xcvrd drives around a statistics sample. An optic
+# that cannot take part must answer False rather than raise.
+VDM_FREEZE_HANDSHAKE = (
+    'freeze_vdm_stats',
+    'unfreeze_vdm_stats',
+    'get_vdm_freeze_status',
+    'get_vdm_unfreeze_status',
+)
+
 
 class TestAttachment:
     def test_ports_that_carry_a_module_get_the_xcvr_layer(self):
@@ -130,6 +139,31 @@ class TestSharedXcvrSurface:
 
         port.get_xcvr_api.return_value = None
         assert mine(port) is theirs(port) is None
+
+
+class TestVdmFreezeHandshake:
+    @pytest.mark.parametrize('name', VDM_FREEZE_HANDSHAKE)
+    def test_both_branches_answer_it_from_the_same_place(self, name):
+        assert getattr(SFP, name) is vars(ModuleXcvrMixin)[name], name
+        assert getattr(CpoPort, name) is vars(ModuleXcvrMixin)[name], name
+
+    @pytest.mark.parametrize('name', VDM_FREEZE_HANDSHAKE)
+    def test_it_asks_the_api(self, name):
+        api = mock.MagicMock()
+        port = mock.MagicMock(get_xcvr_api=mock.MagicMock(return_value=api))
+        assert vars(ModuleXcvrMixin)[name](port) is getattr(api, name).return_value
+
+    @pytest.mark.parametrize('name', VDM_FREEZE_HANDSHAKE)
+    def test_no_api_is_a_failure_not_an_error(self, name):
+        port = mock.MagicMock(get_xcvr_api=mock.MagicMock(return_value=None))
+        assert vars(ModuleXcvrMixin)[name](port) is False
+
+    @pytest.mark.parametrize('error', (NotImplementedError, AttributeError))
+    @pytest.mark.parametrize('name', VDM_FREEZE_HANDSHAKE)
+    def test_an_api_that_cannot_freeze_is_a_failure_not_an_error(self, name, error):
+        api = mock.MagicMock(**{name + '.side_effect': error})
+        port = mock.MagicMock(get_xcvr_api=mock.MagicMock(return_value=api))
+        assert vars(ModuleXcvrMixin)[name](port) is False
 
 
 class TestXcvrBehaviour:

@@ -465,7 +465,7 @@ class Chassis(ChassisBase):
             self._cpo_list = [None] * sfp_count
 
     def initialize_single_sfp(self, index):
-        sfp_count = self.get_num_sfps()
+        sfp_count = self.get_num_ports()
         # Use double checked locking mechanism for:
         #     1. protect shared resources self._sfp_list and self._cpo_list
         #     2. performance (avoid locking every time)
@@ -477,7 +477,7 @@ class Chassis(ChassisBase):
                     self.sfp_initialized_count += 1
 
     def initialize_sfp(self):
-        sfp_count = self.get_num_sfps()
+        sfp_count = self.get_num_ports()
         # Use double checked locking mechanism for:
         #     1. protect shared resources self._sfp_list and self._cpo_list
         #     2. performance (avoid locking every time)
@@ -490,26 +490,41 @@ class Chassis(ChassisBase):
                             self._create_port(index)
                     self.sfp_initialized_count = sfp_count
 
-    def get_num_sfps(self):
+    def get_num_ports(self):
         """
         Retrieves the number of front panel ports on this chassis
 
         This counts every port, CPO ports included, because it is also the
         length of the port-indexed _sfp_list and _cpo_list and the range that
-        callers walk with get_sfp() / get_cpo().
+        callers walk with get_sfp() / get_cpo(). Safe to call before
+        initialize_sfp(), as it reads the port maps rather than the port lists.
 
         Returns:
             An integer, the number of front panel ports on this chassis
         """
-        num_sfps = DeviceDataManager.get_sfp_count()
+        num_ports = DeviceDataManager.get_sfp_count()
         if self.RJ45_port_list is not None:
-            num_sfps += len(self.RJ45_port_list)
+            num_ports += len(self.RJ45_port_list)
         if self.cpo_port_map is not None:
-            num_sfps += len(self.cpo_port_map)
+            num_ports += len(self.cpo_port_map)
         if self.cpo_service_port_map is not None:
-            num_sfps += len(self.cpo_service_port_map)
+            num_ports += len(self.cpo_service_port_map)
 
-        return num_sfps
+        return num_ports
+
+    def get_num_sfps(self):
+        """
+        Retrieves the number of sfps available on this chassis
+
+        Returns:
+            An integer, the number of sfps available on this chassis. Ports
+            driven by an optical engine are not sfps and are counted by
+            get_num_cpos() instead.
+        """
+        # The base class counts _sfp_list, which the ports populate lazily, so
+        # the count has to wait for them the same way get_num_cpos() does.
+        self.sfp_wait_ready_and_initialize()
+        return super(Chassis, self).get_num_sfps()
 
     def get_module_sysfs_count(self):
         """
@@ -524,7 +539,7 @@ class Chassis(ChassisBase):
         """
         cpo_port_map = self.cpo_port_map
         if not cpo_port_map:
-            return self.get_num_sfps()
+            return self.get_num_ports()
 
         sdk_indices = {oe_id for oe_id, _els_id, bank_id in cpo_port_map.values() if bank_id == 0}
         sdk_indices |= set((self.cpo_service_port_map or {}).values())
