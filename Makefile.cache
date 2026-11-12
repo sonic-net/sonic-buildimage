@@ -82,7 +82,7 @@
 SONIC_CACHE_RECIPE_VER := 3
 # Git object hash of slave.mk when SONIC_CACHE_RECIPE_VER was last set/bumped.
 # Used by the guard below to detect unreviewed slave.mk changes.
-SONIC_CACHE_RECIPE_VER_BASELINE := ddcc91ded77111574fbfaefc1354692a4698842b
+SONIC_CACHE_RECIPE_VER_BASELINE := 6ed8a7ce78809953bb56287aa38c662356385353
 
 # Guard: warn if slave.mk changed since SONIC_CACHE_RECIPE_VER was last reviewed.
 # This catches the case where someone modifies slave.mk build recipes without
