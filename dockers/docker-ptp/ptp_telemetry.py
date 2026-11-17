@@ -1267,6 +1267,7 @@ class PtpPortPacketStatistics(object):
     def tx_delay_req(self, value):
         if not isinstance(value, int):
             raise TypeError("tx_delay_req must be an integer")
+        self._tx_delay_req = value
 
     @property
     def tx_pdelay_req(self):
