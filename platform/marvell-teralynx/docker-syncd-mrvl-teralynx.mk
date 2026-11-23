@@ -18,3 +18,4 @@ $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /var/run/docker-syncd:/var/run/syncd
 $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /usr/share/sonic/device/x86_64-marvell_common:/usr/share/sonic/device/x86_64-marvell_common:ro
 $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /usr/share/sonic/templates/buffers_config.j2:/usr/share/sonic/templates/buffers_config.j2:ro
 $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /usr/share/sonic/templates/qos_config.j2:/usr/share/sonic/templates/qos_config.j2:ro
+$(DOCKER_SYNCD_BASE)_RUN_OPT += --device=/dev/ipd0:/dev/ipd0:rw
