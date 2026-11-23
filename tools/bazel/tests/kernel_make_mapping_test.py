@@ -229,7 +229,7 @@ class KernelMakeMappingTest(unittest.TestCase):
         derived = between(functions, "define add_derived_package\n", "endef") + "endef\n"
         makefile.write_text(
             ".DEFAULT_GOAL := unrelated\nSHELL := /bin/bash\n.SHELLFLAGS := -ec\n"
-            "SRC_PATH := src\nDEBS_PATH := target/debs/trixie\n"
+            "SRC_PATH := " + str(ROOT / "src") + "\nDEBS_PATH := target/debs/trixie\n"
             "BUILD_WITH_BAZEL_WHEN_AVAILABLE := y\n"
             + f"export PATH := {binary}:$(PATH)\n"
             + "CONFIGURED_ARCH := amd64\nCONFIGURED_PLATFORM := vs\nBLDENV := trixie\n"
@@ -422,7 +422,7 @@ class KernelMakeMappingTest(unittest.TestCase):
                 makefile.write_text(
                     ".DEFAULT_GOAL := all\nSHELL := /bin/bash\n.SHELLFLAGS := -ec\n"
                     ".ONESHELL:\n.SECONDEXPANSION:\n"
-                    "SRC_PATH := src\nDEBS_PATH := target/debs/trixie\n"
+                    "SRC_PATH := " + str(ROOT / "src") + "\nDEBS_PATH := target/debs/trixie\n"
                     "BUILD_WITH_BAZEL_WHEN_AVAILABLE := y\n"
                     + f"export PATH := {binary}:$(PATH)\n"
                     + "CONFIGURED_ARCH := " + architecture + "\n"

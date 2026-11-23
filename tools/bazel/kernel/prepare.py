@@ -225,9 +225,9 @@ def effective_config(workspace, architecture=None, kernel_config=None):
         "SECURE_UPGRADE_KERNEL_CAFILE": "", "INCLUDE_EXTERNAL_PATCHES": "n",
         "EXTERNAL_KERNEL_PATCH_URL": "", "EXTERNAL_KERNEL_PATCH_LOC": "",
     }
-    contents = (workspace / "rules/linux-kernel.mk").read_text()
+    contents = (workspace / KERNEL_PATH / "kernel-version.mk").read_text()
     for name in ("KERNEL_VERSION", "KERNEL_ABISUFFIX", "KERNEL_SUBVERSION", "KERNEL_FEATURESET"):
-        matches = re.findall(r"^" + name + r"\s*=\s*([A-Za-z0-9.+~-]+)\s*$", contents, re.MULTILINE)
+        matches = re.findall(r"^" + name + r"\s*\?=\s*([A-Za-z0-9.+~-]+)\s*$", contents, re.MULTILINE)
         require(len(matches) == 1, "kernel version default must be literal: " + name)
         values[name] = matches[0]
     supplied = {} if kernel_config is None else kernel_config

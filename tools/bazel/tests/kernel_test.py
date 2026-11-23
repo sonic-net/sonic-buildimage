@@ -40,6 +40,7 @@ class KernelBundleTest(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(self.source)], check=True)
         (self.source / "Makefile").write_text(".DEFAULT_GOAL := fail\n.PHONY: fail\nfail:\n\t@touch COMPILED\n\t@false\n")
         (self.source / "manage-config").write_text("fixture configuration\n")
+        shutil.copyfile(ROOT / kernel.KERNEL_PATH / "kernel-version.mk", self.source / "kernel-version.mk")
         for name in ("config.local", "patches-debian", "patches-sonic"):
             (self.source / name).mkdir()
         for name in ("tools/bazel/stage_kernel.py",):
@@ -1333,10 +1334,11 @@ class KernelConfigurationTest(unittest.TestCase):
     def test_contract_tracks_make_defaults_and_explicit_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory)
-            (workspace / "rules").mkdir()
-            contents = re.sub(r"^KERNEL_VERSION = .*?$", "KERNEL_VERSION = 6.12.42",
-                              (ROOT / "rules/linux-kernel.mk").read_text(), count=1, flags=re.MULTILINE)
-            (workspace / "rules/linux-kernel.mk").write_text(contents)
+            source = workspace / kernel.KERNEL_PATH
+            source.mkdir(parents=True)
+            contents = re.sub(r"^KERNEL_VERSION \?= .*?$", "KERNEL_VERSION ?= 6.12.42",
+                              (ROOT / kernel.KERNEL_PATH / "kernel-version.mk").read_text(), count=1, flags=re.MULTILINE)
+            (source / "kernel-version.mk").write_text(contents)
             expected, packages = kernel.contract(workspace, "amd64")
             self.assertEqual(expected["kernel_version"], "6.12.42")
             self.assertIn("linux-image-6.12.42+deb13-sonic-amd64-unsigned_6.12.42-1_amd64.deb", packages)

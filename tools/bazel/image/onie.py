@@ -267,7 +267,7 @@ def build(spec):
         if spec.get("installer_variables", {}).get("ARCH", kernel["architecture"]) != kernel["architecture"]:
             raise ValueError("installer ARCH differs from kernel metadata")
         script = Path(spec["install_sh"]).read_text()
-        variables = dict(spec.get("installer_variables", {}))
+        variables = dict(spec.get("installer_variables", {}), KVERSION=kernel["kernel_release"])
         if spec.get("version_file"):
             version = Path(spec["version_file"]).read_text().strip()
             if not version or any(character in version for character in "\r\n\0"):
