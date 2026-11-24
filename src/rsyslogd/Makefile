@@ -28,6 +28,7 @@ $(addprefix $(DEST)/, $(MAIN_TARGET)): $(DEST)/% :
 	# patch.
 	patch -p1 -i ../patch/6263-reordered-actionDestruc.patch
 	patch -p1 -i ../patch/imuxsock-bound-per-pid-ratelimiter-cache.patch
+	patch -p1 -i ../patch/relp-log-warning.patch
 
 	# Build Debian package
 	# Disable running tests when building rsyslog. The TLS-related test cases (in particular, the ones
