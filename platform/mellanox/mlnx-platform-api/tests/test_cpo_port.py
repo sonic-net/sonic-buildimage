@@ -298,6 +298,30 @@ class TestComposition:
         assert port._module_attr_path('status') == '/sys/module/sx_core/asic0/module5/status'
 
 
+class TestElsUnsupportedControls:
+    """The ELS has no reset or low-power control on this platform.
+
+    The base class would forward both to the ELSFP API, which writes the
+    module control byte and reports success for a module that ignores it.
+    """
+
+    @pytest.mark.parametrize('method, args', [
+        ('reset', ()),
+        ('set_lpmode', (True,)),
+        ('set_lpmode', (False,)),
+    ])
+    def test_the_els_refuses_the_control_without_touching_the_api(self, method, args):
+        els = NvidiaSysfsElsfp(mock.MagicMock(), sdk_index=0)
+        with mock.patch.object(NvidiaSysfsElsfp, 'get_api') as get_api:
+            with pytest.raises(NotImplementedError):
+                getattr(els, method)(*args)
+        get_api.assert_not_called()
+
+    def test_the_oe_reset_is_not_affected(self):
+        assert 'reset' in NvidiaSysfsOe.__dict__
+        assert NvidiaSysfsOe.reset is not NvidiaSysfsElsfp.reset
+
+
 class TestCdbLock:
     def test_the_firmware_lock_is_the_cdb_lock_of_the_module(self, cpo):
         assert cpo.oe.CDB_LOCK_DIR == cpo.elsfp.CDB_LOCK_DIR == '/var/lock/nvidia-cpo'

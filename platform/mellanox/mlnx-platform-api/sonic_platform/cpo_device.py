@@ -203,4 +203,10 @@ class NvidiaSysfsOe(OeBase, _NvidiaSysfsCpoDevice):
 
 
 class NvidiaSysfsElsfp(ElsfpBase, _NvidiaSysfsCpoDevice):
-    pass
+    def set_lpmode(self, lpmode: bool) -> bool:
+        """The ELS low-power mode control is not supported on this platform."""
+        raise NotImplementedError
+
+    def reset(self) -> bool:
+        """The ELS reset is not supported on this platform."""
+        raise NotImplementedError
