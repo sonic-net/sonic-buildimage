@@ -10,6 +10,7 @@ exception and matching client/restore support before their topology is admitted.
 import argparse
 import configparser
 import grp
+import hashlib
 import json
 import os
 import pwd
@@ -23,10 +24,15 @@ from redis_auth_prepare import CredentialStateError, prepare_credential
 INTENT = Path('/etc/sonic/redis-auth.json')
 RUNTIME = Path('/run/redis-auth')
 BUILD_SETTING = Path('/usr/share/sonic/redis-auth/build-enabled')
+# Capability marker for the installed native reader's five-field UID policy.
+SDK_POLICY = Path('/usr/share/swss/redis-auth/server-uid-policy')
 CONFIG = Path('/etc/sonic')
 NETNS = Path('/run/netns')
 DATABASE_TEMPLATE = Path('/usr/share/sonic/redis-auth/database_config.json.j2')
 USERNAME = 'sonic-trusted-writer'
+POLICY_FILE = 'local.json'
+INVENTORY_FILE = 'server/instances.json'
+ACL_FILE = 'server/users.acl'
 READ_RULES = ('reset on nopass ~* &* -@all +@read +@transaction '
               '+ping +echo +select +quit +hello +client|setname '
               '+client|getname +client|id +client|info '
@@ -180,11 +186,11 @@ def configured_instances(numbers=None):
     return result
 
 
-def selection(path=INTENT, *, runtime=None):
+def selection(path=INTENT, *, qualify=False):
     intent = read_intent(path)
     if intent['mode'] == 'legacy':
         return [], {}
-    numbers = check_topology() if runtime is not None and not (runtime / 'local.json').exists() else None
+    numbers = check_topology() if qualify else None
     instances = configured_instances(numbers)
     exceptions = set(intent['tcp_exceptions'])
     names = {identity.rsplit('/', 1)[-1] for identity in instances}
@@ -216,8 +222,8 @@ def policy_files(selected, instances):
                'tcp_host': instances[name]['hostname'], 'tcp_port': 0,
                'server_uid': uid} for name in selected]
     files = {name: (json.dumps(value, indent=2) + '\n').encode() for name, value in
-             (('server/instances.json', instances), ('local.json', policy))}
-    if len(files['local.json']) > 4096:
+             ((INVENTORY_FILE, instances), (POLICY_FILE, policy))}
+    if len(files[POLICY_FILE]) > 4096:
         raise CredentialStateError('generated endpoint policy exceeds the installed reader capacity')
     return files
 
@@ -254,66 +260,107 @@ def atomic(path, content, mode=0o644):
             os.unlink(temporary)
 
 
+def boot_file(runtime):
+    return runtime.with_name(runtime.name + '-boot.json')
+
+
+def boot_state(runtime=RUNTIME):
+    state = json.loads(read_setting(boot_file(runtime)))
+    if state != {'mode': 'legacy'} and (
+            not isinstance(state, dict) or state.get('mode') != 'enforce'
+            or set(state) != {'mode', INVENTORY_FILE, POLICY_FILE}):
+        raise CredentialStateError('invalid Redis boot state')
+    return state
+
+
+def require_sdk_policy():
+    try:
+        supported = read_setting(SDK_POLICY).strip() == '1'
+    except FileNotFoundError:
+        supported = False
+    if not supported:
+        raise CredentialStateError('Redis enforcement requires swss-common server UID policy support')
+
+
 def prepare_selected(*, intent_path=INTENT, runtime=RUNTIME):
     if os.geteuid() != 0:
         raise CredentialStateError('must run as root')
-    selected, instances = selection(intent_path, runtime=runtime) if build_enabled() else ([], {})
+    if os.path.lexists(boot_file(runtime)):
+        if not runtime_required(runtime=runtime):
+            return []
+        inventory = json.loads(read_setting(runtime / INVENTORY_FILE))
+        return sorted(name for name, item in inventory.items() if item['protected'])
+
+    selected, instances = selection(intent_path, qualify=True) if build_enabled() else ([], {})
     if not selected:
-        # Changing activation requires a controlled host reboot, not a live flip.
-        if (runtime / 'local.json').exists():
-            raise CredentialStateError('activation changed during this boot; reboot after changing intent')
+        if any(os.path.lexists(runtime / name) for name in (POLICY_FILE, INVENTORY_FILE, ACL_FILE)):
+            raise CredentialStateError('Redis boot state is incomplete; reboot required')
+        atomic(boot_file(runtime), b'{"mode": "legacy"}\n')
         return []
+    require_sdk_policy()
     files = policy_files(selected, instances)
     for relative, content in files.items():
         path = runtime / relative
-        if path.exists() and read_setting(path).encode() != content:
+        if os.path.lexists(path) and read_setting(path).encode() != content:
             raise CredentialStateError('activation changed during this boot; inventory or policy differs; reboot required')
     digest = prepare_credential(runtime_root=runtime)
-    acl = runtime / 'server/users.acl'
+    acl = runtime / ACL_FILE
     if os.path.lexists(acl):
         if read_setting(acl).encode() != server_acl(digest):
             raise CredentialStateError('boot credential or server policy changed; reboot required')
     elif any(os.path.lexists(runtime / relative) for relative in files):
         raise CredentialStateError('published server policy is missing; reboot required')
     server_directory(runtime, create=True)
-    for relative, content in {'server/users.acl': server_acl(digest), **files}.items():
+    for relative, content in {ACL_FILE: server_acl(digest), **files}.items():
         atomic(runtime / relative, content)
+    state = {'mode': 'enforce', **{name: hashlib.sha256(content).hexdigest()
+                                  for name, content in files.items()}}
+    atomic(boot_file(runtime), (json.dumps(state) + '\n').encode())
     return selected
 
 
-def runtime_required(*, intent_path=INTENT, runtime=RUNTIME):
-    selected, instances = selection(intent_path) if build_enabled() else ([], {})
-    if not selected:
-        if (runtime / 'local.json').exists():
-            raise CredentialStateError('activation changed during this boot')
+def runtime_required(*, runtime=RUNTIME):
+    state = boot_state(runtime)
+    if state['mode'] == 'legacy':
         return False
+    require_sdk_policy()
     server_directory(runtime)
-    files = policy_files(selected, instances)
-    # Check public files before credentials; this path must never initialize state.
-    for relative, content in files.items():
-        if json.loads(read_setting(runtime / relative)) != json.loads(content):
-            raise CredentialStateError('runtime inventory or policy differs from activation setting')
+    for name in (INVENTORY_FILE, POLICY_FILE):
+        if hashlib.sha256(read_setting(runtime / name).encode()).hexdigest() != state[name]:
+            raise CredentialStateError('runtime inventory or policy differs from the prepared boot state')
     digest = prepare_credential(runtime_root=runtime, create=False)
-    if read_setting(runtime / 'server/users.acl').encode() != server_acl(digest):
-        raise CredentialStateError('server policy differs from activation setting')
+    try:
+        acl = read_setting(runtime / ACL_FILE).encode()
+    except FileNotFoundError as error:
+        raise CredentialStateError('published server policy is missing; reboot required') from error
+    if acl != server_acl(digest):
+        raise CredentialStateError('server policy differs from the prepared boot state')
     return True
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true', help='validate prepared runtime without initializing it')
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument('--check', action='store_true', help='validate the prepared database runtime')
+    action.add_argument('--mode', action='store_true', help='read the prepared mode without opening the credential')
     args = parser.parse_args()
     try:
         if args.check:
             print('enforce' if runtime_required() else 'legacy')
             return 0
+        if args.mode:
+            print(boot_state()['mode'])
+            return 0
         selected = prepare_selected()
-    except (CredentialStateError, OSError, ValueError, KeyError, TypeError, configparser.Error):
+    except CredentialStateError as error:
+        print('redis-auth-startup: ' + str(error), file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError, TypeError, configparser.Error):
         print('redis-auth-startup: invalid activation or runtime state', file=sys.stderr)
         return 1
     message = 'legacy'
     if selected:
-        inventory = json.loads(read_setting(RUNTIME / 'server/instances.json'))
+        inventory = json.loads(read_setting(RUNTIME / INVENTORY_FILE))
         exceptions = sorted(name for name, item in inventory.items() if not item['protected'])
         message = 'protected=' + ','.join(selected) + ' unprotected_tcp=' + (','.join(exceptions) or 'none')
     print('redis-auth-startup: ' + message)

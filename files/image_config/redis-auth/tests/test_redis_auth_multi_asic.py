@@ -53,7 +53,7 @@ def test_inventory_is_available_before_any_database_or_netns_exists(multi, count
             environ={'NAMESPACE_ID': number, 'NAMESPACE_COUNT': str(count)},
             local_ip='172.17.0.2', chassis=False) == {'redis', 'redis_bmp'}
         assert all(item['port'] == 0 for item in database['INSTANCES'].values())
-    assert startup.runtime_required(intent_path=intent, runtime=runtime)
+    assert startup.runtime_required(runtime=runtime)
 
 
 def test_larger_inventory_fails_before_creating_password(multi):
@@ -128,7 +128,7 @@ def test_saved_namespace_override_survives_restore(multi):
     _, inventory, _ = prepared(multi)
     assert inventory['asic0/redis']['port'] == 6391
     path.rename(startup.CONFIG / path.name)
-    assert startup.runtime_required(intent_path=intent, runtime=runtime)
+    assert startup.runtime_required(runtime=runtime)
 
 
 def test_real_redis_sibling_isolation_and_independent_recovery(multi, root_directory):

@@ -154,7 +154,7 @@ def test_saved_metadata_and_published_inventory_define_the_boot(boot):
     assert startup.prepare_selected(intent_path=intent, runtime=runtime) == ['redis', 'redis_bmp']
     secret = (runtime / 'local-system/writer.secret').read_bytes()
     metadata.unlink()
-    assert startup.runtime_required(intent_path=intent, runtime=runtime)
+    assert startup.runtime_required(runtime=runtime)
     assert startup.prepare_selected(intent_path=intent, runtime=runtime) == ['redis', 'redis_bmp']
     assert (runtime / 'local-system/writer.secret').read_bytes() == secret
     assert sorted(path.name for path in (runtime / 'server').iterdir()) == ['instances.json', 'users.acl']
@@ -165,7 +165,7 @@ def test_legacy_does_not_discover_topology(boot, monkeypatch):
     intent.write_text('{"mode":"legacy"}')
     monkeypatch.setattr(startup, 'platform_directory', lambda: pytest.fail('unexpected discovery'))
     assert startup.prepare_selected(intent_path=intent, runtime=runtime) == []
-    assert not startup.runtime_required(intent_path=intent, runtime=runtime)
+    assert not startup.runtime_required(runtime=runtime)
 
 
 @pytest.mark.parametrize('identity', ['example', '.', '..', '../other', 'missing', 'conflict'])

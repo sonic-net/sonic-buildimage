@@ -64,6 +64,51 @@ class Redis:
         raise RuntimeError('invalid Redis response')
 
 
+@pytest.mark.parametrize('mode,failure', [('legacy', ''), ('enforce', ''),
+                                         ('enforce', 'validate'), ('enforce', 'render')])
+def test_database_entrypoint_publication(tmp_path, mode, failure):
+    config = startup.CONFIG
+    (config / 'database_config.json').write_text('{"INSTANCES":{"redis":{"port":6379}}}')
+    published = tmp_path / 'redis/sonic-db/database_config.json'
+    entrypoint = (ROOT / 'dockers/docker-database/docker-database-init.sh').read_text()
+    entrypoint = (entrypoint.split('# copy dump.rdb', 1)[0]
+                  .replace('/var/run/redis', str(tmp_path / 'redis'))
+                  .replace('/etc/sonic', str(config))
+                  .replace('/etc/supervisor', str(tmp_path / 'supervisor'))
+                  .replace('/usr/local/bin/redis_auth_configure.py', 'redis_auth_configure'))
+    commands = r'''
+ip() { :; }
+update_chassisdb_config() { :; }
+redis_auth_configure() {
+    [ ! -e "$PUBLISHED" ] && [ "$FAILURE" != validate ] || return 1
+    jq '.INSTANCES.redis.port = 0' "$1" > "$1.valid" && mv "$1.valid" "$1" || return 1
+    printf '%s\n' "$2"
+}
+sonic-cfggen() {
+    if [ "$REDIS_AUTH_REQUIRED" = 1 ]; then
+        [ ! -e "$PUBLISHED" ] && [ "$FAILURE" != render ] || return 1
+        jq -e '.INSTANCES.redis.port == 0' "$2" >/dev/null
+    else
+        jq -e '.INSTANCES.redis.port == 6379' "$PUBLISHED" >/dev/null
+    fi
+}
+'''
+    env = dict(os.environ, REDIS_AUTH_REQUIRED='1' if mode == 'enforce' else '0',
+               PUBLISHED=str(published), FAILURE=failure, NAMESPACE_ID='',
+               NAMESPACE_COUNT='1', NUM_DPU='0', DATABASE_TYPE='', IS_DPU_DEVICE='false')
+    result = subprocess.run(['bash', '-c', commands + entrypoint], env=env,
+                            capture_output=True, text=True)
+    if failure:
+        assert result.returncode != 0
+        assert not published.exists()
+        assert not list(published.parent.glob('database_config.json.*'))
+    else:
+        assert result.returncode == 0, result.stderr
+        assert json.loads(published.read_text())['INSTANCES']['redis']['port'] == (
+            0 if mode == 'enforce' else 6379)
+        assert stat.S_IMODE(published.stat().st_mode) == 0o644
+
+
 class StartupTest(unittest.TestCase):
     @pytest.fixture(autouse=True)
     def setup_runtime(self, root_directory, monkeypatch):
@@ -88,6 +133,10 @@ class StartupTest(unittest.TestCase):
         self.select(mode='legacy')
         self.assertEqual(self.prepare(), [])
         self.assertFalse(self.runtime.exists())
+        self.select(mode='enforce')
+        self.assertFalse(startup.runtime_required(runtime=self.runtime))
+        self.assertEqual(self.prepare(), [])
+        self.assertFalse(self.runtime.exists())
 
     def test_explicit_primary_and_bmp_share_one_boot_secret(self):
         self.select(mode='enforce')
@@ -110,7 +159,7 @@ class StartupTest(unittest.TestCase):
             self.assertEqual(self.prepare(), ['redis', 'redis_bmp'])
             inode = (self.runtime / 'local-system/writer.secret').stat().st_ino
             self.prepare()
-            self.assertTrue(startup.runtime_required(intent_path=self.intent, runtime=self.runtime))
+            self.assertTrue(startup.runtime_required(runtime=self.runtime))
         finally:
             os.umask(previous)
         self.assertEqual(stat.S_IMODE((self.runtime / 'server').stat().st_mode), 0o755)
@@ -136,31 +185,30 @@ class StartupTest(unittest.TestCase):
     def test_same_boot_selection_cannot_change(self):
         self.enforce(tcp_exceptions=['redis_bmp'])
         self.select(mode='enforce')
-        with self.assertRaises(startup.CredentialStateError):
-            self.prepare()
+        self.assertEqual(self.prepare(), ['redis'])
         self.select(mode='legacy')
-        with self.assertRaises(startup.CredentialStateError):
-            self.prepare()
+        self.assertEqual(self.prepare(), ['redis'])
+        self.assertTrue(startup.runtime_required(runtime=self.runtime))
 
     def test_startup_check_fails_without_prepared_runtime(self):
         self.select(mode='enforce', tcp_exceptions=['redis_bmp'])
         with self.assertRaises(OSError):
-            startup.runtime_required(intent_path=self.intent, runtime=self.runtime)
+            startup.runtime_required(runtime=self.runtime)
         self.assertFalse(self.runtime.exists())
 
     def test_startup_check_rejects_missing_policy_or_acl(self):
         self.enforce(tcp_exceptions=['redis_bmp'])
-        self.assertTrue(startup.runtime_required(intent_path=self.intent, runtime=self.runtime))
+        self.assertTrue(startup.runtime_required(runtime=self.runtime))
         (self.runtime / 'local.json').unlink()
         with self.assertRaises(OSError):
-            startup.runtime_required(intent_path=self.intent, runtime=self.runtime)
+            startup.runtime_required(runtime=self.runtime)
         self.assertFalse((self.runtime / 'local.json').exists())
 
     def test_startup_check_rejects_changed_acl(self):
         self.enforce(tcp_exceptions=['redis_bmp'])
         (self.runtime / 'server/users.acl').write_text('user default on nopass +@all')
         with self.assertRaises(startup.CredentialStateError):
-            startup.runtime_required(intent_path=self.intent, runtime=self.runtime)
+            startup.runtime_required(runtime=self.runtime)
 
     def test_partial_credential_is_not_replaced(self):
         self.enforce(tcp_exceptions=['redis_bmp'])
@@ -177,8 +225,7 @@ class StartupTest(unittest.TestCase):
         secret.write_bytes(b'B' * 43)
         secret.chmod(0o400)
         with mock.patch.object(startup, 'prepare_credential', wraps=startup.prepare_credential) as prepare:
-            for operation in (self.prepare, lambda: startup.runtime_required(
-                    intent_path=self.intent, runtime=self.runtime)):
+            for operation in (self.prepare, lambda: startup.runtime_required(runtime=self.runtime)):
                 with self.assertRaises(startup.CredentialStateError):
                     operation()
             self.assertEqual(prepare.call_count, 2)
@@ -328,16 +375,11 @@ class StartupTest(unittest.TestCase):
                 for socket in ('REDIS_BMP_SOCK', 'REDIS_SOCK'):
                     self.assertIn(f'set_redis_socket_permissions \"${socket}\"', rendered)
             self.assertIn('redis-auth-delivery-missing', rendered)
-            self.assertIn('sudo -n /usr/bin/redis_auth_startup.py --check', rendered)
-            self.assertIn('SONIC_DB_CLI=\"sudo -n $SONIC_DB_CLI\"', rendered)
-            self.assertIn('SONIC_CFGGEN=\"sudo -n $SONIC_CFGGEN\"', rendered)
+            mode_option = '--check' if name == 'database' else '--mode'
+            self.assertIn(f'redis_auth_startup.py {mode_option}', rendered)
+            self.assertEqual('SONIC_DB_CLI=\"sudo -n $SONIC_DB_CLI\"' in rendered, name == 'snmp')
             self.assertIn('\"${REDIS_AUTH_MNT[@]}\"', rendered)
             self.assertNotIn('redis_socket_mode', rendered)
-            if name == 'swss':
-                self.assertLess(rendered.index('SONIC_DB_CLI=\"sudo -n $SONIC_DB_CLI\"'),
-                                rendered.index("$SONIC_DB_CLI CONFIG_DB HDEL 'DEVICE_METADATA|localhost'"))
-                self.assertLess(rendered.index('SONIC_CFGGEN=\"sudo -n $SONIC_CFGGEN\"'),
-                                rendered.index('$SONIC_CFGGEN -j \"$RUNTIME_VARS_JSON\" --write-to-db'))
 
     def test_container_reuse_matches_current_boot_mode(self):
         for name in ('database', 'swss', 'pmon', 'bgp', 'snmp'):

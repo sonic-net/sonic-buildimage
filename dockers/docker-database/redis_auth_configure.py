@@ -33,6 +33,7 @@ def configure(database, additional, policy, inventory, *, environ=os.environ,
         raise ValueError('prepared Redis inventory differs from final server configuration')
     expected = {}
     protected = sum(record['protected'] is True for record in inventory.values())
+    server_uid = pwd.getpwnam('redis').pw_uid
     for record in inventory.values():
         if (set(record) != {'hostname', 'port', 'unix_socket_path', 'protected'}
                 or record['hostname'] != '127.0.0.1' or type(record['protected']) is not bool):
@@ -41,7 +42,7 @@ def configure(database, additional, policy, inventory, *, environ=os.environ,
             expected[record['unix_socket_path']] = {
                 'username': 'sonic-trusted-writer', 'unix_socket': record['unix_socket_path'],
                 'tcp_host': '127.0.0.1', 'tcp_port': 0,
-                'server_uid': pwd.getpwnam('redis').pw_uid}
+                'server_uid': server_uid}
     if (len(expected) != protected or len(policy) != len(expected)
             or {entry['unix_socket']: entry for entry in policy} != expected):
         raise ValueError('selected Redis policy is incomplete, duplicated or differs from inventory')
@@ -58,7 +59,7 @@ def configure(database, additional, policy, inventory, *, environ=os.environ,
             raise ValueError('configured Redis endpoint differs from prepared local inventory')
         if record['protected']:
             instance['port'] = 0
-            extras.update({'port': 0, 'redis_auth_enforce': True, 'is_protected_mode': True})
+            extras.update({'redis_auth_enforce': True, 'is_protected_mode': True})
             selected.add(name)
     return selected
 

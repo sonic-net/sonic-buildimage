@@ -45,13 +45,13 @@ def test_common_enforcement_and_tcp_exception(boot):
     assert inventory['redis']['protected'] is True
     assert inventory['redis_bmp']['protected'] is False
     assert inventory['redis_bmp']['port'] == 6400
-    assert startup.runtime_required(intent_path=intent, runtime=runtime)
+    assert startup.runtime_required(runtime=runtime)
     original = (runtime / 'local-system/writer.secret').read_bytes()
     startup.prepare_selected(intent_path=intent, runtime=runtime)
     assert (runtime / 'local-system/writer.secret').read_bytes() == original
     intent.write_text('{"mode":"enforce"}')
-    with pytest.raises(startup.CredentialStateError, match='activation changed'):
-        startup.prepare_selected(intent_path=intent, runtime=runtime)
+    assert startup.prepare_selected(intent_path=intent, runtime=runtime) == ['redis']
+    assert json.loads((runtime / 'server/instances.json').read_text()) == inventory
 
 
 @pytest.mark.parametrize('exceptions', [['unknown'], ['redis', 'redis_bmp']])
@@ -85,7 +85,7 @@ def test_inventory_change_or_tampering_requires_reboot(boot):
     changed['redis_bmp']['port'] += 1
     inventory.write_text(json.dumps(changed))
     with pytest.raises(startup.CredentialStateError, match='inventory'):
-        startup.runtime_required(intent_path=intent, runtime=runtime)
+        startup.runtime_required(runtime=runtime)
 
 
 @pytest.mark.parametrize('field,value', [('hostname', '192.0.2.1'),
@@ -139,7 +139,7 @@ def test_saved_override_wins_before_and_after_launcher_restore(boot):
     inventory = json.loads((runtime / 'server/instances.json').read_text())
     assert inventory['redis']['port'] == 6381
     pending.replace(startup.CONFIG / 'database_config.json')
-    assert startup.runtime_required(intent_path=intent, runtime=runtime)
+    assert startup.runtime_required(runtime=runtime)
 
 
 def test_missing_published_credential_directory_requires_reboot(boot):

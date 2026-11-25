@@ -22,10 +22,13 @@ def database_template(monkeypatch, tmp_path):
         'platform': platform.name, 'type': 'ToRRouter'}}}))
     template = tmp_path / 'database_config.json.j2'
     template.write_text((root / 'dockers/docker-database/database_config.json.j2').read_text())
+    sdk_policy = tmp_path / 'server-uid-policy'
+    sdk_policy.write_text('1\n')
     monkeypatch.setattr(startup, 'CONFIG', config)
     monkeypatch.setattr(startup, 'NETNS', tmp_path / 'netns')
     monkeypatch.setattr(startup, 'platform_directory', lambda: platform)
     monkeypatch.setattr(startup, 'DATABASE_TEMPLATE', template)
+    monkeypatch.setattr(startup, 'SDK_POLICY', sdk_policy)
 
 
 @pytest.fixture
