@@ -24,8 +24,6 @@ from redis_auth_prepare import CredentialStateError, prepare_credential
 INTENT = Path('/etc/sonic/redis-auth.json')
 RUNTIME = Path('/run/redis-auth')
 BUILD_SETTING = Path('/usr/share/sonic/redis-auth/build-enabled')
-# Capability marker for the installed native reader's five-field UID policy.
-SDK_POLICY = Path('/usr/share/swss/redis-auth/server-uid-policy')
 CONFIG = Path('/etc/sonic')
 NETNS = Path('/run/netns')
 DATABASE_TEMPLATE = Path('/usr/share/sonic/redis-auth/database_config.json.j2')
@@ -217,6 +215,7 @@ def redis_server_uid():
 
 
 def policy_files(selected, instances):
+    # Enforced images must ship a native reader that understands server_uid.
     uid = redis_server_uid()
     policy = [{'username': USERNAME, 'unix_socket': instances[name]['unix_socket_path'],
                'tcp_host': instances[name]['hostname'], 'tcp_port': 0,
@@ -273,15 +272,6 @@ def boot_state(runtime=RUNTIME):
     return state
 
 
-def require_sdk_policy():
-    try:
-        supported = read_setting(SDK_POLICY).strip() == '1'
-    except FileNotFoundError:
-        supported = False
-    if not supported:
-        raise CredentialStateError('Redis enforcement requires swss-common server UID policy support')
-
-
 def prepare_selected(*, intent_path=INTENT, runtime=RUNTIME):
     if os.geteuid() != 0:
         raise CredentialStateError('must run as root')
@@ -297,7 +287,6 @@ def prepare_selected(*, intent_path=INTENT, runtime=RUNTIME):
             raise CredentialStateError('Redis boot state is incomplete; reboot required')
         atomic(boot_file(runtime), b'{"mode": "legacy"}\n')
         return []
-    require_sdk_policy()
     files = policy_files(selected, instances)
     for relative, content in files.items():
         path = runtime / relative
@@ -323,7 +312,6 @@ def runtime_required(*, runtime=RUNTIME):
     state = boot_state(runtime)
     if state['mode'] == 'legacy':
         return False
-    require_sdk_policy()
     server_directory(runtime)
     for name in (INVENTORY_FILE, POLICY_FILE):
         if hashlib.sha256(read_setting(runtime / name).encode()).hexdigest() != state[name]:

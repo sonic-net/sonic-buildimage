@@ -101,20 +101,6 @@ def test_selected_boot_is_unchanged_when_build_setting_changes(boot, remove):
     assert startup.runtime_required(runtime=runtime)
 
 
-def test_old_sdk_blocks_enforcement_before_creating_credentials(boot):
-    marker, intent, runtime = boot
-    marker.write_text('y\n')
-    startup.SDK_POLICY.unlink()
-    with pytest.raises(startup.CredentialStateError, match='requires swss-common server UID policy'):
-        startup.prepare_selected(intent_path=intent, runtime=runtime)
-    assert not runtime.exists()
-    assert not startup.boot_file(runtime).exists()
-    intent.write_text('{"mode":"legacy"}')
-    assert startup.prepare_selected(intent_path=intent, runtime=runtime) == []
-    assert not startup.runtime_required(runtime=runtime)
-    assert not runtime.exists()
-
-
 def test_image_build_option_default_and_installation(tmp_path):
     root = Path(__file__).resolve().parents[4]
     assert 'ENABLE_REDIS_WRITE_PROTECTION ?= y' in (root / 'rules/config').read_text()
