@@ -410,6 +410,9 @@ class ModuleDetectionFlow:
         wait_ready_task.start_once()
 
         for s in sfp_list:
+            # A module that was initialized before (for example, before an ASIC
+            # reset) is in a later state, which does not accept EVENT_START.
+            cls.init_detection_flow(s, s.get_sdk_index())
             cls.on_event(s, EVENT_START)
 
         if not wait_ready_task.empty():

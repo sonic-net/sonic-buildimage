@@ -88,6 +88,11 @@ class ModuleHostMgmtInitializer:
             if self.is_initialization_owner():
                 if not_initialized:
                     with self.lock:
+                        # Several xcvrd threads call this. Another thread can have
+                        # initialized these ASICs while this one waited for the lock.
+                        not_initialized = [i for i in not_initialized if not self.initialized_list[i]]
+                        if not not_initialized:
+                            return
                         logger.log_notice('Waiting for modules to be ready...')
                         sfp_count = chassis.get_module_sysfs_count()
                         if not DeviceDataManager.wait_sysfs_ready(sfp_count):

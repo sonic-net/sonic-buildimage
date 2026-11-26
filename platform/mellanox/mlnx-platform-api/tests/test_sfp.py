@@ -33,6 +33,8 @@ from sonic_platform.cpo import CpoPort, CPO_TYPE
 from sonic_platform.sfp import SFP, RJ45Port, SX_PORT_MODULE_STATUS_INITIALIZING, SX_PORT_MODULE_STATUS_PLUGGED, SX_PORT_MODULE_STATUS_UNPLUGGED, SX_PORT_MODULE_STATUS_PLUGGED_WITH_ERROR, SX_PORT_MODULE_STATUS_PLUGGED_DISABLED, STATE_SW_CONTROL, STATE_NOT_PRESENT, SFP_STATUS_INSERTED, SFP_STATUS_REMOVED
 from sonic_platform.chassis import Chassis
 from sonic_platform.module_detection_flow import ModuleDetectionFlow
+from sonic_platform.module_xcvr import SFP_SW_CONTROL
+from sonic_platform.sfp import STATE_RESETTING
 
 
 class TestSfp:
@@ -675,6 +677,33 @@ class TestSfp:
             assert ModuleDetectionFlow.in_stable_state(s)
             # Verify the mock task was used correctly
             mock_wait_task.start_once.assert_called_once()
+
+    @mock.patch('sonic_platform.chassis.extract_RJ45_ports_index', mock.MagicMock(return_value=[]))
+    @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
+    @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.get_sfp_count', mock.MagicMock(return_value=1))
+    @mock.patch('sonic_platform.module_detection_flow.ModuleDetectionFlow.wait_sfp_eeprom_ready', mock.MagicMock())
+    def test_initialize_sfp_modules_again(self):
+        # A module that was initialized before an ASIC reset is in a later state,
+        # and the ASIC reset powered it off. A new initialization must power it on
+        # and reset it again.
+        mock_wait_task = mock.MagicMock()
+        mock_wait_task.empty.return_value = True
+
+        with mock.patch.object(ModuleDetectionFlow, 'get_wait_ready_task', return_value=mock_wait_task):
+            c = Chassis()
+            c.initialize_sfp()
+            s = c._sfp_list[0]
+            s.state = STATE_SW_CONTROL
+            s.get_control_type = mock.MagicMock(return_value=SFP_SW_CONTROL)
+            s.get_hw_present = mock.MagicMock(return_value=True)
+            s.get_power_on = mock.MagicMock(return_value=False)
+            s.set_power = mock.MagicMock()
+            s.set_hw_reset = mock.MagicMock()
+            ModuleDetectionFlow.initialize_sfp_modules(c._sfp_list)
+            s.set_power.assert_called_once_with(True)
+            s.set_hw_reset.assert_called_once_with(1)
+            assert s.state == STATE_RESETTING
 
     @mock.patch('sonic_platform.sfp.SFP.is_sw_control', mock.MagicMock(return_value=False))
     @mock.patch('sonic_platform.utils.read_int_from_file')

@@ -71,6 +71,35 @@ class TestModuleInitializer:
             # Verify ModuleDetectionFlow.initialize_sfp_modules was called
             mock_init_modules.assert_called_once()
 
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.wait_sysfs_ready', mock.MagicMock(return_value=True))
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.get_asic_count', mock.MagicMock(return_value=1))
+    @mock.patch('sonic_platform.utils.read_int_from_file', mock.MagicMock(return_value=1))
+    @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.is_initialization_owner', mock.MagicMock(return_value=True))
+    @mock.patch('sonic_platform.utils.is_host', mock.MagicMock(return_value=False))
+    def test_initialize_after_waiting_for_lock(self):
+        # Two threads call initialize() at the same time. The second one waits for
+        # the lock while the first one initializes the ASIC. Then the second one
+        # must not initialize it again.
+        initializer = module_host_mgmt_initializer.ModuleHostMgmtInitializer()
+        mock_chassis = mock.MagicMock()
+
+        class OtherThreadLock:
+            def __enter__(self):
+                # The other thread held the lock and initialized ASIC 0
+                initializer.initialized_list[0] = True
+
+            def __exit__(self, *args):
+                return False
+
+        initializer.lock = OtherThreadLock()
+        mock_init_modules = mock.MagicMock()
+        with mock.patch('sonic_platform.module_detection_flow.ModuleDetectionFlow.initialize_sfp_modules', mock_init_modules), \
+                mock.patch.object(initializer, 'remove_asics_from_ready_file') as mock_remove:
+            initializer.initialize(mock_chassis)
+            mock_remove.assert_not_called()
+            mock_init_modules.assert_not_called()
+            mock_chassis.initialize_sfp.assert_not_called()
+
     def test_is_initialization_owner(self):
         initializer = module_host_mgmt_initializer.ModuleHostMgmtInitializer()
         assert not initializer.is_initialization_owner()
