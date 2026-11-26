@@ -312,6 +312,22 @@ class TestReadWrite:
         assert read.call_count == 1
 
     @mock.patch('sonic_platform.nvidia_sysfs_eeprom.time.sleep')
+    @mock.patch('sonic_platform.nvidia_sysfs_eeprom.NvidiaSysfsEeprom._read_eeprom')
+    def test_read_retries_on_ebusy_until_it_succeeds(self, mock_read, mock_sleep):
+        mock_read.side_effect = [(None, errno.EBUSY), (bytearray([0x18]), None)]
+        assert _UnbankedDevice().read_eeprom(0, 1) == bytearray([0x18])
+        assert mock_read.call_count == 2
+        assert mock_sleep.call_count == 1
+
+    @mock.patch('sonic_platform.nvidia_sysfs_eeprom.time.sleep')
+    @mock.patch('sonic_platform.nvidia_sysfs_eeprom.NvidiaSysfsEeprom._read_eeprom')
+    def test_read_gives_up_after_max_attempts_on_ebusy(self, mock_read, mock_sleep):
+        mock_read.return_value = (None, errno.EBUSY)
+        assert _UnbankedDevice().read_eeprom(0, 1) is None
+        assert mock_read.call_count == MAX_ATTEMPTS
+        assert mock_sleep.call_count == MAX_ATTEMPTS - 1
+
+    @mock.patch('sonic_platform.nvidia_sysfs_eeprom.time.sleep')
     def test_write_retries_only_on_i2c_errors(self, mock_sleep):
         device = _UnbankedDevice()
         with mock.patch.object(device, '_write_eeprom',

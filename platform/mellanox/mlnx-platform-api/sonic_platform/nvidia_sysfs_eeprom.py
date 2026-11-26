@@ -195,12 +195,11 @@ class NvidiaSysfsEeprom(EepromReadWriteMixin, ABC):
     def read_eeprom(self, offset, num_bytes, log_on_error=True):
         """
         Read eeprom specific bytes beginning from a random offset with size as num_bytes.
-        Retries up to MAX_ATTEMPTS times in total (every RETRY_SLEEP_SEC), but only if previous
-        attempts failed due to I2C errors (errno.EIO, typically reported as -5 from the kernel).
+        Retries up to MAX_ATTEMPTS on EIO or EBUSY, with RETRY_SLEEP_SEC between attempts.
 
         Returns:
             bytearray: If the data was successfully read.
-            None: If all attempts failed (whether due to I2C errors after max retries, or due to other errors without retry).
+            None: If the retries are exhausted or the read fails for another reason.
         """
         sdk_index = self.get_sdk_index()
         for attempt in range(MAX_ATTEMPTS):
@@ -214,16 +213,14 @@ class NvidiaSysfsEeprom(EepromReadWriteMixin, ABC):
 
             log_func = (logger.log_error if attempt + 1 > EEPROM_RETRY_ERR_THRESHOLD else logger.log_debug)
 
-            # Retry only on EIO (-5)
-            if err == errno.EIO and attempt < MAX_ATTEMPTS - 1:
+            if err in (errno.EIO, errno.EBUSY) and attempt < MAX_ATTEMPTS - 1:
                 log_func(
-                    f"EEPROM read attempt {attempt + 1}/{MAX_ATTEMPTS} failed with I2C error "
+                    f"EEPROM read attempt {attempt + 1}/{MAX_ATTEMPTS} failed (errno={err}) "
                     f"(sfp={sdk_index}, offset={offset}, size={num_bytes}). "
                     f"Retrying in {RETRY_SLEEP_SEC:.1f}s...")
                 time.sleep(RETRY_SLEEP_SEC)
                 continue
 
-            # Non-I2C-error or last attempt -> stop retrying
             if err is not None:
                 log_func(
                     f"EEPROM read failed (errno={err}, {os.strerror(err)}) "
