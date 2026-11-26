@@ -764,7 +764,8 @@ class TestChassis:
              mock.patch.object(ModuleDetectionFlow, 'refresh_poll_obj') as refresh:
             chassis._enable_polling_for_asic('asic0')
 
-        refresh.assert_called_once_with(sfp, chassis.poll_obj, chassis.registered_fds)
+        refresh.assert_called_once_with(sfp, chassis.poll_obj, chassis.registered_fds,
+                                        chassis._fds_before_first_poll)
 
     def test_enable_polling_for_asic_registers_one_port_per_oe(self):
         """The banks of an OE share one sx_core module, so its nodes are

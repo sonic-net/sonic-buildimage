@@ -321,7 +321,7 @@ class ModuleDetectionFlow:
             }
 
     @staticmethod
-    def refresh_poll_obj(sfp, poll_obj, all_registered_fds):
+    def refresh_poll_obj(sfp, poll_obj, all_registered_fds, fds_before_first_poll=None):
         """Refresh polling object and registered fds. This function is usually called when a cable plugin
         event occurs. For example, user plugs out a software control module and replaces with a firmware
         control cable. In such case, poll_obj was polling "hw_present" and "power_good" for software control,
@@ -331,6 +331,8 @@ class ModuleDetectionFlow:
             sfp (object): the module whose fds are refreshed
             poll_obj (object): poll object
             all_registered_fds (dict): fds that have been registered to poll object
+            fds_before_first_poll (set): if given, the fds registered here are
+                added to it and the fds de-registered here are removed from it
         """
         # find fds registered by this SFP
         current_registered_fds = {item[2]: (fileno, item[1]) for fileno, item in all_registered_fds.items() if item[0] is sfp}
@@ -347,6 +349,8 @@ class ModuleDetectionFlow:
                 fd = sfp.get_fd(target_poll_type)
                 poll_obj.register(fd, select.POLLERR | select.POLLPRI)
                 all_registered_fds[fd.fileno()] = (sfp, fd, target_poll_type)
+                if fds_before_first_poll is not None:
+                    fds_before_first_poll.add(fd)
             else:
                 # the fd is already in polling
                 current_registered_fds.pop(target_poll_type)
@@ -356,6 +360,8 @@ class ModuleDetectionFlow:
             logger.log_debug(f'SFP {sfp.sdk_index} is de-registering file descriptor: {item}')
             poll_obj.unregister(item[1])
             all_registered_fds.pop(item[0])
+            if fds_before_first_poll is not None:
+                fds_before_first_poll.discard(item[1])
             item[1].close()
 
     @staticmethod
@@ -373,7 +379,7 @@ class ModuleDetectionFlow:
         if fd_type == SFP_SYSFS_HW_PRESENT or fd_type == SFP_SYSFS_PRESENT:
             if fd_value == int(SFP_STATUS_INSERTED):
                 return sfp.state in (STATE_SW_CONTROL, STATE_FW_CONTROL, STATE_POWER_BAD,
-                                     STATE_POWER_LIMIT_ERROR, STATE_FCP_PRESENT)
+                                     STATE_POWER_LIMIT_ERROR, STATE_FCP_PRESENT, STATE_RESETTING)
             elif fd_value == int(SFP_STATUS_REMOVED):
                 return sfp.state in (STATE_NOT_PRESENT, STATE_FCP_NOT_PRESENT)
         elif fd_type == SFP_SYSFS_POWER_GOOD:
