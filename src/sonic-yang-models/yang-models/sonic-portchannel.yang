@@ -248,6 +248,13 @@ module sonic-portchannel {
 
 		uses ipv6nd:ipv6-nd-ra-interface;
 
+		leaf proxy_arp {
+			description "Enable or disable proxy ARP on the PortChannel interface";
+			type string {
+				pattern "enabled|disabled";
+			}
+		}
+
                 leaf mac_addr {
                     description "Assign administrator-provided MAC address to Interface";
                     type yang:mac-address;
