@@ -129,6 +129,21 @@ class TestEntry:
         assert port.state == mdf.STATE_FCP_DOWN
 
 
+    def test_restart_keeps_the_flow_chosen_at_creation(self):
+        # The chassis replaces the sdk_index of the CPO service port after it
+        # is created, so a restart must not choose the flow from it again
+        port = _Port(sdk_index=64)
+        with mock.patch('sonic_platform.device_data.DeviceDataManager.get_always_fw_control_ports',
+                        return_value={64}):
+            ModuleDetectionFlow.init_detection_flow(port, 64)
+            port.sdk_index = 16
+            port.state = mdf.STATE_FW_CONTROL
+            port.processing_insert_event = True
+            ModuleDetectionFlow.restart_detection_flow(port)
+        assert port.state == mdf.STATE_FCP_DOWN
+        assert port.processing_insert_event is False
+
+
 class TestPresencePath:
     def test_the_firmware_start_action_asks_the_port_for_its_path(self):
         # This is the one path the extraction had to rewrite: it used to name

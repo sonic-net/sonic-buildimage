@@ -979,13 +979,16 @@ class Chassis(ChassisBase):
                         # Ignore dummy event for the first poll, assume SDK only provide 1 dummy event
                         logger.log_debug(f'Ignore dummy event {fd_type}:{fd_value} for SFP {s.sdk_index}')
                         continue
-                    # The node changed after its first poll and reads 1 again:
-                    # the module went out and came back before it was read.
-                    # Report it removed now and inserted on the next call.
-                    logger.log_notice(f'SFP {s.sdk_index} {fd_type} changed but reads 1 again, '
-                                      f'handling it as removed and inserted')
-                    self._deferred_insert_ports.add(s)
-                    fd_value = 0
+                    if fd_type == 'hw_present':
+                        # The node changed after its first poll and reads 1 again:
+                        # the module went out and came back before it was read.
+                        # Report it removed now and inserted on the next call.
+                        logger.log_notice(f'SFP {s.sdk_index} {fd_type} changed but reads 1 again, '
+                                          f'handling it as removed and inserted')
+                        self._deferred_insert_ports.add(s)
+                        fd_value = 0
+                    # else: a firmware control module recovered from an error,
+                    # which the 'present' branch below reports as inserted
 
                 logger.log_notice(f'Got SFP event: index={s.sdk_index}, type={fd_type}, value={fd_value}')
                 if fd_type == 'hw_present':

@@ -126,9 +126,19 @@ class ModuleDetectionFlow:
         """Place a port at the start of the flow it is configured for."""
         fw_control_ports = DeviceDataManager.get_always_fw_control_ports()
         if not fw_control_ports or sdk_index not in fw_control_ports:
-            sfp.state = STATE_DOWN
+            sfp.flow_start_state = STATE_DOWN
         else:
-            sfp.state = STATE_FCP_DOWN
+            sfp.flow_start_state = STATE_FCP_DOWN
+        ModuleDetectionFlow.restart_detection_flow(sfp)
+
+    @staticmethod
+    def restart_detection_flow(sfp):
+        """Place a port back at the start of the flow init_detection_flow chose for it.
+
+        The chassis can replace sdk_index after the port is created (the CPO
+        service port), so the flow is not chosen again from it.
+        """
+        sfp.state = sfp.flow_start_state
         sfp.processing_insert_event = False
 
     @classmethod
@@ -418,7 +428,7 @@ class ModuleDetectionFlow:
         for s in sfp_list:
             # A module that was initialized before (for example, before an ASIC
             # reset) is in a later state, which does not accept EVENT_START.
-            cls.init_detection_flow(s, s.get_sdk_index())
+            cls.restart_detection_flow(s)
             cls.on_event(s, EVENT_START)
 
         if not wait_ready_task.empty():

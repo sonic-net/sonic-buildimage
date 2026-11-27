@@ -757,6 +757,7 @@ class TestChassis:
         chassis = Chassis()
         sfp = self._make_sfp(3, 'asic0')
         chassis._asic_modules_dict = {'asic0': {sfp}}
+        chassis.get_sfp_list_for_polling = mock.MagicMock(return_value=[sfp])
         chassis.poll_obj = mock.MagicMock()
         chassis.registered_fds = {}
 
@@ -823,6 +824,7 @@ class TestChassis:
         chassis = Chassis()
         sfp = self._make_sfp(3, 'asic0')
         chassis._asic_modules_dict = {'asic0': {sfp}}
+        chassis.get_sfp_list_for_polling = mock.MagicMock(return_value=[sfp])
         chassis.poll_obj = mock.MagicMock()
         chassis.registered_fds = {}
 
@@ -832,6 +834,42 @@ class TestChassis:
                                side_effect=RuntimeError('boom')) as refresh:
             chassis._enable_polling_for_asic('asic0')
         refresh.assert_called_once()
+
+    def test_enable_polling_for_asic_registers_only_polled_ports(self):
+        # All banks of a CPO OE are filed under the ASIC, but only bank 0 is polled
+        chassis = Chassis()
+        bank0, bank1 = self._make_cpo_bank_ports(oe_id=0, first_index=1)[:2]
+        other_asic = self._make_sfp(8, 'asic1')
+        chassis._asic_modules_dict = {'asic0': {bank0, bank1}, 'asic1': {other_asic}}
+        chassis.poll_obj = mock.MagicMock()
+        chassis.registered_fds = {}
+
+        with mock.patch.object(DeviceDataManager, 'is_module_host_management_mode', return_value=True), \
+             mock.patch.object(ModuleDetectionFlow, 'refresh_poll_obj') as refresh:
+            chassis._enable_polling_for_asic('asic0')
+
+        refresh.assert_called_once_with(bank0, chassis.poll_obj, chassis.registered_fds,
+                                        chassis._fds_before_first_poll)
+
+    def test_enable_polling_for_asic_legacy_keys_first_poll_state_by_port(self):
+        # The legacy poll loop looks the state before the first poll up by the port
+        chassis = Chassis()
+        sfp = self._make_sfp(3, 'asic0')
+        sfp.get_module_status.return_value = '1'
+        fd = mock.MagicMock()
+        fd.fileno.return_value = 7
+        sfp.get_fd_for_polling_legacy.return_value = fd
+        chassis._asic_modules_dict = {'asic0': {sfp}}
+        chassis._all_ports = mock.MagicMock(return_value=[sfp])
+        chassis.poll_obj = mock.MagicMock()
+        chassis.registered_fds = {}
+        chassis.sfp_states_before_first_poll = {}
+
+        with mock.patch.object(DeviceDataManager, 'is_module_host_management_mode', return_value=False):
+            chassis._enable_polling_for_asic('asic0')
+
+        assert chassis.sfp_states_before_first_poll == {sfp: '1'}
+        assert chassis.registered_fds == {7: (sfp, fd)}
 
     def _setup_get_asic_change_event(self, chassis, asic_count, ready_value, sfps_by_asic):
         """Prepare mocks shared by get_asic_change_event tests.

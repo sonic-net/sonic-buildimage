@@ -555,3 +555,47 @@ class TestFastRemoveInsert:
         s.state = sfp.STATE_RESETTING
         assert ModuleDetectionFlow.is_dummy_event(s, 'hw_present', 1)
         assert not ModuleDetectionFlow.is_dummy_event(s, 'hw_present', 0)
+
+    @mock.patch('sonic_platform.chassis.Chassis.get_asic_change_event', mock.MagicMock(return_value={}))
+    @mock.patch('sonic_platform.wait_sfp_ready_task.WaitSfpReadyTask.get_ready_set', mock.MagicMock(return_value=set()))
+    @mock.patch('sonic_platform.sfp.SFP.get_fd')
+    @mock.patch('select.poll')
+    @mock.patch('time.monotonic')
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode', mock.MagicMock(return_value=True))
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.get_sfp_count', mock.MagicMock(return_value=1))
+    @mock.patch('sonic_platform.chassis.extract_RJ45_ports_index', mock.MagicMock(return_value=[]))
+    @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
+    @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
+    @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
+    def test_firmware_control_error_recovery(self, mock_time, mock_create_poll, mock_get_fd):
+        # A firmware control module reads 2 on an error and 1 when it recovers.
+        # The recovery is reported as inserted, not as a removal and insertion.
+        c = chassis.Chassis()
+        c.initialize_sfp()
+        s = c._sfp_list[0]
+        s.state = sfp.STATE_FW_CONTROL
+        s.get_error_info_from_sdk_error_type = mock.MagicMock(return_value=(sfp.SFP_STATUS_ERROR, 'error'))
+        sfp_index = s.sdk_index + 1
+        mock_poll = mock.MagicMock()
+        mock_create_poll.return_value = mock_poll
+        mock_poll.poll = mock.MagicMock(return_value=[(1, 10)])
+        self._poll_files(mock_get_fd, ('present', 'hw_present', 'power_good'))
+        present = mock_get_fd('present')
+        timeout = 1000
+
+        # first poll: the dummy event of the SDK
+        mock_time.side_effect = itertools.count(0, timeout)
+        _, change_event = c.get_change_event(timeout)
+        assert not change_event['sfp']
+
+        present.read.return_value = sfp.SFP_STATUS_ERROR
+        mock_time.side_effect = itertools.count(0, timeout)
+        _, change_event = c.get_change_event(timeout)
+        assert change_event['sfp'] == {sfp_index: sfp.SFP_STATUS_ERROR}
+
+        present.read.return_value = sfp.SFP_STATUS_INSERTED
+        mock_time.side_effect = itertools.count(0, timeout)
+        _, change_event = c.get_change_event(timeout)
+        assert change_event['sfp'] == {sfp_index: sfp.SFP_STATUS_INSERTED}
+        assert s.state == sfp.STATE_FW_CONTROL
+        assert not c._deferred_insert_ports
