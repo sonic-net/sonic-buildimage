@@ -32,6 +32,9 @@ steps:
   - script: sudo apt-get install -y -q devscripts
     displayName: 'Install dependencies'
 
+  - script: python3 .azure-pipelines/scripts/test_prepare_source.py
+    displayName: 'Test source package discovery'
+
   - script: |
       python3 .azure-pipelines/scripts/prepare_source.py \
         --repo-root . \

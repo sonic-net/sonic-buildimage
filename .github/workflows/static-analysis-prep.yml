@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: sudo apt-get install -y -q devscripts
 
+      - name: Test source package discovery
+        run: python3 .azure-pipelines/scripts/test_prepare_source.py
+
       - name: Prepare source tree
         run: |
           python3 .azure-pipelines/scripts/prepare_source.py \

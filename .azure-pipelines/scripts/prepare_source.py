@@ -113,6 +113,19 @@ def find_rules_mk(pkg_dir: Path) -> Path | None:
             candidate = parent / "rules" / f"{parent_name}.mk"
             if candidate.exists():
                 return candidate
+            # Package directory and rules file can have different names
+            # (e.g. src/rsyslogd is declared in rules/rsyslog.mk).
+            try:
+                rel = pkg_dir.relative_to(parent / "src").as_posix()
+            except ValueError:
+                break
+            src_path = re.compile(
+                r"^\$\(\w+\)_SRC_PATH\s*=\s*\$\(SRC_PATH\)/"
+                + re.escape(rel) + r"\s*$", re.MULTILINE,
+            )
+            for rules_mk in sorted((parent / "rules").glob("*.mk")):
+                if src_path.search(rules_mk.read_text(errors="replace")):
+                    return rules_mk
             break
     return None
 
