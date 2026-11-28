@@ -24,7 +24,7 @@ jobs:
   prepare-source:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           submodules: recursive
           fetch-depth: 1
@@ -59,7 +59,7 @@ jobs:
           echo "ARTIFACT_PATH=$DEST" >> $GITHUB_ENV
 
       - name: Upload source tree artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sonic-buildimage-source
           path: ${{ env.ARTIFACT_PATH }}
