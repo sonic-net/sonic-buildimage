@@ -19,10 +19,10 @@ import sys
 import platform
 import tempfile
 import urllib.parse
-import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.bazel.ci import resolution, time_vs_image, resources
+from tools.bazel.ci.https_download import open_https
 from tools.bazel.kernel import remote_bundle
 from tools.bazel.kernel.cache_identity import UPSTREAM_REGISTRY
 
@@ -46,7 +46,7 @@ DEFAULT_REGISTRY = REGISTRY_PREFIX + "main"
 WATCHED = [
     ".gitmodules", "Makefile", "Makefile.work", "rules/linux-kernel.mk", "rules/linux-kernel.dep",
     "tools/bazel/ci/resolution.py", "tools/bazel/ci/time_vs_image.py",
-    "tools/bazel/ci/resources.py", "tools/bazel/ci/public_artifacts.py",
+    "tools/bazel/ci/resources.py", "tools/bazel/ci/public_artifacts.py", "tools/bazel/ci/https_download.py",
     "tools/bazel/ci/kernel_make_smoke.py", "rules/config",
     "tools/bazel/kernel", "build_debian.sh", "slave.mk", "Makefile.cache",
     "tools/bazel/ci/kernel_install_smoke.sh", "scripts/build_sbom.py",
@@ -495,7 +495,7 @@ def inspect_resolution(workdir, consumer, source, registry, *, fetch=None):
     kernel_url = source_url("sonic-linux-kernel", kernel_version)
     require(isinstance(hashes.get(kernel_url), str), "generated lock omitted the kernel source metadata")
     if fetch is None:
-        with urllib.request.urlopen(kernel_url, timeout=30) as response:
+        with open_https(kernel_url, "raw.githubusercontent.com", timeout=30) as response:
             kernel_data = response.read(1024 * 1024 + 1)
     else:
         kernel_data = fetch(kernel_url)
@@ -515,7 +515,7 @@ def inspect_resolution(workdir, consumer, source, registry, *, fetch=None):
     require(isinstance(hashes.get(url), str) and re.fullmatch(r"[0-9a-f]{64}", hashes[url]),
             "generated lock omitted the selected kernel tools source metadata")
     if fetch is None:
-        with urllib.request.urlopen(url, timeout=30) as response:
+        with open_https(url, "raw.githubusercontent.com", timeout=30) as response:
             data = response.read(1024 * 1024 + 1)
     else:
         data = fetch(url)

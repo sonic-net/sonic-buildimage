@@ -1,5 +1,6 @@
 import json
 import os
+import ssl
 import sys
 import tempfile
 import unittest
@@ -154,7 +155,12 @@ class HostBaseSnapshotTest(unittest.TestCase):
             conn.getresponse.return_value.headers = {"location": "https://another.example/download"}
             with self.assertRaisesRegex(RuntimeError, "^GitHub Actions API returned HTTP 302$"):
                 snapshot.github_api("runs/33")
-            connect.assert_called_once_with("api.github.com", timeout=20)
+            connect.assert_called_once()
+            self.assertEqual(connect.call_args.args, ("api.github.com",))
+            self.assertEqual(connect.call_args.kwargs["timeout"], 20)
+            context = connect.call_args.kwargs["context"]
+            self.assertTrue(context.check_hostname)
+            self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
             conn.request.assert_called_once()
             self.assertEqual(conn.request.call_args.kwargs["headers"]["Authorization"], "Bearer fixture-secret")
             conn.close.assert_called_once()

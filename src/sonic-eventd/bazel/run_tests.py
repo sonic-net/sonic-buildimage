@@ -11,7 +11,6 @@ import sys
 import tarfile
 import tempfile
 import time
-import xml.etree.ElementTree as ET
 
 
 def locate(value):
@@ -26,13 +25,17 @@ def locate(value):
     return Path(result).absolute()
 
 
-def member_filter(member, destination):
-    if member.linkname.startswith('/') and (member.issym() or member.islnk()):
-        target = posixpath.normpath('/' + member.linkname.lstrip('/')).lstrip('/')
-        if member.issym():
-            target = posixpath.relpath(target, str(PurePosixPath(member.name).parent))
-        member = member.replace(linkname=target)
-    return tarfile.data_filter(member, destination)
+def installed_members(archive):
+    for member in archive:
+        name = PurePosixPath(member.name)
+        if name.is_absolute() or ".." in name.parts:
+            raise tarfile.FilterError(f"Unsafe archive member: {member.name!r}")
+        if member.linkname.startswith('/') and (member.issym() or member.islnk()):
+            target = posixpath.normpath('/' + member.linkname.lstrip('/')).lstrip('/')
+            if member.issym():
+                target = posixpath.relpath(target, str(name.parent))
+            member = member.replace(linkname=target)
+        yield member
 
 
 def unused_port():
@@ -98,6 +101,8 @@ def start_redis(redis, root, unix_socket, environment, attempts=5):
 
 
 def main():
+    from tools.bazel.ci.junit_report import parse_report
+
     binary, archive, fixture = map(locate, sys.argv[1:])
     sources = fixture.parent.parent
     expected = {'eventd_tests_bin': 6, 'eventdb_tests_bin': 4, 'rsyslog_plugin_tests_bin': 15}[binary.name]
@@ -105,7 +110,7 @@ def main():
         root = Path(temp); runtime = root/'runtime'; work = root/'work'
         runtime.mkdir(); work.mkdir()
         with tarfile.open(archive) as package:
-            package.extractall(runtime, filter=member_filter)
+            package.extractall(runtime, members=installed_members(package), filter="data")
         for directory in ['tests', 'rsyslog_plugin_tests']:
             for source in (sources/directory).rglob('*'):
                 if source.is_file() and source.suffix in {'.json', '.txt'}:
@@ -142,7 +147,7 @@ def main():
             print(result.stdout); print(result.stderr, file=sys.stderr)
             if result.returncode:
                 return result.returncode
-            cases = ET.parse(report).findall('.//testcase')
+            cases = parse_report(report).findall('.//testcase')
             if len(cases) != expected or any(case.find('skipped') is not None for case in cases):
                 raise ValueError('The original suite was incomplete or skipped cases')
             if 'redis not available' in result.stdout or 'Unable to get DB Connector' in result.stdout:

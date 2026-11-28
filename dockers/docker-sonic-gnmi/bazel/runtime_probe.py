@@ -4,7 +4,6 @@
 import configparser
 import ctypes
 import hashlib
-import importlib
 import importlib.util
 import json
 import os
@@ -20,8 +19,6 @@ import tempfile
 import time
 
 import redis
-from xmlrpc.client import ServerProxy
-from supervisor.xmlrpc import SupervisorTransport
 
 
 def require(value, message):
@@ -64,6 +61,8 @@ def installed_debug(names, work):
 
 
 def supervisor_startup(work, environment, config_client, state_client, dialout):
+    import runtime_smoke
+
     """Run the unchanged launcher chain against isolated CONFIG_DB data."""
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -88,9 +87,7 @@ def supervisor_startup(work, environment, config_client, state_client, dialout):
             last = ""
             while process.poll() is None and time.monotonic() < deadline:
                 try:
-                    transport = SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")
-                    with ServerProxy("http://localhost", transport=transport) as rpc:
-                        records = {item["name"]: item for item in rpc.supervisor.getAllProcessInfo()}
+                    records = {item["name"]: item for item in runtime_smoke.supervisor_processes()}
                     last = json.dumps(records)
                     startup = records.get("dependent-startup", {})
                     start = records.get("start", {})
@@ -125,9 +122,7 @@ def supervisor_startup(work, environment, config_client, state_client, dialout):
                 config_client.hset("DEVICE_METADATA|localhost", "hostname", value)
                 require(value in command(*get, env=env), "launcher-backed Get did not reflect CONFIG_DB")
             require(process.poll() is None, "supervisor exited after service startup")
-            transport = SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")
-            with ServerProxy("http://localhost", transport=transport) as rpc:
-                final = {item["name"]: item for item in rpc.supervisor.getAllProcessInfo()}
+            final = {item["name"]: item for item in runtime_smoke.supervisor_processes()}
             require(all(final[name]["statename"] == "RUNNING" and
                         final[name]["pid"] == records[name]["pid"] for name in services),
                     "a persistent service exited or restarted during the Get checks")
@@ -153,9 +148,12 @@ def main():
         require(hashlib.sha256(path.read_bytes()).hexdigest() == expected["sha256"],
                 "installed native bytes differ: " + name)
         require("not found" not in command("/lib64/ld-linux-x86-64.so.2", "--list", str(path)), name)
-    for name in ("swsscommon.swsscommon", "sonic_py_common", "supervisor", "redis"):
-        module = importlib.import_module(name)
-        require(str(Path(module.__file__).resolve()).startswith(("/usr/lib/", "/usr/local/lib/")), name)
+    import sonic_py_common
+    import supervisor as supervisor_package
+    from swsscommon import swsscommon
+
+    for module in (swsscommon, sonic_py_common, supervisor_package, redis):
+        require(str(Path(module.__file__).resolve()).startswith(("/usr/lib/", "/usr/local/lib/")), module.__name__)
     supervisor = configparser.ConfigParser(interpolation=None)
     supervisor.read("/etc/supervisor/conf.d/supervisord.conf")
     require(supervisor["program:gnmi-native"]["command"] == "/usr/bin/gnmi-native.sh",

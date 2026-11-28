@@ -75,10 +75,10 @@ class SwssOwnerWorkflowTest(unittest.TestCase):
                     # Run the actual shell and Python CLI, replacing only the HTTP response.
                     (root / "sitecustomize.py").write_text(
                         "import io, os, urllib.request\nfrom pathlib import Path\n"
-                        "def fetch(url, timeout):\n"
-                        "    assert url == os.environ['EXPECTED_URL'] and timeout == 60\n"
+                        "def fetch(self, req, timeout):\n"
+                        "    assert req.full_url == os.environ['EXPECTED_URL'] and timeout == 60\n"
                         "    return io.BytesIO(Path('response').read_bytes())\n"
-                        "urllib.request.urlopen = fetch\n")
+                        "urllib.request.OpenerDirector.open = fetch\n")
                     env = dict(os.environ, PYTHONPATH=str(root), RUNNER_TEMP=str(root), EXPECTED_URL=source_mirrors.URL)
                     result = subprocess.run(["bash", "-ec", mirror["run"]], cwd=root, env=env,
                                             capture_output=True, text=True)

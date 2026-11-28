@@ -1,11 +1,11 @@
 """Check the inspected service image against the parent selected by the VS build."""
 
-from importlib import import_module
 import json
 
 from tools.bazel.ci import artifact_validation as check
 from tools.bazel.ci import dash_engine_validate
 from tools.bazel.ci.vs_container_validation import parent_with_make_settings, read_oci
+from tools.bazel.ci.vs_probe_policy import FAMILY_IMAGES
 from tools.bazel.ci.vs_validation_bundles import GROUP_CHECKS, PARENT_IMAGES
 from tools.bazel.oci.image_validation import verify_directory_aliases
 
@@ -96,7 +96,7 @@ def configuration_files(family, owners):
     # These owners name the permitted COPY destinations in their existing
     # Dockerfile checks. Other inherited files must still match the parent.
     if family in {"eventd", "lldp", "mux", "radv"}:
-        declared = import_module("tools.bazel.ci." + family + "_image").CONFIGS.values()
+        declared = FAMILY_IMAGES[family].CONFIGS.values()
         paths = [item if isinstance(item, str) else item[0] for item in declared]
         return {path: config[path] for path in paths}
     return config

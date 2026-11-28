@@ -4,6 +4,7 @@ import argparse
 import http.client
 import json
 import os
+import ssl
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
@@ -85,7 +86,9 @@ def github_api(endpoint):
     base = urlsplit(os.environ["GITHUB_API_URL"])
     if base.scheme != "https" or not base.hostname or base.username or base.password or base.query or base.fragment:
         raise ValueError("expected an HTTPS GitHub API URL")
-    connection = http.client.HTTPSConnection(base.netloc, timeout=20)
+    # The default context verifies the peer certificate and hostname. This transport never follows redirects.
+    connection = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
+        base.netloc, timeout=20, context=ssl.create_default_context())
     try:
         path = f"{base.path.rstrip('/')}/repos/{os.environ['GITHUB_REPOSITORY']}/actions/{endpoint}"
         connection.request("GET", path, headers={

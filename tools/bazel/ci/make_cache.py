@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from tools.bazel import build_helpers, submodule_provenance
 from tools.bazel.ci import make_cache_sandbox
+from tools.bazel.ci.artifact_validation import extract_data
 
 ARCHITECTURES = {"amd64": "x86_64", "arm64": "aarch64"}
 SLAVE_REPOSITORY = "sonicdev-microsoft.azurecr.io/sonic-slave-trixie"
@@ -151,7 +152,7 @@ def seed_helpers(checkout, revision):
     destination = ROOT / PRIVATE / "seed-helpers"
     destination.mkdir(parents=True)
     with tarfile.open(fileobj=io.BytesIO(archive)) as source:
-        source.extractall(destination, filter="data")
+        extract_data(source, destination)
     return common_helpers(destination)
 
 

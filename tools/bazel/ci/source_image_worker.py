@@ -19,6 +19,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from tools.bazel.ci import source_mirrors
+from tools.bazel.ci.https_download import open_https
 from tools.bazel.ci.public_artifacts import safe_json, dependency_json, bep_summary
 from tools.bazel.ci.source_worker_preflight import cpu_limit, measure, select_build_profile
 from tools.bazel.gzip.source_archive import SOURCES
@@ -100,9 +101,9 @@ def verify_input_run(args):
     require(token, "Missing read-only Actions token")
 
     def api(suffix):
-        request = urllib.request.Request("https://api.github.com/repos/securely1g/sonic-buildimage/" + suffix,
-            headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(request, timeout=60) as response:
+        url = "https://api.github.com/repos/securely1g/sonic-buildimage/" + suffix
+        headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"}
+        with open_https(url, "api.github.com", timeout=60, headers=headers) as response:
             return json.load(response)
 
     selected = api("actions/runs/" + run_id)

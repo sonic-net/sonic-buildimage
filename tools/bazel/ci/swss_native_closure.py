@@ -94,7 +94,7 @@ def verify(source, runtime, symbols, policy_path, graph_path):
     with tempfile.TemporaryDirectory(prefix="swss-native-closure-") as directory:
         staging = Path(directory)
         with tarfile.open(runtime) as archive:
-            archive.extractall(staging, filter="data")
+            artifacts.extract_data(archive, staging)
         for path in programs:
             info = artifacts.elf_info(staging / path, dynamic=True)
             artifacts.require(not FIB.search(" ".join(info["needed"])),
@@ -106,7 +106,7 @@ def verify(source, runtime, symbols, policy_path, graph_path):
                           "tlm_teamd lost its teamdctl library")
         if symbols is not None:
             with tarfile.open(symbols) as archive:
-                archive.extractall(staging, filter="data")
+                artifacts.extract_data(archive, staging)
             isolated, empty = staging / "isolated", staging / "empty-symbols"
             isolated.mkdir()
             empty.mkdir()

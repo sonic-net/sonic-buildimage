@@ -9,6 +9,7 @@ import tarfile
 import tempfile
 import zipfile
 
+from tools.bazel.ci.artifact_validation import extract_data
 from tools.bazel.ci.installed_package_test import test_script
 
 IMAGES = ("docker-dash-engine",)
@@ -30,7 +31,7 @@ def verify(directory, *, debug):
         script = test_script("nnpy", directory, scratch, debug=debug)
         source = scratch / "source"
         with tarfile.open(directory / "source.tar") as archive:
-            archive.extractall(source, filter="data")
+            extract_data(archive, source)
         # The registered source TAR puts every file under nnpy/. Restore the
         # generator's checkout paths for the original owner's source/hash checks.
         for name in json.loads((directory / "generation.json").read_text())["sources"]:

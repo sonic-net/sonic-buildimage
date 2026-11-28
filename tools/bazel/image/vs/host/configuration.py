@@ -195,6 +195,8 @@ def build(spec):
     context.update(build_version=version, kernel_version=kernel["kernel_release"], asic_type="vs", asic_subtype="vs")
     services = []
     templates = {name: Path(path).read_text() for name, path in spec["templates"].items()}
+    # These build templates generate shell scripts, systemd units and configuration files.
+    # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
     environment = Environment(loader=DictLoader(templates), extensions=["jinja2.ext.do"], keep_trailing_newline=True)
     environment.filters["json"] = json.dumps
     out = Generated()

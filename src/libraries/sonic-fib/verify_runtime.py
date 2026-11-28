@@ -49,7 +49,7 @@ def verify(runtime, development, symbols):
         root = Path(name)
         for path in archives:
             with tarfile.open(path) as archive:
-                archive.extractall(root, filter="data")
+                artifacts.extract_data(archive, root)
         binary = root / library
         identity = artifacts.elf_info(binary, dynamic=True)
         artifacts.require(identity["soname"] == "libnexthopgroup.so.0", "incorrect libFIB SONAME")

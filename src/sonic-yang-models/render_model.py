@@ -26,9 +26,13 @@ def main():
         Path(args.receipt).write_text('YANG manifest matches declared model inputs\n')
         return
     source = Path(args.template)
+    # The template generates YANG schema text. The only render values are the two model types below.
+    # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(source.parent)), trim_blocks=True)
     template = env.get_template(source.name)
     for kind, output in [('py', args.py), ('cvl', args.cvl)]:
+        # Preserve YANG syntax in the output file.
+        # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
         Path(output).write_text(template.render(yang_model_type=kind))
 
 

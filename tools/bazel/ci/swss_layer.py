@@ -134,7 +134,7 @@ def verify(layout, parent, paths, source):
     with tempfile.TemporaryDirectory(prefix="swss-layer-elf-") as temporary:
         root = Path(temporary)
         with tarfile.open(paths["source-runtime.tar"]) as archive:
-            archive.extractall(root, filter="data")
+            checks.extract_data(archive, root)
         for name in sorted(native):
             info = checks.elf_info(root / name, dynamic=True)
             elfs.append({"path": name, "needed": info["needed"], "sha256": native[name]["sha256"]})

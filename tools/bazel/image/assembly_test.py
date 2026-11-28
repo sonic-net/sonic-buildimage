@@ -210,7 +210,9 @@ class AssemblyTest(unittest.TestCase):
         onie.build(spec)
         header, body = Path(spec["out"]).read_bytes().split(b"exit_marker\n", 1)
         self.assertEqual(int(re.search(rb"payload_image_size=(\d+)", header)[1]), len(body))
-        self.assertEqual(re.search(rb"payload_sha1=([0-9a-f]+)", header)[1].decode(), hashlib.sha1(body).hexdigest())
+        # Verify the legacy checksum read by installer/sharch_body.sh.
+        checksum_hex = hashlib.sha1(body, usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+        self.assertEqual(re.search(rb"payload_sha1=([0-9a-f]+)", header)[1].decode(), checksum_hex)
         with tarfile.open(fileobj=io.BytesIO(body)) as archive:
             self.assertEqual(archive.getmember("installer/install.sh").mode, 0o755)
             script = archive.extractfile("installer/install.sh").read()
@@ -259,7 +261,9 @@ class AssemblyTest(unittest.TestCase):
         )
         onie.build(spec)
         header, body = Path(spec['out']).read_bytes().split(b'exit_marker\n', 1)
-        self.assertEqual(re.search(rb'payload_sha1=([0-9a-f]+)', header)[1].decode(), hashlib.sha1(body).hexdigest())
+        # Verify the legacy checksum read by installer/sharch_body.sh.
+        checksum_hex = hashlib.sha1(body, usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+        self.assertEqual(re.search(rb'payload_sha1=([0-9a-f]+)', header)[1].decode(), checksum_hex)
         self.assertEqual(int(re.search(rb'payload_image_size=(\d+)', header)[1]), len(body))
         with tarfile.open(fileobj=io.BytesIO(body)) as archive:
             with zipfile.ZipFile(io.BytesIO(archive.extractfile('installer/fs.zip').read())) as payload:

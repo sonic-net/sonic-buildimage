@@ -48,6 +48,16 @@ def path_name(value):
     return str(path)
 
 
+def extract_data(archive, destination):
+    """Validate member names, then apply the data filter against the live filesystem."""
+    def relative_members():
+        for member in archive:
+            path_name(member.name)
+            yield member
+
+    archive.extractall(destination, members=relative_members(), filter="data")
+
+
 def command(arguments, timeout=300, **kwargs):
     result = subprocess.run(arguments, capture_output=True, text=True, timeout=timeout, **kwargs)
     require(result.returncode == 0, "command failed: " + repr(arguments[:8]) + "\n" + result.stdout + result.stderr)
@@ -252,6 +262,6 @@ def debug_archives(runtime_archive, symbols_archive, *, expected_machine, prebui
         extracted = Path(temporary)
         for path in (runtime_archive, symbols_archive):
             with tarfile.open(path) as archive:
-                archive.extractall(extracted, filter="data")
+                extract_data(archive, extracted)
         pairs, gaps = elf_debug(extracted, combined, set(prebuilt), readelf=readelf, objcopy=objcopy)
     return {"elf_count": len(elfs), "debug_pairs": pairs, "prebuilt_debug_gaps": gaps}

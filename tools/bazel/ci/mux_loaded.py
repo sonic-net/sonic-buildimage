@@ -53,7 +53,7 @@ def main():
         test_redis = directory / "test-redis.tar"
         check.require(check.sha(test_redis) == report["artifacts"][test_redis.name]["sha256"], "Redis fixture changed")
         with tarfile.open(test_redis) as source:
-            source.extractall(fixture, filter="data")
+            check.extract_data(source, fixture)
         # Keep the private fixture readable inside the isolated probe container.
         fixture.chmod(0o755)
         install_redis_config(directory, report, fixture, "config-engine-source.tar")

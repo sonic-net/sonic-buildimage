@@ -69,7 +69,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='p4rt-redis-') as temporary:
         fixture = Path(temporary)
         with tarfile.open(directory / 'test-services.tar') as archive:
-            archive.extractall(fixture, filter='data')
+            check.extract_data(archive, fixture)
         fixture.chmod(0o755)
         with tarfile.open(directory / 'config-engine.source.tar') as archive:
             members = [member for member in archive.getmembers()

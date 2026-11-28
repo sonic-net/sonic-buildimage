@@ -9,7 +9,7 @@ import re
 import tarfile
 import tempfile
 
-from tools.bazel.ci.artifact_validation import command, debug_archives, payload, require, sha
+from tools.bazel.ci.artifact_validation import command, debug_archives, extract_data, payload, require, sha
 
 
 def verify(runtime, debug, libraries=None):
@@ -33,7 +33,7 @@ def verify(runtime, debug, libraries=None):
         root = Path(temporary)
         for path in ([runtime, debug] if debug else [runtime]):
             with tarfile.open(path) as archive:
-                archive.extractall(root, filter="data")
+                extract_data(archive, root)
         binary = root / installed_path
         if libraries is not None:
             help_text = command([str(binary), "--help"], env=environment)

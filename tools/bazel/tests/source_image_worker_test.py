@@ -676,7 +676,7 @@ class ImageWorkerTest(unittest.TestCase):
                 if kind == "foreign repository": records[0]["repository"]["full_name"] = "elsewhere/repo"
                 if kind == "failed job": records[1]["jobs"][0]["conclusion"] = "failure"
                 if kind == "expired artifact": records[2]["artifacts"][0]["expired"] = True
-                with self.subTest(kind=kind), patch.object(worker.urllib.request, "urlopen",
+                with self.subTest(kind=kind), patch.object(worker, "open_https",
                         side_effect=[io.StringIO(json.dumps(record)) for record in records]):
                     if kind == "valid":
                         worker.verify_input_run(args)

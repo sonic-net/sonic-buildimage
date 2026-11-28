@@ -43,7 +43,7 @@ shutdown_bgp_on_start sonic_asic_platform
 
 SOURCES = (
     PRODUCER, DRIVER, DRIVER.with_suffix(".bzl"), COMMON, "scripts/vs_host_base_state.sh",
-    "tools/bazel/ci/vs_host_pypi.py", "tools/bazel/ci/vs_host_pypi.lock",
+    "tools/bazel/ci/vs_host_pypi.py", "tools/bazel/ci/vs_host_pypi.lock", "tools/bazel/ci/https_download.py",
     "functions.sh", ".platform", ".arch", "files/image_config", "files/build_templates", "files/dhcp",
     "platform/vs/dash-engine.service", "src/sonic-platform-common/sonic_platform_base/bmc_fw_update.py",
     "target/versions/default/versions-mirror",

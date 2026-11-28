@@ -37,7 +37,7 @@ RC_FILES = {
 CONSUMER_HELPERS = {
     "tools/bazel/build_helpers.py", "tools/bazel/cache/credentials.py", "tools/bazel/image/file_copy.py",
     "tools/bazel/ci/kernel_artifacts.py", "tools/bazel/ci/public_artifacts.py", "tools/bazel/ci/resolution.py",
-    "tools/bazel/ci/resources.py", "tools/bazel/ci/time_vs_image.py",
+    "tools/bazel/ci/resources.py", "tools/bazel/ci/time_vs_image.py", "tools/bazel/ci/https_download.py",
 }
 LOCAL_MODULES = {"sonic-sysmgr", "sonic-yang-models", "sonic-yang-mgmt"}
 KERNEL = "0.0.3-96c621843a2bc9dbbe17eb890c8c6e1cea5e834b"

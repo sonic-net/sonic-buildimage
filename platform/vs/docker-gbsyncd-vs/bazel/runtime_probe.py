@@ -9,10 +9,8 @@ import signal
 import subprocess
 import sys
 import time
-from xmlrpc.client import ServerProxy
 
 import redis
-from supervisor.xmlrpc import SupervisorTransport
 
 sys.path.insert(0, str(Path(__file__).parent))
 import runtime_smoke
@@ -149,9 +147,7 @@ def main():
                                 ("main_zmq_ep", "gb_zmq_ep", "main_zmq_ntf_ep", "gb_zmq_ntf_ep")),
                         "gearbox incorrectly selected ZMQ")
                 service_states = {}
-                transport = SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")
-                with ServerProxy("http://localhost", transport=transport) as rpc:
-                    services = {item["name"]: item for item in rpc.supervisor.getAllProcessInfo()}
+                services = {item["name"]: item for item in runtime_smoke.supervisor_processes()}
                 for service in ("dependent-startup", "supervisor-proc-exit-listener", "rsyslogd", "gbsyncdmgrd"):
                     status = services.get(service, {})
                     running = status.get("statename") == "RUNNING"

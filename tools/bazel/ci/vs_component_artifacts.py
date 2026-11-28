@@ -1,21 +1,23 @@
 """Hand off each configured component once to checks outside its installed containers."""
 
 import argparse
-from importlib import import_module
 import json
 import os
 from pathlib import Path
 import re
 
 from tools.bazel.ci.artifact_validation import require, sha
-
-
-COMPONENTS = Path(__file__).with_name("components")
+from tools.bazel.ci.components import (
+    eventd, fib, frr_native, hsflowd, libpsample, libteam, nnpy, otel,
+    sflowtool, supervisor_rust, swss, sysmgr,
+)
 
 
 def components():
-    return {p.stem: import_module("tools.bazel.ci.components." + p.stem)
-            for p in sorted(COMPONENTS.glob("*.py")) if not p.name.startswith("_")}
+    return {module.__name__.rsplit(".", 1)[1]: module for module in (
+        eventd, fib, frr_native, hsflowd, libpsample, libteam, nnpy, otel,
+        sflowtool, supervisor_rust, swss, sysmgr,
+    )}
 
 
 def selected(families):

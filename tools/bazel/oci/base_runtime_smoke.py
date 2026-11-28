@@ -3,7 +3,7 @@
 
 import ctypes
 import hashlib
-import importlib
+import importlib.util
 import importlib.metadata
 import json
 import os
@@ -61,11 +61,21 @@ def main():
                 assert installed.is_file() and not installed.is_symlink(), name
                 assert metadata.st_mode & 0o7777 == expected["mode"], name
                 assert hashlib.sha256(installed.read_bytes()).hexdigest() == expected["sha256"], name
-    for name in ("swsscommon.swsscommon", "libyang", "sonic_yang", "sonic_yang_ext", "sonic_yang_path",
-                 "sonic_py_common", "openconfig_acl", "minigraph",
-                 "sonic_yang_cfg_generator", "supervisor", "supervisord_dependent_startup"):
-        module = importlib.import_module(name)
-        assert str(Path(module.__file__).resolve()).startswith(("/usr/lib/", "/usr/local/lib/")), name
+    import libyang
+    import minigraph
+    import openconfig_acl
+    import sonic_py_common
+    import sonic_yang
+    import sonic_yang_cfg_generator
+    import sonic_yang_ext
+    import sonic_yang_path
+    import supervisor
+    import supervisord_dependent_startup
+    from swsscommon import swsscommon
+
+    for module in (swsscommon, libyang, sonic_yang, sonic_yang_ext, sonic_yang_path, sonic_py_common,
+                   openconfig_acl, minigraph, sonic_yang_cfg_generator, supervisor, supervisord_dependent_startup):
+        assert str(Path(module.__file__).resolve()).startswith(("/usr/lib/", "/usr/local/lib/")), module.__name__
     # Importing the daemon starts its boot wait against SONiC's external Redis.
     # A standalone base image has no Redis service; verify the installed entry
     # point here and leave that connection to the complete service-image check.
@@ -100,8 +110,6 @@ def main():
         assert rendered.strip() == "192.0.2.0/24 source-base", rendered
         template.write_text("{{ name }}")
         assert command("j2", "--quiet", "-f", "json", str(template), "-", input='{"name":"source-base"}').strip() == "source-base"
-    import sonic_yang
-    import sonic_yang_ext
     manager = sonic_yang.SonicYang("/usr/local/yang-models", print_log_enabled=False)
     assert manager.loadYangModel() is True
     manager.loadData({"SYSLOG_SERVER": {"192.0.2.1": {"port": "514", "protocol": "udp", "severity": "info"}}}, quiet=True)

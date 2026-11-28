@@ -6,10 +6,10 @@ import json
 from pathlib import Path
 import shutil
 import sys
-import xml.etree.ElementTree as ElementTree
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from tools.bazel.ci.junit_report import parse_report
 from tools.bazel.ci import artifact_validation as check
 from tools.bazel.ci.public_artifacts import (
     bep_summary, dependency_json, label, load_json, safe_json,
@@ -45,7 +45,7 @@ def owner_test_summary(directory):
         check.require(0 < size <= 2 * 1024**2 and total_bytes <= 16 * 1024**2,
                       'Owner test XML exceeds the summary size limit')
         counts = test_result(xml_path)
-        check.require(counts['skipped'] == 0 and not ElementTree.parse(xml_path).getroot().findall('.//skipped'),
+        check.require(counts['skipped'] == 0 and not parse_report(xml_path).getroot().findall('.//skipped'),
                       'Owner tests must execute without skipped cases')
         results[target] = {'status': 'PASSED', 'xml_sha256': check.sha(xml_path), **counts}
     return {'status': 'passed', 'owner_revision': receipt['owner_revision'],

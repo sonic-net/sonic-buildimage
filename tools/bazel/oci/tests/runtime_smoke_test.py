@@ -6,12 +6,44 @@ import platform
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import types
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from tools.bazel.ci import validate_runtime
 from tools.bazel.oci import runtime_smoke
+
+
+class SupervisorReplyTest(unittest.TestCase):
+    def read_reply(self, reply):
+        class TestTransport:
+            def __init__(self, serverurl):
+                self.serverurl = serverurl
+
+            def request(self, host, handler, body, verbose=False):
+                parser, target = self.getparser()
+                parser.feed(reply)
+                parser.close()
+                return target.close()
+
+            def close(self):
+                pass
+
+        module = types.ModuleType("supervisor.xmlrpc")
+        module.SupervisorTransport = TestTransport
+        with patch.dict(sys.modules, {"supervisor.xmlrpc": module}):
+            return runtime_smoke.supervisor_processes()
+
+    def test_process_record_and_doctype_rejection(self):
+        reply = (b"<methodResponse><params><param><value><array><data><value><struct>"
+                 b"<member><name>pid</name><value><int>14</int></value></member>"
+                 b"<member><name>name</name><value><string>rsyslogd</string></value></member>"
+                 b"</struct></value></data></array></value></param></params></methodResponse>")
+        self.assertEqual(self.read_reply(reply), [{"pid": 14, "name": "rsyslogd"}])
+        with self.assertRaisesRegex(ValueError, "DOCTYPE"):
+            self.read_reply(b'<!DOCTYPE methodResponse [<!ENTITY label "status">]>' + reply)
 
 
 class LoaderTests(unittest.TestCase):

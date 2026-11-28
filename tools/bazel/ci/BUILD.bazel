@@ -3,6 +3,13 @@ load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@tar.bzl//tar:tar.bzl", "tar")
 
 py_library(
+    name = "junit_report",
+    srcs = ["junit_report.py"],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+)
+
+py_library(
     name = "artifact_validation",
     srcs = ["artifact_validation.py"],
     visibility = ["//visibility:public"],

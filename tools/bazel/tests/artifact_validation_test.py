@@ -68,6 +68,15 @@ class PayloadTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unsafe archive path"):
                     validation.payload(self.archive)
 
+    def test_extract_data_requires_relative_member_paths(self):
+        destination = self.archive.parent / "staging"
+        for name in ("/usr/file", "lib/../usr/file"):
+            with self.subTest(name=name):
+                self.write_archive([(tarfile.TarInfo(name), b"data")])
+                with tarfile.open(self.archive) as archive, self.assertRaisesRegex(ValueError, "unsafe archive path"):
+                    validation.extract_data(archive, destination)
+                self.assertFalse((destination / "usr/file").exists())
+
     def test_rejects_duplicate_normalized_paths(self):
         """Reject distinct tar names that resolve to the same installed path."""
         self.write_archive([(tarfile.TarInfo("./usr/file"), b"first"),

@@ -38,7 +38,7 @@ def main():
         test_redis = directory / "test-redis.tar"
         check.require(check.sha(test_redis) == report["artifacts"][test_redis.name]["sha256"], "Redis fixture changed")
         with tarfile.open(test_redis) as archive:
-            archive.extractall(fixture, filter="data")
+            check.extract_data(archive, fixture)
         fixture.chmod(0o755)
         install_redis_config(directory, report, fixture, "config-engine.source.tar")
         for name in selected_images(directory, ("docker-sonic-otel", "docker-sonic-otel-dbg")):
