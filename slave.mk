@@ -1798,6 +1798,7 @@ endif
 SONIC_INSTALLER_IMAGE_DEBS = $(INITRAMFS_TOOLS) \
         $(LINUX_KERNEL) \
         $(LINUX_KBUILD) \
+        $(if $(filter dev prod,$(subst ",,$(SECURE_UPGRADE_MODE))),$(SHIM_UNSIGNED)) \
         $(SONIC_DEVICE_DATA) \
         $(IFUPDOWN2) \
         $(MAKEDUMPFILE) \
