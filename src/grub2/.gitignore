@@ -1,5 +1,5 @@
 *
 !.gitignore
 !Makefile
-!patch
-!patch/*
+!debian-patches
+!debian-patches/*
