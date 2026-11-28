@@ -24,7 +24,9 @@ def read_payload(path):
     size = int(re.search(rb"^payload_image_size=(\d+)$", header, re.M)[1])
     checksum = re.search(rb"^payload_sha1=([0-9a-f]{40})$", header, re.M)[1].decode()
     payload = data[boundary:boundary + size]
-    if len(payload) != size or hashlib.sha1(payload).hexdigest() != checksum:
+    # Verify the legacy checksum read by installer/sharch_body.sh.
+    checksum_hex = hashlib.sha1(payload, usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+    if len(payload) != size or checksum_hex != checksum:
         raise ValueError("Invalid ONIE checksum or length")
     return header, payload
 

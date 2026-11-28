@@ -2,7 +2,7 @@
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
 import sys
@@ -15,10 +15,18 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def binutils_members(archive):
+    for member in archive:
+        name = PurePosixPath(member.name)
+        if name.is_absolute() or ".." in name.parts:
+            raise tarfile.FilterError(f"Unsafe binutils archive member: {member.name!r}")
+        yield member
+
+
 def run(probe, work):
     tools = work / "tools"
     with tarfile.open(probe / "pins-binutils.tar.gz") as archive:
-        archive.extractall(tools, filter="data")
+        archive.extractall(tools, members=binutils_members(archive), filter="data")
     binutils = tools / "dockers/docker-sonic-p4rt/bazel/owner_binutils/bin"
 
     # PINS stages its runfiles in an isolated loader directory. Supply the same

@@ -4,7 +4,6 @@
 import argparse
 import grp
 import hashlib
-import importlib
 import importlib.metadata
 import json
 from pathlib import Path
@@ -30,17 +29,24 @@ def command(*args, env=None):
 
 
 def installed_python():
-    for name, expected in (("sonic-bgpcfgd", {"bgpcfgd", "staticroutebfd", "bgpmon", "bfdmon"}),
-                           ("sonic-frr-mgmt-framework", {"frrcfgd"})):
+    from bfdmon import bfdmon
+    from bgpmon import bgpmon
+    from bgpcfgd import main as bgpcfgd
+    from frrcfgd import frrcfgd
+    from staticroutebfd import main as staticroutebfd
+
+    for name, expected in (("sonic-bgpcfgd", {"bgpcfgd": bgpcfgd, "staticroutebfd": staticroutebfd,
+                                              "bgpmon": bgpmon, "bfdmon": bfdmon}),
+                           ("sonic-frr-mgmt-framework", {"frrcfgd": frrcfgd})):
         distribution = importlib.metadata.distribution(name)
         require(distribution.version == "1.0", "wrong installed wheel: " + name)
         entries = {item.name: item for item in distribution.entry_points if item.group == "console_scripts"}
-        require(set(entries) == expected, "entrypoint set differs: " + name)
-        for entry in entries.values():
-            module = importlib.import_module(entry.module)
+        require(entries.keys() == expected.keys(), "entrypoint set differs: " + name)
+        for script, module in expected.items():
+            require(entries[script].value == module.__name__ + ":main", "wrong entrypoint: " + script)
             require(Path(module.__file__).resolve().is_relative_to('/usr/local/lib/python3.13/dist-packages'),
                     "import escaped installed wheel: " + str(module.__file__))
-            require(callable(entry.load()), "unloadable entrypoint: " + entry.name)
+            require(callable(module.main), "unloadable entrypoint: " + script)
     from bgpcfgd.directory import Directory
     from bgpcfgd.managers_bgp import is_bgp_identifier_valid
     from bgpcfgd.template import TemplateFabric
@@ -59,6 +65,8 @@ def installed_python():
     require("hostname bazel-frr-image" in rendered, "installed container template failed")
     require(extract_cmd_daemons("[bgpd,zebra]router bgp 64512") == (["bgpd", "zebra"], "router bgp 64512"), "FRR daemon routing changed")
     require(repr(CachedDataWithOp("peer", CachedDataWithOp.OP_UPDATE)) == "(peer, UPDATE)", "FRR cached update changed")
+    # The installed BFD template emits FRR configuration commands; it is plain text.
+    # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
     environment = Environment(loader=FileSystemLoader('/usr/local/sonic/frrcfgd'))
     bfd = environment.get_template("bfdd.conf.j2").render(BFD_PEER_SINGLE_HOP={
         ("192.0.2.1", "Ethernet0", "default", "192.0.2.2"): {

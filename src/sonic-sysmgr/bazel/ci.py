@@ -12,12 +12,12 @@ import subprocess
 import sys
 import time
 import urllib.parse
-import xml.etree.ElementTree as ET
 
 MODULE = Path(__file__).resolve().parents[1]
 REPO = MODULE.parents[1]
 sys.path.insert(0, str(REPO))
 from tools.bazel.ci.bazel_commands import audit_targets
+from tools.bazel.ci.junit_report import parse_report
 
 TESTS = ['//rebootbackend:gnoi_runtime_test', '//tests:installed_sysmgr_test', '//tests:original_unit_tests']
 INSTALLED_TEST = '//tests:installed_sysmgr_test'
@@ -179,7 +179,7 @@ def main():
                     folder = output / 'testlogs' / label.removeprefix('//').replace(':', '_')
                     xmls = list(folder.glob('*/test.xml'))
                     assert len(xmls) == 1, (label, xmls)
-                    xml = ET.parse(xmls[0])
+                    xml = parse_report(xmls[0])
                     assert not any(list(xml.iter(k)) for k in ('failure', 'error', 'skipped'))
                     cases[label] = len(list(xml.iter('testcase')))
                     assert cases[label] == (52 if label.endswith(':original_unit_tests') else 1), cases

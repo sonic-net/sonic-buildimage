@@ -6,9 +6,12 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sys
 import time
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.bazel.ci.https_download import open_https
 
 LOCK = Path(__file__).with_suffix(".lock")
 CONSTRAINTS = Path("files/build/versions/host-image/versions-py3")
@@ -46,7 +49,7 @@ def download(directory, archive):
     for attempt in range(3):
         digest = hashlib.sha256()
         try:
-            with urlopen(url, timeout=60) as source, target_path.open("wb") as target:
+            with open_https(url, "files.pythonhosted.org", timeout=60) as source, target_path.open("wb") as target:
                 for block in iter(lambda: source.read(1024 * 1024), b""):
                     digest.update(block)
                     target.write(block)

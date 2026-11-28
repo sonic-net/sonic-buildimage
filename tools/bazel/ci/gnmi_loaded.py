@@ -37,7 +37,7 @@ def main():
         test_redis = directory / "test-redis.tar"
         check.require(check.sha(test_redis) == report["artifacts"][test_redis.name]["sha256"], "Redis fixture changed")
         with tarfile.open(test_redis) as source:
-            source.extractall(fixture, filter="data")
+            check.extract_data(source, fixture)
         fixture.chmod(0o755)
         install_redis_config(directory, report, fixture, "config-engine-source.tar")
         for name, expected in report["images"].items():
@@ -61,6 +61,7 @@ def main():
                     "--tmpfs", "/var/sonic:rw,nosuid,nodev,noexec,size=4m,mode=0755",
                     "--tmpfs", "/var/spool/rsyslog:rw,nosuid,nodev,noexec,size=4m,mode=0755",
                     "--mount", "type=bind,src=" + str(probe) + ",dst=/probe/runtime_probe.py,readonly",
+                    "--mount", "type=bind,src=" + str(ROOT / "tools/bazel/oci/runtime_smoke.py") + ",dst=/probe/runtime_smoke.py,readonly",
                     "--mount", "type=bind,src=" + str(directory / "gnmi-installed-probe.py") + ",dst=/probe/installed_probe.py,readonly",
                     "--mount", "type=bind,src=" + str(report_path) + ",dst=/probe/validation.json,readonly",
                     "--mount", "type=bind,src=" + str(fixture) + ",dst=/probe/redis,readonly",

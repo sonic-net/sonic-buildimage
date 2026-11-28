@@ -36,6 +36,15 @@ class P4rtPublicTest(unittest.TestCase):
     def write(self, path, value):
         path.write_text(json.dumps(value))
 
+    def test_junit_doctype_is_rejected(self):
+        report = self.xml[0]
+        original = report.read_text()
+        for encoding in ("utf-8", "utf-16"):
+            with self.subTest(encoding=encoding):
+                report.write_bytes(('<!DOCTYPE testsuites [<!ENTITY label "status">]>' + original).encode(encoding))
+                with self.assertRaisesRegex(ValueError, "DOCTYPE"):
+                    p4rt_public.owner_test_summary(self.directory)
+
     def test_complete_summary_counts_actual_cases_without_xml_contents(self):
         result = p4rt_public.owner_test_summary(self.directory)
         self.assertEqual((result['target_count'], result['testcase_count']), (2, 4))

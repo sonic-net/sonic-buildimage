@@ -3,7 +3,6 @@
 
 import configparser
 import hashlib
-import importlib
 import json
 import os
 from pathlib import Path
@@ -16,10 +15,8 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from xmlrpc.client import ServerProxy
 
 import redis
-from supervisor.xmlrpc import SupervisorTransport
 
 
 def require(value, message):
@@ -77,9 +74,15 @@ def main():
             # Match the installed clish_start launcher's private library path.
             loader += ["--library-path", "/usr/local/lib:/usr/sbin/cli/.libs"]
         require("not found" not in command(*loader, "--list", str(path)), name)
-    for name in ("requests", "urllib3", "six", "swsscommon.swsscommon", "sonic_py_common", "supervisor"):
-        module = importlib.import_module(name)
-        require(str(Path(module.__file__).resolve()).startswith(("/usr/lib/", "/usr/local/lib/")), name)
+    import requests
+    import six
+    import sonic_py_common
+    import supervisor as supervisor_package
+    from swsscommon import swsscommon
+    import urllib3
+
+    for module in (requests, urllib3, six, swsscommon, sonic_py_common, supervisor_package):
+        require(str(Path(module.__file__).resolve()).startswith(("/usr/lib/", "/usr/local/lib/")), module.__name__)
     supervisor = configparser.ConfigParser(interpolation=None)
     supervisor.read(["/etc/supervisor/supervisord.conf",
                      *map(str, sorted(Path("/etc/supervisor/conf.d").glob("*.conf")))])
@@ -160,9 +163,8 @@ def main():
             require({"start", "dependent-startup", "rest-server", "rsyslogd"} <= expected, "missing declared service")
 
             def service_records():
-                transport = SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")
-                with ServerProxy("http://localhost", transport=transport) as rpc:
-                    return {item["name"]: item for item in rpc.supervisor.getAllProcessInfo()}
+                import runtime_smoke
+                return {item["name"]: item for item in runtime_smoke.supervisor_processes()}
 
             deadline = time.monotonic() + 45
             while True:

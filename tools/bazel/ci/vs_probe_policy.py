@@ -1,7 +1,6 @@
 """Select owner products and installed-probe fixtures from the VS Bazel build."""
 
 from functools import lru_cache
-from importlib import import_module
 import json
 from pathlib import Path
 import shutil
@@ -10,16 +9,22 @@ import tempfile
 
 from tools.bazel.ci import artifact_validation as check
 
-FAMILIES = {
-    "docker-dash-engine": "dash_engine", "docker-dash-ha": "dash_ha",
-    "docker-dhcp-relay": "dhcp_relay",
-    "docker-database": "database", "docker-eventd": "eventd", "docker-fpm-frr": "frr",
-    "docker-gbsyncd-vs": "gbsyncd", "docker-lldp": "lldp", "docker-macsec": "macsec",
-    "docker-mux": "mux", "docker-orchagent": "orchagent", "docker-router-advertiser": "radv",
-    "docker-sflow": "sflow", "docker-snmp": "snmp", "docker-sonic-gnmi": "gnmi",
-    "docker-sonic-mgmt-framework": "mgmt_framework", "docker-sonic-otel": "otel",
-    "docker-sonic-p4rt": "p4rt", "docker-sysmgr": "sysmgr", "docker-teamd": "teamd",
+from tools.bazel.ci import (
+    dash_engine_image, dash_ha_image, database_image, dhcp_relay_image, eventd_image,
+    frr_image, gbsyncd_image, gnmi_image, lldp_image, macsec_image, mgmt_framework_image,
+    mux_image, orchagent_image, otel_image, p4rt_image, radv_image, sflow_image, snmp_image,
+    sysmgr_image, teamd_image,
+)
+
+FAMILY_IMAGES = {
+    "dash_engine": dash_engine_image, "dash_ha": dash_ha_image, "database": database_image,
+    "dhcp_relay": dhcp_relay_image, "eventd": eventd_image, "frr": frr_image,
+    "gbsyncd": gbsyncd_image, "gnmi": gnmi_image, "lldp": lldp_image, "macsec": macsec_image,
+    "mgmt_framework": mgmt_framework_image, "mux": mux_image, "orchagent": orchagent_image,
+    "otel": otel_image, "p4rt": p4rt_image, "radv": radv_image, "sflow": sflow_image,
+    "snmp": snmp_image, "sysmgr": sysmgr_image, "teamd": teamd_image,
 }
+FAMILIES = {module.IMAGES[0]: family for family, module in FAMILY_IMAGES.items()}
 
 # Publish the original fixture only where a service uses it. Project large
 # source archives to member metadata once on the builder.
@@ -59,7 +64,7 @@ def preparation_targets(image, debug_selected):
     result = dict(extra_standalone_targets(image, debug_selected))
     if image not in FAMILIES:
         return result
-    module = import_module("tools.bazel.ci." + FAMILIES[image] + "_image")
+    module = FAMILY_IMAGES[FAMILIES[image]]
     if image in {"docker-eventd", "docker-sonic-gnmi", "docker-sonic-mgmt-framework"}:
         result["config-files.tar"] = "//dockers/" + image + "/config:files"
     if image == "docker-dash-engine":

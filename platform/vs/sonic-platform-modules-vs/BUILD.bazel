@@ -1,4 +1,4 @@
-load("@rules_python//python:defs.bzl", "py_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@sonic_build_infra//oci:runtime_packages.bzl", "runtime_packages")
 load("@sonic_build_infra//deb:sonic_deb.bzl", "sonic_deb")
@@ -62,10 +62,10 @@ runtime_packages(
 filegroup(name = "control", srcs = [":runtime_metadata"], output_group = "controls")
 sonic_deb(name = "deb", data = ":runtime", control = ":control")
 
-py_test(
+# Run the inspection with the same pinned Debian interpreter that compiled the package.
+sh_test(
     name = "deb_test",
-    srcs = ["deb_test.py"],
-    main = "deb_test.py",
-    data = [":deb"] + glob(["sonic_platform/*.py"]),
-    args = ["$(rootpath :deb)", "$(rootpath sonic_platform/__init__.py)"],
+    srcs = [":installation_python"],
+    data = [":deb", "deb_test.py"] + glob(["sonic_platform/*.py"]),
+    args = ["$(rootpath deb_test.py)", "$(rootpath :deb)", "$(rootpath sonic_platform/__init__.py)"],
 )

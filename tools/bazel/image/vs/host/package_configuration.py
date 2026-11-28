@@ -225,12 +225,11 @@ def ca_certificates(img, out, report):
         if len(certs) != 1:
             raise ValueError("expected one certificate in " + name)
         h = subject_hash(certs[0], img.openssl, img.openssl_config)
-        fp = hashlib.sha1(certs[0]).digest()
-        bucket = buckets.setdefault(h, [])
-        if fp in [f for f, _ in bucket]:
+        bucket = buckets.setdefault(h, set())
+        if certs[0] in bucket:
             continue
-        bucket.append((fp, name))
-        out.link("/etc/ssl/certs/%s.%d" % (h, len(bucket) - 1), name)
+        out.link("/etc/ssl/certs/%s.%d" % (h, len(bucket)), name)
+        bucket.add(certs[0])
     report["ca_certificates"] = {"certs": len(available), "hash_links": sum(len(b) for b in buckets.values())}
     return available
 

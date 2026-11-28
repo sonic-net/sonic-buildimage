@@ -193,7 +193,7 @@ def verify_watchdog_symbols(directory, image, tag, work):
     tools = work / "inspection-tools"
     tools.mkdir()
     with tarfile.open(directory / "watchdog-symbol-tools.tar.gz") as archive:
-        archive.extractall(tools, filter="data")
+        artifact_validation.extract_data(archive, tools)
     executables = {name: tools / "tools/bazel/ci" / ("watchdog_" + name)
                    for name in ("gdb", "readelf", "objcopy")}
     require(all(path.is_file() and not path.is_symlink() for path in executables.values()),
@@ -263,7 +263,7 @@ def standalone(image, directory, bundle, report):
             redis = work / "redis"
             redis.mkdir()
             with tarfile.open(directory / "test-redis.tar") as archive:
-                archive.extractall(redis, filter="data")
+                artifact_validation.extract_data(archive, redis)
         if image == TEAM:
             for module in ("team", "team_mode_loadbalance"):
                 if not (Path("/sys/module") / module).is_dir():

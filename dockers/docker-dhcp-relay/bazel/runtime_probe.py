@@ -3,7 +3,6 @@
 
 import configparser
 import hashlib
-import importlib
 import importlib.metadata
 import json
 import os
@@ -14,11 +13,9 @@ import socket
 import subprocess
 import sys
 import time
-import xmlrpc.client
 import zlib
 
 import redis
-from supervisor.xmlrpc import SupervisorTransport
 
 sys.path.insert(0, str(Path(__file__).parent))
 import runtime_smoke
@@ -119,8 +116,6 @@ def installed_startup(name, data, programs, config_db, counter_db, state_db):
     endpoint.read("/etc/supervisor/supervisord.conf")
     server_url = endpoint.get("supervisorctl", "serverurl")
     require(server_url.startswith("unix://"), "Supervisor endpoint must be a private Unix socket")
-    transport = SupervisorTransport(serverurl=server_url)
-    supervisor = xmlrpc.client.ServerProxy("http://localhost", transport=transport).supervisor
     with log_path.open("w") as log:
         process = subprocess.Popen(["/usr/bin/docker_init.sh"], stdout=log, stderr=subprocess.STDOUT,
                                    start_new_session=True)
@@ -135,11 +130,10 @@ def installed_startup(name, data, programs, config_db, counter_db, state_db):
                 previous_timeout = socket.getdefaulttimeout()
                 socket.setdefaulttimeout(5)
                 try:
-                    processes = supervisor.getAllProcessInfo()
-                except (OSError, xmlrpc.client.Error):
+                    processes = runtime_smoke.supervisor_processes(server_url)
+                except (OSError, runtime_smoke.SupervisorRPCError):
                     return None
                 finally:
-                    transport.close()
                     socket.setdefaulttimeout(previous_timeout)
                 if not groups:
                     config.read("/etc/supervisor/conf.d/docker-dhcp-relay.supervisord.conf")
@@ -229,9 +223,13 @@ def main():
                 "native installed bytes differ: " + name)
         require("not found" not in command(["/lib64/ld-linux-x86-64.so.2", "--list", str(path)]),
                 "native loader failed: " + name)
-    for module in ("dhcp_utilities.dhcprelayd.dhcprelayd", "dhcp_utilities.dhcpservd.dhcpservd",
-                   "swsscommon.swsscommon", "psutil", "freezegun", "jinja2"):
-        importlib.import_module(module)
+    # Exercise the entry-point modules and dependencies installed in this image.
+    import dhcp_utilities.dhcprelayd.dhcprelayd
+    import dhcp_utilities.dhcpservd.dhcpservd
+    import freezegun
+    import jinja2
+    import psutil
+    import swsscommon.swsscommon
     distribution = importlib.metadata.distribution("sonic-dhcp-utilities")
     require(distribution.version == "1.0", "DHCP utilities metadata version differs")
     require({entry.name for entry in distribution.entry_points if entry.group == "console_scripts"}

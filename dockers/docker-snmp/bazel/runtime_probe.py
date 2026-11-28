@@ -2,7 +2,6 @@
 """Exercise installed SNMP interfaces and real AgentX queries without source paths."""
 import asyncio
 import grp
-import importlib
 import importlib.metadata
 import json
 import os
@@ -38,10 +37,20 @@ def main():
     expected_versions = json.loads(sys.argv[2])
     versions = {name: importlib.metadata.version(name) for name in expected_versions}
     require(versions == expected_versions, f'installed Python distributions differ from Make: {versions} != {expected_versions}')
-    for name in ['sonic_ax_impl', 'ax_interface', 'sonic_platform_base', 'sonic_py_common',
-                 'swsscommon.swsscommon', 'psutil', 'python_arptable', 'hiredis', 'yaml', 'smbus']:
-        module = importlib.import_module(name)
-        require(str(Path(module.__file__).resolve()).startswith(('/usr/lib/', '/usr/local/lib/')), name)
+    import ax_interface
+    import hiredis
+    import psutil
+    import python_arptable
+    import smbus
+    import sonic_ax_impl
+    import sonic_platform_base
+    import sonic_py_common
+    from swsscommon import swsscommon
+    import yaml
+
+    for module in (sonic_ax_impl, ax_interface, sonic_platform_base, sonic_py_common,
+                   swsscommon, psutil, python_arptable, hiredis, yaml, smbus):
+        require(str(Path(module.__file__).resolve()).startswith(("/usr/lib/", "/usr/local/lib/")), module.__name__)
     user = pwd.getpwnam('Debian-snmp')
     require((user.pw_uid, user.pw_gid, user.pw_dir, user.pw_shell) == (101,102,'/var/lib/snmp','/bin/false'), 'snmpd account differs')
     require(grp.getgrnam('Debian-snmp').gr_gid == 102, 'snmpd group differs')

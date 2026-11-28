@@ -35,7 +35,7 @@ def main():
         test_redis = directory / "test-redis.tar"
         check.require(check.sha(test_redis) == report["artifacts"][test_redis.name]["sha256"], "Redis fixture changed")
         with tarfile.open(test_redis) as source:
-            source.extractall(fixture, filter="data")
+            check.extract_data(source, fixture)
         # The probe runs as the image's Redis user, not the host's build user.
         fixture.chmod(0o755)
         # Copy only the accepted owner's database/profile files for private

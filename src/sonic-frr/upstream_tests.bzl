@@ -8,7 +8,7 @@ def frr_upstream_check(name, binaries, sources):
         name = name,
         srcs = ["@sonic-buildimage//src/sonic-frr:upstream_tests.py"],
         main = "@sonic-buildimage//src/sonic-frr:upstream_tests.py",
-        deps = ["@rules_python//python/runfiles"],
+        deps = ["@rules_python//python/runfiles", "@sonic-buildimage//tools/bazel/ci:junit_report"],
         data = sources + [binary for binary, _ in binaries] + [
             "@sonic_build_infra//tools/build_tools:python3",
             "@sonic-buildimage//src/sonic-frr:upstream_cli_reference",

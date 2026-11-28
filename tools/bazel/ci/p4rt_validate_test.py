@@ -1,6 +1,6 @@
 """Reject stale stage receipts and undeclared changes to installed image files."""
 
-import ast
+from importlib import import_module
 import copy
 import json
 from pathlib import Path
@@ -170,15 +170,11 @@ class DebugSaiTest(unittest.TestCase):
 
 
 class LoadedSaiSelectionTest(unittest.TestCase):
+    def setUp(self):
+        self.probe = import_module("dockers.docker-sonic-p4rt.bazel.runtime_probe")
+
     def test_debug_profile_requires_all_three_sai_libraries_and_matching_pairs(self):
-        path = Path(__file__).resolve().parents[3] / 'dockers/docker-sonic-p4rt/bazel/runtime_probe.py'
-        tree = ast.parse(path.read_text())
-        selected = [item for item in tree.body if isinstance(item, ast.FunctionDef) and
-                    item.name in ('require', 'source_debug_pairs')]
-        self.assertEqual(len(selected), 2)
-        namespace = {}
-        exec(compile(ast.Module(body=selected, type_ignores=[]), str(path), 'exec'), namespace)
-        choose = namespace['source_debug_pairs']
+        choose = self.probe.source_debug_pairs
         common = 'usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0'
         sai = ['usr/lib/x86_64-linux-gnu/' + name for name in
                ('libsairedis.so.0.0.0', 'libsaimeta.so.0.0.0', 'libsaimetadata.so.0.0.0')]
@@ -196,12 +192,6 @@ class LoadedSaiSelectionTest(unittest.TestCase):
             choose(report, native, True)
 
     def installed_exec_readiness(self, read_bytes):
-        path = Path(__file__).resolve().parents[3] / 'dockers/docker-sonic-p4rt/bazel/runtime_probe.py'
-        tree = ast.parse(path.read_text())
-        selected = [item for item in ast.walk(tree) if isinstance(item, ast.FunctionDef) and
-                    item.name in ('require', 'wait_for', 'p4rt_executed')]
-        self.assertEqual({item.name for item in selected}, {'require', 'wait_for', 'p4rt_executed'})
-        self.assertEqual(len(selected), 3)
         ticks, sleeps = [0], []
 
         def sleep(seconds):
@@ -209,25 +199,22 @@ class LoadedSaiSelectionTest(unittest.TestCase):
             sleeps.append(seconds)
             ticks[0] += 1
 
-        class FakeRedisError(Exception):
-            pass
+        clock = SimpleNamespace(monotonic=lambda: ticks[0] / 5, sleep=sleep)
+        self.enterContext(mock.patch.object(self.probe, 'time', clock))
+        argv = SimpleNamespace(read_bytes=read_bytes)
 
-        namespace = {
-            'argv': SimpleNamespace(read_bytes=read_bytes),
-            'children': {},
-            'time': SimpleNamespace(monotonic=lambda: ticks[0] / 5, sleep=sleep),
-            'redis': SimpleNamespace(exceptions=SimpleNamespace(RedisError=FakeRedisError)),
-        }
-        exec(compile(ast.Module(body=selected, type_ignores=[]), str(path), 'exec'), namespace)
-        return namespace, ticks, sleeps
+        def wait():
+            return self.probe.wait_for(lambda: self.probe.p4rt_executed(argv), children={}, retry_errors=(OSError,))
+
+        return wait, ticks, sleeps
 
     def test_waits_for_the_installed_daemon_to_exec(self):
         wrapper = b'/bin/bash\0/usr/local/bin/p4rt.sh\0'
         daemon = (b'/usr/local/bin/p4rt\0--p4rt_grpc_port=9559\0--use_genetlink=false\0'
                   b'--p4rt_unix_socket=/run/p4rt.sock\0--use_insecure_server_credentials\0')
         read_bytes = mock.Mock(side_effect=[wrapper, daemon])
-        namespace, ticks, sleeps = self.installed_exec_readiness(read_bytes)
-        command = namespace['wait_for'](namespace['p4rt_executed'])
+        wait, ticks, sleeps = self.installed_exec_readiness(read_bytes)
+        command = wait()
         self.assertEqual(command, daemon.split(b'\0'))
         self.assertEqual(read_bytes.call_count, 2)
         self.assertEqual(ticks, [1])
@@ -235,9 +222,9 @@ class LoadedSaiSelectionTest(unittest.TestCase):
 
     def test_wrapper_cannot_satisfy_the_default_readiness_deadline(self):
         read_bytes = mock.Mock(return_value=b'/bin/bash\0/usr/local/bin/p4rt.sh\0')
-        namespace, ticks, sleeps = self.installed_exec_readiness(read_bytes)
+        wait, ticks, sleeps = self.installed_exec_readiness(read_bytes)
         with self.assertRaisesRegex(AssertionError, '^timed out waiting for the installed service$'):
-            namespace['wait_for'](namespace['p4rt_executed'])
+            wait()
         self.assertEqual(read_bytes.call_count, 300)
         self.assertEqual(ticks[0] / 5, 60)
         self.assertEqual(sleeps, [0.2] * 300)

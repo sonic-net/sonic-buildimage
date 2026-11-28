@@ -100,7 +100,9 @@ class ChunksReader:
 
 class HashWriter:
     def __init__(self, output):
-        self.output, self.digest, self.size = output, hashlib.sha1(), 0
+        self.output, self.size = output, 0
+        # installer/sharch_body.sh verifies this ONIE field with sha1sum.
+        self.digest = hashlib.sha1(usedforsecurity=False)  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
 
     def write(self, data):
         self.digest.update(data)

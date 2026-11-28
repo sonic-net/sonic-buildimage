@@ -2,6 +2,7 @@
 """Exercise the installed P4RT startup and software RPCs with private Redis."""
 
 import argparse
+from functools import partial
 import hashlib
 import json
 import os
@@ -9,11 +10,6 @@ from pathlib import Path
 import signal
 import subprocess
 import time
-from xmlrpc.client import ServerProxy
-
-import redis
-import runtime_smoke
-from supervisor.xmlrpc import SupervisorTransport
 
 P4RT_PROGRAMS = {
     "p4rt": "--p4rt_grpc_port",
@@ -62,7 +58,29 @@ def p4rt_debug_pairs(report, native, debug):
     return pairs
 
 
+def wait_for(check, *, children, retry_errors, seconds=60):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        require(all(child.poll() is None for child in children.values()), "a private service exited")
+        try:
+            result = check()
+            if result:
+                return result
+        except retry_errors:
+            pass
+        time.sleep(0.2)
+    raise AssertionError("timed out waiting for the installed service")
+
+
+def p4rt_executed(argv):
+    command = argv.read_bytes().split(b"\0")
+    return command if command[:1] == [b"/usr/local/bin/p4rt"] else None
+
+
 def main():
+    import redis
+    import runtime_smoke
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--validation", type=Path, required=True)
     parser.add_argument("--debug", action="store_true")
@@ -122,25 +140,12 @@ def main():
         children[name] = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log,
                                           stderr=subprocess.STDOUT, start_new_session=True)
 
-    def wait_for(check, seconds=60):
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            require(all(child.poll() is None for child in children.values()), "a private service exited")
-            try:
-                result = check()
-                if result:
-                    return result
-            except (OSError, redis.exceptions.RedisError):
-                pass
-            time.sleep(0.2)
-        raise AssertionError("timed out waiting for the installed service")
+    wait = partial(wait_for, children=children, retry_errors=(OSError, redis.exceptions.RedisError))
 
     def states():
         if not Path("/run/supervisor.sock").exists():
             return {}
-        transport = SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")
-        with ServerProxy("http://localhost", transport=transport) as rpc:
-            return {item["name"]: item for item in rpc.supervisor.getAllProcessInfo()}
+        return {item["name"]: item for item in runtime_smoke.supervisor_processes()}
 
     try:
         start("redis", ["/probe/services/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
@@ -148,7 +153,7 @@ def main():
                         "/probe/services/usr/bin/redis-server", "--bind", "127.0.0.1", "--port", "6379",
                         "--unixsocket", "/run/redis/redis.sock", "--unixsocketperm", "700",
                         "--notify-keyspace-events", "KEA", "--save", "", "--appendonly", "no"])
-        wait_for(connection.ping)
+        wait(connection.ping)
         connection.set("CONFIG_DB_INITIALIZED", "1")
         connection.hset("FEATURE|p4rt", mapping={"state": "enabled", "auto_restart": "enabled"})
         connection.hset("NODE_CFG|integrated_circuit0", mapping={"node-id": "1"})
@@ -167,20 +172,16 @@ def main():
                           ("p4rt", "rsyslogd", "supervisor-proc-exit-listener"))
             return current if started and ordered and running else None
 
-        before = wait_for(ready)
+        before = wait(ready)
         require(Path("/var/sonic/config_status").read_text() == "# Config files managed by sonic-config-engine\n",
                 "original start.sh did not create its configuration marker")
         pid = before["p4rt"]["pid"]
         argv = Path("/proc") / str(pid) / "cmdline"
-        def p4rt_executed():
-            command = argv.read_bytes().split(b"\0")
-            return command if command[:1] == [b"/usr/local/bin/p4rt"] else None
-
-        command = wait_for(p4rt_executed)
+        command = wait(lambda: p4rt_executed(argv))
         for value in (b"/usr/local/bin/p4rt", b"--p4rt_grpc_port=9559", b"--use_genetlink=false",
                       b"--p4rt_unix_socket=/run/p4rt.sock", b"--use_insecure_server_credentials"):
             require(value in command, "p4rt.sh did not render the ConfigDB setting: " + value.decode())
-        wait_for(lambda: Path("/run/p4rt.sock").exists())
+        wait(lambda: Path("/run/p4rt.sock").exists())
         client = ["/usr/local/bin/p4rt_set_forwarding_pipeline", "--p4rt_server_address=127.0.0.1:9559",
                   "--p4rt_device_id=1", "--use_insecure_credentials", "--default_fbr_p4info"]
         # VERIFY exercises controller arbitration and real server-side P4Info

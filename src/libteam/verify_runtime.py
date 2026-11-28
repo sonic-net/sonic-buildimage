@@ -49,7 +49,7 @@ def verify(archives, development, dependency_development):
         # development archive, never a host-installed substitute.
         artifacts.payload(dependency_development)
         with tarfile.open(dependency_development) as archive:
-            archive.extractall(root, filter="data")
+            artifacts.extract_data(archive, root)
         for name, (runtime, symbols) in archives.items():
             result = {}
             if symbols is not None:
@@ -69,7 +69,7 @@ def verify(archives, development, dependency_development):
             paths = [runtime, symbols] if symbols else [runtime]
             for archive_path in paths:
                 with tarfile.open(archive_path) as archive:
-                    archive.extractall(root, filter="data")
+                    artifacts.extract_data(archive, root)
             result["archives"] = {str(p): artifacts.sha(p) for p in paths}
             results[name] = result
 
@@ -83,7 +83,7 @@ def verify(archives, development, dependency_development):
             artifacts.require(link["kind"] == "symlink" and
                               link["linkname"] == name + ".so." + version, "incorrect SDK link")
         with tarfile.open(development) as archive:
-            archive.extractall(root, filter="data")
+            artifacts.extract_data(archive, root)
 
         environment = dict(os.environ, PKG_CONFIG_PATH="", PKG_CONFIG_LIBDIR=str(root / libdir / "pkgconfig"),
                            PKG_CONFIG_SYSROOT_DIR=str(root))

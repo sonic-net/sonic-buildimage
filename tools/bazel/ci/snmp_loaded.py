@@ -39,7 +39,7 @@ def run_loaded(directory):
     with tempfile.TemporaryDirectory(prefix="snmp-redis-") as temporary:
         fixture = Path(temporary)
         with tarfile.open(redis) as data:
-            data.extractall(fixture, filter="data")
+            check.extract_data(data, fixture)
         # The installed account runs as UID 101, outside the fixture owner's UID.
         fixture.chmod(0o755)
         for name in selected_images(directory, IMAGES):

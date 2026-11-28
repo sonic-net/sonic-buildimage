@@ -43,7 +43,7 @@ def verify(runtime, symbols, package):
         root = Path(directory)
         for archive in ([runtime, symbols] if symbols else [runtime]):
             with tarfile.open(archive) as source:
-                source.extractall(root, filter='data')
+                artifacts.extract_data(source, root)
         identity = {name: artifacts.elf_info(root / name, dynamic=True) for name in binaries}
         artifacts.require(all(info["build_id"] and not info["has_dwarf"] for info in identity.values()),
                           "FRR runtime contains an unstripped ELF or one without a build ID")

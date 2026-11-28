@@ -3,9 +3,10 @@
 
 import argparse
 import configparser
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import grp
 import hashlib
+from http.client import HTTPConnection, HTTPException
 import json
 import os
 from pathlib import Path
@@ -16,10 +17,7 @@ import socket
 import subprocess
 import tempfile
 import time
-from urllib.request import Request, urlopen
-from xmlrpc.client import ServerProxy
 
-from supervisor.xmlrpc import SupervisorTransport
 
 import runtime_smoke
 import redis
@@ -58,15 +56,16 @@ def negative_launchers(config):
     return result
 
 
-def send_trace(endpoint, output, name):
+def send_trace(receiver_port, output, name):
     stamp = time.time_ns()
     payload = {"resourceSpans": [{"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "sonic-otel-ci"}}]},
         "scopeSpans": [{"scope": {"name": "sonic-image-probe"}, "spans": [{
             "traceId": "0123456789abcdef0123456789abcdef", "spanId": "0123456789abcdef",
             "name": name, "kind": 1, "startTimeUnixNano": str(stamp), "endTimeUnixNano": str(stamp + 1000000)}]}]}]}
-    request = Request(endpoint + "/v1/traces", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=5) as response:
-        require(response.status == 200, "installed collector rejected OTLP HTTP trace")
+    with closing(HTTPConnection("127.0.0.1", receiver_port, timeout=5)) as connection:
+        connection.request("POST", "/v1/traces", body=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+        with connection.getresponse() as response:
+            require(response.status == 200, "installed collector rejected OTLP HTTP trace")
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         if output.is_file():
@@ -144,11 +143,14 @@ def service(work, config, supervisor=False, state=None):
             deadline = time.monotonic() + 45
             while process.poll() is None and time.monotonic() < deadline:
                 try:
-                    with urlopen("http://127.0.0.1:" + str(health), timeout=0.3) as response:
-                        if response.status == 200:
-                            break
-                except OSError:
-                    time.sleep(0.1)
+                    with closing(HTTPConnection("127.0.0.1", health, timeout=0.3)) as connection:
+                        connection.request("GET", "/")
+                        with connection.getresponse() as response:
+                            if response.status == 200:
+                                break
+                except (OSError, HTTPException):
+                    pass
+                time.sleep(0.1)
             else:
                 log.flush(); log.seek(0)
                 raise AssertionError("installed launcher did not start the collector:\n" + log.read())
@@ -157,9 +159,7 @@ def service(work, config, supervisor=False, state=None):
                 required = {"otel", "rsyslogd", "supervisor-proc-exit-listener"}
                 deadline = time.monotonic() + 15
                 while time.monotonic() < deadline:
-                    transport = SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")
-                    with ServerProxy("http://localhost", transport=transport) as rpc:
-                        records = {item["name"]: item for item in rpc.supervisor.getAllProcessInfo()}
+                    records = {item["name"]: item for item in runtime_smoke.supervisor_processes()}
                     states = {name: item["statename"] for name, item in records.items()}
                     startup = records.get("dependent-startup", {})
                     startup_ok = startup.get("statename") == "RUNNING" or (
@@ -178,7 +178,7 @@ def service(work, config, supervisor=False, state=None):
                         "original container_startup state/version differs")
             require(os.path.samefile("/proc/" + str(pid) + "/exe", "/usr/bin/otelcol-contrib"),
                     "launcher did not exec the installed collector")
-            trace = send_trace("http://127.0.0.1:" + str(receiver), output,
+            trace = send_trace(receiver, output,
                                "sonic-supervisor-trace" if supervisor else "sonic-launcher-trace")
             return {"original_supervisor": supervisor, "actual_collector_executable": True,
                     "health_ready": True, "telemetry": trace}

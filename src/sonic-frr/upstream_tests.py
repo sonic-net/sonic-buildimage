@@ -10,12 +10,13 @@ import time
 import xml.etree.ElementTree as ET
 
 from python.runfiles import runfiles
+from tools.bazel.ci.junit_report import parse_report
 
 
 def merge_standalone_report(report, results):
     if not results:
         return
-    tree = ET.parse(report) if report.exists() else ET.ElementTree(ET.Element('testsuites'))
+    tree = parse_report(report) if report.exists() else ET.ElementTree(ET.Element('testsuites'))
     root = tree.getroot()
     if root.tag == 'testsuite':
         outer = ET.Element('testsuites')

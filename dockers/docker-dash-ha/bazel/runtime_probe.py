@@ -10,11 +10,9 @@ import re
 import signal
 import subprocess
 import time
-from xmlrpc.client import ServerProxy
 
 import redis
 import runtime_smoke
-from supervisor.xmlrpc import SupervisorTransport
 
 
 def require(value, message):
@@ -136,9 +134,7 @@ def main():
                 def services_ready():
                     if not Path("/var/run/supervisor.sock").exists():
                         return None
-                    transport = SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")
-                    with ServerProxy("http://localhost", transport=transport) as rpc:
-                        records = {item["name"]: item for item in rpc.supervisor.getAllProcessInfo()}
+                    records = {item["name"]: item for item in runtime_smoke.supervisor_processes()}
                     states = {name: item["statename"] for name, item in records.items()}
                     startup = records.get("dependent-startup", {})
                     # This listener exits successfully once the dependency graph

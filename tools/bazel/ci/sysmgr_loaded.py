@@ -42,7 +42,7 @@ def main():
         test_services = directory / "test-services.tar"
         check.require(check.sha(test_services) == report["artifacts"][test_services.name]["sha256"], "Redis fixture changed")
         with tarfile.open(test_services) as source:
-            source.extractall(fixture, filter="data")
+            check.extract_data(source, fixture)
         fixture.chmod(0o755)
         install_redis_config(directory, report, fixture, "config-engine.source.tar")
         for name in selected_images(directory, ("docker-sysmgr", "docker-sysmgr-dbg")):

@@ -9,9 +9,11 @@ import random
 import sys
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from tools.bazel.ci.https_download import open_https
+
 URL = "https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/9697f3db62fc58a7a70b0d876abe0a849133a00d/ci/source_mirrors.cfg"
 SHA256 = "622830b8adf42d229a53b60ea0956de4a4a3c119d0639479be78817994d67327"
 SNAPSHOT_FIRST = (rb"rewrite snapshot\.debian\.org/(archive/(?:debian|debian-security)/"
@@ -28,7 +30,7 @@ def verify(configuration):
 def download():
     for attempt in range(4):
         try:
-            with urlopen(URL, timeout=60) as response:
+            with open_https(URL, "raw.githubusercontent.com", timeout=60) as response:
                 configuration = response.read()
         except (URLError, TimeoutError, ConnectionError, IncompleteRead) as error:
             if isinstance(error, HTTPError):

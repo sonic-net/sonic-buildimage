@@ -9,11 +9,9 @@ from pathlib import Path
 import signal
 import subprocess
 import time
-from xmlrpc.client import ServerProxy
 
 import installed_reboot_test as owner
 import runtime_smoke
-from supervisor.xmlrpc import SupervisorTransport
 
 
 def require(value, message):
@@ -86,9 +84,7 @@ def main():
     def states():
         if not Path("/run/supervisor.sock").exists():
             return None
-        transport = SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")
-        with ServerProxy("http://localhost", transport=transport) as rpc:
-            return {item["name"]: item for item in rpc.supervisor.getAllProcessInfo()}
+        return {item["name"]: item for item in runtime_smoke.supervisor_processes()}
 
     try:
         start("redis", ["/probe/services/usr/bin/redis-server", "--bind", "127.0.0.1", "--port", "6379", "--unixsocket", str(sock),

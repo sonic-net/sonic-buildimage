@@ -43,7 +43,8 @@ def write_payload(directory, template, destination):
                 mode="w+b", dir=destination.parent, prefix=".onie-payload-", delete=False) as output:
             pending = Path(output.name)
             output.write(b"\0" * HEADER_SIZE)
-            digest = hashlib.sha1(usedforsecurity=False)
+            # The ONIE shell header checks this legacy checksum using sha1sum.
+            digest = hashlib.sha1(usedforsecurity=False)  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
             size = 0
             process = subprocess.Popen(
                 ["tar", "-C", str(directory), "-cf", "-", "installer"],

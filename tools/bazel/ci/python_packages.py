@@ -7,11 +7,11 @@ from pathlib import Path
 import platform
 import shutil
 import sys
-import xml.etree.ElementTree as ElementTree
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from tools.bazel.ci.junit_report import parse_report
 from tools.bazel.ci import artifact_validation, build, vs_python_packages
 from tools.bazel.ci.vs_python_packages import WHEELS
 
@@ -68,7 +68,7 @@ def file_evidence(path, directory):
 
 def test_result(path):
     """Require a complete, successful JUnit report without assuming test counts."""
-    report = ElementTree.parse(path).getroot()
+    report = parse_report(path).getroot()
     suites = [suite for suite in report.iter("testsuite") if not suite.findall(".//testsuite")]
     counts = {name: sum(int(suite.get(name, "0")) for suite in suites)
               for name in ("tests", "failures", "errors", "skipped")}

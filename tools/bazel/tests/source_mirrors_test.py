@@ -23,7 +23,7 @@ class SourceMirrorsTest(unittest.TestCase):
         shared = (Path(__file__).parent / 'fixtures/source-mirrors-9697f3db.cfg').read_bytes()
         for status in (408, 429, 500, 502, 503, 504):
             with self.subTest(status=status), \
-                    patch.object(source_mirrors, 'urlopen', side_effect=[
+                    patch.object(source_mirrors, 'open_https', side_effect=[
                         HTTPError(source_mirrors.URL, status, 'temporary', None, None),
                         io.BytesIO(shared),
                     ]) as fetch, \
@@ -41,7 +41,7 @@ class SourceMirrorsTest(unittest.TestCase):
         for error in (URLError('temporary DNS failure'), TimeoutError(),
                       ConnectionResetError(), IncompleteRead(b'partial')):
             with self.subTest(error=type(error).__name__), \
-                    patch.object(source_mirrors, 'urlopen') as fetch, \
+                    patch.object(source_mirrors, 'open_https') as fetch, \
                     patch.object(source_mirrors.time, 'sleep') as sleep:
                 response = unittest.mock.MagicMock()
                 response.__enter__.return_value.read.side_effect = error
@@ -54,7 +54,7 @@ class SourceMirrorsTest(unittest.TestCase):
     def test_exhausted_retries_preserve_existing_configuration(self):
         error = HTTPError(source_mirrors.URL, 503, 'Backend.max_conn reached', None, None)
         with tempfile.TemporaryDirectory() as temporary, \
-                patch.object(source_mirrors, 'urlopen', side_effect=error) as fetch, \
+                patch.object(source_mirrors, 'open_https', side_effect=error) as fetch, \
                 patch.object(source_mirrors.time, 'sleep') as sleep, \
                 patch.object(source_mirrors.random, 'uniform', return_value=0.5):
             output = Path(temporary) / 'mirrors.cfg'
@@ -72,7 +72,7 @@ class SourceMirrorsTest(unittest.TestCase):
         for status in (400, 401, 403, 404):
             error = HTTPError(source_mirrors.URL, status, 'permanent', None, None)
             with self.subTest(status=status), \
-                    patch.object(source_mirrors, 'urlopen', side_effect=error) as fetch, \
+                    patch.object(source_mirrors, 'open_https', side_effect=error) as fetch, \
                     patch.object(source_mirrors.time, 'sleep') as sleep:
                 with self.assertRaises(HTTPError):
                     source_mirrors.download()
@@ -91,7 +91,7 @@ class SourceMirrorsTest(unittest.TestCase):
             command = shlex.split(step['run'].splitlines()[0].replace('$RUNNER_TEMP', temporary))
             self.assertEqual(command[:3], ['python3', '-B', 'tools/bazel/ci/source_mirrors.py'])
             with patch.object(sys, 'argv', command[2:]), \
-                    patch.object(source_mirrors, 'urlopen', return_value=io.BytesIO(shared)):
+                    patch.object(source_mirrors, 'open_https', return_value=io.BytesIO(shared)):
                 source_mirrors.main()
             configuration = (Path(temporary) / 'dhcp-source-mirrors.cfg').read_bytes()
             local = (root / 'tools/bazel/debian_mirrors.cfg').read_bytes()
@@ -102,7 +102,7 @@ class SourceMirrorsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / 'mirrors.cfg'
             output.write_bytes(b'previous verified policy\n')
-            with patch.object(source_mirrors, 'urlopen', return_value=io.BytesIO(b'changed policy')) as fetch, \
+            with patch.object(source_mirrors, 'open_https', return_value=io.BytesIO(b'changed policy')) as fetch, \
                     patch.object(source_mirrors.time, 'sleep') as sleep, \
                     self.assertRaisesRegex(ValueError, 'checksum mismatch'):
                 source_mirrors.prepare(output)
@@ -120,15 +120,15 @@ class SourceMirrorsTest(unittest.TestCase):
                               b'rewrite snapshot.example/(.*) https://snapshot.example/$1\n')
             output = root / 'generated' / 'mirrors.cfg'
             with patch.object(source_mirrors, 'SHA256', hashlib.sha256(shared).hexdigest()), \
-                    patch.object(source_mirrors, 'urlopen', return_value=io.BytesIO(shared)) as fetch:
+                    patch.object(source_mirrors, 'open_https', return_value=io.BytesIO(shared)) as fetch:
                 source_mirrors.prepare(output, local)
-            fetch.assert_called_once_with(source_mirrors.URL, timeout=60)
+            fetch.assert_called_once_with(source_mirrors.URL, "raw.githubusercontent.com", timeout=60)
             self.assertEqual(output.read_bytes(), local.read_bytes() + b'\n' + shared)
 
     def test_native_policy_adds_only_the_original_timestamped_snapshot_first(self):
         shared = (Path(__file__).parent / 'fixtures/source-mirrors-9697f3db.cfg').read_bytes()
         with tempfile.TemporaryDirectory() as temporary, \
-                patch.object(source_mirrors, 'urlopen', side_effect=lambda *_a, **_k: io.BytesIO(shared)):
+                patch.object(source_mirrors, 'open_https', side_effect=lambda *_a, **_k: io.BytesIO(shared)):
             output = Path(temporary) / 'mirrors.cfg'
             source_mirrors.prepare(output)
             default = output.read_bytes()

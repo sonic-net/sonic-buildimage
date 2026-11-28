@@ -10,14 +10,18 @@ import tarfile
 import tempfile
 
 
-def installed_member(member, destination):
-    # Resolve Debian absolute links inside the private execution filesystem.
-    if member.linkname.startswith("/") and (member.issym() or member.islnk()):
-        target = posixpath.normpath("/" + member.linkname.lstrip("/")).lstrip("/")
-        if member.issym():
-            target = posixpath.relpath(target, str(PurePosixPath(member.name).parent))
-        member = member.replace(linkname=target)
-    return tarfile.data_filter(member, destination)
+def installed_members(archive):
+    for member in archive:
+        name = PurePosixPath(member.name)
+        if name.is_absolute() or ".." in name.parts:
+            raise tarfile.FilterError(f"Unsafe archive member: {member.name!r}")
+        # Resolve Debian absolute links inside the private execution filesystem.
+        if member.linkname.startswith("/") and (member.issym() or member.islnk()):
+            target = posixpath.normpath("/" + member.linkname.lstrip("/")).lstrip("/")
+            if member.issym():
+                target = posixpath.relpath(target, str(name.parent))
+            member = member.replace(linkname=target)
+        yield member
 
 
 def main():
@@ -30,7 +34,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="sysmgr-dbus-generator-") as directory:
         root = Path(directory).resolve()
         with tarfile.open(args.runtime) as archive:
-            archive.extractall(root, filter=installed_member)
+            archive.extractall(root, members=installed_members(archive), filter="data")
         loaders = {p.resolve() for p in root.rglob("ld-linux-x86-64.so.2") if p.is_file()}
         if len(loaders) != 1:
             raise ValueError("The AMD64 generator requires one declared loader")

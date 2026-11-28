@@ -20,6 +20,38 @@ import tempfile
 import time
 
 
+class SupervisorRPCError(Exception):
+    """Supervisor returned a protocol error instead of its process list."""
+
+
+def supervisor_processes(server_url="unix:///var/run/supervisor.sock"):
+    from supervisor.xmlrpc import SupervisorTransport
+    # Pin the XML-RPC parser to Expat and reject DTDs before it reads their subsets.
+    from xmlrpc.client import Error, ExpatParser, ServerProxy, Unmarshaller  # nosemgrep: python.lang.security.use-defused-xmlrpc.use-defused-xmlrpc
+
+    if not server_url.startswith("unix:///"):
+        raise ValueError("Supervisor probes require an absolute Unix socket")
+
+    class ReplyParser(ExpatParser):
+        def __init__(self, target):
+            super().__init__(target)
+            self._parser.StartDoctypeDeclHandler = self.reject_doctype
+
+        def reject_doctype(self, name, system_id, public_id, has_internal_subset):
+            raise ValueError("Supervisor responses must not contain a DOCTYPE")
+
+    class Transport(SupervisorTransport):
+        def getparser(self):
+            target = Unmarshaller()
+            return ReplyParser(target), target
+
+    try:
+        with ServerProxy("http://localhost", transport=Transport(serverurl=server_url)) as rpc:
+            return rpc.supervisor.getAllProcessInfo()
+    except Error as error:
+        raise SupervisorRPCError(str(error)) from error
+
+
 def absolute_path(name):
     path = PurePosixPath(name)
     if '..' in path.parts or '\x00' in name:
