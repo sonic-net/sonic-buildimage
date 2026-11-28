@@ -16,6 +16,7 @@ libnanomsg5==1.1.5+dfsg-1.1
 libnode115==20.19.2+dfsg-1+deb13u3
 libsereal-decoder-perl==5.004+ds-1+b4
 libxslt1-dev==1.1.35-1.2+deb13u3
+login.defs==1:4.17.4-2+deb13u1
 node-acorn==8.8.1+ds+~cs25.17.7-2
 node-balanced-match==2.0.0-1
 node-brace-expansion==2.0.1+~1.1.0-2
@@ -26,4 +27,5 @@ node-undici==7.3.0+dfsg1+~cs24.12.11-1
 node-xtend==4.0.2-3
 nodejs==20.19.2+dfsg-1+deb13u3
 nodejs-doc==20.19.2+dfsg-1+deb13u3
+passwd==1:4.17.4-2+deb13u1
 python3-zopfli==0.2.3.post1-1

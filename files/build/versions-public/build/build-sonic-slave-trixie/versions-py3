@@ -17,9 +17,10 @@ isoduration==20.11.0
 jsondiff==2.2.1
 jsonschema==2.6.0
 jsonschema-specifications==2023.12.1
-librt==0.16.0
+librt==0.17.0
 libyang==3.1.0
 mypy==2.4.1
+mypy_extensions==1.2.0
 netaddr==0.8.0
 pathspec==1.1.1
 pddf-platform==1.0
