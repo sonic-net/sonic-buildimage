@@ -3,6 +3,7 @@
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import unittest
@@ -154,6 +155,16 @@ class DockerSwitchCacheTest(ArchiveRecipeFixture, unittest.TestCase):
         (self.root / "rules").mkdir()
         (self.root / "rules/fixture.dep").write_text("# Fixture dependencies below.\n")
         (self.root / "source.txt").write_text("Make source\n")
+        # The Make image cache hashes the collector, its template and its shared helpers.
+        docker_inputs = (
+            "scripts/collect_docker_version_files.sh",
+            "files/build_templates/build_docker_cache.j2",
+            "src/sonic-build-hooks/scripts/utils.sh",
+        )
+        for name in docker_inputs:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, path)
         commands = self.root / "commands"
         commands.mkdir()
         sudo = commands / "sudo"
@@ -162,7 +173,7 @@ class DockerSwitchCacheTest(ArchiveRecipeFixture, unittest.TestCase):
         self.environment = {"PATH": str(commands) + os.pathsep + os.environ["PATH"]}
         for command in (
             ["git", "init", "--quiet"],
-            ["git", "add", "rules", "source.txt"],
+            ["git", "add", "rules", "source.txt", *docker_inputs],
             ["git", "-c", "user.name=Cache Test", "-c", "user.email=cache-test@example.invalid",
              "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Container cache fixture"],
         ):
