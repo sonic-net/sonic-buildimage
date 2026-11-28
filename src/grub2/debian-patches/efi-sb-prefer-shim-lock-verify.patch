@@ -1,0 +1,32 @@
+From: Brad House <bhouse@nexthop.ai>
+Subject: efi/sb: verify through SHIM_LOCK when shim offers it
+
+grub 2.14 verifies the images it loads, including the kernel, through
+shim's image-loader protocol when shim >= 16 provides it. That path makes
+an .sbat section mandatory, so shim rejects a kernel built without
+CONFIG_EFI_SBAT ("bad shim loader signature") even though its signature is
+valid. SONiC's kernel and older ONIE kernels have no .sbat section.
+
+shim still installs the SHIM_LOCK protocol, which enforces the signature
+and checks .sbat only when the image has one. Prefer it when present.
+SBAT stays fully enforced for grub itself.
+
+Signed-off-by: Brad House <bhouse@nexthop.ai>
+---
+--- a/grub-core/kern/efi/sb.c
++++ b/grub-core/kern/efi/sb.c
+@@ -265,6 +265,14 @@
+   if (grub_efi_get_secureboot () != GRUB_EFI_SECUREBOOT_MODE_ENABLED)
+     return;
+ 
++  /*
++   * Verify through SHIM_LOCK when shim offers it: shim's image-loader path
++   * requires an .sbat section, which kernels built without CONFIG_EFI_SBAT
++   * lack.  SHIM_LOCK still enforces the signature and checks .sbat if present.
++   */
++  if (shim_lock != NULL)
++    shim_loader = NULL;
++
+   /* shim is missing, check if GRUB image is built with --disable-shim-lock. */
+   if (shim_loader == NULL && shim_lock == NULL)
+     {
