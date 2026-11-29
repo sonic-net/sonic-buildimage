@@ -250,6 +250,25 @@ class TestChassis:
         sonic_platform.chassis.build_cpo_port_map = mock.MagicMock(return_value=None)
         sonic_platform.chassis.build_cpo_service_port_map = mock.MagicMock(return_value=None)
 
+    def test_sfp_list_for_polling_without_cpo_ports_does_not_import_cpo(self):
+        """Every Mellanox platform builds this list at its first SFP access, and
+        the CPO module needs sonic-platform-common CPO support that a platform
+        without CPO ports does not have to carry."""
+        chassis = Chassis()
+        chassis._sfp_list = [mock.MagicMock() for _ in range(3)]
+
+        cpo_module = sys.modules.pop('sonic_platform.cpo', None)
+        had_attr = hasattr(sonic_platform, 'cpo')
+        cpo_attr = sonic_platform.__dict__.pop('cpo', None)
+        try:
+            with mock.patch.dict(sys.modules, {'sonic_platform.cpo': None}):
+                assert chassis.get_sfp_list_for_polling() == chassis._sfp_list
+        finally:
+            if cpo_module is not None:
+                sys.modules['sonic_platform.cpo'] = cpo_module
+            if had_attr:
+                sonic_platform.cpo = cpo_attr
+
     @mock.patch('sonic_platform.device_data.DeviceDataManager.get_sfp_count', mock.MagicMock(return_value=0))
     @mock.patch('sonic_platform.device_data.DeviceDataManager.is_simx_platform', mock.MagicMock(return_value=False))
     @mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode', mock.MagicMock(return_value=False))

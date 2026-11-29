@@ -891,9 +891,10 @@ class Chassis(ChassisBase):
         """
         return [port for port in self._all_ports() if self._is_port_poll_owner(port)]
 
-    @staticmethod
-    def _is_port_poll_owner(port):
+    def _is_port_poll_owner(self, port):
         """Whether the port owns the poll fds of its sx_core module."""
+        if not self.cpo_port_map:
+            return True
         from . import cpo
         return not (isinstance(port, cpo.CpoPort) and port.bank_id != 0)
 
