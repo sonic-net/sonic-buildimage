@@ -743,10 +743,19 @@ sudo LANG=C chroot $FILESYSTEM_ROOT /bin/bash -c "echo 0 > /etc/fips/fips_enable
 if [[ $SECURE_UPGRADE_MODE == 'dev' || $SECURE_UPGRADE_MODE == "prod" ]]; then
     echo "Secure Boot support build stage: Starting .."
 
-    # debian secure boot dependencies
+    # shim is Debian's, rebuilt without the Debian Secure Boot CA as vendor certificate (rules/shim.mk).
+    # Arches it is not built for fall back to Debian's shim-unsigned.
+    if [ -n "$SHIM_VERSION" ]; then
+        shim_deb=shim-unsigned_${SHIM_VERSION}_${CONFIGURED_ARCH}.deb
+        sudo cp $debs_path/$shim_deb $FILESYSTEM_ROOT
+        shim_pkg=./$shim_deb
+    else
+        shim_pkg=shim-unsigned
+    fi
     sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install      \
-        shim-unsigned \
+        $shim_pkg \
         grub-efi
+    [ -z "$SHIM_VERSION" ] || ( cd $FILESYSTEM_ROOT; sudo rm -f $shim_deb )
 
     if [ ! -f $SECURE_UPGRADE_SIGNING_CERT ]; then
         echo "Error: SONiC SECURE_UPGRADE_SIGNING_CERT=$SECURE_UPGRADE_SIGNING_CERT key missing"
