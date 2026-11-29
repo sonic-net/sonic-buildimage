@@ -458,17 +458,25 @@ sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y in
     systemd-sysv \
     chrony
 
+## Locally built grub (rules/grub2.mk); match the exact version so stale debs in target/debs are never picked up.
+grub_deb_suffix=_${GRUB2_VERSION}_${CONFIGURED_ARCH}.deb
 if [[ $TARGET_BOOTLOADER == grub ]]; then
+	[ -n "$GRUB2_VERSION" ] || { echo "Error: GRUB2_VERSION is not set"; exit 1; }
+	sudo cp $debs_path/grub-common$grub_deb_suffix $debs_path/grub2-common$grub_deb_suffix $FILESYSTEM_ROOT
+	basename_deb_packages=$(basename -a $debs_path/grub-common$grub_deb_suffix $debs_path/grub2-common$grub_deb_suffix | sed 's,^,./,')
+	sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt -y --allow-downgrades install $basename_deb_packages
+	( cd $FILESYSTEM_ROOT; sudo rm -f $basename_deb_packages )
+	( cd $FILESYSTEM_ROOT; sudo rm -f $basename_deb_packages )
+
     if [[ $CONFIGURED_ARCH == amd64 ]]; then
-        GRUB_PKGS='grub-efi-amd64-bin grub-pc-bin'
+        GRUB_PKGS='grub-efi-amd64-bin grub-efi-amd64-unsigned grub-pc-bin'
     elif [[ $CONFIGURED_ARCH == arm64 ]]; then
-        GRUB_PKGS=grub-efi-arm64-bin
+        GRUB_PKGS='grub-efi-arm64-bin grub-efi-arm64-unsigned'
     fi
 
-    sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install -d \
-        $GRUB_PKGS
-
-    sudo cp $FILESYSTEM_ROOT/var/cache/apt/archives/grub*.deb $FILESYSTEM_ROOT/$PLATFORM_DIR/grub
+    for grub_pkg in $GRUB_PKGS; do
+       sudo cp $debs_path/${grub_pkg}$grub_deb_suffix $FILESYSTEM_ROOT/$PLATFORM_DIR/grub
+    done
 fi
 
 ## Disable kexec supported reboot which was installed by default
@@ -743,10 +751,15 @@ sudo LANG=C chroot $FILESYSTEM_ROOT /bin/bash -c "echo 0 > /etc/fips/fips_enable
 if [[ $SECURE_UPGRADE_MODE == 'dev' || $SECURE_UPGRADE_MODE == "prod" ]]; then
     echo "Secure Boot support build stage: Starting .."
 
+	[ -n "$GRUB2_VERSION" ] || { echo "Error: GRUB2_VERSION is not set"; exit 1; }
+	sudo cp $debs_path/grub-efi*$grub_deb_suffix $FILESYSTEM_ROOT
+	basename_deb_packages=$(basename -a $debs_path/grub-efi*$grub_deb_suffix | sed 's,^,./,')
+	sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt -y --allow-downgrades install $basename_deb_packages
+	( cd $FILESYSTEM_ROOT; sudo rm -f $basename_deb_packages )
+
     # debian secure boot dependencies
     sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install      \
-        shim-unsigned \
-        grub-efi
+        shim-unsigned
 
     if [ ! -f $SECURE_UPGRADE_SIGNING_CERT ]; then
         echo "Error: SONiC SECURE_UPGRADE_SIGNING_CERT=$SECURE_UPGRADE_SIGNING_CERT key missing"

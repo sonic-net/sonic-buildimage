@@ -1660,7 +1660,7 @@ $(addprefix $(TARGET_PATH)/, $(SONIC_RFS_TARGETS)) : $(TARGET_PATH)/% : \
         .platform \
         build_debian.sh \
         $(SONIC_DEBIAN_EXTENSION_DEPENDS) \
-        $(addprefix $(IMAGE_DISTRO_DEBS_PATH)/,$(INITRAMFS_TOOLS) $(LINUX_KERNEL)) \
+        $(addprefix $(IMAGE_DISTRO_DEBS_PATH)/,$(INITRAMFS_TOOLS) $(LINUX_KERNEL) $(GRUB2_COMMON)) \
         $$(addprefix $(TARGET_PATH)/,$$($$*_DEPENDENT_RFS)) \
         $(call dpkg_depend,$(TARGET_PATH)/%.dep)
 	$(HEADER)
@@ -1746,7 +1746,8 @@ SONIC_INSTALLER_IMAGE_DEBS = $(INITRAMFS_TOOLS) \
         $(SONIC_INSTALLER_EXTRA_DEBS) \
         $(if $(findstring y,$(INCLUDE_FIPS)),$(SYMCRYPT_OPENSSL)) \
         $(if $(findstring amd64,$(CONFIGURED_ARCH)),$(RASDAEMON)) \
-        $(FIPS_BASEIMAGE_INSTALLERS)
+        $(FIPS_BASEIMAGE_INSTALLERS) \
+        $(GRUB2_COMMON)
 
 # targets for building installers with base image
 $(addprefix $(TARGET_PATH)/, $(SONIC_INSTALLERS)) : private export PASSWORD := $(PASSWORD)
