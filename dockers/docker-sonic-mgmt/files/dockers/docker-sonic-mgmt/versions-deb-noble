@@ -29,7 +29,7 @@ distro-info-data==2026.10.12-0ubuntu0.24.04.1
 dmsetup==2:1.02.185-3ubuntu3.2
 docker-buildx-plugin==0.39.1-1~ubuntu.24.04~noble
 docker-ce-cli==5:29.10.1-1~ubuntu.24.04~noble
-docker-compose-plugin==5.8.0-1~ubuntu.24.04~noble
+docker-compose-plugin==5.8.1-1~ubuntu.24.04~noble
 dpkg-dev==1.22.6ubuntu6.6
 fakeroot==1.33-1
 fontconfig-config==2.15.0-1.1ubuntu2
