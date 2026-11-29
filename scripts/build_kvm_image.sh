@@ -41,7 +41,16 @@ create_disk()
 
 prepare_installer_disk()
 {
-    fallocate -l 6144M $INSTALLER_DISK
+    local installer_bytes installer_mib disk_mib
+    installer_bytes=$(stat -L -c '%s' -- "$INSTALLER")
+    installer_mib=$(( (installer_bytes + 1048575) / 1048576 ))
+    # Allow room for ext2 metadata and reserved blocks.
+    disk_mib=$(( installer_mib + (installer_mib + 4) / 5 + 128 ))
+    if (( disk_mib < 6144 )); then
+        disk_mib=6144
+    fi
+    echo "Installer: ${installer_mib} MiB; installer disk: ${disk_mib} MiB"
+    fallocate -l "${disk_mib}M" "$INSTALLER_DISK"
 
     mkfs.ext2 $INSTALLER_DISK
 
