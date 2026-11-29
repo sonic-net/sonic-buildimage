@@ -1326,6 +1326,8 @@ class Chassis(ChassisBase):
         begin = time.monotonic()
 
         while True:
+            iteration_begin = time.monotonic()
+            has_read_error = False
             port_dict = {}
             error_dict = {}
             for fileno, _ in self.els_poll_obj.poll(timeout):
@@ -1340,6 +1342,7 @@ class Chassis(ChassisBase):
                 except (OSError, IOError, ValueError) as e:
                     logger.log_warning(f'Failed to read {fd_type} for OE '
                                        f'{port.oe_id} ELS {port.els_id}: {e}')
+                    has_read_error = True
                     continue
 
                 if fileno in self.els_states_before_first_poll:
@@ -1367,7 +1370,12 @@ class Chassis(ChassisBase):
                     events['elsfp_error'] = error_dict
                 return True, events
 
-            if not wait_forever and (time.monotonic() - begin) * 1000 >= timeout:
+            now = time.monotonic()
+            if has_read_error:
+                sleep_time = MALFUNCTION_SYSFS_READ_ERROR_DELAY_SECS - (now - iteration_begin)
+                if sleep_time > MALFUNCTION_SYSFS_READ_ERROR_MIN_SLEEP_SECS:
+                    time.sleep(sleep_time)
+            if not wait_forever and (now - begin) * 1000 >= timeout:
                 return True, {'elsfp': {}}
 
     def reinit_sfps(self, port_dict):

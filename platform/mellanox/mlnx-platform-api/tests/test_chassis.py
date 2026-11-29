@@ -1285,3 +1285,39 @@ class TestElsfpChangeEvent:
                                  after_registration=break_oe0_and_drop_oe1)
 
         assert events == {'elsfp': {5: '0', 6: '0', 7: '0', 8: '0'}}
+
+    def test_a_node_that_keeps_failing_backs_off_instead_of_spinning(self):
+        """A node that failed to read stays ready, so poll() hands it back at
+        once. Without the back-off of the main poller the loop spins at full
+        CPU and logs a warning per pass until the timeout."""
+        import errno
+        from sonic_platform.chassis import MALFUNCTION_SYSFS_READ_ERROR_DELAY_SECS
+
+        chassis = self._make_chassis(self._make_oe_ports(1))
+        clock = [0.0]
+
+        def monotonic():
+            clock[0] += 0.001
+            return clock[0]
+
+        def sleep(secs):
+            clock[0] += secs
+
+        with mock.patch('sonic_platform.chassis.select.poll') as mock_poll, \
+                mock.patch.object(ModuleDetectionFlow, 'get_fds_for_poling',
+                                  side_effect=self._sw_control_fds()), \
+                mock.patch('sonic_platform.chassis.time.monotonic', side_effect=monotonic), \
+                mock.patch('sonic_platform.chassis.time.sleep', side_effect=sleep) as mock_sleep, \
+                mock.patch('sonic_platform.chassis.logger') as mock_logger:
+            poll_obj = mock_poll.return_value
+            assert chassis._register_els_fds() is True
+            broken = self._nodes(chassis.els_registered_fds, 'hw_present')[0]
+            chassis.els_registered_fds[broken][1].read.side_effect = OSError(errno.EBUSY, 'Device or resource busy')
+            poll_obj.poll.return_value = [(broken, 0)]
+
+            assert chassis.get_elsfp_change_event(timeout=1000) == (True, {'elsfp': {}})
+
+        assert poll_obj.poll.call_count == 2
+        assert [call.args[0] for call in mock_sleep.call_args_list] == \
+            pytest.approx([MALFUNCTION_SYSFS_READ_ERROR_DELAY_SECS] * 2, abs=0.01)
+        assert mock_logger.log_warning.call_count == 2
