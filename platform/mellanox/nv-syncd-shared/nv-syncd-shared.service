@@ -27,9 +27,8 @@ Before=pmon.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=rm -rf /tmp/nv-syncd-shared/*
-ExecStart=mkdir -m 777 -p /tmp/nv-syncd-shared/
+ExecStart=/bin/sh -c 'rm -rf /run/nv-syncd-shared/*'
+ExecStart=mkdir -m 777 -p /run/nv-syncd-shared/
 
 [Install]
 WantedBy=sonic.target
-
