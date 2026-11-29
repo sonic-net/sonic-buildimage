@@ -166,7 +166,11 @@ class NvidiaSysfsOe(OeBase, _NvidiaSysfsCpoDevice):
         return power_mode == POWER_MODE_LOW
 
     def set_lpmode(self, lpmode: bool) -> bool:
-        """Set the OE module low-power mode. True asserts low power."""
+        """Set the OE module low-power mode. True asserts low power.
+
+        Raises:
+            OSError: The module is under firmware control.
+        """
         try:
             if self._is_sw_control():
                 api = self.get_api()
