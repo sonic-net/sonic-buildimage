@@ -50,7 +50,7 @@ REGISTRY_OVERLAY_COMMITS = {
     "0.0.5-dea1b2300ab2ec706810817d97ff3761379eb3f0": (
         "sonic-net", "872ed827b70638f667f5ef6e0bab64c4f3e177b4"),
     "0.0.6-966f3fa27cb8298fd6875fe7b538c9ecb392284f": (
-        "sonic-net", "2c1673aecd4c12edcfe9322b9e02f4f65a872d8b"),
+        "sonic-net", "2d897e0a1317f24836f9a11ad8416ec3716c16da"),
 }
 REGISTRY_PATCH_HASHES = {
     "patches-debian/bazel-install-outputs.patch": "ce84bcecd9c98abcdd5c4d7e65e4cc57c66f97fb8f654c78604ab066201a4611",

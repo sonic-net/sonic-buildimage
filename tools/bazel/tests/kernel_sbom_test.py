@@ -53,7 +53,7 @@ class RegistryPatchPedigreeTest(unittest.TestCase):
                 ("0.0.3-" + previous_source, "securely1g", "066e962d36592590d2f6634202b5176922aad07c"),
                 ("0.0.4-" + previous_source, "securely1g", "bfde140643a14e408e5bd9aa3c4610870685ae04"),
                 ("0.0.5-dea1b2300ab2ec706810817d97ff3761379eb3f0", "sonic-net", "872ed827b70638f667f5ef6e0bab64c4f3e177b4"),
-                (version, "sonic-net", "2c1673aecd4c12edcfe9322b9e02f4f65a872d8b"),
+                (version, "sonic-net", "2d897e0a1317f24836f9a11ad8416ec3716c16da"),
             ):
                 with self.subTest(release=release):
                     manifest = {"source_files": [{"name": p, "sha256": h} for p, h in hashes.items()]}
