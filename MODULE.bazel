@@ -416,6 +416,7 @@ gitlink_identities(
         "@sonic_linkmgrd//:MODULE.bazel": "sonic-linkmgrd",
         "@sonic_mgmt_common//:MODULE.bazel": "sonic-mgmt-common",
         "@sonic_mgmt_framework//:MODULE.bazel": "sonic-mgmt-framework",
+        "@sonic_pins//:MODULE.bazel": "sonic-pins",
         "@sonic_sairedis//:MODULE.bazel": "sonic-sairedis",
         "@sonic_swss_common//:MODULE.bazel": "sonic-swss-common",
         "@sonic_wpa_supplicant//:MODULE.bazel": "sonic-wpa-supplicant",
@@ -452,7 +453,7 @@ source_modules(
         "@libyang_python//:MODULE.bazel": "libyang-python",
         "@libnl3//:MODULE.bazel": "libnl3",
         "//:MODULE.bazel": "sonic-buildimage",
-        "@sonic_pins//:MODULE.bazel": "sonic-pins",
+        "@image_gitlinks//:sonic-pins.MODULE.bazel": "sonic-pins",
         "@sonic_sysmgr//:MODULE.bazel": "sonic-sysmgr",
         "@sonic_protobuf//:MODULE.bazel": "protobuf-legacy",
     },
@@ -800,11 +801,8 @@ http_file(
     downloaded_file_path = "mock_configdb.py",
 )
 
-bazel_dep(
-    name = "sonic-pins",
-    version = "0.0.1-42726b44e5f7b1ffeeedc5283aab7ea83a4d224e",
-    repo_name = "sonic_pins",
-)
+bazel_dep(name = "sonic-pins", repo_name = "sonic_pins")
+local_path_override(module_name = "sonic-pins", path = "src/sonic-p4rt/sonic-pins")
 
 use_repo(apt, "p4rt_debian", "p4rt_debug_debian", "p4rt_test_debian")
 

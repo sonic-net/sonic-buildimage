@@ -2,7 +2,7 @@
 import re
 
 IMAGES = ('docker-sonic-p4rt', 'docker-sonic-p4rt-dbg')
-PROGRAMS = ('p4rt', 'p4rt_program_table', 'p4rt_read',
+PROGRAMS = ('p4rt', 'p4rt_program_table', 'p4rt_read', 'p4rt_route_measurement_test',
             'p4rt_set_forwarding_pipeline', 'p4rt_write')
 
 
@@ -27,7 +27,7 @@ def verify(read, *, source, owner, outputs, test_targets):
         assert record['bytes'] > 0
 
     runtime_meta = read('p4rt-runtime.packages.json')
-    assert runtime_meta['source_modules']['sonic-pins']['version'] == '0.0.1-' + owner
+    assert runtime_meta['source_modules']['sonic-pins']['version'] == 'gitlink-' + owner
     digest(runtime_meta['source_contract_sha256'])
     p4rt_pkg = next(pkg for pkg in runtime_meta['source_packages'] if pkg['package'] == 'sonic-p4rt')
     assert p4rt_pkg['target'] == '@@sonic-pins+//p4rt_app:p4rt_runtime'
@@ -84,7 +84,8 @@ def verify(read, *, source, owner, outputs, test_targets):
         if stage == 'runtime':
             assert r['debug_checks'] == r['debug_tool_checks'] == r['build_id_debug_checks'] == 0
         else:
-            assert r['debug_checks'] == 9 and r['debug_tool_checks'] == 1
+            # All P4RT programs, swsscommon and three sairedis libraries.
+            assert r['debug_checks'] == len(PROGRAMS) + 4 and r['debug_tool_checks'] == 1
             assert r['build_id_debug_checks'] == len(PROGRAMS)
 
     inc = read('incremental.json')

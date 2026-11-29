@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "owner": "42726b44e5f7b1ffeeedc5283aab7ea83a4d224e",
+  "owner": "8335bf7431b2562180155947fcf2787fd56494d6",
   "outputs": {
     "base.packages.json": "//dockers/docker-base-trixie:runtime_package_metadata",
     "base.source.tar": "//dockers/docker-base-trixie:source_runtime",

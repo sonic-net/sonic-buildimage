@@ -15,6 +15,7 @@ P4RT_PROGRAMS = {
     "p4rt": "--p4rt_grpc_port",
     "p4rt_program_table": "--input_file",
     "p4rt_read": "--table_ids",
+    "p4rt_route_measurement_test": "--server_address",
     "p4rt_set_forwarding_pipeline": "--forwarding_action",
     "p4rt_write": "--ir_write_request_file",
 }

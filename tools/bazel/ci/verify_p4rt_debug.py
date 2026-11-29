@@ -16,7 +16,7 @@ import tempfile
 
 RUNTIME_FILES = {
     "usr/local/bin/" + name for name in (
-        "p4rt", "p4rt_program_table", "p4rt_read",
+        "p4rt", "p4rt_program_table", "p4rt_read", "p4rt_route_measurement_test",
         "p4rt_set_forwarding_pipeline", "p4rt_write",
     )
 }

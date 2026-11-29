@@ -6,6 +6,7 @@
         "usr/local/bin/p4rt",
         "usr/local/bin/p4rt_program_table",
         "usr/local/bin/p4rt_read",
+        "usr/local/bin/p4rt_route_measurement_test",
         "usr/local/bin/p4rt_set_forwarding_pipeline",
         "usr/local/bin/p4rt_write"
       ]
