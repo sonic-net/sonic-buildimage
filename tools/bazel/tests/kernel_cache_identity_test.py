@@ -141,6 +141,30 @@ class KernelCacheIdentityTest(unittest.TestCase):
     def test_accepts_pinned_external_extension_inputs(self):
         self.validate(environment={})
 
+    def test_upstream_kernel_archive_and_gitlink_must_match(self):
+        name = "sonic-linux-kernel"
+        commit = self.source["kernel_gitlink"]
+        version = "0.0.6-" + commit
+        self.source["modules"][name] = version
+        _, files = resolution_fixture(self.registry, self.source)
+        modules = {url: value for url, value in files.items() if url.endswith(("/MODULE.bazel", "/source.json"))}
+        path = f"/modules/{name}/{version}/"
+        for filename in ("MODULE.bazel", "source.json"):
+            modules[identity.UPSTREAM_REGISTRY + path + filename] = modules.pop(self.registry + path + filename)
+        modules[self.registry + path + "MODULE.bazel"] = None
+        url = identity.UPSTREAM_REGISTRY + path + "source.json"
+        metadata = json.loads(modules[url])
+        for owner, archive_commit, valid in (("sonic-net", commit, True), ("securely1g", commit, False),
+                                             ("sonic-net", "e" * 40, False)):
+            with self.subTest(owner=owner, archive_commit=archive_commit):
+                metadata["url"] = f"https://github.com/{owner}/{name}/archive/{archive_commit}.tar.gz"
+                modules[url] = json.dumps(metadata).encode()
+                if valid:
+                    identity._module_sources(modules, self.registry, self.source)
+                else:
+                    with self.assertRaisesRegex(identity.CacheUnverifiable, "different source producer"):
+                        identity._module_sources(modules, self.registry, self.source)
+
     def test_changed_transitive_metadata_invalidates_without_changed_direct_pins(self):
         changed = dict(self.files)
         changed[identity.BCR + "/modules/patchelf/0.18.0.bcr.1/source.json"] += b"\n"

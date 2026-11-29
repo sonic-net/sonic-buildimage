@@ -299,6 +299,14 @@ def _integrity(value):
         raise CacheUnverifiable("invalid archive integrity") from error
 
 
+def kernel_source_repository(version):
+    # Published kernel releases through 0.0.5 use the fork archive. Older
+    # standalone provenance records did not include a module version.
+    if not version or version.partition("-")[0] in {"0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5"}:
+        return "https://github.com/securely1g/sonic-linux-kernel"
+    return "https://github.com/sonic-net/sonic-linux-kernel"
+
+
 def _module_sources(inputs, registry, source):
     modules = {}
     for url, data in inputs.items():
@@ -320,13 +328,18 @@ def _module_sources(inputs, registry, source):
                 _integrity(integrity)
         modules.setdefault(match[1], []).append((match[2], metadata, url))
     for name, version in source["modules"].items():
-        url = registry + "/modules/" + name + "/" + version + "/source.json"
-        module_url = registry + "/modules/" + name + "/" + version + "/MODULE.bazel"
+        prefix = "/modules/" + name + "/" + version + "/"
+        preferred_module = registry + prefix + "MODULE.bazel"
+        origin = UPSTREAM_REGISTRY if preferred_module in inputs and inputs[preferred_module] is None else registry
+        url = origin + prefix + "source.json"
+        module_url = origin + prefix + "MODULE.bazel"
         require(inputs.get(url) is not None and inputs.get(module_url) is not None,
                 "kernel lock omitted a direct producer module")
         metadata = _json(inputs[url])
         commit = source["kernel_gitlink"] if name == "sonic-linux-kernel" else version.rsplit("-", 1)[1]
-        require(metadata.get("url") == "https://github.com/securely1g/" + name + "/archive/" + commit + ".tar.gz"
+        repository = (kernel_source_repository(version) if name == "sonic-linux-kernel"
+                      else "https://github.com/securely1g/" + name)
+        require(metadata.get("url") == repository + "/archive/" + commit + ".tar.gz"
                 and metadata.get("strip_prefix") == name + "-" + commit,
                 "kernel lock selected a different source producer")
     return modules

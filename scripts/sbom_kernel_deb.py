@@ -16,7 +16,6 @@ import sbom_fragment
 import sbom_purl
 
 
-SOURCE_URL = "https://github.com/securely1g/sonic-linux-kernel"
 DEBIAN_ARCHIVE_URL = "https://packages.trafficmanager.net/public/debian-security/pool/updates/main/l/linux/"
 
 
@@ -50,6 +49,8 @@ REGISTRY_OVERLAY_COMMITS = {
         "securely1g", "bfde140643a14e408e5bd9aa3c4610870685ae04"),
     "0.0.5-dea1b2300ab2ec706810817d97ff3761379eb3f0": (
         "sonic-net", "872ed827b70638f667f5ef6e0bab64c4f3e177b4"),
+    "0.0.6-966f3fa27cb8298fd6875fe7b538c9ecb392284f": (
+        "sonic-net", "2c1673aecd4c12edcfe9322b9e02f4f65a872d8b"),
 }
 REGISTRY_PATCH_HASHES = {
     "patches-debian/bazel-install-outputs.patch": "ce84bcecd9c98abcdd5c4d7e65e4cc57c66f97fb8f654c78604ab066201a4611",
@@ -69,11 +70,12 @@ def _patches(workspace, manifest, commit, module_version=None):
     inventory = {item["name"]: item["sha256"] for item in manifest["source_files"]}
     publication = REGISTRY_OVERLAY_COMMITS.get(module_version)
     overlays = REGISTRY_PATCH_HASHES if publication else {}
+    source_url = kernel.kernel_source_repository(module_version)
     patch_sources = []
     for record in records:
         path = Path(record["path"]).resolve().relative_to(source).as_posix()
         if path not in overlays:
-            patch_sources.append((path, record, SOURCE_URL + "/blob/" + commit + "/" + path))
+            patch_sources.append((path, record, source_url + "/blob/" + commit + "/" + path))
     for path, digest in overlays.items():
         # These exact packaging patches carry no CVE claims. The replaced
         # gitlink file may have different content or may be absent altogether.
@@ -141,9 +143,10 @@ def component(debs_directory, workspace, rootfs):
     kernel.require(modules == manifest["debug"]["module_count"],
                    "kernel SBOM installed module count differs from the build manifest")
     commit = provenance["kernel_gitlink"]
+    module_version = provenance.get("module_version") or provenance.get("modules", {}).get("sonic-linux-kernel")
     purl = sbom_purl.build("deb", name, runtime["version"], namespace="sonic",
                            qualifiers={"arch": runtime["architecture"]})
-    patches, patch_properties = _patches(workspace, manifest, commit, provenance.get("module_version"))
+    patches, patch_properties = _patches(workspace, manifest, commit, module_version)
     ancestor = {
         "type": "library", "name": "linux", "version": manifest["package_version"],
         "purl": sbom_purl.build("deb", "linux", manifest["package_version"], namespace="debian", qualifiers={"arch": "source"}),
@@ -164,7 +167,7 @@ def component(debs_directory, workspace, rootfs):
         "licenses": [{"expression": "GPL-2.0-only"}],
         "pedigree": pedigree,
         "externalReferences": [
-            {"type": "vcs", "url": SOURCE_URL + "/tree/" + commit},
+            {"type": "vcs", "url": kernel.kernel_source_repository(module_version) + "/tree/" + commit},
             {"type": "license", "url": "file:///" + copyright_path,
              "hashes": [{"alg": "SHA-256", "content": checked[copyright_path]}]},
         ],

@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.bazel.ci import resolution, time_vs_image, resources
 from tools.bazel.ci.https_download import open_https
 from tools.bazel.kernel import remote_bundle
-from tools.bazel.kernel.cache_identity import UPSTREAM_REGISTRY
+from tools.bazel.kernel.cache_identity import UPSTREAM_REGISTRY, kernel_source_repository
 
 MANIFEST = "kernel-packages.json"
 PROVENANCE = "kernel-provenance.json"
@@ -503,7 +503,7 @@ def inspect_resolution(workdir, consumer, source, registry, *, fetch=None):
             "kernel source metadata differs from the tested resolution lock")
     kernel_metadata = json.loads(kernel_data)
     commit = source["kernel_gitlink"]
-    require(kernel_metadata.get("url") == "https://github.com/securely1g/sonic-linux-kernel/archive/" + commit + ".tar.gz"
+    require(kernel_metadata.get("url") == kernel_source_repository(kernel_version) + "/archive/" + commit + ".tar.gz"
             and kernel_metadata.get("strip_prefix") == "sonic-linux-kernel-" + commit,
             "registered kernel source differs from the checked-out gitlink")
     integrity = kernel_metadata.get("integrity", "")
