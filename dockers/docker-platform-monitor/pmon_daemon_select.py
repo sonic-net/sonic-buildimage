@@ -68,17 +68,15 @@ def _configured(row, field, allowed, daemon, warn):
     return value
 
 
-def resolve(rows, control, api_version, rust_installed, warn=log_warning):
+def resolve(rows, control, rust_installed, warn=log_warning):
     """Return {daemon: decision} for every daemon in DAEMONS.
 
     rows: CONFIG_DB PMON_DAEMON, {daemon: {field: value}}.
     control: the pmon_daemon_control.json docker_init chose, {} if none.
-    api_version: the Python version of the platform API, 2 or 3.
     rust_installed: callable(daemon), whether the daemon's Rust binary is installed.
     """
     for name in sorted(set(rows) - set(DAEMONS)):
         warn('{}|{}: pmon cannot switch this daemon; ignoring it'.format(TABLE, name))
-    python2_daemons = control.get('python2_daemons') or []
     decisions = {}
     for daemon in DAEMONS:
         row = rows.get(daemon) or {}
@@ -105,8 +103,6 @@ def resolve(rows, control, api_version, rust_installed, warn=log_warning):
             'platform_api': platform_api,
             'source': source,
             'reason': reason,
-            # The template runs these daemons in Python whatever the key says.
-            'python2': api_version != 3 or daemon in python2_daemons,
         }
     return decisions
 
@@ -152,6 +148,12 @@ def runs(daemon, command):
     return 'rust', platform_api.group(1) if platform_api else ''
 
 
+def runs_python2(command):
+    """Whether a supervisord command runs Python 2, as the template does for
+    some daemons on a Python 2 platform API, whatever use_rust_<daemon> says."""
+    return re.search(r'(^|[\s"/])python2(\.\d+)?(\s|"|$)', command) is not None
+
+
 def state_rows(decisions, commands, configured):
     """STATE_DB rows: one per daemon in DAEMONS that supervisord.conf runs, and
     one per daemon CONFIG_DB names that it does not run, because the platform
@@ -159,7 +161,7 @@ def state_rows(decisions, commands, configured):
     Each row also holds the PMON_DAEMON fields pmon read (config_db_*).
     Without decisions (select failed), the rows record only what runs."""
     if decisions is None:
-        decisions = {daemon: {'implementation': None, 'source': '', 'reason': 'select_failed', 'python2': False}
+        decisions = {daemon: {'implementation': None, 'source': '', 'reason': 'select_failed'}
                      for daemon in DAEMONS}
         configured = {}
     rows = {}
@@ -170,7 +172,7 @@ def state_rows(decisions, commands, configured):
         implementation, platform_api = runs(daemon, command)
         reason = decision['reason']
         if decision['implementation'] == 'rust' and implementation != 'rust':
-            reason = 'python2_platform_api' if decision['python2'] else 'not_supported'
+            reason = 'python2_platform_api' if runs_python2(command) else 'not_supported'
         rows[daemon] = {
             'implementation': implementation,
             'platform_api': platform_api,
@@ -236,7 +238,7 @@ def select(args):
     except Exception as e:
         log_warning('cannot read {}, keeping the platform choice: {}'.format(TABLE, e))
         rows = {}
-    decisions = resolve(rows, control, args.api_version, lambda d: os.access(RUST_BINARY.format(d), os.X_OK))
+    decisions = resolve(rows, control, lambda d: os.access(RUST_BINARY.format(d), os.X_OK))
     with open(args.output, 'w') as f:
         json.dump(template_keys(decisions, rows), f, indent=4, sort_keys=True)
 
@@ -260,8 +262,6 @@ def main(argv=None):
     commands = parser.add_subparsers(dest='command', required=True)
     select_parser = commands.add_parser('select', help='write the template keys for sonic-cfggen -j')
     select_parser.add_argument('--control-file', help="the platform's pmon_daemon_control.json, if any")
-    select_parser.add_argument('--api-version', type=int, default=3,
-                               help='the Python version of the platform API (default: 3)')
     select_parser.add_argument('--config-db-json', help='read PMON_DAEMON from this file instead of CONFIG_DB')
     select_parser.add_argument('--output', required=True)
     select_parser.set_defaults(run=select)
