@@ -178,8 +178,7 @@ PMON_DAEMON_SELECT="/usr/bin/pmon_daemon_select.py"
 PMON_DAEMON_SELECTION="/etc/supervisor/pmon_daemon_select.json"
 rm -f $PMON_DAEMON_SELECTION
 SELECTION_ARGS=""
-if python3 $PMON_DAEMON_SELECT select --control-file $PMON_DAEMON_CONTROL_FILE \
-        --api-version $SONIC_PLATFORM_API_PYTHON_VERSION --output $PMON_DAEMON_SELECTION; then
+if python3 $PMON_DAEMON_SELECT select --control-file $PMON_DAEMON_CONTROL_FILE --output $PMON_DAEMON_SELECTION; then
     SELECTION_ARGS="-j $PMON_DAEMON_SELECTION"
 fi
 

@@ -47,15 +47,14 @@ TEMPLATE_RUST_DAEMONS = ('ycabled',)
 RUST_YCABLED = 'nice -n -20 /usr/bin/ycabled'
 
 
-def resolve(rows=None, control=None, api_version=3, installed=lambda daemon: True):
+def resolve(rows=None, control=None, installed=lambda daemon: True):
     warnings = []
-    decisions = pds.resolve(rows or {}, control or {}, api_version, installed, warnings.append)
+    decisions = pds.resolve(rows or {}, control or {}, installed, warnings.append)
     return decisions, warnings
 
 
-def decision(implementation, source, platform_api='pyo3', reason='', python2=False):
-    return {'implementation': implementation, 'platform_api': platform_api, 'source': source,
-            'reason': reason, 'python2': python2}
+def decision(implementation, source, platform_api='pyo3', reason=''):
+    return {'implementation': implementation, 'platform_api': platform_api, 'source': source, 'reason': reason}
 
 
 def state(implementation, source, platform_api='', reason='', read=None):
@@ -129,13 +128,6 @@ class TestResolve(TestCase):
         for text in ("'go'", "'python'", 'PMON_DAEMON|xcvrd'):
             self.assertTrue(any(text in warning for warning in warnings), text)
 
-    def test_python2_platform_api(self):
-        decisions, _ = resolve(control={'python2_daemons': ['psud']})
-        self.assertTrue(decisions['psud']['python2'])
-        self.assertFalse(decisions['pcied']['python2'])
-        decisions, _ = resolve(api_version=2)
-        self.assertTrue(all(d['python2'] for d in decisions.values()))
-
     def test_template_keys(self):
         rows = {'ycabled': {'implementation': 'rust'}, 'psud': {'platform_api': 'native'}}
         decisions, _ = resolve(rows)
@@ -181,12 +173,12 @@ class TestReport(TestCase):
         rows = {'psud': {'implementation': 'rust', 'platform_api': 'native'}, 'ycabled': {'implementation': 'rust'},
                 'stormond': {'implementation': 'rust'}, 'chassisd': {'implementation': 'rust'},
                 'xcvrd': {'implementation': 'rust'}}
-        control = {'use_rust_thermalctld': True, 'use_rust_syseepromd': True, 'python2_daemons': ['syseepromd']}
+        control = {'use_rust_thermalctld': True, 'use_rust_syseepromd': True}
         decisions, _ = resolve(rows, control)
         self.assertEqual(pds.state_rows(decisions, pds.rendered_commands(self.CONF), rows), {
             'psud': state('rust', 'config_db', 'native', read=rows['psud']),
             'thermalctld': state('rust', 'platform', 'pyo3'),
-            # The template keeps a daemon whose platform API is Python 2 on Python.
+            # The template runs a daemon in Python 2 on a Python 2 platform API.
             'syseepromd': state('python', 'platform', reason='python2_platform_api'),
             # A template without the daemon's Rust choice.
             'stormond': state('python', 'config_db', reason='not_supported', read=rows['stormond']),
@@ -221,7 +213,7 @@ class TestRender(TestCase):
     def render(self, control, config_db, installed=lambda daemon: True, confvar=CONFVAR):
         """docker_init's steps: (supervisord.conf, {program: command}, STATE_DB rows)."""
         rows = config_db.get('PMON_DAEMON', {})
-        decisions, _ = resolve(rows, control, confvar['API_VERSION'], installed)
+        decisions, _ = resolve(rows, control, installed)
         conf = self.cfggen(self.write('control.json', control),
                            self.write('selection.json', pds.template_keys(decisions, rows)),
                            self.write('config_db.json', config_db), data=confvar)
@@ -271,6 +263,16 @@ class TestRender(TestCase):
                 _, commands, rows = self.render(control, config_db)
                 self.assertNotIn('ycabled', commands)
                 self.assertEqual(rows['ycabled'], state('', 'config_db', reason='not_running', read=RUST))
+
+    def test_python2_platform_api(self):
+        """On a Python 2 platform API, as on the virtual switch, the template
+        runs psud in Python 2 whatever is asked, and ycabled as asked."""
+        config_db = dict(DUALTOR, PMON_DAEMON={'psud': RUST, 'ycabled': RUST})
+        _, commands, rows = self.render({}, config_db, confvar=dict(CONFVAR, API_VERSION=2))
+        self.assertEqual(commands['psud'].split()[0], 'python2')
+        self.assertEqual(rows['psud'], state('python', 'config_db', reason='python2_platform_api', read=RUST))
+        self.assertEqual(commands['ycabled'], RUST_YCABLED)
+        self.assertEqual(rows['ycabled'], state('rust', 'config_db', read=RUST))
 
     def test_selection_wins_over_the_platform_keys(self):
         """For the daemons whose Rust choice the template takes from
@@ -360,7 +362,7 @@ class TestRender(TestCase):
         with mock.patch.object(pds.os, 'access', lambda path, mode: not path.endswith('/stormond')), \
                 mock.patch.object(pds.syslog, 'syslog'), \
                 mock.patch('sys.stderr', new_callable=io.StringIO) as stderr:
-            self.assertEqual(pds.main(['select', '--control-file', control, '--api-version', '3',
+            self.assertEqual(pds.main(['select', '--control-file', control,
                                        '--config-db-json', config_db, '--output', selection]), 0)
         self.assertIn('PMON_DAEMON|xcvrd', stderr.getvalue())
         with open(conf, 'w') as f:
