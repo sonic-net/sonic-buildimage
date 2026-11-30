@@ -4,6 +4,8 @@ set -eu
 
 sensors -v
 test -x /usr/bin/docker_init.sh
+test -x /usr/bin/pmon_daemon_select.py
+python3 -B /usr/bin/pmon_daemon_select.py --help > /dev/null
 test -x /usr/bin/SmartCmd
 test -x /usr/local/bin/ledd
 test -x /usr/local/bin/xcvrd
