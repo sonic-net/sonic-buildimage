@@ -39,6 +39,11 @@ KVM = {'skip_ledd': True, 'skip_xcvrd': True, 'skip_pcied': True, 'skip_psud': T
 RUST_PLATFORM = dict({'use_rust_' + d: True for d in pds.PLATFORM_API_DAEMONS},
                      **{'platform_api_' + d: 'native' for d in pds.PLATFORM_API_DAEMONS})
 PYTHON_YCABLED = 'nice -n -20 python3 /usr/local/bin/ycabled'
+RUST = {'implementation': 'rust'}
+PYTHON = {'implementation': 'python'}
+# The daemons whose Rust choice docker-pmon.supervisord.conf.j2 implements.
+# #29860 implements the others: whichever of it and this lands second adds them.
+TEMPLATE_RUST_DAEMONS = ('ycabled',)
 RUST_YCABLED = 'nice -n -20 /usr/bin/ycabled'
 
 
@@ -53,8 +58,12 @@ def decision(implementation, source, platform_api='pyo3', reason='', python2=Fal
             'reason': reason, 'python2': python2}
 
 
-def state(implementation, source, platform_api='', reason=''):
-    return {'implementation': implementation, 'platform_api': platform_api, 'source': source, 'reason': reason}
+def state(implementation, source, platform_api='', reason='', read=None):
+    """A STATE_DB row; read is the PMON_DAEMON entry pmon read for the daemon."""
+    read = read or {}
+    return {'implementation': implementation, 'platform_api': platform_api, 'source': source, 'reason': reason,
+            'config_db_implementation': read.get('implementation', ''),
+            'config_db_platform_api': read.get('platform_api', '')}
 
 
 class TestResolve(TestCase):
@@ -135,7 +144,10 @@ class TestResolve(TestCase):
         self.assertNotIn('platform_api_ycabled', keys)
         self.assertIs(keys['use_rust_psud'], False)
         self.assertEqual(keys['platform_api_psud'], 'native')
-        self.assertEqual(keys[pds.SELECTION_KEY], {'decisions': decisions, 'configured': ['psud', 'ycabled']})
+        self.assertEqual(keys[pds.SELECTION_KEY], {'decisions': decisions, 'configured': {
+            'psud': {'implementation': '', 'platform_api': 'native'},
+            'ycabled': {'implementation': 'rust', 'platform_api': ''},
+        }})
 
 
 class TestReport(TestCase):
@@ -172,18 +184,18 @@ class TestReport(TestCase):
         control = {'use_rust_thermalctld': True, 'use_rust_syseepromd': True, 'python2_daemons': ['syseepromd']}
         decisions, _ = resolve(rows, control)
         self.assertEqual(pds.state_rows(decisions, pds.rendered_commands(self.CONF), rows), {
-            'psud': state('rust', 'config_db', 'native'),
+            'psud': state('rust', 'config_db', 'native', read=rows['psud']),
             'thermalctld': state('rust', 'platform', 'pyo3'),
             # The template keeps a daemon whose platform API is Python 2 on Python.
             'syseepromd': state('python', 'platform', reason='python2_platform_api'),
             # A template without the daemon's Rust choice.
-            'stormond': state('python', 'config_db', reason='not_supported'),
-            'ycabled': state('rust', 'config_db'),
+            'stormond': state('python', 'config_db', reason='not_supported', read=rows['stormond']),
+            'ycabled': state('rust', 'config_db', read=rows['ycabled']),
             'pcied': state('python', 'default'),
             # Configured, and not run here: an event listener is no program.
-            'chassisd': state('', 'config_db', reason='not_running'),
+            'chassisd': state('', 'config_db', reason='not_running', read=rows['chassisd']),
             # Configured, and no daemon pmon can switch.
-            'xcvrd': state('', 'config_db', reason='not_switchable'),
+            'xcvrd': state('', 'config_db', reason='not_switchable', read=rows['xcvrd']),
         })
 
 
@@ -235,12 +247,12 @@ class TestRender(TestCase):
         python = {'PMON_DAEMON': {'ycabled': {'implementation': 'python'}}}
         cases = [
             ({}, {}, PYTHON_YCABLED, state('python', 'default')),
-            ({}, rust, RUST_YCABLED, state('rust', 'config_db')),
+            ({}, rust, RUST_YCABLED, state('rust', 'config_db', read=RUST)),
             ({'use_rust_ycabled': True}, {}, RUST_YCABLED, state('rust', 'platform')),
-            ({'use_rust_ycabled': True}, python, PYTHON_YCABLED, state('python', 'config_db')),
+            ({'use_rust_ycabled': True}, python, PYTHON_YCABLED, state('python', 'config_db', read=PYTHON)),
             ({'delay_ycabled': True}, rust, 'bash -c "sleep 30 && {}"'.format(RUST_YCABLED),
-             state('rust', 'config_db')),
-            (KVM, rust, RUST_YCABLED, state('rust', 'config_db')),
+             state('rust', 'config_db', read=RUST)),
+            (KVM, rust, RUST_YCABLED, state('rust', 'config_db', read=RUST)),
         ]
         for control, config_db, command, row in cases:
             with self.subTest(control=control, config_db=config_db):
@@ -252,13 +264,13 @@ class TestRender(TestCase):
         rust = {'PMON_DAEMON': {'ycabled': {'implementation': 'rust'}}}
         _, commands, rows = self.render({}, dict(DUALTOR, **rust), installed=lambda daemon: False)
         self.assertEqual(commands['ycabled'], PYTHON_YCABLED)
-        self.assertEqual(rows['ycabled'], state('python', 'config_db', reason='rust_not_installed'))
+        self.assertEqual(rows['ycabled'], state('python', 'config_db', reason='rust_not_installed', read=RUST))
         # CONFIG_DB never starts a daemon the platform does not run.
         for control, config_db in (({}, rust), ({'skip_ycabled': True}, dict(DUALTOR, **rust))):
             with self.subTest(control=control, config_db=config_db):
                 _, commands, rows = self.render(control, config_db)
                 self.assertNotIn('ycabled', commands)
-                self.assertEqual(rows['ycabled'], state('', 'config_db', reason='not_running'))
+                self.assertEqual(rows['ycabled'], state('', 'config_db', reason='not_running', read=RUST))
 
     def test_selection_wins_over_the_platform_keys(self):
         """For the daemons whose Rust choice the template takes from
@@ -280,6 +292,40 @@ class TestRender(TestCase):
                                      self.write('selection.json', pds.template_keys(decisions, rows)),
                                      self.write('config_db.json', {'PMON_DAEMON': rows}), template=template)
                 self.assertEqual(output.strip(), keys)
+
+    def test_template_runs_the_selection(self):
+        """Every daemon, rendered by the real template, with the platform opting
+        it into Rust (over native, where it has a platform API) and CONFIG_DB
+        overriding each field."""
+        # chassisd runs on a modular chassis, ycabled on a DualToR.
+        confvar = dict(CONFVAR, IS_MODULAR_CHASSIS=1)
+        for daemon in pds.DAEMONS:
+            api = daemon in pds.PLATFORM_API_DAEMONS
+            control = dict({'use_rust_' + daemon: True}, **({'platform_api_' + daemon: 'native'} if api else {}))
+            # CONFIG_DB entry -> what runs, over which platform API
+            cases = [({}, 'rust', 'native' if api else ''), (PYTHON, 'python', '')]
+            if api:
+                cases.append(({'platform_api': 'pyo3'}, 'rust', 'pyo3'))
+            for row, implementation, platform_api in cases:
+                with self.subTest(daemon=daemon, row=row):
+                    config_db = dict(DUALTOR, PMON_DAEMON={daemon: row} if row else {})
+                    _, commands, rows = self.render(control, config_db, confvar=confvar)
+                    command = commands[daemon].split()
+                    if implementation == 'rust' and daemon not in TEMPLATE_RUST_DAEMONS:
+                        # The template has no Rust choice for it yet, and pmon says so.
+                        self.assertNotIn('/usr/bin/' + daemon, command)
+                        self.assertEqual(rows[daemon]['reason'], 'not_supported')
+                    elif implementation == 'rust':
+                        self.assertIn('/usr/bin/' + daemon, command)
+                        if platform_api:
+                            self.assertEqual(command[command.index('--platform-api') + 1], platform_api)
+                        else:
+                            self.assertNotIn('--platform-api', command)
+                    else:
+                        self.assertNotIn('/usr/bin/' + daemon, command)
+                        self.assertIn('/usr/local/bin/' + daemon, command)
+                        self.assertEqual((rows[daemon]['implementation'], rows[daemon]['platform_api']),
+                                         ('python', ''))
 
     def test_docker_init_reads_the_selection_after_the_platform_file(self):
         script = self.cfggen(template=os.path.join(PMON_DIR, 'docker_init.j2'), data={'CONFIGURED_PLATFORM': 'vs'})
@@ -320,14 +366,14 @@ class TestRender(TestCase):
             self.assertEqual(pds.main(['report', '--selection', selection, '--supervisord-conf', conf, '--print']), 0)
         self.assertEqual(json.loads(stdout.getvalue()), {
             # chassisd runs only on a modular chassis or a smart switch.
-            'chassisd': state('', 'config_db', reason='not_running'),
+            'chassisd': state('', 'config_db', reason='not_running', read=RUST),
             'pcied': state('python', 'default'),
-            'psud': state('python', 'config_db'),
-            'stormond': state('python', 'config_db', reason='rust_not_installed'),
+            'psud': state('python', 'config_db', read=PYTHON),
+            'stormond': state('python', 'config_db', reason='rust_not_installed', read=RUST),
             'syseepromd': state('python', 'default'),
             'thermalctld': state('python', 'default'),
-            'xcvrd': state('', 'config_db', reason='not_switchable'),
-            'ycabled': state('rust', 'config_db'),
+            'xcvrd': state('', 'config_db', reason='not_switchable', read=RUST),
+            'ycabled': state('rust', 'config_db', read=RUST),
         })
 
     def test_unreadable_config_db_keeps_the_platform_choice(self):

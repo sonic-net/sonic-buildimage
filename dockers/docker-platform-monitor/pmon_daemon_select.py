@@ -10,8 +10,8 @@ docker_init runs this around the render of supervisord.conf:
           pmon_daemon_control.json, so a CONFIG_DB choice wins over the
           platform's.
   report  reads the rendered supervisord.conf back and records in STATE_DB
-          PMON_DAEMON_TABLE what each daemon will run, and why a daemon does
-          not run what was asked for.
+          PMON_DAEMON_TABLE what each daemon will run, why a daemon does not
+          run what was asked for, and the PMON_DAEMON fields pmon read.
 
 Each field of PMON_DAEMON|<daemon> overrides the platform's key on its own: an
 absent field keeps the platform's choice, and without one the Python daemon
@@ -109,15 +109,22 @@ def resolve(rows, control, api_version, rust_installed, warn=log_warning):
     return decisions
 
 
+def consumed(rows):
+    """The PMON_DAEMON fields as read, valid or not, per daemon: `report`
+    records them so that a reader can tell whether CONFIG_DB has changed since."""
+    return {name: {field: str((row or {}).get(field, '')) for field in ('implementation', 'platform_api')}
+            for name, row in rows.items()}
+
+
 def template_keys(decisions, configured):
-    """The pmon_daemon_control.json keys that carry the decisions, and the
-    decisions themselves for `report`."""
+    """The pmon_daemon_control.json keys that carry the decisions, and what
+    `report` needs: the decisions and the PMON_DAEMON fields they came from."""
     keys = {}
     for daemon, decision in decisions.items():
         keys['use_rust_' + daemon] = decision['implementation'] == 'rust'
         if decision['platform_api']:
             keys['platform_api_' + daemon] = decision['platform_api']
-    keys[SELECTION_KEY] = {'decisions': decisions, 'configured': sorted(configured)}
+    keys[SELECTION_KEY] = {'decisions': decisions, 'configured': consumed(configured)}
     return keys
 
 
@@ -138,7 +145,8 @@ def rendered_commands(conf):
 def state_rows(decisions, commands, configured):
     """STATE_DB rows: one per daemon in DAEMONS that supervisord.conf runs, and
     one per daemon CONFIG_DB names that it does not run, because the platform
-    does not run it (not_running) or pmon cannot switch it (not_switchable)."""
+    does not run it (not_running) or pmon cannot switch it (not_switchable).
+    Each row also holds the PMON_DAEMON fields pmon read (config_db_*)."""
     rows = {}
     for daemon, decision in decisions.items():
         command = commands.get(daemon)
@@ -163,6 +171,10 @@ def state_rows(decisions, commands, configured):
                 'source': 'config_db',
                 'reason': 'not_running' if name in decisions else 'not_switchable',
             }
+    for name, row in rows.items():
+        read = configured.get(name, {})
+        row['config_db_implementation'] = read.get('implementation', '')
+        row['config_db_platform_api'] = read.get('platform_api', '')
     return rows
 
 
