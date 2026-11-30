@@ -45,7 +45,7 @@ def test_defaults(yang_model):
         )
         expected = {
             "protection_mode": "SOFTWARE", "admin_mode": "AUTO",
-            "revertive": False, "wait_to_restore_time_ms": 0,
+            "revertive": True, "wait_to_restore_time_ms": 0,
         }
         for field, value in expected.items():
             assert node.find_one(path + field).value() == value

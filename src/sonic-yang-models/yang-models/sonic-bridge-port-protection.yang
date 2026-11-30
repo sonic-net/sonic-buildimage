@@ -57,7 +57,7 @@ module sonic-bridge-port-protection {
 
                 leaf revertive {
                     type boolean;
-                    default false;
+                    default true;
                     description
                         "Allow SWSS to restore the primary path after link
                          recovery and the wait-to-restore window.";

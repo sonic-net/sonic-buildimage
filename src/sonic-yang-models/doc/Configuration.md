@@ -1446,10 +1446,10 @@ The **BRIDGE_PORT_PROTECTION** table stores per-PortChannel protection policy. T
 | --- | --- | --- |
 | `protection_mode` | `SOFTWARE` | `SOFTWARE` in this implementation |
 | `admin_mode` | `AUTO`, `PRIMARY`, `PROTECTION` | `AUTO` |
-| `revertive` | Boolean | `false` |
+| `revertive` | Boolean | `true` |
 | `wait_to_restore_time_ms` | Unsigned integer `0..4294967295`, milliseconds | `0` |
 
-Unspecified fields use the model and SWSS defaults. In software mode `AUTO` follows aggregate PortChannel operational state and SWSS selects SAI PRIMARY/PROTECTION. With revertive recovery enabled, the wait-to-restore interval requires continuous link-up; zero means no delay. The current `revertive=false` default follows the [SONiC bridge-port protection HLD](https://github.com/sonic-net/SONiC/pull/2556).
+Unspecified fields use the model and SWSS defaults. In software mode `AUTO` follows aggregate PortChannel operational state and SWSS selects SAI PRIMARY/PROTECTION. With revertive recovery enabled, the wait-to-restore interval requires continuous link-up; zero means no delay. The `revertive=true` default follows the [SONiC bridge-port protection HLD](https://github.com/sonic-net/SONiC/pull/2556).
 
 ```json
 {
