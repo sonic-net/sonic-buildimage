@@ -59,3 +59,5 @@
 0137-bgpd-zebra-lib-tools-EVPN-L3-multihoming-without-an-.patch
 0138-tests-add-EVPN-L3MH-no-L2VNI-topotest.patch
 0139-zebra-Support-no-advertise-for-ipv6-nd-prefix.patch
+0140-zebra-tolerate-ENOENT-on-RTM_DELNEIGH.patch
+0141-zebra-skip-the-dataplane-only-for-the-AUTO-MAC-a-wal.patch
