@@ -1,9 +1,6 @@
 name: Bazel kernel DEBs
 
 on:
-  pull_request:
-  push:
-    branches: [master]
   workflow_call:
     inputs:
       vs_artifact_id:

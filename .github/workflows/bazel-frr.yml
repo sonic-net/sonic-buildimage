@@ -1,26 +1,6 @@
 name: Bazel FRR and sonic-fib
 
 on:
-  pull_request:
-    paths:
-      - tools/bazel/ci/resources.py
-      - '.github/actions/bazel-post-job-cleanup/**'
-      - 'tools/bazel/ci/cleanup_container_bazel.py'
-      - 'tools/bazel/tests/container_bazel_cleanup_test.py'
-      - 'tools/bazel/tests/migrated_job_cleanup_test.py'
-      - src/sonic-frr/**
-      - src/libraries/sonic-fib/**
-      - MODULE.bazel
-      - .bazelrc
-      - tools/bazel/common.bazelrc
-      - tools/bazel/ci/libteam_draft_bazel.sh
-      - tools/bazel/ci/prepare_image_submodules.sh
-      - tools/bazel/ci/preserve_setup_bazel_cache.py
-      - tools/bazel/ci/source_mirrors.py
-      - tools/bazel/debian_mirrors.cfg
-      - tools/bazel/ci/artifact_validation.py
-      - tools/bazel/oci/runtime_smoke.py
-      - .github/workflows/bazel-frr.yml
   workflow_dispatch:
 
 permissions:

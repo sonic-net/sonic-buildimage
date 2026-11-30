@@ -1,8 +1,6 @@
 name: Common cache reuse through Make
 
 on:
-  pull_request:
-    branches: [master]
   workflow_dispatch:
     inputs:
       seed_run:
