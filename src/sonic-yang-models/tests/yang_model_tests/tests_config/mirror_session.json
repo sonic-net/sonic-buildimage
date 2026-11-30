@@ -1055,28 +1055,6 @@
             }
         }
     },
-    "MIRROR_HWSFLOW_SFLOW_GLOBAL_CONFLICT": {
-        "sonic-mirror-session:sonic-mirror-session": {
-            "MIRROR_SESSION": {
-                "MIRROR_SESSION_LIST": [
-                    {
-                        "name": "hwsflow1",
-                        "type": "HWSFLOW",
-                        "src_ip": "10.1.1.1",
-                        "dst_ip": "11.1.1.1",
-                        "sample_rate": "1000"
-                    }
-                ]
-            }
-        },
-        "sonic-sflow:sonic-sflow": {
-            "SFLOW": {
-                "global": {
-                    "admin_state": "down"
-                }
-            }
-        }
-    },
     "PORT_MIRROR_SAMPLE_INVALID_SAMPLE_RATE_ONE": {
         "sonic-port:sonic-port": {
             "PORT": {

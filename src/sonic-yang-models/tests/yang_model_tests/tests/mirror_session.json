@@ -177,12 +177,6 @@
         "desc": "Reject direction on an HWSFLOW session.",
         "eStrKey": "When"
     },
-    "MIRROR_HWSFLOW_SFLOW_GLOBAL_CONFLICT": {
-        "desc": "Reject an HWSFLOW session together with explicit sFlow global configuration, whatever its admin_state.",
-        "eStr": [
-            "SFLOW global configuration and HWSFLOW mirror sessions cannot coexist."
-        ]
-    },
     "PORT_MIRROR_SAMPLE_INVALID_SAMPLE_RATE_ONE": {
         "desc": "Reject a sampled binding with sample_rate=1.",
         "eStr": [

@@ -89,12 +89,6 @@ module sonic-mirror-session {
             list MIRROR_SESSION_LIST {
                 key "name";
 
-                must "not(sms:type = 'HWSFLOW') or not(/sflow:sonic-sflow/sflow:SFLOW/sflow:global)" {
-                    error-message
-                        "SFLOW global configuration and HWSFLOW mirror sessions cannot coexist.";
-                    error-app-tag "sampling-config-conflict";
-                }
-
                 leaf name {
                     type string {
                         pattern '[a-zA-Z0-9]{1}([-a-zA-Z0-9_]{0,31})';
