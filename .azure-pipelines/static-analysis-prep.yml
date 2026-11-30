@@ -58,6 +58,13 @@ steps:
       echo "Artifact size: $(du -sh "$DEST" | cut -f1)"
     displayName: 'Stage source tree for publish'
 
-  - publish: $(Agent.TempDirectory)/sonic-buildimage-source
+  # Archive before publish to preserve source-tree names, hidden files and symlinks.
+  - script: |
+      set -e
+      tar -czf "$(Agent.TempDirectory)/sonic-buildimage-source.tar.gz" \
+        -C "$(Agent.TempDirectory)/sonic-buildimage-source" .
+    displayName: 'Archive source tree'
+
+  - publish: $(Agent.TempDirectory)/sonic-buildimage-source.tar.gz
     artifact: sonic-buildimage-source
     displayName: 'Publish source tree for analysis jobs'

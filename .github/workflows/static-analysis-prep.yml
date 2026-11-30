@@ -56,16 +56,25 @@ jobs:
             --exclude='src/sonic-gnmi/testdata/' \
             --exclude='src/snmpd/*/debian/' \
             ./ "$DEST"/
-          # Remove any remaining files with colons in name (not valid on NTFS/Windows)
-          find "$DEST" -name "*:*" -delete
           echo "Artifact size: $(du -sh "$DEST" | cut -f1)"
           echo "ARTIFACT_PATH=$DEST" >> $GITHUB_ENV
+
+      # Archive before upload to preserve source-tree names, hidden files and symlinks.
+      - name: Archive source tree
+        run: |
+          tar -czf "$RUNNER_TEMP/sonic-buildimage-source.tar.gz" \
+            -C "$ARTIFACT_PATH" .
+          echo "Archive entries: $(tar -tzf "$RUNNER_TEMP/sonic-buildimage-source.tar.gz" | wc -l)"
+          echo "Hidden entries: $(tar -tzf "$RUNNER_TEMP/sonic-buildimage-source.tar.gz" | grep -c '/\.[^/]' || true)"
+          echo "Symlink entries: $(tar -tvzf "$RUNNER_TEMP/sonic-buildimage-source.tar.gz" | grep -c '^l' || true)"
 
       - name: Upload source tree artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sonic-buildimage-source
-          path: ${{ env.ARTIFACT_PATH }}
+          path: ${{ runner.temp }}/sonic-buildimage-source.tar.gz
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 7
 
       - name: Compare artifact vs fresh clone
