@@ -1,6 +1,47 @@
 name: Bazel Rust supervisor
 
 on:
+  pull_request:
+    paths:
+      - tools/bazel/ci/resources.py
+      - .github/actions/bazel-post-job-cleanup/**
+      - tools/bazel/ci/cleanup_container_bazel.py
+      - .github/workflows/bazel-supervisor-rust.yml
+      - .bazelrc
+      - .bazelversion
+      - MODULE.bazel
+      - tools/bazel/common.bazelrc
+      - tools/bazel/go-lock
+      - tools/bazel/go/**
+      - tools/bazel/tests/**
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/ci/libteam_draft_bazel.sh
+      - tools/bazel/ci/prepare_image_submodules.sh
+      - tools/bazel/ci/preserve_setup_bazel_cache.py
+      - tools/bazel/ci/repair_bazel_startup.py
+      - tools/bazel/ci/source_mirrors.py
+      - src/sonic-supervisord-utilities-rs/**
+  push:
+    branches: [master]
+    paths:
+      - tools/bazel/ci/resources.py
+      - .github/actions/bazel-post-job-cleanup/**
+      - tools/bazel/ci/cleanup_container_bazel.py
+      - .github/workflows/bazel-supervisor-rust.yml
+      - .bazelrc
+      - .bazelversion
+      - MODULE.bazel
+      - tools/bazel/common.bazelrc
+      - tools/bazel/go-lock
+      - tools/bazel/go/**
+      - tools/bazel/tests/**
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/ci/libteam_draft_bazel.sh
+      - tools/bazel/ci/prepare_image_submodules.sh
+      - tools/bazel/ci/preserve_setup_bazel_cache.py
+      - tools/bazel/ci/repair_bazel_startup.py
+      - tools/bazel/ci/source_mirrors.py
+      - src/sonic-supervisord-utilities-rs/**
   workflow_dispatch:
 
 permissions:
