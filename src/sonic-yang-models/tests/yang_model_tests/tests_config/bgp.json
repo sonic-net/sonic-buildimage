@@ -607,6 +607,338 @@
         }
     },
 
+    "BGP_GLOBALS_SRV6_VPN_SID_VALID": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001,
+                        "sid_vpn_per_vrf_export_explicit": "fd00:201:201:1::"
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_SRV6_VPN_SID_INVALID": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001,
+                        "sid_vpn_per_vrf_export_explicit": "fd00:201:201:1::/64"
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_AF_VPN_VALID": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001
+                    }
+                ]
+            },
+            "sonic-bgp-global:BGP_GLOBALS_AF": {
+                "BGP_GLOBALS_AF_LIST": [
+                    {
+                        "vrf_name": "Vrf1",
+                        "afi_safi": "ipv4_unicast",
+                        "rd_vpn_export": "65001:100",
+                        "rt_vpn_import": [
+                            "65001:100",
+                            "10.1.1.1:200"
+                        ],
+                        "rt_vpn_export": [
+                            "4200000000:300"
+                        ],
+                        "import_vpn": "true",
+                        "export_vpn": "true",
+                        "rmap_vpn_import": "VPN_IN",
+                        "rmap_vpn_export": "VPN_OUT"
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "afi_safi": "ipv6_unicast",
+                        "rd_vpn_export": "10.1.1.1:100",
+                        "rt_vpn_both": [
+                            "65001:100"
+                        ],
+                        "import_vpn": "false",
+                        "export_vpn": "true"
+                    }
+                ]
+            }
+        },
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "VPN_IN"
+                    },
+                    {
+                        "name": "VPN_OUT"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "VPN_IN",
+                        "stmt_name": 1,
+                        "route_operation": "permit"
+                    },
+                    {
+                        "name": "VPN_OUT",
+                        "stmt_name": 1,
+                        "route_operation": "permit"
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_RD": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001
+                    }
+                ]
+            },
+            "sonic-bgp-global:BGP_GLOBALS_AF": {
+                "BGP_GLOBALS_AF_LIST": [
+                    {
+                        "vrf_name": "Vrf1",
+                        "afi_safi": "ipv4_unicast",
+                        "rd_vpn_export": "65001-100"
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_RT": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001
+                    }
+                ]
+            },
+            "sonic-bgp-global:BGP_GLOBALS_AF": {
+                "BGP_GLOBALS_AF_LIST": [
+                    {
+                        "vrf_name": "Vrf1",
+                        "afi_safi": "ipv4_unicast",
+                        "rt_vpn_import": [
+                            "65001:100",
+                            "4200000000:70000"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_AFI_SAFI": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001
+                    }
+                ]
+            },
+            "sonic-bgp-global:BGP_GLOBALS_AF": {
+                "BGP_GLOBALS_AF_LIST": [
+                    {
+                        "vrf_name": "Vrf1",
+                        "afi_safi": "l2vpn_evpn",
+                        "rd_vpn_export": "65001:100"
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_ROUTE_MAP": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001
+                    }
+                ]
+            },
+            "sonic-bgp-global:BGP_GLOBALS_AF": {
+                "BGP_GLOBALS_AF_LIST": [
+                    {
+                        "vrf_name": "Vrf1",
+                        "afi_safi": "ipv4_unicast",
+                        "rmap_vpn_export": "NO_SUCH_MAP"
+                    }
+                ]
+            }
+        },
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "VPN_IN"
+                    },
+                    {
+                        "name": "VPN_OUT"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "VPN_IN",
+                        "stmt_name": 1,
+                        "route_operation": "permit"
+                    },
+                    {
+                        "name": "VPN_OUT",
+                        "stmt_name": 1,
+                        "route_operation": "permit"
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_EXPORT_VPN": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001
+                    }
+                ]
+            },
+            "sonic-bgp-global:BGP_GLOBALS_AF": {
+                "BGP_GLOBALS_AF_LIST": [
+                    {
+                        "vrf_name": "Vrf1",
+                        "afi_safi": "ipv4_unicast",
+                        "export_vpn": "yes"
+                    }
+                ]
+            }
+        }
+    },
     "BGP_GLOBAL_NEG_VRF_NOT_EXIST": {
         "sonic-bgp-global:sonic-bgp-global": {
             "sonic-bgp-global:BGP_GLOBALS": {
