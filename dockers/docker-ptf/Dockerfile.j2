@@ -100,19 +100,18 @@ RUN GO_ARCH=amd64 \
 
 ENV PATH="/usr/local/go/bin:$HOME/go/bin:$PATH"
 
-# Build grpcurl from source with patched Go and golang.org/x/* deps
-# upgraded to latest to address current and future golang.org/x/* CVEs.
-RUN curl --fail --show-error --location -o /tmp/grpcurl-release.json "https://api.github.com/repos/fullstorydev/grpcurl/releases/latest" \
-    && GRPCURL_VERSION=$(python3 -c 'import json; print(json.load(open("/tmp/grpcurl-release.json"))["tag_name"])') \
-    && git clone --depth 1 --branch "${GRPCURL_VERSION}" https://github.com/fullstorydev/grpcurl.git /tmp/grpcurl \
+# Pin grpcurl until a release includes fullstorydev/grpcurl#593, which
+# updates gRPC and removes the indirect OTel dependencies from the binary.
+RUN GRPCURL_REV=f5c25e012bd451b55444679d5457ed3dfbae53de \
+    && git clone https://github.com/fullstorydev/grpcurl.git /tmp/grpcurl \
     && cd /tmp/grpcurl \
-    && go get google.golang.org/grpc@v1.83.2 \
+    && git checkout "${GRPCURL_REV}" \
     && go get github.com/go-jose/go-jose/v4@latest \
     && go get golang.org/x/crypto@latest golang.org/x/net@latest golang.org/x/text@latest golang.org/x/sys@latest golang.org/x/oauth2@latest \
     && go mod tidy \
     && go build -o /usr/local/bin/grpcurl ./cmd/grpcurl \
     && chmod +x /usr/local/bin/grpcurl \
-    && rm -rf /tmp/grpcurl /tmp/grpcurl-release.json /root/go/pkg/mod /root/.cache/go-build
+    && rm -rf /tmp/grpcurl /root/go/pkg/mod /root/.cache/go-build
 # Security fixes: upgrade all vulnerable system packages (S360 scan remediation)
 # Covers CVE-2026-33416 and CVE-2026-33636 (libpng16-16) among others
 RUN apt-get update && apt-get upgrade -y \
@@ -342,20 +341,12 @@ RUN cd gnxi \
 # Deactivating a virtualenv.
 # ENV PATH="$BACKUP_OF_PATH"
 
-# Build gnmic from source at a pinned upstream main commit. Picks up the
-# dependency fixes merged after v0.45.0 (otel-sdk 1.43.0,
-# go-git 5.19.0, prometheus 0.311.3, etc.) that address the CVEs which
-# forced removal in #27059. grpc and the golang.org/x/* modules are
-# additionally upgraded to patched versions to clear current CVEs (the
-# pinned commit still locks older grpc, x/crypto, x/net, etc.). Temporary
-# until the next tagged gnmic release ships.
-RUN GNMIC_REV=653dc5dd4ddcd3bd4197317875a10c1ce8b06653 \
+# Build gnmic from a pinned upstream main commit with patched dependencies.
+# Temporary until a tagged release includes the OTel and NATS fixes.
+RUN GNMIC_REV=38cc0a6b88e11575184a54c8ab8f4ae8f58cd23f \
     && git clone https://github.com/openconfig/gnmic.git /tmp/gnmic \
     && cd /tmp/gnmic \
     && git checkout "${GNMIC_REV}" \
-    && go get google.golang.org/grpc@v1.83.2 \
-    && go get github.com/go-openapi/swag/jsonutils@v0.27.1 \
-    && go get github.com/klauspost/compress@v1.18.7 \
     && go get golang.org/x/crypto@latest golang.org/x/net@latest golang.org/x/text@latest golang.org/x/sys@latest golang.org/x/oauth2@latest \
     && go mod tidy \
     && go build -o /usr/local/bin/gnmic . \
