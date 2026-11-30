@@ -46,6 +46,7 @@ def test_defaults(yang_model):
         expected = {
             "protection_mode": "SOFTWARE", "admin_mode": "AUTO",
             "revertive": True, "wait_to_restore_time_ms": 0,
+            "t_binding_hold_ms": 5000,
         }
         for field, value in expected.items():
             assert node.find_one(path + field).value() == value
@@ -63,6 +64,9 @@ def test_defaults(yang_model):
     ("wait_to_restore_time_ms", "-1", "min/max bounds"),
     ("wait_to_restore_time_ms", "4294967296", "min/max bounds"),
     ("wait_to_restore_time_ms", "1.5", "Invalid"),
+    ("t_binding_hold_ms", "-1", "min/max bounds"),
+    ("t_binding_hold_ms", "4294967296", "min/max bounds"),
+    ("t_binding_hold_ms", "1.5", "Invalid"),
     ("convergence_mode", "AUTO", "not found"),
     ("t_failover", "100", "not found"),
 ])
@@ -77,3 +81,8 @@ def test_invalid_policy(yang_model, field, value, error):
 ])
 def test_interface_reference(yang_model, ifname, error):
     yang_model.load_data(protection_data(ifname=ifname), error)
+
+
+@pytest.mark.parametrize("hold", ["0", "5000", "4294967295"])
+def test_binding_hold_bounds(yang_model, hold):
+    yang_model.load_data(protection_data({"t_binding_hold_ms": hold}))

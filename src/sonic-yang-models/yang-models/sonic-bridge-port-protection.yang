@@ -72,6 +72,17 @@ module sonic-bridge-port-protection {
                          restoration. Zero restores immediately; ignored when
                          revertive is false. This is a software timer.";
                 }
+
+                leaf t_binding_hold_ms {
+                    type uint32;
+                    units "milliseconds";
+                    default 5000;
+                    description
+                        "Maximum pending interval for suppressing a port-down
+                         FDB flush while the backup binding or dependencies are
+                         unresolved. Zero disables pending suppression. This
+                         does not cancel retries to resolve the backup.";
+                }
             }
         }
     }
