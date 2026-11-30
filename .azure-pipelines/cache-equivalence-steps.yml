@@ -13,17 +13,27 @@ steps:
 
 - script: |
     set -euo pipefail
-    mkdir -p "$(Build.ArtifactStagingDirectory)/diagnostics"
+    diagnostics="$(Build.ArtifactStagingDirectory)/diagnostics"
+    mkdir -p "$diagnostics"
     free -h
     df -h . "$(Build.ArtifactStagingDirectory)"
     docker info --format 'CPUs={{.NCPU}} Memory={{.MemTotal}} Root={{.DockerRootDir}}'
     cache_source="/nfs/dpkg_cache/$(cacheNs)"
-    if [[ ! -d "$cache_source" || ! -r "$cache_source" ]]; then
-      echo "##vso[task.logissue type=error]Cache namespace is unavailable: $cache_source"
-      exit 1
+    cache_status=0
+    SONIC_DPKG_CACHE_SOURCE="$cache_source" SONIC_DPKG_CACHE_METHOD=rcache \
+      bash tools/ci/runner/nfs_package_cache.sh \
+      > "$diagnostics/cache-source.txt" 2>&1 || cache_status=$?
+    {
+      sudo -n namei -l -- "$cache_source" || true
+      sudo -n findmnt -T "$cache_source" || true
+    } >> "$diagnostics/cache-source.txt" 2>&1
+    cat "$diagnostics/cache-source.txt"
+    if (( cache_status != 0 )); then
+      echo "##vso[task.logissue type=error]Cache namespace is unavailable to the Docker daemon or is not NFS-backed: $cache_source"
+      exit "$cache_status"
     fi
     make init
-    sudo modprobe overlay
+    sudo -n modprobe overlay
   displayName: 'Prepare build environment and check cache access'
 
 # --- Tree A: fresh, from scratch (NO cache) ---

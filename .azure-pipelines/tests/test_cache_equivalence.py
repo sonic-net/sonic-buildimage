@@ -73,8 +73,31 @@ if "target/sonic-vs.img.gz" in args:
     message = "[ CACHE::LOADED ] package.tgz\\n" if hit else "building\\n"
     Path("target/build.log").write_text(message)
 """)
-        for command in ("sudo", "docker"):
-            self.install_command(command, "#!/bin/bash\nexit 0\n")
+        self.install_command("docker", "#!/bin/bash\nexit 0\n")
+        self.install_command("sudo", """#!/usr/bin/python3
+import os
+import subprocess
+import sys
+args = sys.argv[1:]
+if args[0] != "-n":
+    sys.exit("cache checks must use noninteractive sudo")
+args = args[1:]
+if args[:2] == ["test", "-d"]:
+    if os.environ.get("PRIVILEGED_CACHE_EXISTS"):
+        sys.exit(0)
+    sys.exit(subprocess.run(args).returncode)
+if args[0] == "stat":
+    print(os.environ.get("CACHE_FILESYSTEM", "nfs"))
+elif args[0] in ("namei", "findmnt"):
+    print("privileged cache diagnostic: " + args[0])
+elif args[0] == "modprobe":
+    pass
+else:
+    sys.exit("unexpected privileged command: " + args[0])
+""")
+        helper = Path("tools/ci/runner/nfs_package_cache.sh")
+        (self.root / helper).parent.mkdir(parents=True)
+        (self.root / helper).write_text((ROOT / helper).read_text())
 
     def install_command(self, name, content):
         path = self.bin / name
@@ -140,7 +163,44 @@ if "target/sonic-vs.img.gz" in args:
         result = self.run_script(script_named("Prepare build"))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Cache namespace is unavailable", result.stdout)
+        diagnostics = (
+            self.staging / "diagnostics/cache-source.txt"
+        ).read_text()
+        self.assertIn(
+            "missing or inaccessible to privileged host access", diagnostics
+        )
+        self.assertIn("privileged cache diagnostic: namei", diagnostics)
+        self.assertIn("privileged cache diagnostic: findmnt", diagnostics)
         self.assertFalse((self.root / "make.jsonl").exists())
+
+    @unittest.skipIf(os.geteuid() == 0, "requires a non-root runner")
+    def test_runner_cannot_traverse_cache_but_daemon_can(self):
+        self.cache.parent.chmod(0)
+        self.addCleanup(self.cache.parent.chmod, 0o700)
+        self.assertFalse(os.path.isdir(self.cache))
+        self.assertFalse(os.access(self.cache, os.R_OK))
+        for filesystem in ("nfs", "nfs4"):
+            with self.subTest(filesystem=filesystem):
+                result = self.run_script(
+                    script_named("Prepare build"),
+                    PRIVILEGED_CACHE_EXISTS="1", CACHE_FILESYSTEM=filesystem,
+                )
+                self.assertEqual(
+                    result.returncode, 0, result.stdout + result.stderr
+                )
+                self.assertIn("Validated NFS package cache source", result.stdout)
+                self.assertTrue((self.root / "make.jsonl").exists())
+
+    def test_unresolved_or_local_cache_is_rejected(self):
+        for filesystem in ("autofs", "ext2/ext3", "overlayfs"):
+            with self.subTest(filesystem=filesystem):
+                result = self.run_script(
+                    script_named("Prepare build"), CACHE_FILESYSTEM=filesystem,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Package cache must be NFS-backed", result.stdout)
+                self.assertIn(filesystem, result.stdout)
+                self.assertFalse((self.root / "make.jsonl").exists())
 
     def test_failed_configure_does_not_snapshot_an_incomplete_build(self):
         result = self.run_script(script_named("Build A"), FAIL_CONFIGURE="1")

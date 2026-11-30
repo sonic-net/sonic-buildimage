@@ -124,6 +124,14 @@ using an A/B non-determinism baseline. Its default weekly run covers all eight
 platform legs. For an initial manual validation, select `vsOnly: true`; this
 runs only the VS build leg and the independent whole-tree audit.
 
+Cache preflight uses the existing privileged NFS validator, matching the rootful
+Docker daemon's host-path lookup rather than requiring the non-root agent to
+traverse or read `/nfs/dpkg_cache/<namespace>`. The probe resolves automounts and
+rejects missing or non-NFS backing filesystems. It does not create cache
+directories or change their permissions; cache access inside the slave remains
+the responsibility of the existing Make cache initialization. Privileged path
+and mount diagnostics are preserved in `cache-source.txt`, including on failure.
+
 The pipeline pulls matching build-slave images and sets
 `SONIC_SLAVE_REQUIRE_PREBUILT=y` to prevent memory-intensive local slave-image
 builds on its workers. The flag is opt-in; other builds retain their existing
