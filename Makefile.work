@@ -1,5 +1,6 @@
 ###############################################################################
 ## Wrapper for starting make inside sonic-slave container
+# CI validation marker: ordinary master PR builds after Bazel integration.
 #
 #  Supported parameters:
 #
