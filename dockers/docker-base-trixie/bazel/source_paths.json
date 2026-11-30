@@ -47,6 +47,12 @@
         "etc/ssl/openssl.cnf"
       ]
     },
+    "perl-modules-5.40": {
+      "required_paths": [
+        "usr/share/perl/5.40.1/Archive/Tar.pm",
+        "usr/share/sonic/security-backports/perl-modules-5.40.json"
+      ]
+    },
     "socat": {
       "required_paths": [
         "usr/bin/socat"

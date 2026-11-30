@@ -1,0 +1,83 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+load("@sonic_build_infra//oci:runtime_packages.bzl", "runtime_packages")
+load(":rebuild.bzl", "perl_modules")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["packages.json"])
+
+py_binary(
+    name = "rebuild_tool",
+    srcs = ["rebuild.py"],
+    data = [
+        "archive-tar-size-limit.patch",
+        "packages.json",
+        "t/size-limit.t",
+    ],
+    main = "rebuild.py",
+)
+
+perl_modules(
+    name = "perl_modules",
+    base_controls = [
+        "@base_debian//perl-modules-5.40:control",
+        "@vs_host_debian//perl-modules-5.40:control",
+    ],
+    base_deb = "@perl_backport_input//:perl-modules.deb",
+    suite = "trixie",
+)
+
+filegroup(
+    name = "perl_modules.control",
+    srcs = [":perl_modules"],
+    output_group = "control",
+)
+
+filegroup(
+    name = "perl_modules.control_tar",
+    srcs = [":perl_modules"],
+    output_group = "control_tar",
+)
+
+runtime_packages(
+    name = "runtime_packages.json",
+    control = ":perl_modules.control",
+    packages = {"perl-modules-5.40": ":perl_modules"},
+    required_paths = {
+        "perl-modules-5.40": [
+            "usr/share/perl/5.40.1/Archive/Tar.pm",
+            "usr/share/sonic/security-backports/perl-modules-5.40.json",
+        ],
+    },
+    shlibdeps = False,
+)
+
+py_test(
+    name = "rebuild_test",
+    srcs = [
+        "rebuild.py",
+        "test_rebuild.py",
+    ],
+    args = [
+        "--input",
+        "trixie=$(rootpath @perl_backport_input//:perl-modules.deb)",
+        "--dpkg-deb",
+        "$(rootpath @sonic_build_infra//tools/build_tools:kernel_runtime)/bin/dpkg-deb",
+        "--dpkg",
+        "$(rootpath @sonic_build_infra//tools/build_tools:kernel_runtime)/bin/dpkg",
+        "--patch-tool",
+        "$(rootpath @sonic_build_infra//tools/build_tools:patch)",
+        "--perl",
+        "$(rootpath @sonic_build_infra//tools/build_tools:perl)",
+    ],
+    data = [
+        "archive-tar-size-limit.patch",
+        "packages.json",
+        "t/size-limit.t",
+        "@perl_backport_input//:perl-modules.deb",
+        "@sonic_build_infra//tools/build_tools:kernel_runtime",
+        "@sonic_build_infra//tools/build_tools:patch",
+        "@sonic_build_infra//tools/build_tools:perl",
+    ],
+    main = "test_rebuild.py",
+)

@@ -109,6 +109,8 @@ for path, expected in unit_expectations.items():
     assert len(rows) == 1 and rows[0][0] == stat.filemode(stat.S_IFREG | int(expected['mode'], 8)) and rows[0][1] == str(expected['uid']) + '/' + str(expected['gid']), path + ': original unit mode/owner differs'
 for package, expected in expected_host['versions'].items():
     assert status[package]['Version'] == expected, package + ': mainline source version differs'
+perl_backport = json.loads(cat('usr/share/sonic/security-backports/perl-modules-5.40.json'))
+assert hashlib.sha256(cat('usr/share/perl/5.40.1/Archive/Tar.pm')).hexdigest() == perl_backport['module_sha256'], 'Perl backport bytes differ from package receipt'
 for package in json.loads(Path(a.fips).read_text()):
     assert status[package['package']]['Version'] == package['version'], package['package']
 assert status['initramfs-tools']['Version'] == '0.142' and status['initramfs-tools-core']['Version'] == '0.142'

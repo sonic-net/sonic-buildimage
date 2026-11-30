@@ -4,6 +4,10 @@
   "authority": "Manually reviewed original Make call sites; this file is intentionally independent of production sources.bzl",
   "groups": [
     {
+      "source": "rules/perl.mk; slave.mk SONIC_INSTALLER_IMAGE_DEBS/installer_debs (CVE-2026-9538)",
+      "packages": ["perl-modules-5.40"]
+    },
+    {
       "source": "files/build_templates/sonic_debian_extension.j2:123,161,173,220,272,275,303,327,348-369,376-410,590,617,1429",
       "packages": [
         "sedutil",
@@ -70,6 +74,7 @@
     }
   ],
   "versions": {
+    "perl-modules-5.40": "5.40.1-6+deb13u1+sonic1",
     "ifupdown2": "3.0.0-1",
     "libyang3": "3.12.2-1",
     "python3-libyang": "3.1.0-1",

@@ -110,6 +110,7 @@ wheel_layer(
 
 # Source-owned runtime and development payloads that Make installs in this base.
 _NON_FIPS_SOURCE_TARS = {
+    "perl-modules-5.40": "//src/perl:perl_modules",
     "socat": "@socat//:socat_pkg",
     "iproute2": "@iproute2//:iproute2_pkg",
 }
@@ -145,10 +146,12 @@ installed_packages(
         ]
     }),
     owner_metadata = [
+        "//src/perl:runtime_packages.json",
         "@socat//:runtime_packages.json",
         "@iproute2//:runtime_packages.json",
     ] + [tar + "_metadata" for tar in _FIPS_SOURCE_TARS.values()],
     source_modules = {
+        "sonic-buildimage": "//:MODULE.bazel",
         "socat": "@image_source_modules//:socat.MODULE.bazel",
         "iproute2": "@image_source_modules//:iproute2.MODULE.bazel",
         "sonic-fips": "@image_source_modules//:sonic-fips.MODULE.bazel",
