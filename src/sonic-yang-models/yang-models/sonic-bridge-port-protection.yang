@@ -51,7 +51,9 @@ module sonic-bridge-port-protection {
                     default AUTO;
                     description
                         "AUTO follows link state using the SWSS state machine.
-                         PRIMARY pins the local path; PROTECTION pins the backup.
+                         PRIMARY requests the local path while oper-up;
+                         oper-down overrides it until recovery completes.
+                         PROTECTION pins the backup.
                          This policy is not forwarded directly as SAI AUTO.";
                 }
 
@@ -68,9 +70,11 @@ module sonic-bridge-port-protection {
                     units "milliseconds";
                     default 0;
                     description
-                        "Continuous link-up interval required before automatic
-                         restoration. Zero restores immediately; ignored when
-                         revertive is false. This is a software timer.";
+                        "Continuous link-up interval required for AUTO revertive
+                         restoration or PRIMARY recovery from an oper-down
+                         override. PRIMARY recovery uses this window regardless
+                         of revertive. Zero restores immediately. This is a
+                         software timer.";
                 }
 
                 leaf t_binding_hold_ms {

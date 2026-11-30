@@ -1450,7 +1450,7 @@ The **BRIDGE_PORT_PROTECTION** table stores per-PortChannel protection policy. T
 | `wait_to_restore_time_ms` | Unsigned integer `0..4294967295`, milliseconds | `0` |
 | `t_binding_hold_ms` | Unsigned integer `0..4294967295`, milliseconds | `5000` |
 
-Unspecified fields use the model and SWSS defaults. In software mode `AUTO` follows aggregate PortChannel operational state and SWSS selects SAI PRIMARY/PROTECTION. With revertive recovery enabled, the wait-to-restore interval requires continuous link-up; zero means no delay. Pending protection suppresses a port-down FDB flush only through `t_binding_hold_ms`; zero disables that hold. Expiry allows the deferred flush without cancelling backup-resolution retries. The `revertive=true` default follows the [SONiC bridge-port protection HLD](https://github.com/sonic-net/SONiC/pull/2556).
+Unspecified fields use the model and SWSS defaults. In software mode `AUTO` follows aggregate PortChannel operational state and SWSS selects SAI PRIMARY/PROTECTION. With revertive recovery enabled, the wait-to-restore interval requires continuous link-up; zero means no delay. Oper-down overrides even PRIMARY intent. Recovery to an explicit PRIMARY intent uses the same stability window regardless of revertive. Pending protection suppresses a port-down FDB flush only through `t_binding_hold_ms`; zero disables that hold. Expiry allows the deferred flush without cancelling backup-resolution retries. The `revertive=true` default follows the [SONiC bridge-port protection HLD](https://github.com/sonic-net/SONiC/pull/2556).
 
 ```json
 {
