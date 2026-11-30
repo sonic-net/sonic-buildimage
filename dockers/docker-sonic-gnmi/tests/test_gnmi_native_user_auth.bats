@@ -177,6 +177,53 @@ run_launcher_config() {
         "${args_output}" "--noTLS"
 }
 
+@test "missing save_on_set is not passed" {
+    run_launcher
+    assert_not_contains "missing save_on_set is not passed" \
+        "${output}" "--with-save-on-set"
+}
+
+@test "explicit save_on_set true and false are forwarded" {
+    for save_on_set in true false; do
+        config="$(jq -cn --arg save_on_set "${save_on_set}" '{
+            certs: {
+                server_crt: "/server.crt",
+                server_key: "/server.key",
+                ca_crt: "/ca.crt"
+            },
+            gnmi: {port: "50052", client_auth: "false", save_on_set: $save_on_set}
+        }')"
+        run_launcher_config "${config}"
+        args_output="${lines[${#lines[@]}-1]}"
+        assert_contains_once "save_on_set ${save_on_set} is forwarded" \
+            "${args_output}" "--with-save-on-set=${save_on_set}"
+    done
+}
+
+@test "missing or empty port uses the default" {
+    for gnmi in '{user_auth: "password"}' '{save_on_set: "true"}' \
+        '{port: "", user_auth: "password"}' '{port: null, user_auth: "password"}'; do
+        config="$(jq -cn "{gnmi: ${gnmi}}")"
+        run_launcher_config "${config}"
+        args_output="${lines[${#lines[@]}-1]}"
+        assert_contains_once "missing or empty port in ${gnmi} uses the default" \
+            "${args_output}" "--port 8080"
+    done
+}
+
+@test "invalid ports are rejected before telemetry starts" {
+    for port in abc -1 '8080 --insecure'; do
+        config="$(jq -cn --arg port "${port}" '{gnmi: {port: $port, user_auth: "password"}}')"
+        export GNMI_TEST_CONFIG="${config}"
+        run env PATH="${STUB_BIN}:${PATH}" "${TEST_SCRIPT}"
+        [[ "${status}" != 0 ]]
+        assert_contains_once "invalid port '${port}' is rejected" \
+            "${output}" "Incorrect port value"
+        assert_not_contains "invalid port '${port}' does not start the server" \
+            "${output}" "telemetry args:"
+    done
+}
+
 @test "missing paths blacklist file is not passed" {
     run_launcher
     assert_not_contains "missing paths blacklist file is not passed" \

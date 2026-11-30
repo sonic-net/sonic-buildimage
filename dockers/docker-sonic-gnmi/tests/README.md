@@ -12,8 +12,9 @@ the Bats package used by `docker-sonic-mgmt`. Local execution needs no Docker,
 root access or sudo once these dependencies are installed.
 
 - `test_gnmi_native_user_auth.bats` checks secure defaults, explicit
-  authentication modes, management/default VRF fallback and optional
-  paths-blacklist forwarding.
+  authentication modes, management/default VRF fallback, optional
+  paths-blacklist and save-on-set forwarding, default ports and invalid-port
+  rejection before telemetry starts.
 - `test_dialout_transport.bats` checks both images' TLS defaults, trust
   environment, argument isolation and client exit status.
 - `test_tls_fallbacks.bats` checks both launchers' configured/legacy
