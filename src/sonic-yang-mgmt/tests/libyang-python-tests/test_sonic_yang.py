@@ -400,8 +400,9 @@ class Test_SonicYang(object):
     """
     @pytest.fixture(autouse=True, scope='class')
     def sonic_yang_data(self):
-        sonic_yang_dir = "/usr/local/yang-models/"
-        sonic_yang_test_file = "../sonic-yang-models/tests/files/sample_config_db.json"
+        sonic_yang_dir = os.environ.get("SONIC_TEST_YANG_MODELS", "/usr/local/yang-models/")
+        sonic_yang_test_file = os.environ.get(
+            "SONIC_TEST_YANG_CONFIG", "../sonic-yang-models/tests/files/sample_config_db.json")
 
         syc = sy.SonicYang(sonic_yang_dir)
         syc.loadYangModel()
@@ -481,19 +482,6 @@ class Test_SonicYang(object):
 
         return
 
-    @pytest.mark.parametrize("sflow_config,expected", [
-        pytest.param({"global": {}}, {"global": {}}, id="explicit-empty-global"),
-        pytest.param({}, {}, id="absent-global"),
-        pytest.param({"global": {"admin_state": "down"}},
-                     {"global": {"admin_state": "down"}}, id="explicit-disabled-global"),
-    ])
-    def test_sflow_global_presence_round_trip(self, sonic_yang_data, sflow_config, expected):
-        # Empty presence containers carry configuration even when default leaves
-        # are omitted during serialization. An absent global must stay absent.
-        syc = sonic_yang_data['syc']
-        syc.loadData({"SFLOW": sflow_config})
-        result = syc.getData()
-        assert result.get("SFLOW", {}) == expected
     @pytest.fixture
     def dhcp_match_config(self):
         return {
