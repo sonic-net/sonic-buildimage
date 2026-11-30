@@ -12,6 +12,8 @@ docker_init runs this around the render of supervisord.conf:
   report  reads the rendered supervisord.conf back and records in STATE_DB
           PMON_DAEMON_TABLE what each daemon will run, why a daemon does not
           run what was asked for, and the PMON_DAEMON fields pmon read.
+          Without a selection, after a failed `select`, it records what
+          supervisord.conf runs, with the reason select_failed.
 
 Each field of PMON_DAEMON|<daemon> overrides the platform's key on its own: an
 absent field keeps the platform's choice, and without one the Python daemon
@@ -142,24 +144,36 @@ def rendered_commands(conf):
     return commands
 
 
+def runs(daemon, command):
+    """(implementation, platform_api) of a daemon's supervisord command."""
+    if not re.search(r'(^|[\s"]){}(\s|"|$)'.format(re.escape(RUST_BINARY.format(daemon))), command):
+        return 'python', ''
+    platform_api = re.search(r'--platform-api (\S+)', command)
+    return 'rust', platform_api.group(1) if platform_api else ''
+
+
 def state_rows(decisions, commands, configured):
     """STATE_DB rows: one per daemon in DAEMONS that supervisord.conf runs, and
     one per daemon CONFIG_DB names that it does not run, because the platform
     does not run it (not_running) or pmon cannot switch it (not_switchable).
-    Each row also holds the PMON_DAEMON fields pmon read (config_db_*)."""
+    Each row also holds the PMON_DAEMON fields pmon read (config_db_*).
+    Without decisions (select failed), the rows record only what runs."""
+    if decisions is None:
+        decisions = {daemon: {'implementation': None, 'source': '', 'reason': 'select_failed', 'python2': False}
+                     for daemon in DAEMONS}
+        configured = {}
     rows = {}
     for daemon, decision in decisions.items():
         command = commands.get(daemon)
         if command is None:
             continue
-        rust = re.search(r'(^|[\s"]){}(\s|"|$)'.format(re.escape(RUST_BINARY.format(daemon))), command)
-        platform_api = re.search(r'--platform-api (\S+)', command) if rust else None
+        implementation, platform_api = runs(daemon, command)
         reason = decision['reason']
-        if decision['implementation'] == 'rust' and not rust:
+        if decision['implementation'] == 'rust' and implementation != 'rust':
             reason = 'python2_platform_api' if decision['python2'] else 'not_supported'
         rows[daemon] = {
-            'implementation': 'rust' if rust else 'python',
-            'platform_api': platform_api.group(1) if platform_api else '',
+            'implementation': implementation,
+            'platform_api': platform_api,
             'source': decision['source'],
             'reason': reason,
         }
@@ -201,13 +215,15 @@ def write_state_db(rows):
 
 def log_rows(rows):
     for daemon, row in sorted(rows.items()):
-        runs = ' over '.join(filter(None, (row['implementation'], row['platform_api'])))
-        if row['reason'] == 'not_running':
+        what = ' over '.join(filter(None, (row['implementation'], row['platform_api'])))
+        if row['reason'] == 'select_failed':
+            log_warning('{} runs {}: {} was not applied'.format(daemon, what, TABLE))
+        elif row['reason'] == 'not_running':
             log(syslog.LOG_NOTICE, '{}|{}: the platform does not run this daemon'.format(TABLE, daemon))
         elif row['reason'] and row['reason'] != 'not_switchable':
-            log_warning('{} runs {}, not rust: {}'.format(daemon, runs, row['reason']))
-        elif row['source'] == 'config_db' and runs:
-            log(syslog.LOG_NOTICE, '{} runs {}, as {} chooses'.format(daemon, runs, TABLE))
+            log_warning('{} runs {}, not rust: {}'.format(daemon, what, row['reason']))
+        elif row['source'] == 'config_db' and what:
+            log(syslog.LOG_NOTICE, '{} runs {}, as {} chooses'.format(daemon, what, TABLE))
 
 
 def select(args):
@@ -226,8 +242,10 @@ def select(args):
 
 
 def report(args):
-    with open(args.selection) as f:
-        selection = json.load(f)[SELECTION_KEY]
+    selection = {'decisions': None, 'configured': {}}
+    if args.selection:
+        with open(args.selection) as f:
+            selection = json.load(f)[SELECTION_KEY]
     with open(args.supervisord_conf) as f:
         rows = state_rows(selection['decisions'], rendered_commands(f.read()), selection['configured'])
     if args.print:
@@ -248,7 +266,7 @@ def main(argv=None):
     select_parser.add_argument('--output', required=True)
     select_parser.set_defaults(run=select)
     report_parser = commands.add_parser('report', help='record what supervisord.conf runs in STATE_DB')
-    report_parser.add_argument('--selection', required=True, help='the file `select` wrote')
+    report_parser.add_argument('--selection', help='the file `select` wrote; without it, select failed')
     report_parser.add_argument('--supervisord-conf', required=True)
     report_parser.add_argument('--print', action='store_true', help='print the rows instead of writing STATE_DB')
     report_parser.set_defaults(run=report)
