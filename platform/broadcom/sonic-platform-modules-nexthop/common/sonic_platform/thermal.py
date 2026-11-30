@@ -7,6 +7,7 @@ import abc
 import re
 import threading
 import time
+from datetime import UTC, datetime
 
 from nexthop import fpga_lib
 from sonic_platform_base.thermal_base import ThermalBase
@@ -18,8 +19,9 @@ from sonic_platform.syslog import SYSLOG_IDENTIFIER_THERMAL
 
 # Nexthop FPGA thermal sensor value to Celsius conversion
 TYPE_TO_CELSIUS_LAMBDA_DICT = {
-  'th5': lambda field_val:  0.158851 * (3000 - field_val),
-  'th6': lambda field_val:  -0.25968 * (field_val/2 - 1) + 378.85
+    "th5-320": lambda field_val: 0.158851 * (3000 - field_val),
+    "th5-512": lambda field_val: 0.164679 * (3063 - field_val),
+    "th6": lambda field_val: -0.25968 * (field_val / 2 - 1) + 378.85,
 }
 
 thermal_syslogger = syslogger.SysLogger(SYSLOG_IDENTIFIER_THERMAL)
@@ -423,7 +425,9 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
         last_update = data.get("last_update_time")
         if temp is not None and last_update:
             try:
-                age = time.time() - time.mktime(time.strptime(last_update, "%a %b %d %H:%M:%S %Y"))
+                # xcvrd writes last_update_time in UTC
+                updated = datetime.strptime(last_update, "%a %b %d %H:%M:%S %Y").replace(tzinfo=UTC)
+                age = (datetime.now(UTC) - updated).total_seconds()
                 if age > self.TEMP_STALE_SEC:
                     thermal_syslogger.log_warning(
                         f"Stale TRANSCEIVER_DOM_TEMPERATURE for {intf_name} "

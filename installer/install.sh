@@ -106,7 +106,8 @@ ONIE_IMAGE_PART_SIZE="%%ONIE_IMAGE_PART_SIZE%%"
 # Default var/log device size in MB
 VAR_LOG_SIZE=4096
 
-[ -r platforms/$onie_platform ] && . platforms/$onie_platform
+[ -r "platforms/$onie_platform" ] && . "platforms/$onie_platform"
+[ -r "platforms/$onie_platform.override" ] && . "platforms/$onie_platform.override"
 
 # Verify image platform is inside devices list
 if [ "$install_env" = "onie" ]; then
@@ -215,6 +216,14 @@ else
         echo "Error: Unable to create SONiC directory"
         exit 1
     }
+fi
+
+# Enroll the UEFI Secure Boot db certificate BEFORE installing the SONiC image, so the signed
+# image is trusted by firmware on first boot. Extract only boot/DB.auth from the payload up
+# front; the full image extraction below repopulates boot/ with the rest.
+if [ "$install_env" != "build" ] && [ -d /sys/firmware/efi ]; then
+    unzip -o $INSTALLER_PAYLOAD "boot/DB.auth" -d $demo_mnt/$image_dir > /dev/null 2>&1 || true
+    enroll_secure_boot_db "$demo_mnt" || exit 1
 fi
 
 # Decompress the file for the file system directly to the partition
