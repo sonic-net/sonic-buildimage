@@ -48,7 +48,7 @@ Signed-off-by: Patrice Brissette <pbrisset@cisco.com>
  zebra/zebra_cli.c              |   33 +
  zebra/zebra_dplane.c           |  221 +++-
  zebra/zebra_dplane.h           |   42 +-
- zebra/zebra_evpn_bpp.c         | 2369 ++++++++++++++++++++++++++++++++++++++++
+ zebra/zebra_evpn_bpp.c         | 2371 ++++++++++++++++++++++++++++++++++++++++
  zebra/zebra_evpn_bpp.h         |   98 ++
  zebra/zebra_evpn_mh.c          |  170 ++-
  zebra/zebra_evpn_mh.h          |   54 +-
@@ -61,7 +61,7 @@ Signed-off-by: Patrice Brissette <pbrisset@cisco.com>
  zebra/zebra_script.c           |    3 +
  zebra/zebra_vty.c              |  121 ++
  zebra/zebra_vxlan.c            |   11 +
- 49 files changed, 5710 insertions(+), 284 deletions(-)
+ 49 files changed, 5712 insertions(+), 284 deletions(-)
  create mode 100644 tests/lib/test_zapi_evpn_bpp.c
  create mode 100644 zebra/zebra_evpn_bpp.c
  create mode 100644 zebra/zebra_evpn_bpp.h
@@ -4540,10 +4540,10 @@ index 787d4c567077e93ee877ddfb9e39f1222a377033..b07acb9eb5cd79e285c770f5ba076e20
   */
 diff --git a/zebra/zebra_evpn_bpp.c b/zebra/zebra_evpn_bpp.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe54f1a77c
+index 0000000000000000000000000000000000000000..3521655be2568d767567eed83964d76093f32977
 --- /dev/null
 +++ b/zebra/zebra_evpn_bpp.c
-@@ -0,0 +1,2369 @@
+@@ -0,0 +1,2371 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * Zebra EVPN-MH bridge-port protection
@@ -4695,8 +4695,8 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +struct zebra_evpn_bpp_peer {
 +	uint8_t type;
 +	struct ipaddr vtep;
-+	struct ethaddr rmac;
-+	uint32_t nh_id;
++	struct ethaddr reported_rmac;
++	struct zebra_evpn_bpp_nh *nh;
 +
 +	struct zebra_evpn_bpp_peer_hash_item item;
 +};
@@ -5175,7 +5175,8 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +	es->l3_nhg_id = 0;
 +}
 +
-+static uint32_t zebra_evpn_bpp_nh_ref(uint8_t type, const struct ipaddr *vtep)
++static struct zebra_evpn_bpp_nh *zebra_evpn_bpp_nh_ref(uint8_t type, const struct ipaddr *vtep,
++						     const struct ethaddr *rmac)
 +{
 +	struct zebra_evpn_bpp_nh key = { .type = type, .vtep = *vtep };
 +	struct zebra_evpn_bpp_nh *nh;
@@ -5185,39 +5186,31 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +		nh = XCALLOC(MTYPE_ZEVPN_BPP_NH, sizeof(*nh));
 +		nh->type = type;
 +		nh->vtep = *vtep;
++		nh->rmac = *rmac;
 +		nh->nh_id = zebra_evpn_mh_nhid_alloc(NHG_TYPE_L3_BPP_NH);
 +		if (!nh->nh_id) {
 +			flog_err(EC_ZEBRA_TM_EXHAUSTED_IDS,
 +				 "bridge-port protection member id alloc failed for vtep %pIA",
 +				 vtep);
 +			XFREE(MTYPE_ZEVPN_BPP_NH, nh);
-+			return 0;
++			return NULL;
 +		}
 +		if (zebra_evpn_mh_is_fdb_nh(nh->nh_id)) {
 +			zebra_evpn_mh_id_channel_violation(nh->nh_id, "protection Member alloc");
 +			zebra_evpn_mh_nhid_free(nh->nh_id);
 +			XFREE(MTYPE_ZEVPN_BPP_NH, nh);
-+			return 0;
++			return NULL;
 +		}
 +		zebra_evpn_bpp_nh_hash_add(&bpp_nh_hash, nh);
 +	}
 +
 +	nh->ref_cnt++;
-+	return nh->nh_id;
++	return nh;
 +}
 +
-+static void zebra_evpn_bpp_nh_deref(uint8_t type, const struct ipaddr *vtep)
++static void zebra_evpn_bpp_nh_deref(struct zebra_evpn_bpp_nh *nh)
 +{
-+	struct zebra_evpn_bpp_nh key = { .type = type, .vtep = *vtep };
-+	struct zebra_evpn_bpp_nh *nh;
-+
-+	nh = zebra_evpn_bpp_nh_hash_find(&bpp_nh_hash, &key);
-+	if (!nh)
-+		return;
-+
-+	if (nh->ref_cnt)
-+		nh->ref_cnt--;
-+	if (nh->ref_cnt)
++	if (--nh->ref_cnt)
 +		return;
 +
 +	zebra_evpn_bpp_nh_hash_del(&bpp_nh_hash, nh);
@@ -5227,15 +5220,6 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +		return;
 +	}
 +	zebra_evpn_bpp_nh_id_hash_add(&bpp_nh_retire, nh);
-+}
-+
-+static void zebra_evpn_bpp_peer_unlink(struct zebra_evpn_bpp_peer *peer)
-+{
-+	if (!peer->nh_id)
-+		return;
-+
-+	zebra_evpn_bpp_nh_deref(peer->type, &peer->vtep);
-+	peer->nh_id = 0;
 +}
 +
 +static struct zebra_evpn_bpp_if *zebra_evpn_bpp_if_new(struct zebra_if *zif)
@@ -5260,7 +5244,7 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +	struct zebra_evpn_bpp_peer *peer;
 +
 +	while ((peer = zebra_evpn_bpp_peer_hash_pop(&bif->peers))) {
-+		zebra_evpn_bpp_peer_unlink(peer);
++		zebra_evpn_bpp_nh_deref(peer->nh);
 +		XFREE(MTYPE_ZEVPN_BPP_PEER, peer);
 +	}
 +}
@@ -5429,7 +5413,7 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +	const struct zebra_evpn_bpp_peer *p1 = *(const struct zebra_evpn_bpp_peer *const *)a;
 +	const struct zebra_evpn_bpp_peer *p2 = *(const struct zebra_evpn_bpp_peer *const *)b;
 +
-+	return numcmp(p1->nh_id, p2->nh_id);
++	return numcmp(p1->nh->nh_id, p2->nh->nh_id);
 +}
 +
 +static uint32_t zebra_evpn_bpp_group_members(struct zebra_evpn_bpp_if *bif,
@@ -5447,12 +5431,12 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +		sorted[i++] = peer;
 +	qsort(sorted, n, sizeof(*sorted), zebra_evpn_bpp_peer_ptr_cmp);
 +	for (i = 0; i < n && count < max; i++) {
-+		if (!sorted[i]->nh_id)
-+			continue;
-+		out[count].nh_id = sorted[i]->nh_id;
-+		out[count].type = sorted[i]->type;
-+		out[count].vtep = sorted[i]->vtep;
-+		out[count].rmac = sorted[i]->rmac;
++		const struct zebra_evpn_bpp_nh *nh = sorted[i]->nh;
++
++		out[count].nh_id = nh->nh_id;
++		out[count].type = nh->type;
++		out[count].vtep = nh->vtep;
++		out[count].rmac = nh->rmac;
 +		count++;
 +	}
 +	XFREE(MTYPE_TMP, sorted);
@@ -5582,19 +5566,32 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +static void zebra_evpn_bpp_member_adds(struct zebra_evpn_bpp_if *bif)
 +{
 +	struct zebra_evpn_bpp_peer *peer;
-+	struct zebra_evpn_bpp_nh key, *nh;
 +
-+	frr_each (zebra_evpn_bpp_peer_hash, &bif->peers, peer) {
-+		if (!peer->nh_id)
-+			continue;
-+		key = (struct zebra_evpn_bpp_nh){ .type = peer->type, .vtep = peer->vtep };
-+		nh = zebra_evpn_bpp_nh_hash_find(&bpp_nh_hash, &key);
-+		if (!nh)
-+			continue;
-+		if (nh->exported && !memcmp(&nh->rmac, &peer->rmac, ETH_ALEN))
-+			continue;
-+		nh->rmac = peer->rmac;
-+		zebra_evpn_bpp_member_enqueue(nh, false);
++	frr_each (zebra_evpn_bpp_peer_hash, &bif->peers, peer)
++		if (!peer->nh->exported)
++			zebra_evpn_bpp_member_enqueue(peer->nh, false);
++}
++
++static void zebra_evpn_bpp_member_rmac_update(struct zebra_evpn_bpp_if *bif,
++					     struct zebra_evpn_bpp_peer *peer,
++					     const struct ethaddr *rmac)
++{
++	struct zebra_evpn_bpp_nh *nh = peer->nh;
++	struct zebra_evpn_bpp_if *other;
++
++	nh->rmac = *rmac;
++	if (!nh->exported)
++		return;
++
++	zebra_evpn_bpp_member_enqueue(nh, false);
++	if (nh->ref_cnt == 1)
++		return;
++
++	/* Refresh the other Groups before the caller reconciles this ES. */
++	frr_each (zebra_evpn_bpp_if_hash, &bpp_if_hash, other) {
++		if (other != bif && other->group_exported &&
++		    zebra_evpn_bpp_peer_hash_find(&other->peers, peer))
++			zebra_evpn_bpp_group_enqueue(other->zif->es_info.es, other, false);
 +	}
 +}
 +
@@ -5950,7 +5947,7 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +			zlog_debug("bridge-port protection %s member del vtep %pIA",
 +				   es->zif->ifp->name, &peer->vtep);
 +		zebra_evpn_bpp_peer_hash_del(&bif->peers, peer);
-+		zebra_evpn_bpp_peer_unlink(peer);
++		zebra_evpn_bpp_nh_deref(peer->nh);
 +		XFREE(MTYPE_ZEVPN_BPP_PEER, peer);
 +		zebra_evpn_bpp_apply_state(bif);
 +		return;
@@ -5959,12 +5956,16 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +	zebra_evpn_bpp_group_id_ensure(es);
 +
 +	if (peer) {
-+		if (!memcmp(&peer->rmac, &zpeer->rmac, ETH_ALEN))
++		if (!memcmp(&peer->reported_rmac, &zpeer->rmac, ETH_ALEN))
 +			return;
 +		if (IS_ZEBRA_DEBUG_EVPN_MH_PROT)
 +			zlog_debug("bridge-port protection %s member rmac %pEA -> %pEA vtep %pIA",
-+				   es->zif->ifp->name, &peer->rmac, &zpeer->rmac, &peer->vtep);
-+		memcpy(&peer->rmac, &zpeer->rmac, ETH_ALEN);
++				   es->zif->ifp->name, &peer->reported_rmac, &zpeer->rmac,
++				   &peer->vtep);
++		peer->reported_rmac = zpeer->rmac;
++		if (!memcmp(&peer->nh->rmac, &zpeer->rmac, ETH_ALEN))
++			return;
++		zebra_evpn_bpp_member_rmac_update(bif, peer, &zpeer->rmac);
 +		zebra_evpn_bpp_apply_state(bif);
 +		return;
 +	}
@@ -5972,9 +5973,10 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +	peer = XCALLOC(MTYPE_ZEVPN_BPP_PEER, sizeof(*peer));
 +	peer->type = zpeer->type;
 +	peer->vtep = zpeer->vtep;
-+	memcpy(&peer->rmac, &zpeer->rmac, ETH_ALEN);
-+	peer->nh_id = zebra_evpn_bpp_nh_ref(peer->type, &peer->vtep);
-+	if (!peer->nh_id) {
++	peer->reported_rmac = zpeer->rmac;
++	/* A newly eligible ES may report a cached RMAC for an existing Member. */
++	peer->nh = zebra_evpn_bpp_nh_ref(peer->type, &peer->vtep, &peer->reported_rmac);
++	if (!peer->nh) {
 +		XFREE(MTYPE_ZEVPN_BPP_PEER, peer);
 +		return;
 +	}
@@ -5983,7 +5985,7 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +	if (IS_ZEBRA_DEBUG_EVPN_MH_PROT)
 +		zlog_debug("bridge-port protection %s member add esi %s vtep %pIA rmac %pEA",
 +			   es->zif->ifp->name, esi_to_str(&zpeer->esi, esi_buf, sizeof(esi_buf)),
-+			   &peer->vtep, &peer->rmac);
++			   &peer->vtep, &peer->nh->rmac);
 +
 +	zebra_evpn_bpp_apply_state(bif);
 +}
@@ -6242,13 +6244,12 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +	char mac_buf[ETHER_ADDR_STRLEN];
 +
 +	ipaddr2str(&peer->vtep, vtep_buf, sizeof(vtep_buf));
-+	prefix_mac2str(&peer->rmac, mac_buf, sizeof(mac_buf));
++	prefix_mac2str(&peer->nh->rmac, mac_buf, sizeof(mac_buf));
 +	json_object_string_add(json_m, "vtep", vtep_buf);
 +	json_object_string_add(json_m, "family", zebra_evpn_bpp_family_str(&peer->vtep));
 +	json_object_string_add(json_m, "rmac", mac_buf);
 +	json_object_string_add(json_m, "type", zebra_evpn_bpp_type_str(peer->type));
-+	if (peer->nh_id)
-+		zebra_evpn_bpp_json_id(json_m, "nhId", peer->nh_id);
++	zebra_evpn_bpp_json_id(json_m, "nhId", peer->nh->nh_id);
 +	return json_m;
 +}
 +
@@ -6337,9 +6338,10 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +
 +			ipaddr2str(&peers[i]->vtep, vtep_buf, sizeof(vtep_buf));
 +			vty_out(vty, "  %-11s %-40s %-7s %pEA\n",
-+				zebra_evpn_bpp_id_str(peers[i]->nh_id, vni_str, sizeof(vni_str)),
++				zebra_evpn_bpp_id_str(peers[i]->nh->nh_id, vni_str,
++						      sizeof(vni_str)),
 +				vtep_buf, zebra_evpn_bpp_family_str(&peers[i]->vtep),
-+				&peers[i]->rmac);
++				&peers[i]->nh->rmac);
 +		}
 +		vty_out(vty, "\n");
 +	}
@@ -6478,7 +6480,7 @@ index 0000000000000000000000000000000000000000..336cc4086325a5537eb6b8d5ec276fbe
 +	id = dplane_ctx_get_evpn_mh_nh_id(ctx);
 +	frr_each (zebra_evpn_bpp_if_hash, &bpp_if_hash, bif) {
 +		frr_each (zebra_evpn_bpp_peer_hash, &bif->peers, peer) {
-+			if (peer->nh_id != id)
++			if (peer->nh->nh_id != id)
 +				continue;
 +			zebra_evpn_bpp_fpm_status_set(bif, op, status);
 +			break;

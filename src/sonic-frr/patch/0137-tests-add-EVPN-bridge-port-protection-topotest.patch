@@ -10,10 +10,10 @@ Cover overlapping binding delete and add replay and missing-ESI JSON.
 Co-authored-by: Cursor <cursoragent@cursor.com>
 Signed-off-by: Patrice Brissette <pbrisset@cisco.com>
 ---
- tests/topotests/bgp_evpn_mh_bpp/COVERAGE.md        |  382 ++
+ tests/topotests/bgp_evpn_mh_bpp/COVERAGE.md        |  384 ++
  tests/topotests/bgp_evpn_mh_bpp/spine1/frr.conf    |   50 +
  tests/topotests/bgp_evpn_mh_bpp/spine2/frr.conf    |   50 +
- .../bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py        | 6593 ++++++++++++++++++++
+ .../bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py        | 6750 ++++++++++++++++++++
  tests/topotests/bgp_evpn_mh_bpp/tor1/frr.conf      |   76 +
  .../bgp_evpn_mh_bpp/tor1/show_bpp_pending.json     |   40 +
  tests/topotests/bgp_evpn_mh_bpp/tor2/frr.conf      |   76 +
@@ -23,7 +23,7 @@ Signed-off-by: Patrice Brissette <pbrisset@cisco.com>
  .../result-intf-eth0-wd-all-tag-default.json       |    4 +
  .../result-intf-eth0-wd-all-tag.json               |    4 +
  .../simple-results/result-intf-eth0-wd-all.json    |    3 +-
- 13 files changed, 7539 insertions(+), 1 deletion(-)
+ 13 files changed, 7698 insertions(+), 1 deletion(-)
  create mode 100644 tests/topotests/bgp_evpn_mh_bpp/COVERAGE.md
  create mode 100644 tests/topotests/bgp_evpn_mh_bpp/spine1/frr.conf
  create mode 100644 tests/topotests/bgp_evpn_mh_bpp/spine2/frr.conf
@@ -37,10 +37,10 @@ Signed-off-by: Patrice Brissette <pbrisset@cisco.com>
 
 diff --git a/tests/topotests/bgp_evpn_mh_bpp/COVERAGE.md b/tests/topotests/bgp_evpn_mh_bpp/COVERAGE.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..a16c597ed715ae14f3ca549f4baf2490b7ad5707
+index 0000000000000000000000000000000000000000..66fb265f722008596f428cb0b674cd4635e97784
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_mh_bpp/COVERAGE.md
-@@ -0,0 +1,382 @@
+@@ -0,0 +1,384 @@
 +# EVPN Bridge-Port Protection Test Traceability
 +
 +## Purpose
@@ -174,6 +174,7 @@ index 0000000000000000000000000000000000000000..a16c597ed715ae14f3ca549f4baf2490
 +| RMAC-01 | Member RMAC comes from the per-EVI Router's MAC EC and is common to the peer VTEP. | `test_bpp_rmac_common_multi_vrf`, `test_bpp_member_rmac` | **Covered** | RT-2/RT-5 independence is inferred through route filtering/activity, not packet-level timing injection. |
 +| RMAC-02 | If VRFs advertise different RMACs for one VTEP, the latest received RMAC wins. | `test_bpp_rmac_latest` | **Covered** | Per-VRF RMAC identities are deliberately unsupported. |
 +| RMAC-03 | RMAC change sends ADD with the new RMAC and no DEL; the Member and Group IDs stay stable. | `test_bpp_rmac_change`, `test_bpp_ids_stable`, `test_bpp_rmac_change_export` | **Covered** | Actual SONiC DB/ASIC replacement is external. |
++| RMAC-04 | The shared Member owns the effective RMAC for every referencing Group. Only a changed report from a known ES peer may replace it while the Member lives. | `test_bpp_shared_member_rmac` starts with two ESes sharing one VTEP. It waits for both spine paths for each ES before and after ES1 changes its RMAC. ES2 keeps its old BGP RMAC. Zebra completes one Member ADD and two Group ADDs with stable IDs, replays consistent state, and enqueues nothing when ES2 gains a local VLAN. ES2 can rejoin with its old report, and either ES can withdraw first without rolling back the surviving Group. The protection IDs stay out of the kernel. The baseline left ES2's Group stale on replay and reverted the Member on VLAN add. | **Covered** | Member and Group completions are independent. A forced withdrawal of one spine path during the RMAC update, concurrent provider reconnect, and SONiC FPM/ASIC forwarding are untested. |
 +| ZAPI-01 | L3VNI ES-EVI and BPP peer messages carry the required ESI, type, VTEP family/address, and RMAC semantics. | `tests/lib/test_zapi_evpn_bpp` checks exact IPv4/IPv6 ADD/DEL layouts and lengths, round trips, DEL key-only form, every truncation, trailing data, invalid family/type, zero VTEP/RMAC, and invalid ES-EVI ESI/VNI rejection; `test_bpp_zapi` verifies successful daemon integration. | **Covered** | None identified in FRR. |
 +| ZAPI-02 | Existing L2 remote-ES processing and kernel L2 nexthops are unchanged. | `test_bpp_l2_untouched`; `test_bpp_l2_br_port_unchanged` removes and restores an unprotected local L2 ES before and during L3 BPP, compares the exact resulting bridge-port dataplane contexts, and verifies stable L2 ES and converged kernel nexthop state. | **Covered** | None identified in FRR. |
 +
@@ -357,6 +358,7 @@ index 0000000000000000000000000000000000000000..a16c597ed715ae14f3ca549f4baf2490
 +- `test_bpp_per_es_mass_withdraw`
 +- `test_bpp_peer_vtep_unreachable`
 +- `test_bpp_rmac_change_export`
++- `test_bpp_shared_member_rmac` (shared RMAC update, replay, VLAN reevaluation, and both withdrawal orders)
 +- `test_bpp_local_link_down`
 +- `test_bpp_replay`
 +- `test_bpp_replay_empty`
@@ -537,10 +539,10 @@ index 0000000000000000000000000000000000000000..54beefcabc7bb7cbcffa4fcdfdb2a87e
 +!
 diff --git a/tests/topotests/bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py b/tests/topotests/bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..b3072b8739ea77dabd1bc19e155915e935c1389e
+index 0000000000000000000000000000000000000000..c43cdf53233d794226fa7a16dfff2e923256b003
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py
-@@ -0,0 +1,6593 @@
+@@ -0,0 +1,6750 @@
 +#!/usr/bin/env python
 +# SPDX-License-Identifier: ISC
 +
@@ -6325,6 +6327,163 @@ index 0000000000000000000000000000000000000000..b3072b8739ea77dabd1bc19e155915e9
 +    _set_bpp(tor1, False)
 +    _clear_ip_ead(tor2)
 +    _expect_no_ip_ead_rx(tor1, ES1_ID, "RMAC export RT-1 cleanup")
++
++
++@pytest.mark.parametrize("withdraw_first", (ES1_ID, ES2_ID))
++def test_bpp_shared_member_rmac(withdraw_first):
++    """A local VLAN event or a returning ES must not restore an old RMAC."""
++    tgen = get_topogen()
++    if tgen.routers_have_failure():
++        pytest.skip(tgen.errors)
++
++    receiver, source = (tgen.gears[name] for name in ("tor1", "tor2"))
++    vtep = tor_vtep("tor2")
++    old, old_vrf_b = (_if_mac(source, dev) for dev in ("vlan4001", "vlan4002"))
++    new = "44:38:39:00:00:99"
++    interfaces = {ES1_ID: ES_IF, ES2_ID: "hostbond2"}
++
++    def snapshot(esis):
++        tables = _export(receiver)["tables"]
++        member = next(rec for rec in tables["members"].values() if rec["vtep"] == vtep)
++        groups = {rec["esi"]: rec for rec in tables["groups"].values()}
++        for esi in esis:
++            assert [rec["nhId"] for rec in groups[esi]["members"]] == [member["nhId"]]
++        return member["nhId"], {
++            esi: (groups[esi]["nhgId"], groups[esi]["members"][0]["rmac"])
++            for esi in esis
++        }, member["rmac"]
++
++    def expect_exports(msg, remaining=None):
++        count = 2 if remaining is None else 1
++        _expect_export_clean(
++            receiver,
++            msg,
++            members=1,
++            groups=count,
++            bindings=count,
++            interface=interfaces[remaining] if remaining is not None else ES_IF,
++        )
++
++    def expect_duplicate_paths(mac_by_es):
++        def check():
++            routes = _ead_routes(receiver, self_originate=False)
++            for esi, rmac in mac_by_es.items():
++                paths = [
++                    route for route in routes
++                    if route["esi"] == esi and route["nexthop"] == vtep
++                    and route["eth_tag"] == EAD_EVI_ET
++                ]
++                if len(paths) != len(SPINES) or any(
++                    f"Rmac:{rmac}" not in route["extcomm"] for route in paths
++                ):
++                    return paths
++            return None
++
++        _, result = topotest.run_and_expect(
++            check, None, count=WAIT_COUNT, wait=WAIT_STEP
++        )
++        assert result is None, f"duplicate IP A-D paths did not converge: {result}"
++
++    def withdraw(esi):
++        _set_bpp_if(source, interfaces[esi], False)
++        _expect_no_ip_ead_rx(receiver, esi, "ES IP A-D routes withdrawn")
++        _expect_json(
++            receiver,
++            "show evpn mh bridge-port-protection member json",
++            {esi: {"bound": False, "members": ["__ordered__"]}},
++            "Zebra removed the ES from the Member",
++        )
++
++    try:
++        # Leave ES1 in vrf-a and ES2 in vrf-b so only ES1 sees the RMAC change.
++        for router in (receiver, source):
++            router.cmd_raises(f"/sbin/bridge vlan del vid 20 dev {ES_IF}")
++            router.cmd_raises("/sbin/bridge vlan del vid 10 dev hostbond2")
++        source.cmd_raises(f"ip link set dev vlan4002 address {old}")
++        for router in (source, receiver):
++            for interface in interfaces.values():
++                _set_bpp_if(router, interface, True)
++
++        _expect_ip_ead_rx(receiver, ES1_ID, "vrf-a", (vtep,), "initial ES1", rmac=old)
++        _expect_ip_ead_rx(receiver, ES2_ID, "vrf-b", (vtep,), "initial ES2", rmac=old)
++        expect_duplicate_paths({ES1_ID: old, ES2_ID: old})
++        expect_exports("one Member shared by two Groups")
++        nh_id, initial_groups, initial_rmac = snapshot(interfaces)
++        assert initial_rmac == old
++        assert all(rmac == old for _, rmac in initial_groups.values())
++        group_ids = {gid for gid, _ in initial_groups.values()}
++        assert len(group_ids) == 2
++        expected = (nh_id, {esi: (gid, new) for esi, (gid, _) in initial_groups.items()}, new)
++
++        marker = _export_marker(receiver)
++        source.cmd_raises(f"ip link set dev vlan4001 address {new}")
++        expect_duplicate_paths({ES1_ID: new, ES2_ID: old})
++        _expect_ip_ead_rx(receiver, ES1_ID, "vrf-a", (vtep,), "updated ES1", rmac=new)
++        _expect_ip_ead_rx(receiver, ES2_ID, "vrf-b", (vtep,), "unchanged ES2", rmac=old)
++        _expect_json(
++            receiver,
++            "show evpn mh bridge-port-protection member json",
++            {ES1_ID: {"members": [{"vtep": vtep, "rmac": new}]}},
++            "Zebra handled the ES1 RMAC update",
++        )
++        expect_exports("RMAC update completed")
++        after_change = snapshot(interfaces)
++        update_events = [e for e in _export(receiver)["log"] if e["seq"] > marker]
++
++        marker = _export_marker(receiver)
++        receiver.vtysh_cmd("clear evpn mh bridge-port-protection replay", raises=True)
++        _expect_replay(receiver, marker, _export(receiver)["tables"], "shared Member replay")
++        after_replay = snapshot(interfaces)
++
++        marker = _export_marker(receiver)
++        receiver.cmd_raises("/sbin/bridge vlan add vid 777 dev hostbond2")
++        _expect_entries(receiver, {"hostbond2": {"vlans": {"777": {}}}}, "VLAN event handled")
++        expect_exports("after VLAN reevaluation")
++        after_vlan = snapshot(interfaces)
++        vlan_events = _export_events(receiver, marker)
++
++        assert (after_change, after_replay, after_vlan) == (expected,) * 3, (
++            after_change, after_replay, after_vlan, vlan_events
++        )
++        assert [(e["op"], e["action"]) for e in update_events] == [
++            ("EVPN_MH_NH_UPDATE", "add"),
++            ("EVPN_MH_NHG_UPDATE", "add"),
++            ("EVPN_MH_NHG_UPDATE", "add"),
++        ], update_events
++        assert update_events[0]["id"] == nh_id
++        assert {e["id"] for e in update_events[1:]} == group_ids
++        assert not vlan_events, vlan_events
++        assert _kernel_nh_ids(receiver).isdisjoint(group_ids | {nh_id})
++
++        withdraw(ES2_ID)
++        expect_exports("ES1 keeps the shared Member", remaining=ES1_ID)
++        marker = _export_marker(receiver)
++        _set_bpp_if(source, "hostbond2", True)
++        _expect_ip_ead_rx(receiver, ES2_ID, "vrf-b", (vtep,), "ES2 returns", rmac=old)
++        expect_exports("ES2 rejoins without replacing the Member")
++        returned, groups, rmac = snapshot(interfaces)
++        assert returned == nh_id and rmac == new
++        assert all(group_rmac == new for _, group_rmac in groups.values()), groups
++        assert _export_events(receiver, marker) == [
++            ("EVPN_MH_NHG_UPDATE", "add"),
++            ("BR_PORT_UPDATE", "add"),
++        ]
++
++        remaining = ES2_ID if withdraw_first == ES1_ID else ES1_ID
++        withdraw(withdraw_first)
++        expect_exports("remaining ES keeps the shared RMAC", remaining=remaining)
++        assert snapshot((remaining,)) == (nh_id, {remaining: groups[remaining]}, new)
++        withdraw(remaining)
++        _expect_no_exports(receiver, "last ES withdraws the Member", released=True)
++    finally:
++        for router in (receiver, source):
++            for interface in interfaces.values():
++                _set_bpp_if(router, interface, False)
++            router.run(f"/sbin/bridge vlan add vid 20 dev {ES_IF}")
++            router.run("/sbin/bridge vlan add vid 10 dev hostbond2")
++        receiver.run("/sbin/bridge vlan del vid 777 dev hostbond2")
++        source.run(f"ip link set dev vlan4001 address {old}")
++        source.run(f"ip link set dev vlan4002 address {old_vrf_b}")
 +
 +
 +def test_bpp_local_link_down():
