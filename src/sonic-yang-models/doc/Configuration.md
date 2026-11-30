@@ -64,6 +64,7 @@
   * [NTP Global Configuration](#ntp-global-configuration)
   * [NTP Servers](#ntp-servers)
   * [Peer Switch](#peer-switch)
+  * [PMON Daemon](#pmon-daemon)
   * [Policer](#policer)
   * [Port](#port)
   * [Port Channel](#port-channel)
@@ -2311,6 +2312,42 @@ Below is an exmaple of the peer switch table configuration.
     }
 }
 ```
+
+### PMON Daemon
+
+The PMON_DAEMON table selects, per pmon daemon, whether the pmon container runs
+its Python or its Rust implementation. The key is the daemon's supervisord program
+name in pmon. A daemon without an entry, or an entry without a field, keeps the
+platform's choice in pmon_daemon_control.json (`use_rust_<daemon>`,
+`platform_api_<daemon>`), and without one runs the Python daemon. pmon reads the
+table when it starts.
+
+```
+{
+    "PMON_DAEMON": {
+        "psud": {
+            "implementation": "rust",
+            "platform_api": "native"
+        },
+        "thermalctld": {
+            "implementation": "python"
+        },
+        "ycabled": {
+            "implementation": "rust"
+        }
+    }
+}
+```
+
+* `implementation` - the implementation to run `{python, rust}`.
+* `platform_api` - how the Rust daemon reaches the platform API: `pyo3`, the
+  platform's Python sonic_platform package through PyO3, or `native`, a native Rust
+  implementation. Not for ycabled, which has none to choose.
+
+An entry never starts a daemon the platform does not run. The Python daemon runs
+whatever an entry says where the daemon's platform API is Python 2 or the image has
+no Rust daemon. pmon ignores daemons it cannot switch. STATE_DB PMON_DAEMON_TABLE
+records what each daemon runs and why.
 
 ### Policer
 

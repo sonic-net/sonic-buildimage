@@ -1,0 +1,38 @@
+{
+    "PMON_DAEMON_VALID": {
+        "desc": "Select implementations and platform APIs of pmon daemons."
+    },
+    "PMON_DAEMON_ONLY_PLATFORM_API": {
+        "desc": "An entry may set the platform API alone, keeping the platform's implementation."
+    },
+    "PMON_DAEMON_UNKNOWN_DAEMON": {
+        "desc": "Accept a daemon this release cannot switch; pmon ignores and reports it."
+    },
+    "PMON_DAEMON_INVALID_NAME": {
+        "desc": "Reject a name that is not a pmon program name.",
+        "eStrKey": "Pattern",
+        "eStr": [
+            "PSUD"
+        ]
+    },
+    "PMON_DAEMON_INVALID_IMPLEMENTATION": {
+        "desc": "Reject an implementation outside the enumeration.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "implementation"
+        ]
+    },
+    "PMON_DAEMON_INVALID_PLATFORM_API": {
+        "desc": "Reject a platform API outside the enumeration.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "platform_api"
+        ]
+    },
+    "PMON_DAEMON_YCABLED_PLATFORM_API": {
+        "desc": "Reject a platform API for ycabled, which has none to choose.",
+        "eStr": [
+            "ycabled has no platform API implementation to choose"
+        ]
+    }
+}

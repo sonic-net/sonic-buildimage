@@ -1,0 +1,97 @@
+module sonic-pmon-daemon {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-pmon-daemon";
+    prefix pmon-daemon;
+
+    description "PMON_DAEMON table YANG module for SONiC: which implementation
+                 the pmon container runs for each pmon daemon that has both a
+                 Python and a Rust one.";
+
+    revision 2026-11-30 {
+        description "Initial revision.";
+    }
+
+    typedef pmon-daemon-implementation {
+        type enumeration {
+            enum python {
+                description "The Python daemon, /usr/local/bin/<daemon>.";
+            }
+            enum rust {
+                description "The Rust daemon, /usr/bin/<daemon>.";
+            }
+        }
+        description "An implementation of a pmon daemon.";
+    }
+
+    typedef pmon-daemon-platform-api {
+        type enumeration {
+            enum pyo3 {
+                description "The platform's Python sonic_platform package, through
+                             the PyO3 bridge.";
+            }
+            enum native {
+                description "A native Rust implementation of the platform API. A
+                             daemon set to native on an image without one exits
+                             at startup rather than fall back.";
+            }
+        }
+        description "How a Rust pmon daemon reaches the platform API.";
+    }
+
+    container sonic-pmon-daemon {
+
+        container PMON_DAEMON {
+
+            description "Which implementation of a pmon daemon the pmon container
+                         runs, read when pmon starts. A daemon without an entry,
+                         or an entry without a field, takes the platform's choice
+                         in pmon_daemon_control.json (use_rust_<daemon>,
+                         platform_api_<daemon>), and without one the Python
+                         daemon. An entry does not start a daemon the platform
+                         does not run. pmon reports what each entry did in
+                         STATE_DB PMON_DAEMON_TABLE.";
+
+            list PMON_DAEMON_LIST {
+
+                key "name";
+
+                description "The implementation choice of one pmon daemon.";
+
+                leaf name {
+                    type string {
+                        length 1..32;
+                        pattern '[a-z][a-z0-9_-]*';
+                    }
+                    description "The daemon, by its supervisord program name in
+                                 pmon: chassisd, pcied, psud, stormond, syseepromd,
+                                 thermalctld or ycabled in this release. A string,
+                                 not an enumeration, so that one config serves
+                                 images with different Rust daemons: pmon ignores
+                                 a daemon it cannot switch, and reports it.";
+                }
+
+                leaf implementation {
+                    type pmon-daemon-implementation;
+                    description "The implementation to run. No default: when
+                                 absent, the platform's use_rust_<daemon> decides.
+                                 A platform whose platform API for the daemon is
+                                 Python 2, or an image without the Rust daemon,
+                                 runs the Python daemon whatever this says.";
+                }
+
+                leaf platform_api {
+                    type pmon-daemon-platform-api;
+                    must "../name != 'ycabled'" {
+                        error-message "ycabled has no platform API implementation to choose.";
+                    }
+                    description "The platform API implementation of the Rust daemon.
+                                 No default: when absent, the platform's
+                                 platform_api_<daemon> decides, else pyo3. Used
+                                 only while the Rust daemon runs.";
+                }
+            }
+        }
+    }
+}
