@@ -468,7 +468,6 @@ sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y in
     dmidecode               \
     jq                      \
     auditd                  \
-    linux-perf              \
     util-linux-extra        \
     resolvconf              \
     lsof                    \
@@ -840,6 +839,10 @@ then
     sudo mkdir -p $FILESYSTEM_ROOT/src
     sudo cp $DEBUG_SRC_ARCHIVE_FILE $FILESYSTEM_ROOT/src/
     sudo mkdir -p $FILESYSTEM_ROOT/debug
+
+    ## perf profiles the running kernel and processes. Nothing in the image
+    ## runs it, so it ships on the debug image only
+    sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install linux-perf
 
 fi
 
