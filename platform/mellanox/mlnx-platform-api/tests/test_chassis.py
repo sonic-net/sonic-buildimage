@@ -691,6 +691,32 @@ class TestChassis:
         chassis._disable_polling_for_asic.assert_not_called()
         chassis._enable_polling_for_asic.assert_not_called()
 
+    @pytest.mark.parametrize('host_mgmt_mode', [True, False])
+    @pytest.mark.parametrize('asic_events, expected_sfp_events', [
+        ({}, {}),
+        ({'1': '0'}, {'1': '0'}),
+    ])
+    @mock.patch('sonic_platform.chassis.select.poll')
+    def test_get_change_event_sfp_not_initialized(self, mock_poll, asic_events, expected_sfp_events, host_mgmt_mode):
+        chassis = Chassis()
+        sfp = self._make_sfp(0)
+        sfp.get_fds_for_poling.return_value = {'hw_present': None}
+        sfp.get_fd_for_polling_legacy.return_value = None
+        chassis._sfp_list = [sfp]
+        chassis._last_asic_ready_states = {}
+        chassis.poll_obj = None
+        chassis.sfp_wait_ready_and_initialize = mock.MagicMock()
+        chassis.get_asic_change_event = mock.MagicMock(return_value=asic_events)
+
+        with mock.patch.object(DeviceDataManager, 'is_module_host_management_mode', return_value=host_mgmt_mode):
+            assert chassis.get_change_event(1000) == (True, {'sfp': expected_sfp_events})
+
+        assert chassis.poll_obj is None
+        if host_mgmt_mode:
+            sfp.get_fds_for_poling.assert_called_once()
+        else:
+            sfp.get_fd_for_polling_legacy.assert_called_once()
+
     @mock.patch('sonic_platform.thermal.initialize_chassis_thermals')
     @mock.patch('sonic_platform.chassis.utils.ensure_sysfs_labels_ready')
     def test_initialize_thermals_sysfs_labels_ready(self, mock_ensure,
