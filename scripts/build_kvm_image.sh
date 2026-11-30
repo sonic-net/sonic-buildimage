@@ -40,8 +40,8 @@ create_disk()
 }
 
 prepare_installer_disk()
-{
-    local installer_bytes installer_mib disk_mib
+(
+    local installer_bytes installer_mib disk_mib tmpdir
     installer_bytes=$(stat -L -c '%s' -- "$INSTALLER")
     installer_mib=$(( (installer_bytes + 1048575) / 1048576 ))
     # Allow room for ext2 metadata and reserved blocks.
@@ -50,18 +50,16 @@ prepare_installer_disk()
         disk_mib=6144
     fi
     echo "Installer: ${installer_mib} MiB; installer disk: ${disk_mib} MiB"
-    fallocate -l "${disk_mib}M" "$INSTALLER_DISK"
-
-    mkfs.ext2 $INSTALLER_DISK
-
     tmpdir=$(mktemp -d)
+    trap 'rm -rf -- "$tmpdir"' EXIT
+    # Match the ext2 root directory instead of mktemp's private mode.
+    chmod 0755 "$tmpdir"
+    cp --reflink=auto -- "$INSTALLER" "$tmpdir/onie-installer.bin"
 
-    mount -o loop $INSTALLER_DISK $tmpdir
-
-    cp $INSTALLER $tmpdir/onie-installer.bin
-
-    umount $tmpdir
-}
+    fallocate -l "${disk_mib}M" "$INSTALLER_DISK"
+    # Populate directly so this step does not require a host loop device.
+    mkfs.ext2 -d "$tmpdir" "$INSTALLER_DISK"
+)
 
 wait_kvm_ready()
 {
@@ -135,6 +133,9 @@ echo "to kill kvm:  sudo kill $kvm_pid"
 
 kill $kvm_pid
 
+if [ -n "${SONIC_IMAGE_TIMING_FILE:-}" ]; then
+    python3 ./scripts/image_timing.py switch boot-checks "${SONIC_IMAGE_TIMING_CONTEXT:-}" 2>/dev/null || true
+fi
 echo "Booting up SONiC"
 
 /usr/bin/kvm -m $MEM \
@@ -167,4 +168,7 @@ set -x
 
 kill $kvm_pid
 
+if [ -n "${SONIC_IMAGE_TIMING_FILE:-}" ]; then
+    python3 ./scripts/image_timing.py switch assembly "${SONIC_IMAGE_TIMING_CONTEXT:-}" 2>/dev/null || true
+fi
 exit 0
