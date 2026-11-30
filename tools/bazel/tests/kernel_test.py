@@ -1335,6 +1335,10 @@ class KernelWorkflowTest(unittest.TestCase):
         self.assertIn("--from-vs-handoff", self.steps["Verify the downloaded package set before exercising Make reuse"])
         self.assertLess(self.workflow.index("name: Verify the downloaded package set"), self.workflow.index("name: Reject an unsupported kernel configuration"))
 
+    def test_concurrent_vs_handoffs_are_scoped_to_the_installer_artifact(self):
+        group, = re.findall(r"^  group: (.+)$", self.workflow, re.MULTILINE)
+        self.assertIn("inputs.vs_artifact_id && format('vs-{0}', inputs.vs_artifact_id) || 'standalone'", group)
+
     def test_standalone_make_reuses_the_package_build_cache_but_vs_checks_only_the_handoff(self):
         """A Make consumer must retain the standalone producer's remote CAS to reuse lazy kernel outputs."""
         step = self.steps["Verify registry package publication and repeated Make consumption"]
