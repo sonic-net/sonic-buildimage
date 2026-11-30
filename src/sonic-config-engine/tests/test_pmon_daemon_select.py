@@ -332,11 +332,14 @@ class TestRender(TestCase):
         renders = re.findall(r'^\s*sonic-cfggen -d (.*) -t \$SUPERVISOR_CONF_TEMPLATE', script, flags=re.M)
         self.assertEqual(renders, ['-j $PMON_DAEMON_CONTROL_FILE $SELECTION_ARGS -a "$confvar"',
                                    '$SELECTION_ARGS -a "$confvar"'])
-        steps = ['$PMON_DAEMON_SELECT select --control-file $PMON_DAEMON_CONTROL_FILE',
+        steps = ['rm -f $PMON_DAEMON_SELECTION',
+                 '$PMON_DAEMON_SELECT select --control-file $PMON_DAEMON_CONTROL_FILE',
                  'SELECTION_ARGS="-j $PMON_DAEMON_SELECTION"',
                  'sonic-cfggen -d -j $PMON_DAEMON_CONTROL_FILE',
                  '$PMON_DAEMON_SELECT report --selection $PMON_DAEMON_SELECTION'
                  ' --supervisord-conf $SUPERVISOR_CONF_FILE',
+                 # A failed select: report what the platform's choice runs.
+                 '$PMON_DAEMON_SELECT report --supervisord-conf $SUPERVISOR_CONF_FILE',
                  'exec /usr/local/bin/supervisord']
         positions = [script.find(step) for step in steps]
         self.assertNotIn(-1, positions, steps)
@@ -375,6 +378,50 @@ class TestRender(TestCase):
             'xcvrd': state('', 'config_db', reason='not_switchable', read=RUST),
             'ycabled': state('rust', 'config_db', read=RUST),
         })
+
+    def test_select_failure_after_a_start(self):
+        """A start that applied PMON_DAEMON, then one whose select failed:
+        docker_init renders with the platform's choice alone, and report
+        records what that runs in place of the previous start's rows."""
+        control = self.write('control.json', {})
+        config_db = self.write('config_db.json', dict(DUALTOR, PMON_DAEMON={'ycabled': RUST, 'xcvrd': RUST}))
+        selection = os.path.join(self.work, 'selection.json')
+        conf = os.path.join(self.work, 'supervisord.conf')
+
+        def report(*selection_args):
+            with mock.patch('sys.stdout', new_callable=io.StringIO) as stdout, \
+                    mock.patch.object(pds.syslog, 'syslog'), mock.patch('sys.stderr', new_callable=io.StringIO):
+                self.assertEqual(pds.main(['report', '--supervisord-conf', conf, '--print'] + list(selection_args)), 0)
+            return json.loads(stdout.getvalue())
+
+        with mock.patch.object(pds.os, 'access', lambda path, mode: True), mock.patch.object(pds.syslog, 'syslog'), \
+                mock.patch('sys.stderr', new_callable=io.StringIO):
+            self.assertEqual(pds.main(['select', '--control-file', control, '--config-db-json', config_db,
+                                       '--output', selection]), 0)
+        with open(conf, 'w') as f:
+            f.write(self.cfggen(control, selection, config_db))
+        rows = report('--selection', selection)
+        self.assertEqual((rows['ycabled'], rows['xcvrd']['reason']),
+                         (state('rust', 'config_db', read=RUST), 'not_switchable'))
+        with open(conf, 'w') as f:
+            f.write(self.cfggen(control, config_db))
+        rows = report()
+        self.assertEqual(rows, {daemon: state('python', '', reason='select_failed')
+                                for daemon in ('pcied', 'psud', 'stormond', 'syseepromd', 'thermalctld', 'ycabled')})
+
+    def test_state_db_rows_are_replaced(self):
+        written = {'ycabled': state('rust', 'config_db', read=RUST)}
+        table = mock.MagicMock()
+        table.getKeys.return_value = ['ycabled', 'xcvrd']
+        swsscommon = mock.MagicMock()
+        swsscommon.Table.return_value = table
+        swsscommon.FieldValuePairs = list
+        with mock.patch.dict('sys.modules', {'swsscommon': mock.MagicMock(swsscommon=swsscommon),
+                                             'swsscommon.swsscommon': swsscommon}):
+            pds.write_state_db(written)
+        swsscommon.Table.assert_called_once_with(swsscommon.DBConnector.return_value, 'PMON_DAEMON_TABLE')
+        table._del.assert_called_once_with('xcvrd')
+        table.set.assert_called_once_with('ycabled', list(written['ycabled'].items()))
 
     def test_unreadable_config_db_keeps_the_platform_choice(self):
         control = self.write('control.json', {'use_rust_ycabled': True})
