@@ -393,7 +393,11 @@ run_pip_command()
     done
 
     if [ "$found" == "n" ] && [ "$install" == "y" ]; then
+        # A pin the install's own requirements release stays released too, so a later
+        # install does not bring it back and downgrade what this one installed.
+        local pins_before=$(cut -d= -f1 $tmp_version_file | sort -u)
         release_pip_constraints "$tmp_version_file" "$@"
+        newly_released+=$(comm -23 <(echo "$pins_before") <(cut -d= -f1 $tmp_version_file | sort -u) | sed 's/^/ /' | tr -d '\n')
         parameters+=("-c")
         parameters+=("${tmp_version_file}")
     fi

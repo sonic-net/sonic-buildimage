@@ -83,7 +83,7 @@ def requirements_file(path, seen):
             continue
         # Per-requirement options, such as --hash, follow the requirement.
         req = parse_requirement(re.split(r'\s+--?[A-Za-z]', line)[0])
-        if req is not None:
+        if req is not None and marker_applies(req, ()):
             reqs.append(req)
     return reqs
 
@@ -136,7 +136,7 @@ def stated(args):
             reqs += wheel_reqs
             continue
         req = parse_requirement(arg)
-        if req is not None and (req.specifier or req.url):
+        if req is not None and (req.specifier or req.url) and marker_applies(req, ()):
             reqs.append(req)
     return own, reqs
 
