@@ -1,22 +1,39 @@
 # Shared steps for one cache-equivalence matrix leg. Consumed by each per-pool
 # job in azure-pipelines-cache-equivalence.yml. All per-platform values arrive as
 # runtime matrix variables:
-#   platform    -> make PLATFORM= (the source platform name, e.g. marvell-prestera)
+#   buildPlatform -> make PLATFORM= (not the runtime device PLATFORM environment)
 #   arch        -> make PLATFORM_ARCH= (amd64 / arm64 / armhf)
 #   cacheNs     -> dpkg cache namespace under /nfs/dpkg_cache/ (official GROUP_NAME,
 #                  e.g. marvell-prestera-arm64) and the unique artifact suffix
 #   buildTarget -> installer make target compared (e.g. target/sonic-broadcom.bin)
 steps:
-- checkout: buildimage
+- checkout: self
   submodules: recursive
+  fetchDepth: 0
+
+- script: |
+    set -euo pipefail
+    mkdir -p "$(Build.ArtifactStagingDirectory)/diagnostics"
+    free -h
+    df -h . "$(Build.ArtifactStagingDirectory)"
+    docker info --format 'CPUs={{.NCPU}} Memory={{.MemTotal}} Root={{.DockerRootDir}}'
+    cache_source="/nfs/dpkg_cache/$(cacheNs)"
+    if [[ ! -d "$cache_source" || ! -r "$cache_source" ]]; then
+      echo "##vso[task.logissue type=error]Cache namespace is unavailable: $cache_source"
+      exit 1
+    fi
+    make init
+    sudo modprobe overlay
+  displayName: 'Prepare build environment and check cache access'
 
 # --- Tree A: fresh, from scratch (NO cache) ---
 - script: |
-    set -e
-    make init
-    make configure PLATFORM=$(platform) PLATFORM_ARCH=$(arch)
-    make SONIC_DPKG_CACHE_METHOD=none SONIC_BUILD_JOBS=$(nproc) \
+    set -euo pipefail
+    make configure PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
+    make SONIC_DPKG_CACHE_METHOD=none \
+         SONIC_BUILD_VARS="SONIC_CONFIG_MAKE_JOBS=$(cacheEquivalenceMakeJobs)" \
          $(buildTarget)
+    test -s "$(buildTarget)"
     mkdir -p "$(Build.ArtifactStagingDirectory)/treeA"
     cp -r target "$(Build.ArtifactStagingDirectory)/treeA/"
   displayName: 'Build A (from scratch, no cache)'
@@ -24,23 +41,31 @@ steps:
 # --- Tree B: a SECOND fresh, from-scratch build (NO cache) ---
 # Used to compute the non-determinism baseline for THIS run (A vs B).
 - script: |
-    set -e
+    set -euo pipefail
     make clean
-    make configure PLATFORM=$(platform) PLATFORM_ARCH=$(arch)
-    make SONIC_DPKG_CACHE_METHOD=none SONIC_BUILD_JOBS=$(nproc) \
+    make configure PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
+    make SONIC_DPKG_CACHE_METHOD=none \
+         SONIC_BUILD_VARS="SONIC_CONFIG_MAKE_JOBS=$(cacheEquivalenceMakeJobs)" \
          $(buildTarget)
+    test -s "$(buildTarget)"
     mkdir -p "$(Build.ArtifactStagingDirectory)/treeB"
     cp -r target "$(Build.ArtifactStagingDirectory)/treeB/"
   displayName: 'Build B (from scratch, no cache — baseline pair)'
 
 # --- Tree C: same targets, WITH cache (rcache) ---
 - script: |
-    set -e
+    set -euo pipefail
     make clean
-    make configure PLATFORM=$(platform) PLATFORM_ARCH=$(arch)
+    make configure PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
     make SONIC_DPKG_CACHE_METHOD=rcache \
          SONIC_DPKG_CACHE_SOURCE=/nfs/dpkg_cache/$(cacheNs) \
-         SONIC_BUILD_JOBS=$(nproc) $(buildTarget)
+         SONIC_BUILD_VARS="SONIC_CONFIG_MAKE_JOBS=$(cacheEquivalenceMakeJobs)" $(buildTarget)
+    test -s "$(buildTarget)"
+    if ! grep -R -F --include='*.log' '[ CACHE::LOADED ]' target \
+        > "$(Build.ArtifactStagingDirectory)/diagnostics/cache-hits.txt"; then
+      echo "##vso[task.logissue type=error]Build C restored no cached packages; cache equivalence was not exercised."
+      exit 1
+    fi
     mkdir -p "$(Build.ArtifactStagingDirectory)/treeC"
     cp -r target "$(Build.ArtifactStagingDirectory)/treeC/"
   displayName: 'Build C (rcache)'
@@ -71,34 +96,48 @@ steps:
       --json --output-dir "$(Build.ArtifactStagingDirectory)/report"
   displayName: 'Verify cache equivalence (A vs C, this-run baseline)'
 
+- script: |
+    set +e
+    diagnostics="$(Build.ArtifactStagingDirectory)/diagnostics"
+    mkdir -p "$diagnostics"
+    {
+      date -u
+      free -h
+      df -h . "$(Build.ArtifactStagingDirectory)"
+      timeout 30 docker system df
+      for resource in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.events \
+          /sys/fs/cgroup/memory/memory.limit_in_bytes; do
+        if [[ -r "$resource" ]]; then
+          echo "$resource"
+          cat "$resource"
+        fi
+      done
+    } > "$diagnostics/resources.txt" 2>&1
+    if [[ -d target ]]; then
+      find target -type f -name '*.log' -exec cp --parents -t "$diagnostics" {} +
+    fi
+    for report in baseline report; do
+      if [[ -s "$(Build.ArtifactStagingDirectory)/$report/equivalence-report.json" ]]; then
+        echo "##vso[task.setvariable variable=${report}Ready]true"
+        echo "$report: generated"
+      else
+        echo "$report: not generated (equivalence incomplete)"
+      fi
+    done | tee "$diagnostics/status.txt"
+  displayName: 'Collect build diagnostics and report availability'
+  condition: always()
+
 - publish: $(Build.ArtifactStagingDirectory)/baseline
   artifact: cache-equivalence-baseline-$(cacheNs)
   displayName: 'Publish this-run non-determinism baseline'
-  condition: always()
+  condition: and(always(), eq(variables['baselineReady'], 'true'))
 
 - publish: $(Build.ArtifactStagingDirectory)/report
   artifact: cache-equivalence-report-$(cacheNs)
   displayName: 'Publish comparison report'
-  condition: always()
+  condition: and(always(), eq(variables['reportReady'], 'true'))
 
-# --- Weekly static audit: surface NEW cache-key completeness gaps ---
-# Complements the equivalence proof above: the equivalence run shows whether
-# today's cache is honest, while this static audit tracks the completeness
-# backlog (P1/P2/P3) week over week so owners can spot newly introduced gaps
-# that the per-PR Tier 1 gate did not (e.g. gaps merged before it was armed).
-# Whole-tree mode exits 0 by design; this step is a report, not a gate.
-- script: |
-    set -eo pipefail
-    chmod +x scripts/audit_dep_completeness.sh
-    mkdir -p "$(Build.ArtifactStagingDirectory)/audit"
-    ./scripts/audit_dep_completeness.sh --json \
-      > "$(Build.ArtifactStagingDirectory)/audit/audit_dep_completeness.json"
-    ./scripts/audit_dep_completeness.sh --verbose 2>&1 \
-      | tee "$(Build.ArtifactStagingDirectory)/audit/audit_dep_completeness.txt"
-  displayName: 'Audit dep completeness (whole-tree gap report)'
-  condition: always()
-
-- publish: $(Build.ArtifactStagingDirectory)/audit
-  artifact: cache-key-audit-report-$(cacheNs)
-  displayName: 'Publish cache-key audit report'
+- publish: $(Build.ArtifactStagingDirectory)/diagnostics
+  artifact: cache-equivalence-diagnostics-$(cacheNs)
+  displayName: 'Publish build diagnostics'
   condition: always()

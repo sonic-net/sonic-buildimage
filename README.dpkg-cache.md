@@ -116,6 +116,30 @@ changes the affected key, and that cache restore or rebuild produces the intende
 artifact. Merely clearing the cache or building once with caching disabled does
 not fix an incomplete key.
 
+## Scheduled cache-equivalence validation
+
+The separate `Azure.sonic-buildimage.cache-equivalence` pipeline builds two
+uncached trees (A/B) and one cache-reading tree (C), then compares their artifacts
+using an A/B non-determinism baseline. Its default weekly run covers all eight
+platform legs. For an initial manual validation, select `vsOnly: true`; this
+runs only the VS build leg and the independent whole-tree audit.
+
+The pipeline pulls matching build-slave images and sets
+`SONIC_SLAVE_REQUIRE_PREBUILT=y` to prevent memory-intensive local slave-image
+builds on its workers. The flag is opt-in; other builds retain their existing
+fallback behavior. If a required image is unavailable, build and publish its
+computed tag on a suitably provisioned publisher using the same source,
+architecture, and build options before retrying. Do not substitute an older
+slave image to bypass the prerequisite. Reusing the build environment does not
+enable dpkg artifact caching in A/B.
+
+A C build with no recorded cache restores fails rather than claiming equivalence.
+Missing comparison reports mean validation did not complete, not that the cache
+passed. Each leg publishes build logs, resource diagnostics, cache-hit evidence,
+and report availability under `cache-equivalence-diagnostics-<namespace>`.
+Baseline and comparison reports are published only when generated; the
+whole-tree audit runs once in its own job.
+
 ## Use an AI assistant to investigate
 
 Give a repository-aware, organization-approved AI coding assistant the P0

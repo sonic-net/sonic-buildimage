@@ -34,6 +34,17 @@
 # Modeled on the existing .azure-pipelines/official-build-cache.yml conventions
 # (self-hosted 1ES pool, GitHub resource, schedule-only trigger).
 
+parameters:
+- name: vsOnly
+  displayName: Validate only VS before running the full matrix
+  type: boolean
+  default: false
+
+variables:
+  ENABLE_DOCKER_BASE_PULL: y
+  SONIC_SLAVE_REQUIRE_PREBUILT: y
+  cacheEquivalenceMakeJobs: 4
+
 schedules:
 - cron: "0 6 * * 0"            # weekly, Sunday 06:00 UTC
   displayName: Weekly cache-equivalence check
@@ -41,14 +52,6 @@ schedules:
     include:
     - master
   always: true
-
-resources:
-  repositories:
-  - repository: buildimage
-    type: github
-    name: sonic-net/sonic-buildimage
-    ref: master
-    endpoint: sonic-net
 
 trigger: none                  # never runs on push
 pr: none                       # never runs on PRs
@@ -67,36 +70,38 @@ stages:
       maxParallel: 3
       matrix:
         vs:
-          platform: vs
+          buildPlatform: vs
           arch: amd64
           cacheNs: vs
           buildTarget: target/sonic-vs.img.gz
-        broadcom:
-          platform: broadcom
-          arch: amd64
-          cacheNs: broadcom
-          buildTarget: target/sonic-broadcom.bin
-        mellanox:
-          platform: mellanox
-          arch: amd64
-          cacheNs: mellanox
-          buildTarget: target/sonic-mellanox.bin
-        vpp:
-          platform: vpp
-          arch: amd64
-          cacheNs: vpp
-          buildTarget: target/sonic-vpp.img.gz
-        alpinevs:
-          platform: alpinevs
-          arch: amd64
-          cacheNs: alpinevs
-          buildTarget: target/sonic-alpinevs.img.gz
+        ${{ if not(parameters.vsOnly) }}:
+          broadcom:
+            buildPlatform: broadcom
+            arch: amd64
+            cacheNs: broadcom
+            buildTarget: target/sonic-broadcom.bin
+          mellanox:
+            buildPlatform: mellanox
+            arch: amd64
+            cacheNs: mellanox
+            buildTarget: target/sonic-mellanox.bin
+          vpp:
+            buildPlatform: vpp
+            arch: amd64
+            cacheNs: vpp
+            buildTarget: target/sonic-vpp.img.gz
+          alpinevs:
+            buildPlatform: alpinevs
+            arch: amd64
+            cacheNs: alpinevs
+            buildTarget: target/sonic-alpinevs.img.gz
     steps:
     - template: cache-equivalence-steps.yml
 
   # --- arm64 platforms -------------------------------------------------------
   - job: equivalence_arm64
     displayName: 'Cache equivalence (arm64)'
+    condition: and(succeeded(), ${{ not(parameters.vsOnly) }})
     pool: sonicso1ES-arm64
     timeoutInMinutes: 600
     workspace:
@@ -105,12 +110,12 @@ stages:
       maxParallel: 2
       matrix:
         marvell-prestera-arm64:
-          platform: marvell-prestera
+          buildPlatform: marvell-prestera
           arch: arm64
           cacheNs: marvell-prestera-arm64
           buildTarget: target/sonic-marvell-prestera-arm64.bin
         nvidia-bluefield:
-          platform: nvidia-bluefield
+          buildPlatform: nvidia-bluefield
           arch: arm64
           cacheNs: nvidia-bluefield
           buildTarget: target/sonic-nvidia-bluefield.bin
@@ -120,6 +125,7 @@ stages:
   # --- armhf platforms -------------------------------------------------------
   - job: equivalence_armhf
     displayName: 'Cache equivalence (armhf)'
+    condition: and(succeeded(), ${{ not(parameters.vsOnly) }})
     pool: sonicso1ES-armhf
     timeoutInMinutes: 600
     workspace:
@@ -128,9 +134,37 @@ stages:
       maxParallel: 1
       matrix:
         marvell-prestera-armhf:
-          platform: marvell-prestera
+          buildPlatform: marvell-prestera
           arch: armhf
           cacheNs: marvell-prestera-armhf
           buildTarget: target/sonic-marvell-prestera-armhf.bin
     steps:
     - template: cache-equivalence-steps.yml
+
+  - job: cache_key_audit
+    displayName: 'Cache-key completeness audit'
+    pool: sonicso1ES-amd64
+    timeoutInMinutes: 60
+    workspace:
+      clean: all
+    steps:
+    - checkout: self
+      submodules: recursive
+      fetchDepth: 0
+    - script: |
+        set -euo pipefail
+        audit="$(Build.ArtifactStagingDirectory)/audit"
+        mkdir -p "$audit"
+        status=0
+        bash scripts/audit_dep_completeness.sh --json --verbose \
+          > "$audit/audit_dep_completeness.partial.json" \
+          2> "$audit/audit_dep_completeness.txt" || status=$?
+        cat "$audit/audit_dep_completeness.txt"
+        python3 -m json.tool "$audit/audit_dep_completeness.partial.json" > /dev/null || exit 1
+        mv "$audit/audit_dep_completeness.partial.json" "$audit/audit_dep_completeness.json"
+        exit "$status"
+      displayName: 'Audit dep completeness (whole-tree gap report)'
+    - publish: $(Build.ArtifactStagingDirectory)/audit
+      artifact: cache-key-audit-report
+      displayName: 'Publish cache-key audit report'
+      condition: always()
