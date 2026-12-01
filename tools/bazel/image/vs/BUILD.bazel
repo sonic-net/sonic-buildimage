@@ -1,4 +1,4 @@
-load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load(":containers.bzl", "VS_DEBUG_IMAGES", "VS_IMAGES")
 load(":defs.bzl", "sonic_vs_image")
@@ -46,6 +46,9 @@ py_binary(name = "kdump_tool", srcs = ["kdump.py"], main = "kdump.py", deps = ["
 py_binary(name = "platforms_tool", srcs = ["platforms.py"], main = "platforms.py")
 vs_platforms_asic(name = "platforms_asic", markers = ["//device:platform_asic_files"], generated = {"//src/sonic-device-data:vs_platform_asic": "x86_64-kvm_x86_64-r0"}, machine = "vs")
 
+bool_flag(name = "enable_fips", build_setting_default = False)
+config_setting(name = "fips_enabled", flag_values = {":enable_fips": "true"})
+
 string_flag(name = "variant", build_setting_default = "runtime", values = ["runtime", "debug"])
 config_setting(name = "debug", flag_values = {":variant": "debug"})
 _IMAGE_REFERENCE_ARGS = select({
@@ -89,7 +92,7 @@ py_test(
     size = "large",
     timeout = "long",
     data = ["//files/image_config:hft/hft.env", "//files/scripts:hft.sh", ":sonic-vs.bin", ":squashfs", ":docker_store", "//tools/bazel/image/kernel:metadata", "//tools/bazel/image/vs/metadata:containers.json", ":local_build_identity.json", ":expected_host_packages.json", "//src/sonic-fips:host-packages.json", "//tools/bazel/image/vs/metadata:image_version", "@sonic_build_infra//tools/build_tools:unsquashfs", "//tools/bazel/image/vs/host:localedef"],
-    args = ["--hft-settings=$(rootpath //files/image_config:hft/hft.env)", "--hft-service-script=$(rootpath //files/scripts:hft.sh)", "--image=$(rootpath :sonic-vs.bin)", "--squashfs=$(rootpath :squashfs)", "--docker=$(rootpath :docker_store)", "--kernel=$(rootpath //tools/bazel/image/kernel:metadata)", "--containers=$(rootpath //tools/bazel/image/vs/metadata:containers.json)", "--identity=$(rootpath :local_build_identity.json)", "--expected-host=$(rootpath :expected_host_packages.json)", "--fips=$(rootpath //src/sonic-fips:host-packages.json)", "--version=$(rootpath //tools/bazel/image/vs/metadata:image_version)", "--unsquashfs=$(rootpath @sonic_build_infra//tools/build_tools:unsquashfs)", "--localedef=$(rootpath //tools/bazel/image/vs/host:localedef)"] + select({":debug": ["--variant=debug"], "//conditions:default": ["--variant=runtime"]}) + _IMAGE_REFERENCE_ARGS,
+    args = ["--hft-settings=$(rootpath //files/image_config:hft/hft.env)", "--hft-service-script=$(rootpath //files/scripts:hft.sh)", "--image=$(rootpath :sonic-vs.bin)", "--squashfs=$(rootpath :squashfs)", "--docker=$(rootpath :docker_store)", "--kernel=$(rootpath //tools/bazel/image/kernel:metadata)", "--containers=$(rootpath //tools/bazel/image/vs/metadata:containers.json)", "--identity=$(rootpath :local_build_identity.json)", "--expected-host=$(rootpath :expected_host_packages.json)", "--fips=$(rootpath //src/sonic-fips:host-packages.json)", "--version=$(rootpath //tools/bazel/image/vs/metadata:image_version)", "--unsquashfs=$(rootpath @sonic_build_infra//tools/build_tools:unsquashfs)", "--localedef=$(rootpath //tools/bazel/image/vs/host:localedef)"] + select({":debug": ["--variant=debug"], "//conditions:default": ["--variant=runtime"]}) + select({":fips_enabled": ["--enable-fips"], "//conditions:default": []}) + _IMAGE_REFERENCE_ARGS,
 )
 
 py_test(

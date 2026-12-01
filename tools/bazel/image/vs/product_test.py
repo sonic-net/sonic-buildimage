@@ -39,6 +39,7 @@ class Region(io.RawIOBase):
 parser = argparse.ArgumentParser()
 for name in ('image', 'squashfs', 'docker', 'kernel', 'containers', 'identity', 'fips', 'version', 'variant', 'unsquashfs', 'expected-host', 'localedef', 'hft-settings', 'hft-service-script'):
     parser.add_argument('--' + name, required=True)
+parser.add_argument('--enable-fips', action='store_true')
 parser.add_argument('--image-reference', action='append', required=True)
 a = parser.parse_args()
 kernel, spec, identity = [json.loads(Path(path).read_text()) for path in (a.kernel, a.containers, a.identity)]
@@ -158,9 +159,8 @@ with Path(a.image).open('rb') as source:
     with tarfile.open(fileobj=Region(source, start, size), mode='r:') as outer:
         script = outer.extractfile('installer/install.sh').read()
         assert ('image_version="' + version + '"').encode() in script
-        # onie-mk-demo.sh appends sonic_fips=1 only for ENABLE_FIPS=y.
-        # The mainline default includes FIPS packages but leaves it disabled.
-        assert re.search(rb'^extra_cmdline_linux=$', script, re.M)
+        expected_cmdline = b'sonic_fips=1' if a.enable_fips else b''
+        assert b'extra_cmdline_linux=' + expected_cmdline in script.splitlines()
         # installer/install.sh:read_conf_file accepts an unterminated final line.
         machine_conf = outer.extractfile('installer/machine.conf').read().decode()
         assert dict(line.split('=', 1) for line in machine_conf.splitlines()) == {
