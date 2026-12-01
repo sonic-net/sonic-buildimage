@@ -149,6 +149,39 @@ class ConfigurationTest(unittest.TestCase):
             self.assertEqual(archive.getmember("etc/systemd/system-generators/systemd-ssh-generator").linkname, "/dev/null")
             self.assertIn(b"AllowAgentForwarding no", read("etc/ssh/sshd_config"))
 
+    def test_dhcp_server_option_installs_selected_package_and_cli(self):
+        """Azure can include DHCP server while administrators still decide when to start it."""
+        repository = "docker-dhcp-server"
+        catalog = json.loads((self.source / "tools/bazel/image/vs/metadata/containers.json").read_text())
+        entry = catalog["containers"][repository]
+        self.metadata["containers"][repository] = entry
+        Path(self.spec["containers"]).write_text(json.dumps(self.metadata))
+        with self.produce() as archive:
+            features = json.load(archive.extractfile("etc/sonic/init_cfg.json"))["FEATURE"]
+            self.assertNotIn("dhcp_server", features)
+            self.assertNotIn("usr/lib/systemd/system/dhcp_server.service", archive.getnames())
+
+        for debug in (False, True):
+            with self.subTest(debug=debug):
+                manifest = copy.deepcopy(entry["manifest"])
+                name = repository + ("-dbg" if debug else "")
+                if debug:
+                    manifest["package"]["version"] += "+dbg"
+                image = self.root / name
+                plugins = {path.lstrip("/"): command for command, path in manifest["cli"].items()}
+                layout(image, manifest, plugins)
+                self.spec["image_repositories"][repository] = name
+                self.spec["local_images"][repository] = str(image)
+                with self.produce() as archive:
+                    packages = json.load(archive.extractfile("var/lib/sonic-package-manager/packages.json"))
+                    self.assertEqual(packages["dhcp-server"]["docker-image-reference"], name + ":latest")
+                    features = json.load(archive.extractfile("etc/sonic/init_cfg.json"))["FEATURE"]
+                    self.assertEqual(features["dhcp_server"]["state"], "disabled")
+                    self.assertIn(b"config-setup.service", archive.extractfile("usr/lib/systemd/system/dhcp_server.service").read())
+                    for command in manifest["cli"]:
+                        path = "usr/local/lib/python3.13/dist-packages/" + command + "/plugins/dhcp-server.py"
+                        self.assertEqual(archive.extractfile(path).read(), command.encode())
+
     def test_debug_selection_reaches_container_reference_and_version_metadata(self):
         self.spec["debug"] = True
         # one-image.mk selects registered debug archives and retains a runtime
