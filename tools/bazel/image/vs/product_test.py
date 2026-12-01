@@ -42,6 +42,7 @@ for name in ('image', 'squashfs', 'docker', 'kernel', 'containers', 'identity', 
 parser.add_argument('--enable-fips', action='store_true')
 parser.add_argument('--image-reference', action='append', required=True)
 parser.add_argument('--include-dhcp-server', action='store_true')
+parser.add_argument('--kubernetes-master', action='store_true')
 a = parser.parse_args()
 kernel, spec, identity = [json.loads(Path(path).read_text()) for path in (a.kernel, a.containers, a.identity)]
 version = Path(a.version).read_text().strip(); release = kernel['kernel_release']
@@ -58,7 +59,21 @@ expected_repositories['docker-dash-engine'] = 'docker-dash-engine'
 assert image_repositories == expected_repositories, 'selected OCI repositories differ from the original Make product profile'
 with tarfile.open(a.docker) as store:
     repositories = json.load(store.extractfile('image/overlay2/repositories.json'))['Repositories']
-    assert set(repositories) == set(image_repositories.values())
+    master_tags = {
+        **{"k8s.gcr.io/" + name: "v1.22.2" for name in
+           ("kube-apiserver", "kube-controller-manager", "kube-scheduler", "kube-proxy")},
+        "k8s.gcr.io/pause": "3.5",
+        "k8s.gcr.io/coredns/coredns": "v1.8.4",
+        "k8s.gcr.io/etcd": "3.5.0-0",
+        "kubernetesui/metrics-scraper": "v1.0.8",
+        "kubernetesui/dashboard": "v2.7.0",
+    } if a.kubernetes_master else {}
+    mirror_tags = {"publicmirror.azurecr.io/" + name.removeprefix("k8s.gcr.io/"): tag for name, tag in master_tags.items()}
+    assert set(repositories) == set(image_repositories.values()) | set(master_tags) | set(mirror_tags)
+    for name, tag in master_tags.items():
+        image_id = repositories[name][name + ':' + tag]
+        mirror = 'publicmirror.azurecr.io/' + name.removeprefix('k8s.gcr.io/')
+        assert image_id.startswith('sha256:') and repositories[mirror][mirror + ':' + tag] == image_id
     for name in selected:
         repository = image_repositories[name]
         tags = repositories[repository]
@@ -114,6 +129,22 @@ os_release = cat('usr/lib/os-release')
 assert b'ID=debian' in os_release and b'VERSION_ID="13"' in os_release
 paragraphs = [dict(fields) for fields in Deb822.iter_paragraphs(cat('var/lib/dpkg/status').decode().splitlines())]
 status = {fields['Package']: fields for fields in paragraphs}
+if a.kubernetes_master:
+    for package in ("kubelet", "kubectl", "kubeadm"):
+        assert status[package]["Version"] == "1.22.2-00"
+    for package in ("cri-tools", "cri-dockerd", "kubernetes-cni", "hyperv-daemons", "xmlstarlet", "parted", "netcat-openbsd"):
+        assert status[package]["Status"] == "install ok installed"
+    assert b"/usr/bin/kubernetes_master_entrance.sh" in cat("usr/lib/systemd/system/kubernetes_master_entrance.service")
+    assert b"/bin/nc.openbsd" in cat("var/lib/dpkg/alternatives/nc")
+    for module in ("azure/identity/__init__.py", "azure/keyvault/secrets/__init__.py",
+                   "azure/storage/blob/__init__.py", "kubernetes/__init__.py",
+                   "statsd/__init__.py", "OpenSSL/__init__.py"):
+        assert cat("usr/local/lib/python3.13/dist-packages/" + module)
+    for unit in ("kubelet.service", "kubernetes_master_entrance.service"):
+        link = subprocess.check_output([a.unsquashfs, "-lln", a.squashfs, "etc/systemd/system/multi-user.target.wants/" + unit])
+        assert b" -> " in link
+else:
+    assert "kubeadm" not in status
 assert len(status) == len(paragraphs), 'duplicate final Debian package identities'
 # Reuse Debian relationship/version parsing over the final installed state.
 # This checks required package availability independently of production sources.

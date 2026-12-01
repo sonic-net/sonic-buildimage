@@ -52,6 +52,8 @@ config_setting(name = "fips_enabled", flag_values = {":enable_fips": "true"})
 
 string_flag(name = "variant", build_setting_default = "runtime", values = ["runtime", "debug"])
 config_setting(name = "debug", flag_values = {":variant": "debug"})
+bool_flag(name = "include_kubernetes_master", build_setting_default = False)
+config_setting(name = "kubernetes_master", flag_values = {":include_kubernetes_master": "true"})
 bool_flag(name = "include_dhcp_server", build_setting_default = False)
 config_setting(name = "dhcp_server", flag_values = {":include_dhcp_server": "true"})
 config_setting(name = "debug_dhcp_server", flag_values = {":variant": "debug", ":include_dhcp_server": "true"})
@@ -130,7 +132,7 @@ py_test(
     size = "large",
     timeout = "long",
     data = ["//files/image_config:hft/hft.env", "//files/scripts:hft.sh", ":sonic-vs.bin", ":squashfs", ":docker_store", "//tools/bazel/image/kernel:metadata", "//tools/bazel/image/vs/metadata:containers.json", ":build_identity", ":expected_host_packages.json", "//src/sonic-fips:host-packages.json", "//tools/bazel/image/vs/metadata:image_version", "@sonic_build_infra//tools/build_tools:unsquashfs", "//tools/bazel/image/vs/host:localedef"],
-    args = ["--hft-settings=$(rootpath //files/image_config:hft/hft.env)", "--hft-service-script=$(rootpath //files/scripts:hft.sh)", "--image=$(rootpath :sonic-vs.bin)", "--squashfs=$(rootpath :squashfs)", "--docker=$(rootpath :docker_store)", "--kernel=$(rootpath //tools/bazel/image/kernel:metadata)", "--containers=$(rootpath //tools/bazel/image/vs/metadata:containers.json)", "--identity=$(rootpath :build_identity)", "--expected-host=$(rootpath :expected_host_packages.json)", "--fips=$(rootpath //src/sonic-fips:host-packages.json)", "--version=$(rootpath //tools/bazel/image/vs/metadata:image_version)", "--unsquashfs=$(rootpath @sonic_build_infra//tools/build_tools:unsquashfs)", "--localedef=$(rootpath //tools/bazel/image/vs/host:localedef)"] + select({":debug": ["--variant=debug"], "//conditions:default": ["--variant=runtime"]}) + select({":fips_enabled": ["--enable-fips"], "//conditions:default": []}) + select({":dhcp_server": ["--include-dhcp-server"], "//conditions:default": []}) + _IMAGE_REFERENCE_ARGS,
+    args = ["--hft-settings=$(rootpath //files/image_config:hft/hft.env)", "--hft-service-script=$(rootpath //files/scripts:hft.sh)", "--image=$(rootpath :sonic-vs.bin)", "--squashfs=$(rootpath :squashfs)", "--docker=$(rootpath :docker_store)", "--kernel=$(rootpath //tools/bazel/image/kernel:metadata)", "--containers=$(rootpath //tools/bazel/image/vs/metadata:containers.json)", "--identity=$(rootpath :build_identity)", "--expected-host=$(rootpath :expected_host_packages.json)", "--fips=$(rootpath //src/sonic-fips:host-packages.json)", "--version=$(rootpath //tools/bazel/image/vs/metadata:image_version)", "--unsquashfs=$(rootpath @sonic_build_infra//tools/build_tools:unsquashfs)", "--localedef=$(rootpath //tools/bazel/image/vs/host:localedef)"] + select({":debug": ["--variant=debug"], "//conditions:default": ["--variant=runtime"]}) + select({":fips_enabled": ["--enable-fips"], "//conditions:default": []}) + select({":dhcp_server": ["--include-dhcp-server"], "//conditions:default": []}) + select({":kubernetes_master": ["--kubernetes-master"], "//conditions:default": []}) + _IMAGE_REFERENCE_ARGS,
 )
 
 py_test(
