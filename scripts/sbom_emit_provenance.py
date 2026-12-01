@@ -273,10 +273,12 @@ def build_provenance(
         resolved_deps.append(ref)
 
     # Slave docker images = builder identity.
-    slaves = find_slave_images()
-    builder: dict = {
-        "id": "https://github.com/sonic-net/sonic-buildimage/blob/master/Makefile",
-    }
+    bazel_target = os.environ.get("SBOM_BAZEL_TARGET")
+    builder_file = "tools/bazel/image/vs/BUILD.bazel" if bazel_target else "Makefile"
+    builder = {"id": "https://github.com/sonic-net/sonic-buildimage/blob/master/" + builder_file}
+    if bazel_target:
+        external_params["bazelTarget"] = bazel_target
+    slaves = [] if bazel_target else find_slave_images()
     if slaves:
         builder["builderDependencies"] = slaves
 
