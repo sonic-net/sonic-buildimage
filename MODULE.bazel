@@ -905,6 +905,38 @@ local_path_override(module_name = "sonic-host-services", path = "src/sonic-host-
 
 # Native VS assembler inputs.
 use_repo(apt, "image_tools", "initramfs_runtime")
+
+bazel_dep(name = "rules_qemu", version = "0.3.0")
+vs_qemu = use_extension("@rules_qemu//qemu/extension:qemu.bzl", "qemu")
+vs_qemu.system_toolchain(
+    system_target = "x86_64-softmmu",
+    target_settings = ["//tools/bazel/image/vs:amd64_guest"],
+)
+use_repo(vs_qemu, "qemu_system_toolchains", "qemu_user_toolchains")
+register_toolchains("@qemu_system_toolchains//:all")
+
+# The same recovery media as platform/vs/onie.mk, pinned per virtual platform.
+http_file(
+    name = "vs_onie_recovery",
+    sha256 = "23d2d1240ac0c3b82eabcb73032201d93b34c85a196b819ee02d2e1853974b9c",
+    urls = ["https://packages.trafficmanager.net/public/onie/efi/onie-recovery-x86_64-kvm_x86_64-r0.iso"],
+    downloaded_file_path = "onie-recovery-x86_64-kvm_x86_64-r0.iso",
+)
+
+http_file(
+    name = "vs_onie_recovery_4asic",
+    sha256 = "51c711d6fd8b0d88ba33d250ba9671e88093b704c21aa573a51b8e68c96cd2aa",
+    urls = ["https://packages.trafficmanager.net/public/onie/onie-recovery-x86_64-kvm_x86_64_4_asic-r0.iso"],
+    downloaded_file_path = "onie-recovery-x86_64-kvm_x86_64_4_asic-r0.iso",
+)
+
+http_file(
+    name = "vs_onie_recovery_6asic",
+    sha256 = "c48d32f791c71746be62822204fdea83c4d3fd31c0be6c1a5d05970bed5faf9b",
+    urls = ["https://packages.trafficmanager.net/public/onie/onie-recovery-x86_64-kvm_x86_64_6_asic-r0.iso"],
+    downloaded_file_path = "onie-recovery-x86_64-kvm_x86_64_6_asic-r0.iso",
+)
+
 bazel_dep(name = "bash", version = "5.2.37.sonic.4", repo_name = "sonic_bash")
 bazel_dep(name = "sedutil", version = "1.15.sonic.3", repo_name = "sedutil")
 bazel_dep(name = "libnss-tacplus", version = "1.0.4.sonic.3", repo_name = "libnss_tacplus")
