@@ -4,6 +4,7 @@ from sonic_py_common.sonic_db_dump_load import sonic_db_dump_load
 from swsscommon.swsscommon import SonicDBKey
 from unittest.mock import patch
 import pytest
+import redisdl
 
 @patch("redisdl.dump")
 @patch("swsscommon.swsscommon.SonicDBConfig.getDbHostname", return_value="127.0.0.1")
@@ -138,13 +139,18 @@ def test_unix_dump_keeps_reader_and_namespace(endpoint, pretty):
 def test_unix_load_authenticates_without_forwarding_loader_options(endpoint):
     _, pool = endpoint
     argv = ['sonic-db-load', '-t', 'unix_socket', '-E', 'latin-1', '-e', '-A', '-B', 'ijson']
-    with patch.object(sys, 'argv', argv), patch('sys.stdin', io.StringIO('{}')), patch('redisdl.load') as load:
+    original_client = redisdl.client
+    with patch.object(sys, 'argv', argv), patch('sys.stdin', io.StringIO('{}')), \
+            patch('redisdl.RedisWrapper') as wrapper, \
+            patch('redisdl.load', side_effect=lambda stream, **options: redisdl.client(**options)) as load:
         sonic_db_dump_load()
+    assert redisdl.client is original_client
     pool.assert_called_once_with(
         unix_socket_path='/run/redis/state.sock', db=6,
         encoding='latin-1', password=None, authenticate=True)
+    wrapper.assert_called_once_with(connection_pool=pool.return_value)
     options = load.call_args.kwargs
-    assert options['connection_pool'] is pool.return_value
+    assert 'connection_pool' not in options
     assert options['empty'] and options['use_expireat']
     assert options['streaming_backend'] == 'ijson'
 

@@ -5,7 +5,7 @@ def sonic_db_dump_load():
     import os.path
     import re
     import sys
-    from redisdl import dump, dumps, load
+    import redisdl
     from swsscommon.swsscommon import SonicDBConfig, SonicDBKey
     from sonic_py_common import multi_asic
 
@@ -56,12 +56,6 @@ def sonic_db_dump_load():
         if dbname:
             key = SonicDBKey(options.netns)
             args.update(database_connection_kwargs(dbname, key, options.conntype))
-            if action == LOAD and args['unix_socket_path'] is not None:
-                from swsscommon.redis import connection_pool
-                args['connection_pool'] = connection_pool(
-                    unix_socket_path=args['unix_socket_path'], db=args['db'],
-                    encoding=options.encoding or 'utf-8', password=options.password,
-                    authenticate=True)
 
         return args
 
@@ -74,25 +68,41 @@ def sonic_db_dump_load():
 
         kwargs = options_to_kwargs(options)
         if options.pretty:
-            output.write(dumps(pretty=True, **kwargs))
+            output.write(redisdl.dumps(pretty=True, **kwargs))
         else:
-            dump(output, **kwargs)
+            redisdl.dump(output, **kwargs)
 
         if options.output:
             output.close()
 
     def do_load(options, args):
         initialize_database_config(options)
-        if len(args) > 0:
-            input = open(args[0], 'rb')
-        else:
-            input = sys.stdin
-
         kwargs = options_to_kwargs(options)
-        load(input, **kwargs)
+        stream = open(args[0], 'rb') if args else sys.stdin
+        try:
+            if kwargs.get('unix_socket_path') is None:
+                redisdl.load(stream, **kwargs)
+                return
 
-        if len(args) > 0:
-            input.close()
+            from swsscommon.redis import connection_pool
+            pool = connection_pool(
+                unix_socket_path=kwargs['unix_socket_path'], db=kwargs['db'],
+                encoding=options.encoding or 'utf-8', password=options.password,
+                authenticate=True)
+
+            def unix_client(*_args, **_kwargs):
+                return redisdl.RedisWrapper(connection_pool=pool)
+
+            # Both redis-dump-load loaders obtain their connection from this factory.
+            original_client = redisdl.client
+            redisdl.client = unix_client
+            try:
+                redisdl.load(stream, **kwargs)
+            finally:
+                redisdl.client = original_client
+        finally:
+            if args:
+                stream.close()
 
     script_name = os.path.basename(sys.argv[0])
     if re.search(r'load(?:$|\.)', script_name):

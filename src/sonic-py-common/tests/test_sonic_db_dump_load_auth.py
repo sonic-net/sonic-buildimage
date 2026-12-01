@@ -119,6 +119,7 @@ def test_native_credential_failure_never_retries_anonymous(protected_redis, miss
     writer.set('original', 'value')
     secret = policy_root / 'local-system/writer.secret'
     original = secret.read_bytes()
+    original_client = redisdl.client
     try:
         if missing:
             secret.unlink()
@@ -128,6 +129,7 @@ def test_native_credential_failure_never_retries_anonymous(protected_redis, miss
                 patch('sys.stdin', io.StringIO('{"unexpected":{"type":"string","value":"bad"}}')):
             with pytest.raises(redis.AuthenticationError, match='authentication|credential'):
                 sonic_db_dump_load()
+        assert redisdl.client is original_client
         assert writer.get('original') == b'value'
         assert writer.get('unexpected') is None
     finally:
@@ -144,7 +146,13 @@ def test_load_uses_supplied_pool_database(legacy_redis, monkeypatch, streaming):
     saved = io.StringIO(json.dumps({'only-in-pool-db': {'type': 'string', 'value': 'restored'}}))
     monkeypatch.setattr(redisdl, 'have_streaming_load', streaming)
     try:
-        redisdl.load(saved, db=0, unix_socket_path=path, connection_pool=pool)
+        with patch('swsscommon.swsscommon.SonicDBConfig.getDbSock', return_value=path), \
+                patch('swsscommon.swsscommon.SonicDBConfig.getDbId', return_value=0), \
+                patch('sonic_py_common.multi_asic.is_multi_asic', return_value=False), \
+                patch('swsscommon.redis.connection_pool', return_value=pool), \
+                patch('sys.argv', ['sonic-db-load', '-t', 'unix_socket']), \
+                patch('sys.stdin', saved):
+            sonic_db_dump_load()
         assert pool_db.get('only-in-pool-db') == b'restored'
         assert default_db.get('only-in-pool-db') is None
     finally:
