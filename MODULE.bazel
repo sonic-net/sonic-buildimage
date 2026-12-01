@@ -798,6 +798,19 @@ apt_inputs(
     lock = "@sonic_build_infra//apt:apt.lock.json",
 )
 
+# Kea is absent from the shared lock. Resolve its collection at the same
+# signed Debian snapshots and import it independently of the image-wide lock.
+dhcp_server_apt = use_extension("//dockers/docker-dhcp-server/bazel:debian.bzl", "apt")
+dhcp_server_apt.import_lock(
+    lock = "//dockers/docker-dhcp-server/bazel:apt.lock.json",
+    dependency_sets = ["dhcp_server_runtime_debian"],
+)
+use_repo(dhcp_server_apt, "dhcp_server_runtime_debian")
+apt_inputs(
+    name = "dhcp_server_apt_inputs",
+    lock = "//dockers/docker-dhcp-server/bazel:apt.lock.json",
+)
+
 pip.parse(
     hub_name = "dhcp_relay_pip",
     python_version = "3.13",

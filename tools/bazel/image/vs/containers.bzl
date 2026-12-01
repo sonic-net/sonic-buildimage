@@ -38,3 +38,12 @@ VS_DEBUG_IMAGES = {
     repository: label if repository == "docker-dash-engine" else label + "-dbg"
     for repository, label in VS_IMAGES.items()
 }
+
+_DHCP_SERVER = "//dockers/docker-dhcp-server:docker-dhcp-server"
+
+VS_IMAGE_SETS = {
+    "//conditions:default": VS_IMAGES,
+    ":debug": VS_DEBUG_IMAGES,
+    ":dhcp_server": VS_IMAGES | {"docker-dhcp-server": _DHCP_SERVER},
+    ":debug_dhcp_server": VS_DEBUG_IMAGES | {"docker-dhcp-server": _DHCP_SERVER + "-dbg"},
+}
