@@ -78,6 +78,9 @@ class KernelBundleTest(unittest.TestCase):
         shutil.copyfile(ROOT / ".gitmodules", self.root / ".gitmodules")
         shutil.copytree(ROOT / "tools/bazel/kernel", self.root / "tools/bazel/kernel")
         shutil.copyfile(ROOT / kernel.DOWNLOADER_CONFIG, self.root / kernel.DOWNLOADER_CONFIG)
+        # The synthetic producer declares its own dependencies without an overlay.
+        (self.root / "tools/bazel/kernel/registered_source.json").unlink()
+        (self.root / "tools/bazel/kernel/registered.MODULE.bazel").unlink()
         consumer_module = self.root / "tools/bazel/kernel/MODULE.bazel"
         consumer_module.write_text(module.replace(next(line for line in module.splitlines() if 'name = "sonic-linux-kernel"' in line),
             'bazel_dep(name = "sonic-linux-kernel", version = "0.0.1-' + self.gitlink + '", repo_name = "sonic_linux_kernel")'))
@@ -180,12 +183,12 @@ class KernelBundleTest(unittest.TestCase):
         (workdir / "module-graph.stderr").write_text("")
         (workdir / "module-graph.exit-code").write_text("0\n")
         commit = version.rsplit("-", 1)[1]
-        metadata = json.dumps({"url": "https://github.com/securely1g/sonic-build-infra/archive/" + commit + ".tar.gz",
+        metadata = json.dumps({"url": "https://github.com/sonic-net/sonic-build-infra/archive/" + commit + ".tar.gz",
                                "strip_prefix": "sonic-build-infra-" + commit,
                                "integrity": "sha256-" + base64.b64encode(b"x" * 32).decode()}).encode()
         url = kernel.DEFAULT_REGISTRY + "/modules/sonic-build-infra/" + version + "/source.json"
         kernel_url = kernel.DEFAULT_REGISTRY + "/modules/sonic-linux-kernel/" + self.state["modules"]["sonic-linux-kernel"] + "/source.json"
-        kernel_metadata = json.dumps({"url": "https://github.com/securely1g/sonic-linux-kernel/archive/" + self.gitlink + ".tar.gz",
+        kernel_metadata = json.dumps({"url": "https://github.com/sonic-net/sonic-linux-kernel/archive/" + self.gitlink + ".tar.gz",
                                      "strip_prefix": "sonic-linux-kernel-" + self.gitlink,
                                      "integrity": "sha256-" + base64.b64encode(b"y" * 32).decode()}).encode()
         records = {url: metadata, kernel_url: kernel_metadata}
@@ -346,17 +349,80 @@ class KernelBundleTest(unittest.TestCase):
             kernel.inspect_resolution(workdir, consumer, self.state, kernel.DEFAULT_REGISTRY,
                                       fetch=lambda url: metadata[url])
 
-    def test_upstream_kernel_fallback_preserves_fork_tool_resolution(self):
+    def test_registered_patch_inventory_rejects_previous_tree_and_verifies_effective_files(self):
+        added = {"name": "patches-sonic/new.patch", "mode": 0o644, "sha256": "b" * 64}
+        files = sorted([*self.manifest["source_files"], added], key=lambda item: item["name"])
+        effective = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+        state = dict(self.state, kernel_recipe={"source_tree_sha256": effective})
+        self.assertNotEqual(effective, state["source_tree_sha256"])
+        with self.assertRaisesRegex(ValueError, "reviewed kernel source tree"):
+            kernel.verify(self.bundle, self.root, source=state, with_provenance=False)
+        self.manifest["source_tree_sha256"] = effective
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, "inventory differs"):
+            kernel.verify(self.bundle, self.root, source=state, with_provenance=False)
+        self.manifest["source_files"] = files
+        self.write_manifest()
+        kernel.verify(self.bundle, self.root, source=state, with_provenance=False)
+
+    def test_registered_overlay_must_match_checkout_declarations_and_resolution(self):
+        template = self.root / "tools/bazel/kernel"
+        source_module = self.source / "MODULE.bazel"
+        registered = template / "registered.MODULE.bazel"
+        infra = self.state["modules"]["sonic-build-infra"]
+        release = self.state["modules"]["sonic-linux-kernel"]
+        registered.write_text(f'module(name = "sonic-linux-kernel", version = "{release}")\n'
+                              f'bazel_dep(name = "sonic-build-infra", version = "{infra}", repo_name = "sonic_build_infra")\n')
+        # The registry packages a different shared tools revision from the
+        # immutable checkout. Both layer contents are explicitly bound.
+        source_module.write_text(source_module.read_text().replace(infra, "0.0.1-" + "1" * 40))
+        digest = kernel.sha256(registered)
+        origin = self.root / "resolution"
+        consumer = self.root / "consumer"
+        consumer.mkdir()
+        metadata = self.resolution_files(origin, consumer)
+        url = next(url for url in metadata if "/modules/sonic-linux-kernel/" in url)
+        entry = json.loads(metadata[url])
+        entry["overlay"] = {"MODULE.bazel": "sha256-" + base64.b64encode(bytes.fromhex(digest)).decode()}
+        metadata[url] = json.dumps(entry).encode()
+        module_url = url.removesuffix("source.json") + "MODULE.bazel"
+        metadata[module_url] = registered.read_bytes()
+        def write_lock():
+            (consumer / "MODULE.bazel.lock").write_text(json.dumps({"registryFileHashes": {
+                key: hashlib.sha256(value).hexdigest() for key, value in metadata.items()}}))
+        write_lock()
+        (template / "registered_source.json").write_text(json.dumps({
+            "checkout_module_sha256": kernel.sha256(source_module),
+            "source_json_sha256": hashlib.sha256(metadata[url]).hexdigest(),
+            "source_tree_sha256": self.state["source_tree_sha256"]}))
+        modules, recipe = kernel.consumer_modules(self.root, self.source, self.gitlink)
+        self.assertEqual(modules, self.state["modules"])
+        state = dict(self.state, kernel_recipe=recipe)
+        kernel.inspect_resolution(origin, consumer, state, kernel.DEFAULT_REGISTRY, fetch=metadata.__getitem__)
+        for key in (url, module_url):
+            with self.subTest(changed=key):
+                metadata[key] += b" "
+                write_lock()
+                with self.assertRaisesRegex(ValueError, "differs from the reviewed"):
+                    kernel.inspect_resolution(origin, consumer, state, kernel.DEFAULT_REGISTRY, fetch=metadata.__getitem__)
+                metadata[key] = metadata[key][:-1]
+        registered.write_text(registered.read_text().replace(infra, "0.0.2-" + "2" * 40))
+        with self.assertRaisesRegex(ValueError, "tools version differs"):
+            kernel.consumer_modules(self.root, self.source, self.gitlink)
+        source_module.write_text(source_module.read_text() + "# altered\n")
+        with self.assertRaisesRegex(ValueError, "checkout differs"):
+            kernel.consumer_modules(self.root, self.source, self.gitlink)
+
+    def test_rejects_kernel_metadata_from_a_fork_registry(self):
         workdir, consumer = self.root / "resolution", self.root / "consumer"
         consumer.mkdir()
         metadata = self.resolution_files(workdir, consumer)
-        previous = next(url for url in metadata if "/modules/sonic-linux-kernel/" in url)
-        upstream = previous.replace(kernel.DEFAULT_REGISTRY, kernel.UPSTREAM_REGISTRY)
-        metadata[upstream] = metadata.pop(previous)
+        official = next(url for url in metadata if "/modules/sonic-linux-kernel/" in url)
+        metadata[official.replace("/sonic-net/", "/securely1g/")] = metadata.pop(official)
         hashes = {url: hashlib.sha256(data).hexdigest() for url, data in metadata.items()}
-        hashes[previous.replace("/source.json", "/MODULE.bazel")] = "not found"
         (consumer / "MODULE.bazel.lock").write_text(json.dumps({"registryFileHashes": hashes}))
-        kernel.inspect_resolution(workdir, consumer, self.state, kernel.DEFAULT_REGISTRY, fetch=metadata.__getitem__)
+        with self.assertRaisesRegex(ValueError, "omitted the kernel source metadata"):
+            kernel.inspect_resolution(workdir, consumer, self.state, kernel.DEFAULT_REGISTRY, fetch=metadata.__getitem__)
 
     def test_stored_graph_failure_reports_primary_command_without_fetching(self):
         """Keep a post-build graph failure visible through the kernel's direct inspection path."""
@@ -1206,7 +1272,7 @@ class KernelConfigurationTest(unittest.TestCase):
             self.assertEqual((retained / "package.deb").read_bytes(), b"verified package")
             self.assertEqual(retained.stat().st_mode, before)
 
-    def test_registry_requires_the_fork_upstream_and_central_selection_order(self):
+    def test_registry_requires_the_sonic_and_central_selection_order(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory)
             shutil.copyfile(ROOT / "tools/bazel/kernel/.bazelrc", workspace / ".bazelrc")
@@ -1219,7 +1285,7 @@ class KernelConfigurationTest(unittest.TestCase):
                 original + "common --registry=https://example.test/registry\n",
             ):
                 (workspace / ".bazelrc").write_text(invalid)
-                with self.assertRaisesRegex(ValueError, "fork, upstream, and central registries in order"):
+                with self.assertRaisesRegex(ValueError, "SONiC and central registries in order"):
                     kernel.configure_registry(workspace)
                 self.assertEqual((workspace / ".bazelrc").read_text(), invalid)
 
