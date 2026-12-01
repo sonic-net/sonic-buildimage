@@ -86,6 +86,11 @@ hosts = [line.split('#', 1)[0].split() for line in cat('etc/hosts').decode().spl
 loopback_names = {name for fields in hosts if fields and fields[0] == '127.0.0.1' for name in fields[1:]}
 assert {'sonic', 'localhost'} <= loopback_names
 
+# The VS host records three minutes of process command lines when bootchart is enabled.
+assert cat('etc/systemd/bootchart.conf').splitlines() == [
+    b'[Bootchart]', b'Samples=4500', b'Frequency=25', b'Cmdline=yes',
+]
+
 os_release = cat('usr/lib/os-release')
 assert b'ID=debian' in os_release and b'VERSION_ID="13"' in os_release
 paragraphs = [dict(fields) for fields in Deb822.iter_paragraphs(cat('var/lib/dpkg/status').decode().splitlines())]
