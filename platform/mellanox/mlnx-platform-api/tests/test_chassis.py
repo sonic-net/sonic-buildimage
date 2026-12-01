@@ -736,9 +736,12 @@ class TestChassis:
         sfp.asic_id = asic_id
         return sfp
 
-    def _make_cpo_bank_ports(self, oe_id, first_index, asic_id='asic0'):
-        """The four ports of one OE, one per bank."""
+    def _make_cpo_bank_ports(self, chassis, oe_id, first_index, asic_id='asic0'):
+        """The four ports of one OE, one per bank, listed in the CPO port map of the chassis."""
         from sonic_platform.cpo import CpoPort
+        if not chassis._cpo_port_map_inited:
+            chassis._cpo_port_map = {}
+            chassis._cpo_port_map_inited = True
         ports = []
         for bank_id in range(4):
             port = MagicMock(spec=CpoPort)
@@ -746,6 +749,7 @@ class TestChassis:
             port.sdk_index = oe_id
             port.bank_id = bank_id
             port.asic_id = asic_id
+            chassis._cpo_port_map[port.index - 1] = (oe_id, oe_id, bank_id)
             ports.append(port)
         return ports
 
@@ -801,7 +805,7 @@ class TestChassis:
         on the first registration. Registering all four would poll each node
         four times and report every event four times."""
         chassis = Chassis()
-        banks = self._make_cpo_bank_ports(oe_id=0, first_index=1)
+        banks = self._make_cpo_bank_ports(chassis, oe_id=0, first_index=1)
         service = self._make_sfp(16, 'asic0')
         chassis._asic_modules_dict = {'asic0': set(banks) | {service}}
         chassis.poll_obj = mock.MagicMock()
@@ -840,7 +844,7 @@ class TestChassis:
 
     def test_get_sfp_list_for_polling_keeps_bank_0_of_each_oe(self):
         chassis = Chassis()
-        banks = self._make_cpo_bank_ports(oe_id=0, first_index=1)
+        banks = self._make_cpo_bank_ports(chassis, oe_id=0, first_index=1)
         service = self._make_sfp(16, 'asic0')
         chassis._cpo_list = banks + [None]
         chassis._sfp_list = [None] * 4 + [service]
@@ -865,7 +869,7 @@ class TestChassis:
     def test_enable_polling_for_asic_registers_only_polled_ports(self):
         # All banks of a CPO OE are filed under the ASIC, but only bank 0 is polled
         chassis = Chassis()
-        bank0, bank1 = self._make_cpo_bank_ports(oe_id=0, first_index=1)[:2]
+        bank0, bank1 = self._make_cpo_bank_ports(chassis, oe_id=0, first_index=1)[:2]
         other_asic = self._make_sfp(8, 'asic1')
         chassis._asic_modules_dict = {'asic0': {bank0, bank1}, 'asic1': {other_asic}}
         chassis.poll_obj = mock.MagicMock()
