@@ -69,6 +69,7 @@ TARGET_MACHINE	equals $($*_MACHINE), a deterministic function of the RFS target 
 TARGET_PATH	output directory path (target/) where build_debian.sh writes results; relocation only, does not alter rootfs content (Check 21)
 SECURE_BOOT_DB_CERT	source certificate path only; in dev/prod signing modes its contents are staged as $(TARGET_PATH)/secure-boot/DB.auth and hashed through RFS_DEP_FILES, while SECURE_BOOT_DB_CERT_ENABLED tracks embedding state through RFS_INLINE_ENV_FLAGS in each RFS target's DEP_FLAGS; moving identical certificate bytes cannot change cached rootfs content
 PYTHON_WHEELS_PATH	output directory for independently keyed wheel artifacts; changes their location, not wheel content
+installer_debs	Rendered into sonic_debian_extension.sh for package installation after the cached RFS first-stage exit; final installers are rebuilt. The optional VS configured-host cache keys the rendered setup program and fingerprints selected DEBs in vs_configured_host.identity().
 installer_python_wheels	wheel list rendered by sonic_debian_extension.j2 and consumed only after the cached RFS first-stage exit in build_debian.sh; the final installer stage is always rebuilt
 scapy_wheel	patched wheel installed only after the cached RFS first-stage exit in build_debian.sh, including after rootfs restore; the final installer stage is always rebuilt
 DBGOPT	shell tracing option only (set -x); does not change rootfs content and is intentionally excluded from RFS_INLINE_ENV_FLAGS in Makefile.cache
