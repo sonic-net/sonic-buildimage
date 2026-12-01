@@ -3,8 +3,24 @@ from __future__ import annotations
 import os
 import time
 from nexthop_utils import eeprom_utils
+from sonic_platform_base.sonic_eeprom import eeprom_tlvinfo
 
 BMC_EEPROM_PATH = "/sys/bus/i2c/devices/4-0050/eeprom"
+
+
+class _SystemEepromInfoVisitor(eeprom_tlvinfo.EepromDefaultVisitor):
+    """Collects each TLV under its type code; vendor extensions accumulate in a list."""
+
+    def __init__(self):
+        self.info = {}
+
+    def visit_tlv(self, name, code, length, value):
+        key = "0x%02X" % code
+        if code == eeprom_tlvinfo.TlvInfoDecoder._TLV_CODE_VENDOR_EXT:
+            self.info.setdefault(key, []).append(value)
+        else:
+            self.info[key] = value
+
 
 class Eeprom(eeprom_utils.Eeprom):
     """
@@ -44,38 +60,14 @@ class Eeprom(eeprom_utils.Eeprom):
         Backs Chassis.get_system_eeprom_info(). Returns an empty dict if the
         EEPROM cannot be read or has no valid TlvInfo header.
         """
-        info = {}
         try:
             e = self.read_eeprom()
         except Exception:
-            return info
+            return {}
 
-        if not self.is_valid_tlvinfo_header(e):
-            return info
-
-        total_len = (e[9] << 8) | e[10]
-        idx = self._TLV_INFO_HDR_LEN
-        end = self._TLV_INFO_HDR_LEN + total_len
-
-        while idx + 2 <= len(e) and idx < end:
-            t_code = e[idx]
-            length = e[idx + 1]
-            v_start = idx + 2
-            v_end = v_start + length
-            if v_end > len(e):
-                break
-
-            code_str = "0x%02X" % t_code
-            if t_code == self._TLV_CODE_VENDOR_EXT:
-                formatted_hex = " ".join("0x%02X" % b for b in e[v_start:v_end])
-                info.setdefault(code_str, []).append(formatted_hex)
-            else:
-                _, decoded = self.decoder(None, e[idx:v_end])
-                info[code_str] = decoded
-
-            if t_code == self._TLV_CODE_CRC_32:
-                break
-
-            idx = v_end
-
-        return info
+        # Walk with the stock decoder rather than this class: its decoder()
+        # turns vendor extensions into decoded text, and this API returns them
+        # as raw hex, as the other platforms do.
+        visitor = _SystemEepromInfoVisitor()
+        eeprom_tlvinfo.TlvInfoDecoder(BMC_EEPROM_PATH, 0, "", True).visit_eeprom(e, visitor)
+        return visitor.info
