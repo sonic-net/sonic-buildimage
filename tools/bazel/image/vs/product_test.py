@@ -37,6 +37,7 @@ class Region(io.RawIOBase):
 
 
 parser = argparse.ArgumentParser()
+parser.add_argument("--asic-config-checksum", type=Path, required=True)
 for name in ('image', 'squashfs', 'docker', 'kernel', 'containers', 'identity', 'fips', 'version', 'variant', 'unsquashfs', 'expected-host', 'localedef', 'hft-settings', 'hft-service-script'):
     parser.add_argument('--' + name, required=True)
 parser.add_argument('--enable-fips', action='store_true')
@@ -119,6 +120,12 @@ assert cat('etc/hostname').decode().strip() == 'sonic'
 hosts = [line.split('#', 1)[0].split() for line in cat('etc/hosts').decode().splitlines()]
 loopback_names = {name for fields in hosts if fields and fields[0] == '127.0.0.1' for name in fields[1:]}
 assert {'sonic', 'localhost'} <= loopback_names
+
+# Warm upgrades compare this file with the checksum made by the Debian build's
+# generator. Check the installed bytes, including its 40-hex-digit format.
+expected_asic_checksum = a.asic_config_checksum.read_bytes()
+assert re.fullmatch(rb'[0-9a-f]{40}\n', expected_asic_checksum)
+assert cat('etc/sonic/asic_config_checksum') == expected_asic_checksum
 
 # The VS host records three minutes of process command lines when bootchart is enabled.
 assert cat('etc/systemd/bootchart.conf').splitlines() == [
