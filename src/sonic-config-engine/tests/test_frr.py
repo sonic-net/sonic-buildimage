@@ -10,7 +10,7 @@ from unittest import TestCase
 class TestCfgGen(TestCase):
     def setUp(self):
         self.test_dir = os.path.dirname(os.path.realpath(__file__))
-        self.script_file = [utils.PYTHON_INTERPRETTER, os.path.join(self.test_dir, '..', 'sonic-cfggen')]
+        self.script_file = utils.cfggen_command(os.path.join(self.test_dir, '..', 'sonic-cfggen'))
         self.t0_minigraph = os.path.join(self.test_dir, 't0-sample-graph.xml')
         self.t0_port_config = os.path.join(self.test_dir, 't0-sample-port-config.ini')
         self.output_file = os.path.join(self.test_dir, 'output')
@@ -70,6 +70,29 @@ class TestCfgGen(TestCase):
 
     def test_zebra_frr(self):
         self.assertTrue(*self.run_case('zebra/zebra.conf.j2', 'zebra_frr.conf'))
+
+    def test_tcp_vty_disabled(self):
+        repo_root = os.path.join(self.test_dir, '..', '..', '..')
+
+        supervisord_template = os.path.join(
+            repo_root, 'dockers', 'docker-fpm-frr', 'frr',
+            'supervisord', 'supervisord.conf.common.j2')
+        with open(supervisord_template) as f:
+            supervisord_config = f.read()
+        daemon_commands = [
+            line for line in supervisord_config.splitlines()
+            if line.startswith('command=/usr/lib/frr/')
+        ]
+        self.assertTrue(daemon_commands)
+        for command in daemon_commands:
+            self.assertIn(' -P 0', command)
+
+        readiness_script = os.path.join(
+            repo_root, 'dockers', 'docker-fpm-frr', 'zsocket.sh')
+        with open(readiness_script) as f:
+            readiness_check = f.read()
+        self.assertIn('vtysh -d zebra', readiness_check)
+        self.assertNotIn('/dev/tcp', readiness_check)
 
     def test_bgpd_frr_dualtor(self):
         extra_data = {"DEVICE_METADATA": {"localhost": {"subtype": "DualToR"}}}
