@@ -1,0 +1,34 @@
+From 9392764820b10818857426dc0f4cda080c1a0c25 Mon Sep 17 00:00:00 2001
+From: Brad House <bhouse@nexthop.ai>
+Date: Tue, 10 Nov 2026 20:53:28 +0000
+Subject: [PATCH] zebra: tolerate ENOENT on RTM_DELNEIGH
+
+When zebra deletes a MAC or neighbor the kernel no longer has, the kernel
+answers ENOENT. netlink_parse_error() treats that as a failure, so the
+dplane context is marked failed and is not passed to the providers after
+the kernel. With FPM, the delete never reaches it, and a remote MAC whose
+kernel entry was already flushed stays in the FPM dataplane.
+
+Treat ENOENT on RTM_DELNEIGH as expected, as is done for RTM_DELNEXTHOP.
+
+Signed-off-by: Brad House <bhouse@nexthop.ai>
+(cherry picked from commit e85052288515e3fbb108717a9f89c81d4587e918)
+[Backport to 10.7.1: 10.7.1 has neither netlink_error_is_expected() nor its
+ RTM_DELNEXTHOP case, so the RTM_DELNEIGH case goes into the equivalent check
+ in netlink_parse_error().]
+---
+ zebra/kernel_netlink.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/zebra/kernel_netlink.c b/zebra/kernel_netlink.c
+index 894f0c3219..6fef5246e1 100644
+--- a/zebra/kernel_netlink.c
++++ b/zebra/kernel_netlink.c
+@@ -871,6 +871,7 @@ static int netlink_parse_error(const struct nlsock *nl, struct nlmsghdr *h,
+ 	      (-errnum == ENODEV || -errnum == ESRCH)) ||
+ 	     (msg_type == RTM_NEWROUTE &&
+ 	      (-errnum == ENETDOWN || -errnum == EEXIST)) ||
++	     (msg_type == RTM_DELNEIGH && -errnum == ENOENT) ||
+ 	     ((msg_type == RTM_NEWTUNNEL || msg_type == RTM_DELTUNNEL ||
+ 	       msg_type == RTM_GETTUNNEL) &&
+ 	      (-errnum == EOPNOTSUPP)))) {
