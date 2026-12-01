@@ -12,7 +12,7 @@ def _configuration_impl(ctx):
     output = ctx.actions.declare_file(ctx.label.name + ".tar")
     audit = ctx.actions.declare_file(ctx.label.name + ".audit.json")
     request = ctx.actions.declare_file(ctx.label.name + ".inputs.json")
-    inputs = [ctx.file.containers, ctx.file.image_version, ctx.file.kernel_metadata]
+    inputs = [ctx.file.containers, ctx.file.image_version, ctx.file.kernel_metadata, ctx.file._debug_motd]
     layers = list(ctx.files.base_layers)
     inputs.extend(layers)
     layouts = {}
@@ -52,6 +52,7 @@ def _configuration_impl(ctx):
         "context": context,
         "build_identity": ctx.file.build_identity.path if ctx.file.build_identity else None,
         "debug": ctx.attr.debug,
+        "debug_motd": ctx.file._debug_motd.path,
         "generated_services": HOST_GENERATED_SERVICES,
         "out": output.path,
         "audit": audit.path,
@@ -81,6 +82,7 @@ vs_host_configuration = rule(
         "build_values": attr.string_dict(mandatory = True),
         "build_identity": attr.label(allow_single_file = [".json"]),
         "debug": attr.bool(default = False),
+        "_debug_motd": attr.label(default = Label("//files/image_config:environment/motd.debug"), allow_single_file = True),
         "_templates": attr.label(default = Label(":configuration_templates")),
         "_units": attr.label(default = Label(":host_units")),
         "_chrony_override": attr.label(default = Label("//files/image_config:chrony/override.conf"), allow_single_file = True),

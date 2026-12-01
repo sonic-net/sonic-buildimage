@@ -151,6 +151,18 @@ if a.kubernetes_master:
 else:
     assert "kubeadm" not in status
 assert len(status) == len(paragraphs), 'duplicate final Debian package identities'
+if a.variant == 'debug':
+    assert cat('usr/bin/perf')[:4] == b'\x7fELF'
+    assert b'Running DEBUG image' in cat('etc/motd')
+    assert b'-v /src:/src:ro -v /debug:/debug:rw' in cat('usr/bin/database.sh')
+    with tarfile.open(fileobj=io.BytesIO(cat('src/sonic_src.tar.gz')), mode='r|gz') as sources:
+        source_paths = {entry.name for entry in sources if entry.isfile()}
+    assert "src/sonic-sairedis/SAI/meta/saimetadata.c" in source_paths
+    components = {Path(name).parts[1] for name in source_paths}
+    assert {'iccpd', 'libraries', 'libnl3', 'libteam', 'lldpd', 'lm-sensors', 'openssh', 'sflow', 'snmpd',
+            'sonic-dash-api', 'sonic-eventd', 'sonic-frr', 'sonic-p4rt', 'sonic-sairedis', 'sonic-swss',
+            'sonic-swss-common', 'sonic-sysmgr', 'tacacs', 'wpasupplicant'} <= components
+
 # Reuse Debian relationship/version parsing over the final installed state.
 # This checks required package availability independently of production sources.
 dependency_check = dependencies.validate({name: dependencies.package_from_fields(fields, origin='final VS SquashFS ' + name)

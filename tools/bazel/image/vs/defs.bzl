@@ -53,6 +53,7 @@ def vs_host_layers(name, apt_packages, source_payloads, source_metadata, direct_
         "//tools/bazel/image/vs/kubernetes:configuration",
     ])
     payloads += [kernel_runtime, ":" + name + "_unpacked", "//tools/bazel/image/vs/host:static_configuration"]
+    payloads += select({"//tools/bazel/image/vs:debug": ["//tools/bazel/image/vs/debug:workspace"], "//conditions:default": []})
     host_accounts(
         name = name + "_accounts",
         data = {final_payloads[package]: package for package in ["base-passwd", "base-files", "cron", "dbus", "chrony", "openssh-client", "openssh-server", "ifupdown2"] if package in final_payloads},
