@@ -877,6 +877,17 @@ static void fpm_reconnect(struct fpm_nl_ctx *fnc)
 	 */
 	fpm_nhg_tables_flush(&fnc->nhg_tables);
 	fpm_nhg_del_queue_reset(&fnc->pending_dels);
+	/*
+	 * The stash is part of the session being dropped: it was never
+	 * written, so no frame is pending on the peer. Hand it back to the
+	 * dataplane (zebra's replay resends the route) instead of retrying
+	 * it on the new connection, or stranding it when nhg-fib is being
+	 * switched off.
+	 */
+	if (fnc->stashed_ctx != NULL) {
+		dplane_provider_enqueue_out_ctx(fnc->prov, fnc->stashed_ctx);
+		fnc->stashed_ctx = NULL;
+	}
 	event_cancel(&fnc->t_read);
 	event_cancel(&fnc->t_write);
 
