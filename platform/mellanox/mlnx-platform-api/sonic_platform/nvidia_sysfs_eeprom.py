@@ -63,7 +63,7 @@ CMIS_BYTES_PER_BANK = CMIS_ARCH_PAGES * SFP_UPPER_PAGE_OFFSET  # 256 * 128 = 32K
 # Flags the A2h alias file, which is not a real CMIS page number.
 A2H_ALIAS_PAGE_NUM = -1
 
-# EEPROM access is retried only on I2C errors (errno.EIO).
+# EEPROM reads are retried on I2C errors (errno.EIO) and on EBUSY. Writes are retried only on errno.EIO.
 MAX_ATTEMPTS = 5
 RETRY_SLEEP_SEC = 0.1
 EEPROM_RETRY_ERR_THRESHOLD = 2
