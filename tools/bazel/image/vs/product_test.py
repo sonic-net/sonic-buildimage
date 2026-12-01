@@ -80,6 +80,12 @@ assert any(line.split() == ['en_US.UTF-8', 'UTF-8'] for line in cat('etc/locale.
 locale_link = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'etc/default/locale'])
 assert b'-> ../locale.conf' in locale_link
 
+# Debian ships a second Scapy under /usr/lib. The pinned SONiC wheel has priority.
+scapy_site = 'usr/local/lib/python3.13/dist-packages/'
+assert cat(scapy_site + 'scapy/VERSION').strip() == b'2.6.1.dev0'
+assert b'Version: 2.6.1.dev0' in cat(scapy_site + 'scapy-2.6.1.dev0.dist-info/METADATA').splitlines()
+assert cat('usr/local/bin/scapy').splitlines()[0] == b'#!/usr/bin/python3'
+
 # build_debian.sh:54,111-113 configures fresh-image hostname and loopback names.
 assert cat('etc/hostname').decode().strip() == 'sonic'
 hosts = [line.split('#', 1)[0].split() for line in cat('etc/hosts').decode().splitlines()]
