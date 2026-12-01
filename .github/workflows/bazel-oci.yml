@@ -1329,6 +1329,9 @@ jobs:
           test -s target/sonic-vs.bin.dockers
           test "$(git rev-parse HEAD)" = "$(cat artifacts/vs/build-revision.txt)"
 
+      - name: Check resolved VS registries and source archives
+        run: python3 -B -m tools.bazel.ci.check_registry_sources MODULE.bazel.lock
+
       - name: Retain the validated VS kernel index on master
         if: github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.native_build.outcome == 'success'
         continue-on-error: true
