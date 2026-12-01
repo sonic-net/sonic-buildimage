@@ -11,7 +11,7 @@ def dscp_acl_config():
                         "ACL_TABLE_TYPE_NAME": "DSCP_REWRITE",
                         "BIND_POINTS": ["PORT"],
                         "MATCHES": ["SRC_IP"],
-                        "ACTIONS": ["DSCP_ACTION", "PACKET_ACTION"]
+                        "ACTIONS": ["DSCP_ACTION", "TC_ACTION", "PACKET_ACTION"]
                     }
                 ]
             },
@@ -55,6 +55,25 @@ class TestACL:
         rule = dscp_acl_config["sonic-acl:sonic-acl"]["sonic-acl:ACL_RULE"]["ACL_RULE_LIST"][0]
         rule["DSCP_ACTION"] = dscp
         yang_model.load_data(dscp_acl_config, "DSCP_ACTION")
+
+    @pytest.mark.parametrize(
+        "tc,dscp,packet_action",
+        [("0", None, None), ("255", None, None), ("5", "46", None), ("5", "46", "FORWARD")]
+    )
+    def test_rule_tc_action(self, yang_model, dscp_acl_config, tc, dscp, packet_action):
+        rule = dscp_acl_config["sonic-acl:sonic-acl"]["sonic-acl:ACL_RULE"]["ACL_RULE_LIST"][0]
+        rule["TC_ACTION"] = tc
+        if dscp is not None:
+            rule["DSCP_ACTION"] = dscp
+        if packet_action is not None:
+            rule["PACKET_ACTION"] = packet_action
+        yang_model.load_data(dscp_acl_config)
+
+    @pytest.mark.parametrize("tc", ["-1", "256", "invalid", "1.5", ""])
+    def test_neg_rule_tc_action(self, yang_model, dscp_acl_config, tc):
+        rule = dscp_acl_config["sonic-acl:sonic-acl"]["sonic-acl:ACL_RULE"]["ACL_RULE_LIST"][0]
+        rule["TC_ACTION"] = tc
+        yang_model.load_data(dscp_acl_config, "TC_ACTION")
 
     def test_valid_data_trimming(self, yang_model):
         data = {
