@@ -176,6 +176,7 @@ def build(spec):
         if entry["installed"] or (entry.get("optional") and repo in image_repositories)
     }
     context = dict(spec["context"])
+    context["install_debug_image"] = "y" if spec["debug"] else "n"
     if spec.get("build_identity"):
         identity = json.loads(Path(spec["build_identity"]).read_text())
         required_identity = ("commit_id", "branch", "build_date", "build_number", "built_by")
@@ -334,6 +335,8 @@ def build(spec):
         for path in spec["base_layers"]:
             archive = stack.enter_context(tarfile.open(path, "r:*"))
             apply_layer(tree, archive, path)
+        if spec["debug"]:
+            out.file("etc/motd", _root_file(tree, "etc/motd") + Path(spec["debug_motd"]).read_bytes())
         context["debian_version"] = _root_file(tree, "etc/debian_version").decode().strip()
         shadow = _root_file(tree, "etc/shadow").decode().splitlines()
         users = [line.split(":") for line in shadow if line.split(":", 1)[0] == context["username"]]

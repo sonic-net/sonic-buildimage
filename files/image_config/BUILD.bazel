@@ -56,6 +56,7 @@ exports_files(
         "environment/environment",
         "environment/logout_message",
         "environment/motd",
+        "environment/motd.debug",
         "fstrim/fstrim.service",
         "fstrim/fstrim.timer",
         "hft/hft.env",

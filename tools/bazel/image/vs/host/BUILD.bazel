@@ -449,7 +449,7 @@ py_test(
     imports = ["."],
     srcs = ["configuration.py", "configuration_test.py"],
     main = "configuration_test.py",
-    data = [":configuration_templates", ":host_units", "//files/image_config:chrony/override.conf", "//tools/bazel/image/vs/metadata:containers.json"],
+    data = [":configuration_templates", ":host_units", "//files/image_config:environment/motd.debug", "//files/image_config:chrony/override.conf", "//tools/bazel/image/vs/metadata:containers.json"],
     deps = [
         "@rules_python//python/runfiles",
         "//tools/bazel/image:assembly_lib",
