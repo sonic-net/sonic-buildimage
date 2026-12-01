@@ -19,6 +19,9 @@ on:
       - tools/bazel/debian_mirrors.cfg
       - tools/bazel/tests/integration/container_batch.py
       - tools/bazel/tests/integration/boot_bundle_cache.py
+      - tools/bazel/tests/integration/vs_kvm_disk_test.py
+      - check_install.py
+      - install_sonic.py
       - tools/bazel/image-assembly-design.md
       - MODULE.bazel
       - .github/workflows/bazel-image-rules.yml
@@ -41,6 +44,9 @@ on:
       - tools/bazel/debian_mirrors.cfg
       - tools/bazel/tests/integration/container_batch.py
       - tools/bazel/tests/integration/boot_bundle_cache.py
+      - tools/bazel/tests/integration/vs_kvm_disk_test.py
+      - check_install.py
+      - install_sonic.py
       - MODULE.bazel
       - .github/workflows/bazel-image-rules.yml
   workflow_dispatch:
@@ -129,7 +135,7 @@ jobs:
           test ! -e MODULE.bazel.lock
           disk_targets=()
           if [ '${{ matrix.architecture }}' = amd64 ]; then
-            disk_targets=(//tools/bazel/image/action_test:disk_action_test)
+            disk_targets=(//tools/bazel/image/action_test:disk_action_test //tools/bazel/tests:vs_kvm_disk_test)
           fi
           bazel test //tools/bazel/image:assembly_formats_test \
             //tools/bazel/image:boot_image_bundle_test \

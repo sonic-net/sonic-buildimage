@@ -1,1 +1,1 @@
-exports_files(["docker-orchagent.mk"])
+exports_files(["config", "docker-orchagent.mk"])
