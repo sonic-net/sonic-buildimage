@@ -1297,8 +1297,6 @@
       "dev_attr": {}
     },
     "dev_attr": {
-      "pwr_cycle_reg_offset": "0x8",
-      "pwr_cycle_enable_word": "0xdeadbeef",
       "check_fpga_version_cmd": "fpga read32 {{cpu_card_fpga_bdf}} --bits=0:7 0x0",
       "reg_width": 32
     },
@@ -2728,8 +2726,6 @@
       "dev_attr": {}
     },
     "dev_attr": {
-      "pwr_cycle_reg_offset": "0x4",
-      "pwr_cycle_enable_word": "0xdeadbeef",
       "check_fpga_version_cmd": "fpga read32 {{switchcard_fpga_bdf}} --bits=0:7 0x0",
       "reg_width": 32
     },
@@ -16137,10 +16133,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -16162,10 +16154,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -16290,10 +16278,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -16315,10 +16299,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -16364,7 +16344,8 @@
       "virt_parent": "DCDC4"
     },
     "dev_attr": {
-      "display_name": "POS3V3_WEST"
+      "display_name": "POS3V3_WEST",
+      "scaling_factor": 1.2
     },
     "i2c": {
       "attr_list": [
@@ -16443,10 +16424,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -16468,10 +16445,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -16517,7 +16490,8 @@
       "virt_parent": "DCDC5"
     },
     "dev_attr": {
-      "display_name": "POS3V3_EAST"
+      "display_name": "POS3V3_EAST",
+      "scaling_factor": 1.2
     },
     "i2c": {
       "attr_list": [
@@ -16596,10 +16570,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -16621,10 +16591,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -16749,10 +16715,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -16774,10 +16736,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -17588,10 +17546,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -17613,10 +17567,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -17726,10 +17676,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -17751,10 +17697,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -17785,7 +17727,8 @@
       "virt_parent": "DCDC9"
     },
     "dev_attr": {
-      "display_name": "POS3V3_WEST_MC"
+      "display_name": "POS3V3_WEST_MC",
+      "scaling_factor": 1.2
     },
     "i2c": {
       "attr_list": [
@@ -17864,10 +17807,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -17889,10 +17828,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -17923,7 +17858,8 @@
       "virt_parent": "DCDC10"
     },
     "dev_attr": {
-      "display_name": "POS3V3_EAST_MC"
+      "display_name": "POS3V3_EAST_MC",
+      "scaling_factor": 1.2
     },
     "i2c": {
       "attr_list": [
@@ -18002,10 +17938,6 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
@@ -18027,10 +17959,6 @@
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr4_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -18358,6 +18286,18 @@
         "hw_irq": 0,
         "watchdog_counter_msi_reg": "0x1D8"
       }{% else %}{}{% endif %}
+    }
+  },
+  "FPGA_REBOOT_CONF": {
+    "cpu_card_fpga_0_chassis_pwrcyc": {
+      "fpga_bdf": "{{cpu_card_fpga_bdf}}",
+      "reg_offset": "0x8",
+      "enable_word": "0xdeadbeef"
+    },
+    "switch_card_fpga_0_chassis_pwrcyc": {
+      "fpga_bdf": "{{switchcard_fpga_bdf}}",
+      "reg_offset": "0x4",
+      "enable_word": "0xdeadbeef"
     }
   }
 }
