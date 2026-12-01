@@ -41,6 +41,8 @@ parameters:
   default: false
 
 variables:
+  # Match the prepared slave publisher's APT inputs and computed image tags.
+  MIRROR_SNAPSHOT: y
   ENABLE_DOCKER_BASE_PULL: y
   SONIC_SLAVE_REQUIRE_PREBUILT: y
   cacheEquivalenceMakeJobs: 4

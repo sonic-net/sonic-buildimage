@@ -132,6 +132,11 @@ directories or change their permissions; cache access inside the slave remains
 the responsibility of the existing Make cache initialization. Privileged path
 and mount diagnostics are preserved in `cache-source.txt`, including on failure.
 
+The pipeline uses `MIRROR_SNAPSHOT=y`, matching the official slave publisher's
+APT sources and computed image tags. The default non-snapshot profile computes
+different tags that the official publisher does not supply. All A/B/C builds
+use the same snapshot policy; this does not enable dpkg artifact-cache reads.
+
 The pipeline pulls matching build-slave images and sets
 `SONIC_SLAVE_REQUIRE_PREBUILT=y` to prevent memory-intensive local slave-image
 builds on its workers. The flag is opt-in; other builds retain their existing

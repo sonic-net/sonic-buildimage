@@ -58,7 +58,11 @@ with open(os.environ["TRACE"], "a") as trace:
         "pull": os.environ.get("ENABLE_DOCKER_BASE_PULL"),
         "prebuilt": os.environ.get("SONIC_SLAVE_REQUIRE_PREBUILT"),
         "device_platform": os.environ.get("PLATFORM"),
+        "mirror_snapshot": os.environ.get("MIRROR_SNAPSHOT"),
     }) + "\\n")
+if "configure" in args and os.environ.get("EXPECTED_MIRROR_SNAPSHOT"):
+    if os.environ.get("MIRROR_SNAPSHOT") != os.environ["EXPECTED_MIRROR_SNAPSHOT"]:
+        sys.exit("prepared slave image unavailable for this mirror profile")
 if "configure" in args and os.environ.get("FAIL_CONFIGURE"):
     sys.exit(1)
 if "clean" in args:
@@ -172,6 +176,28 @@ else:
         self.assertIn("privileged cache diagnostic: namei", diagnostics)
         self.assertIn("privileged cache diagnostic: findmnt", diagnostics)
         self.assertFalse((self.root / "make.jsonl").exists())
+
+    def test_builds_match_prepared_slave_publisher_mirror_profile(self):
+        publisher = yaml.safe_load(
+            (ROOT / ".azure-pipelines/template-variables.yml").read_text()
+        )["variables"]
+        expected = publisher["MIRROR_SNAPSHOT"]
+        self.prepare()
+        for tree in ("A", "B", "C"):
+            result = self.run_script(
+                script_named(f"Build {tree}"),
+                EXPECTED_MIRROR_SNAPSHOT=expected,
+            )
+            self.assertEqual(
+                result.returncode, 0, result.stdout + result.stderr
+            )
+        calls = [
+            json.loads(line)
+            for line in (self.root / "make.jsonl").read_text().splitlines()
+        ]
+        self.assertTrue(all(
+            call["mirror_snapshot"] == expected for call in calls
+        ))
 
     @unittest.skipIf(os.geteuid() == 0, "requires a non-root runner")
     def test_runner_cannot_traverse_cache_but_daemon_can(self):
