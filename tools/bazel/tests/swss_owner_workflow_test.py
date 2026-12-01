@@ -10,8 +10,9 @@ import tempfile
 import unittest
 import yaml
 
+from tools.bazel.ci.check_registry_sources import check_config
+
 ROOT = Path(__file__).resolve().parents[3]
-CATALOG = "main"
 JOBS = [("bazel-eventd.yml", "native"),
         ("bazel-supervisor-rust.yml", "native"), ("bazel-yang-models.yml", "package"),
         ("bazel-oci.yml", "archive"), ("bazel-oci.yml", "checks")]
@@ -111,7 +112,8 @@ class SwssOwnerWorkflowTest(unittest.TestCase):
                                     env=dict(os.environ, PATH=str(root)+":/usr/bin:/bin"), capture_output=True, text=True, check=True)
             args = json.loads(result.stdout)
             self.assertIn("--nohome_rc", args)
-            self.assertIn("--registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/"+CATALOG, args)
+            self.assertEqual([arg for arg in args if arg.startswith("--registry=")],
+                             ["--registry=" + url for url in check_config(ROOT / ".bazelrc")])
             self.assertEqual(args[-2:], ["--disk_cache=/private/disk", "@sonic_swss//crates/countersyncd:common_rust_test"])
 
     def test_image_keeps_direct_debug_providers_and_library_only_metadata(self):
