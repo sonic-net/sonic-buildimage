@@ -1,0 +1,1967 @@
+{
+  "_generated": {
+    "generator": "sonic-build-infra/apt/lock.py",
+    "notice": "AUTO-GENERATED. DO NOT EDIT MANUALLY."
+  },
+  "_inputs": {
+    "digest": "babb281b804e62abd124388f92415dd83fd0c601026ad7f6ea3d20a9f0eb38a0",
+    "module_requests_document": {
+      "dependency_sets": {
+        "dhcp_server_runtime_debian": {
+          "include_transitive": true,
+          "packages": [
+            "kea-dhcp4-server:amd64",
+            "tcpdump:amd64"
+          ],
+          "suites": [
+            "trixie",
+            "trixie-updates",
+            "trixie-security"
+          ]
+        }
+      },
+      "version": 1
+    },
+    "requests_document": {
+      "dependency_sets": {
+        "dhcp_server_runtime_debian": {
+          "include_transitive": true,
+          "packages": [
+            "kea-dhcp4-server:amd64",
+            "tcpdump:amd64"
+          ],
+          "suites": [
+            "trixie",
+            "trixie-updates",
+            "trixie-security"
+          ]
+        }
+      },
+      "version": 1
+    },
+    "resolver": {
+      "name": "rules_distroless",
+      "version": "0.9.4.sonic.26"
+    },
+    "source_document": {
+      "sources": [
+        {
+          "architectures": [
+            "amd64",
+            "arm64",
+            "armhf"
+          ],
+          "components": [
+            "main",
+            "non-free-firmware"
+          ],
+          "suites": [
+            "trixie",
+            "trixie-updates"
+          ],
+          "uris": [
+            "https://snapshot.debian.org/archive/debian/20260727T143429Z"
+          ]
+        },
+        {
+          "architectures": [
+            "amd64",
+            "arm64",
+            "armhf"
+          ],
+          "components": [
+            "main"
+          ],
+          "suites": [
+            "trixie-security"
+          ],
+          "uris": [
+            "https://snapshot.debian.org/archive/debian-security/20260726T121236Z"
+          ]
+        },
+        {
+          "architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "components": [
+            "main"
+          ],
+          "suites": [
+            "bookworm",
+            "bookworm-updates"
+          ],
+          "uris": [
+            "https://snapshot.debian.org/archive/debian/20260727T143429Z"
+          ]
+        },
+        {
+          "architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "components": [
+            "main"
+          ],
+          "suites": [
+            "bookworm-security"
+          ],
+          "uris": [
+            "https://snapshot.debian.org/archive/debian-security/20260726T121236Z"
+          ]
+        },
+        {
+          "architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "components": [
+            "stable"
+          ],
+          "origin": "docker",
+          "suite_keys": {
+            "trixie": "docker-trixie"
+          },
+          "suites": [
+            "trixie"
+          ],
+          "uris": [
+            "https://download.docker.com/linux/debian"
+          ]
+        }
+      ],
+      "version": 1
+    },
+    "version": 1
+  },
+  "dependency_sets": {
+    "dhcp_server_runtime_debian": {
+      "sets": {
+        "amd64": {
+          "/trixie/kea-dhcp4-server:amd64": "2.6.3-1+deb13u1",
+          "/trixie/tcpdump:amd64": "4.99.5-2"
+        }
+      }
+    }
+  },
+  "facts": {
+    "trixie-security/main/amd64/Contents/https://snapshot.debian.org/archive/debian-security/20260726T121236Z": "sha256-9h8nvRfeVGJkqlj0DzqvqscCHg72nBf2sbTNdmSgN+w=",
+    "trixie-security/main/amd64/Packages/https://snapshot.debian.org/archive/debian-security/20260726T121236Z": "sha256-J4u+nBRPQN26KvOcnRUTSd4jdUK5DovsYX9j7MunTLo=",
+    "trixie-security/main/arm64/Contents/https://snapshot.debian.org/archive/debian-security/20260726T121236Z": "sha256-9h8nvRfeVGJkqlj0DzqvqscCHg72nBf2sbTNdmSgN+w=",
+    "trixie-security/main/arm64/Packages/https://snapshot.debian.org/archive/debian-security/20260726T121236Z": "sha256-FalCR0feEcC9bEFNOKMvmVVEuuvagkVY4rLauAt0DCo=",
+    "trixie-security/main/armhf/Contents/https://snapshot.debian.org/archive/debian-security/20260726T121236Z": "sha256-9h8nvRfeVGJkqlj0DzqvqscCHg72nBf2sbTNdmSgN+w=",
+    "trixie-security/main/armhf/Packages/https://snapshot.debian.org/archive/debian-security/20260726T121236Z": "sha256-BhNi/vcQ8YEDKL3bo7nEnVgoOFEqc3aANwix5K3LVLk=",
+    "trixie-updates/main/amd64/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-2xYdCcacT7thCckLlK30jiKx9FmV7OU0hZQqp2P3DFo=",
+    "trixie-updates/main/amd64/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-EAEss4TcJhNYbXs9OR2SpWN8n6o2AXI5c58qYQmg1F8=",
+    "trixie-updates/main/arm64/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-R6fTF7tUMBVSxGlLO8zVU5iW9Otpdp6ttBLDJOcfkKw=",
+    "trixie-updates/main/arm64/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-/ncdWNSvOdu5QULW885XjTQMaxNkwXLZ6H8ih73EmUs=",
+    "trixie-updates/main/armhf/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-voFXkouNv9k3wEwASmMrh9Da5mQloY7wMkUkZ+FbcgE=",
+    "trixie-updates/main/armhf/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-yesVo4AHeravE9vG+3aVjouWuTnNyw6ZnI5YLmGbD9Y=",
+    "trixie-updates/non-free-firmware/amd64/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-9h8nvRfeVGJkqlj0DzqvqscCHg72nBf2sbTNdmSgN+w=",
+    "trixie-updates/non-free-firmware/amd64/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-AED5TRHQA5UFMoqQsv9Ilo24c+nnlnMHYxv0DvVnknU=",
+    "trixie-updates/non-free-firmware/arm64/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-9h8nvRfeVGJkqlj0DzqvqscCHg72nBf2sbTNdmSgN+w=",
+    "trixie-updates/non-free-firmware/arm64/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-AED5TRHQA5UFMoqQsv9Ilo24c+nnlnMHYxv0DvVnknU=",
+    "trixie-updates/non-free-firmware/armhf/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-9h8nvRfeVGJkqlj0DzqvqscCHg72nBf2sbTNdmSgN+w=",
+    "trixie-updates/non-free-firmware/armhf/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-AED5TRHQA5UFMoqQsv9Ilo24c+nnlnMHYxv0DvVnknU=",
+    "trixie/main/amd64/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-VNJ/NDObu2kiAJlIrqi+JJTlOfWsl3/A9OGI68vaq3U=",
+    "trixie/main/amd64/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-OrToEc9PPlozXTgsWMwZ2F8avnpO9GiRYMofY3+g6bM=",
+    "trixie/main/arm64/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-ZgS4GHfXUqUjr6S4PH44dRRMju0oPtBAxU5qSNLQN1c=",
+    "trixie/main/arm64/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-dT2nUbvHpnn0i9G2I//UR5y2hhxCYRgoTHbrgpCeSQg=",
+    "trixie/main/armhf/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-cgZUvvcVHctdkhjtMvqsmcGjRY+p5lZbrsd1uq2scMA=",
+    "trixie/main/armhf/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-1FlEKsRxlQYV+n5iZ3YbzhamPXVtKdFJVq4xVpSngQ8=",
+    "trixie/non-free-firmware/amd64/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-LVUZXxu7TNVrjn2R88T7H/tHog4EExnuVSckaNVLG0s=",
+    "trixie/non-free-firmware/amd64/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-oFv681tk64Jx43T2F7O3W1uiTaz6hv192+xaYNmaF9o=",
+    "trixie/non-free-firmware/arm64/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-G0t+I5TlC9ptELkFvirXQvOAnDAxJi17K3X3pnoKtdw=",
+    "trixie/non-free-firmware/arm64/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-3NPa7eEBASEw5+QovP7AOzzp8q/62qmRCAYMYuiYc6I=",
+    "trixie/non-free-firmware/armhf/Contents/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-9h8nvRfeVGJkqlj0DzqvqscCHg72nBf2sbTNdmSgN+w=",
+    "trixie/non-free-firmware/armhf/Packages/https://snapshot.debian.org/archive/debian/20260727T143429Z": "sha256-nk1A0wrTCLemY3kLHSzlVwV72e6TPjsulgXyCIaQp8E="
+  },
+  "packages": {
+    "/trixie-security/libgssapi-krb5-2:amd64=1.21.3-5+deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libk5crypto3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5-3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5support0:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcom-err2:amd64=1.47.2-3+b11",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libkeyutils1:amd64=1.6.3-6",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/updates/main/k/krb5/libgssapi-krb5-2_1.21.3-5+deb13u1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2",
+        "usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2"
+      ],
+      "name": "libgssapi-krb5-2",
+      "section": "libs",
+      "sha256": "30847c1fde4240567d7ed3aeab4f655dd591203758b857e85e824045aae70299",
+      "size": 138356,
+      "suite": "trixie-security",
+      "version": "1.21.3-5+deb13u1"
+    },
+    "/trixie-security/libk5crypto3:amd64=1.21.3-5+deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libkrb5support0:amd64=1.21.3-5+deb13u1",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/updates/main/k/krb5/libk5crypto3_1.21.3-5+deb13u1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libk5crypto.so.3",
+        "usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1"
+      ],
+      "name": "libk5crypto3",
+      "section": "libs",
+      "sha256": "7da07ee674b47f1f0be7cc89317c25310086a1f1761217d0f72e6ae2c5a69b84",
+      "size": 81152,
+      "suite": "trixie-security",
+      "version": "1.21.3-5+deb13u1"
+    },
+    "/trixie-security/libkrb5-3:amd64=1.21.3-5+deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libk5crypto3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5support0:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcom-err2:amd64=1.47.2-3+b11",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libkeyutils1:amd64=1.6.3-6",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/updates/main/k/krb5/libkrb5-3_1.21.3-5+deb13u1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/krb5/plugins/preauth/spake.so",
+        "usr/lib/x86_64-linux-gnu/libkrb5.so.3",
+        "usr/lib/x86_64-linux-gnu/libkrb5.so.3.3"
+      ],
+      "name": "libkrb5-3",
+      "section": "libs",
+      "sha256": "47d71d6a7f2e59b9bae5f89602397594805113b95889ad18fa703cd53abafc97",
+      "size": 326056,
+      "suite": "trixie-security",
+      "version": "1.21.3-5+deb13u1"
+    },
+    "/trixie-security/libkrb5support0:amd64=1.21.3-5+deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/updates/main/k/krb5/libkrb5support0_1.21.3-5+deb13u1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libkrb5support.so.0",
+        "usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1"
+      ],
+      "name": "libkrb5support0",
+      "section": "libs",
+      "sha256": "3a0acd8b37955c0e102c756b52c97df2a31f67b96453c35dab70df218d309117",
+      "size": 33124,
+      "suite": "trixie-security",
+      "version": "1.21.3-5+deb13u1"
+    },
+    "/trixie-security/libpq5:amd64=17.10-0+deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libgssapi-krb5-2:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libk5crypto3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5-3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5support0:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcom-err2:amd64=1.47.2-3+b11",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libkeyutils1:amd64=1.6.3-6",
+        "/trixie/libldap2:amd64=2.6.10+dfsg-1",
+        "/trixie/libsasl2-2:amd64=2.1.28+dfsg1-9",
+        "/trixie/libsasl2-modules-db:amd64=2.1.28+dfsg1-9",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/updates/main/p/postgresql-17/libpq5_17.10-0+deb13u1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libpq.so.5",
+        "usr/lib/x86_64-linux-gnu/libpq.so.5.17"
+      ],
+      "name": "libpq5",
+      "section": "libs",
+      "sha256": "bcaba7700a2afbdc4b7bf0b0bc9532f1cd49a8fd6fa47ccab125befd4ba7716a",
+      "size": 230332,
+      "suite": "trixie-security",
+      "version": "17.10-0+deb13u1"
+    },
+    "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/updates/main/o/openssl/libssl3t64_3.5.6-1~deb13u2_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/engines-3/afalg.so",
+        "usr/lib/x86_64-linux-gnu/engines-3/loader_attic.so",
+        "usr/lib/x86_64-linux-gnu/engines-3/padlock.so",
+        "usr/lib/x86_64-linux-gnu/libcrypto.so.3",
+        "usr/lib/x86_64-linux-gnu/libssl.so.3"
+      ],
+      "name": "libssl3t64",
+      "section": "libs",
+      "sha256": "b2dab3fe29c1fcb82ef58c2db0ff4bd830a442cf37b9a8b730b7b6ce87181349",
+      "size": 2447924,
+      "suite": "trixie-security",
+      "version": "3.5.6-1~deb13u2"
+    },
+    "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/updates/main/o/openssl/openssl-provider-legacy_3.5.6-1~deb13u2_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/ossl-modules/legacy.so"
+      ],
+      "name": "openssl-provider-legacy",
+      "section": "utils",
+      "sha256": "feac35e2e79f70ca54abe3ffe3d7eeb51af5e56789d3b668df1ea4e6644db0a4",
+      "size": 312688,
+      "suite": "trixie-security",
+      "version": "3.5.6-1~deb13u2"
+    },
+    "/trixie/adduser:amd64=3.152": {
+      "architecture": "all",
+      "depends_on": [
+        "/trixie/base-passwd:amd64=3.6.7",
+        "/trixie/debconf:amd64=1.5.91",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libacl1:amd64=2.3.2-2+b1",
+        "/trixie/libattr1:amd64=1:2.5.2-3",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libbsd0:amd64=0.12.2-2",
+        "/trixie/libbz2-1.0:amd64=1.0.8-6",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libcrypt1:amd64=1:4.4.38-1",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libdebconfclient0:amd64=0.280",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libmd0:amd64=1.1.0-2+b1",
+        "/trixie/libpam-modules-bin:amd64=1.7.0-5",
+        "/trixie/libpam-modules:amd64=1.7.0-5",
+        "/trixie/libpam0g:amd64=1.7.0-5",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libselinux1:amd64=3.8.1-1",
+        "/trixie/libsemanage-common:amd64=3.8.1-1",
+        "/trixie/libsemanage2:amd64=3.8.1-1",
+        "/trixie/libsepol2:amd64=3.8.1-1",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1",
+        "/trixie/login.defs:amd64=1:4.17.4-2",
+        "/trixie/passwd:amd64=1:4.17.4-2"
+      ],
+      "filename": "pool/main/a/adduser/adduser_3.152_all.deb",
+      "files": [],
+      "name": "adduser",
+      "section": "admin",
+      "sha256": "e50984d2e1ef6300e3fd51303839842189a077b10cb5cadff1923df10c61c493",
+      "size": 190932,
+      "suite": "trixie",
+      "version": "3.152"
+    },
+    "/trixie/base-passwd:amd64=3.6.7": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libdebconfclient0:amd64=0.280",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libselinux1:amd64=3.8.1-1"
+      ],
+      "filename": "pool/main/b/base-passwd/base-passwd_3.6.7_amd64.deb",
+      "files": [
+        "usr/sbin/update-passwd",
+        "usr/share/base-passwd/group.master",
+        "usr/share/base-passwd/passwd.master"
+      ],
+      "name": "base-passwd",
+      "section": "admin",
+      "sha256": "cf31c6956ab5f65815d9d9ea1615c4f78ecd2893c31119658248a4756cee83e7",
+      "size": 53712,
+      "suite": "trixie",
+      "version": "3.6.7"
+    },
+    "/trixie/debconf:amd64=1.5.91": {
+      "architecture": "all",
+      "depends_on": [],
+      "filename": "pool/main/d/debconf/debconf_1.5.91_all.deb",
+      "files": [],
+      "name": "debconf",
+      "section": "admin",
+      "sha256": "1ddc7e6c5925f748eefb7ca811d98e049f18c158bb21fbc7e122262ce6011e49",
+      "size": 121088,
+      "suite": "trixie",
+      "version": "1.5.91"
+    },
+    "/trixie/gcc-14-base:amd64=14.2.0-19": {
+      "architecture": "amd64",
+      "depends_on": [],
+      "filename": "pool/main/g/gcc-14/gcc-14-base_14.2.0-19_amd64.deb",
+      "files": [],
+      "name": "gcc-14-base",
+      "section": "libs",
+      "sha256": "5b6825de4263824b78c4c51f6476414f3b4e89c2ab63e81dc8b9b5501e867cf6",
+      "size": 49432,
+      "suite": "trixie",
+      "version": "14.2.0-19"
+    },
+    "/trixie/init-system-helpers:amd64=1.69~deb13u1": {
+      "architecture": "all",
+      "depends_on": [],
+      "filename": "pool/main/i/init-system-helpers/init-system-helpers_1.69~deb13u1_all.deb",
+      "files": [],
+      "name": "init-system-helpers",
+      "section": "admin",
+      "sha256": "addf78073e1cbc5a5508937e11d2571055e29835e00ee8fab52a66775649378f",
+      "size": 39360,
+      "suite": "trixie",
+      "version": "1.69~deb13u1"
+    },
+    "/trixie/kea-common:amd64=2.6.3-1+deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libgssapi-krb5-2:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libk5crypto3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5-3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5support0:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libpq5:amd64=17.10-0+deb13u1",
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/adduser:amd64=3.152",
+        "/trixie/base-passwd:amd64=3.6.7",
+        "/trixie/debconf:amd64=1.5.91",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libacl1:amd64=2.3.2-2+b1",
+        "/trixie/libattr1:amd64=1:2.5.2-3",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libbsd0:amd64=0.12.2-2",
+        "/trixie/libbz2-1.0:amd64=1.0.8-6",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libcom-err2:amd64=1.47.2-3+b11",
+        "/trixie/libcrypt1:amd64=1:4.4.38-1",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libdebconfclient0:amd64=0.280",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libkeyutils1:amd64=1.6.3-6",
+        "/trixie/libldap2:amd64=2.6.10+dfsg-1",
+        "/trixie/liblog4cplus-2.0.5t64:amd64=2.0.8-1.1+b2",
+        "/trixie/libmariadb3:amd64=1:11.8.6-0+deb13u1",
+        "/trixie/libmd0:amd64=1.1.0-2+b1",
+        "/trixie/libpam-modules-bin:amd64=1.7.0-5",
+        "/trixie/libpam-modules:amd64=1.7.0-5",
+        "/trixie/libpam0g:amd64=1.7.0-5",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libsasl2-2:amd64=2.1.28+dfsg1-9",
+        "/trixie/libsasl2-modules-db:amd64=2.1.28+dfsg1-9",
+        "/trixie/libselinux1:amd64=3.8.1-1",
+        "/trixie/libsemanage-common:amd64=3.8.1-1",
+        "/trixie/libsemanage2:amd64=3.8.1-1",
+        "/trixie/libsepol2:amd64=3.8.1-1",
+        "/trixie/libstdc++6:amd64=14.2.0-19",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/login.defs:amd64=1:4.17.4-2",
+        "/trixie/mariadb-common:amd64=1:11.8.6-0+deb13u1",
+        "/trixie/mysql-common:amd64=5.8+1.1.1",
+        "/trixie/passwd:amd64=1:4.17.4-2",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/main/i/isc-kea/kea-common_2.6.3-1+deb13u1_amd64.deb",
+      "files": [
+        "etc/apparmor.d/usr.sbin.kea-lfc",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_bootp.so",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_flex_option.so",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_ha.so",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_lease_cmds.so",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_mysql_cb.so",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_perfmon.so",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_pgsql_cb.so",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_run_script.so",
+        "usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_stat_cmds.so",
+        "usr/lib/x86_64-linux-gnu/libkea-asiodns.so.49",
+        "usr/lib/x86_64-linux-gnu/libkea-asiodns.so.49.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-asiolink.so.72",
+        "usr/lib/x86_64-linux-gnu/libkea-asiolink.so.72.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-cc.so.68",
+        "usr/lib/x86_64-linux-gnu/libkea-cc.so.68.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-cfgclient.so.66",
+        "usr/lib/x86_64-linux-gnu/libkea-cfgclient.so.66.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-cryptolink.so.50",
+        "usr/lib/x86_64-linux-gnu/libkea-cryptolink.so.50.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-d2srv.so.47",
+        "usr/lib/x86_64-linux-gnu/libkea-d2srv.so.47.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-database.so.62",
+        "usr/lib/x86_64-linux-gnu/libkea-database.so.62.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-dhcp++.so.92",
+        "usr/lib/x86_64-linux-gnu/libkea-dhcp++.so.92.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-dhcp_ddns.so.57",
+        "usr/lib/x86_64-linux-gnu/libkea-dhcp_ddns.so.57.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-dhcpsrv.so.111",
+        "usr/lib/x86_64-linux-gnu/libkea-dhcpsrv.so.111.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-dns++.so.57",
+        "usr/lib/x86_64-linux-gnu/libkea-dns++.so.57.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-eval.so.69",
+        "usr/lib/x86_64-linux-gnu/libkea-eval.so.69.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-exceptions.so.33",
+        "usr/lib/x86_64-linux-gnu/libkea-exceptions.so.33.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-hooks.so.100",
+        "usr/lib/x86_64-linux-gnu/libkea-hooks.so.100.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-http.so.72",
+        "usr/lib/x86_64-linux-gnu/libkea-http.so.72.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-log.so.61",
+        "usr/lib/x86_64-linux-gnu/libkea-log.so.61.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-mysql.so.71",
+        "usr/lib/x86_64-linux-gnu/libkea-mysql.so.71.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-pgsql.so.71",
+        "usr/lib/x86_64-linux-gnu/libkea-pgsql.so.71.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-process.so.74",
+        "usr/lib/x86_64-linux-gnu/libkea-process.so.74.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-stats.so.41",
+        "usr/lib/x86_64-linux-gnu/libkea-stats.so.41.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-tcp.so.19",
+        "usr/lib/x86_64-linux-gnu/libkea-tcp.so.19.0.0",
+        "usr/lib/x86_64-linux-gnu/libkea-util-io.so.0",
+        "usr/lib/x86_64-linux-gnu/libkea-util-io.so.0.0.1",
+        "usr/lib/x86_64-linux-gnu/libkea-util.so.86",
+        "usr/lib/x86_64-linux-gnu/libkea-util.so.86.0.0",
+        "usr/sbin/kea-lfc"
+      ],
+      "name": "kea-common",
+      "section": "libs",
+      "sha256": "3bdb57b1d2712d1f22bfc3752f8167c11407aab008b0310c0df604d13f82b877",
+      "size": 4281496,
+      "suite": "trixie",
+      "version": "2.6.3-1+deb13u1"
+    },
+    "/trixie/kea-dhcp4-server:amd64=2.6.3-1+deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libgssapi-krb5-2:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libk5crypto3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5-3:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libkrb5support0:amd64=1.21.3-5+deb13u1",
+        "/trixie-security/libpq5:amd64=17.10-0+deb13u1",
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/adduser:amd64=3.152",
+        "/trixie/base-passwd:amd64=3.6.7",
+        "/trixie/debconf:amd64=1.5.91",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/init-system-helpers:amd64=1.69~deb13u1",
+        "/trixie/kea-common:amd64=2.6.3-1+deb13u1",
+        "/trixie/libacl1:amd64=2.3.2-2+b1",
+        "/trixie/libattr1:amd64=1:2.5.2-3",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libbsd0:amd64=0.12.2-2",
+        "/trixie/libbz2-1.0:amd64=1.0.8-6",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libcom-err2:amd64=1.47.2-3+b11",
+        "/trixie/libcrypt1:amd64=1:4.4.38-1",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libdebconfclient0:amd64=0.280",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libkeyutils1:amd64=1.6.3-6",
+        "/trixie/libldap2:amd64=2.6.10+dfsg-1",
+        "/trixie/liblog4cplus-2.0.5t64:amd64=2.0.8-1.1+b2",
+        "/trixie/libmariadb3:amd64=1:11.8.6-0+deb13u1",
+        "/trixie/libmd0:amd64=1.1.0-2+b1",
+        "/trixie/libpam-modules-bin:amd64=1.7.0-5",
+        "/trixie/libpam-modules:amd64=1.7.0-5",
+        "/trixie/libpam0g:amd64=1.7.0-5",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libsasl2-2:amd64=2.1.28+dfsg1-9",
+        "/trixie/libsasl2-modules-db:amd64=2.1.28+dfsg1-9",
+        "/trixie/libselinux1:amd64=3.8.1-1",
+        "/trixie/libsemanage-common:amd64=3.8.1-1",
+        "/trixie/libsemanage2:amd64=3.8.1-1",
+        "/trixie/libsepol2:amd64=3.8.1-1",
+        "/trixie/libstdc++6:amd64=14.2.0-19",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/login.defs:amd64=1:4.17.4-2",
+        "/trixie/mariadb-common:amd64=1:11.8.6-0+deb13u1",
+        "/trixie/mysql-common:amd64=5.8+1.1.1",
+        "/trixie/passwd:amd64=1:4.17.4-2",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/main/i/isc-kea/kea-dhcp4-server_2.6.3-1+deb13u1_amd64.deb",
+      "files": [
+        "etc/apparmor.d/usr.sbin.kea-dhcp4",
+        "etc/init.d/kea-dhcp4-server",
+        "etc/kea/kea-dhcp4.conf",
+        "usr/lib/systemd/system/kea-dhcp4-server.service",
+        "usr/sbin/kea-dhcp4"
+      ],
+      "name": "kea-dhcp4-server",
+      "section": "net",
+      "sha256": "4d1a5317f0061833bc51a2648ee4413a77f710bbceea5e0e472ca4b6c84aaf6a",
+      "size": 591184,
+      "suite": "trixie",
+      "version": "2.6.3-1+deb13u1"
+    },
+    "/trixie/libacl1:amd64=2.3.2-2+b1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/a/acl/libacl1_2.3.2-2+b1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libacl.so.1",
+        "usr/lib/x86_64-linux-gnu/libacl.so.1.1.2302"
+      ],
+      "name": "libacl1",
+      "section": "libs",
+      "sha256": "08074f01e384bc07c0c2d79a58cf4a6523f71cf75d1808101c79617656c9a39d",
+      "size": 32860,
+      "suite": "trixie",
+      "version": "2.3.2-2+b1"
+    },
+    "/trixie/libattr1:amd64=1:2.5.2-3": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/a/attr/libattr1_2.5.2-3_amd64.deb",
+      "files": [
+        "etc/xattr.conf",
+        "usr/lib/x86_64-linux-gnu/libattr.so.1",
+        "usr/lib/x86_64-linux-gnu/libattr.so.1.1.2502"
+      ],
+      "name": "libattr1",
+      "section": "libs",
+      "sha256": "606b5ee12ea2786be607a17f40c1fb5e65c76ceaff66665bdf8f8c6c1b71d1fb",
+      "size": 22876,
+      "suite": "trixie",
+      "version": "1:2.5.2-3"
+    },
+    "/trixie/libaudit-common:amd64=1:4.0.2-2": {
+      "architecture": "all",
+      "depends_on": [],
+      "filename": "pool/main/a/audit/libaudit-common_4.0.2-2_all.deb",
+      "files": [],
+      "name": "libaudit-common",
+      "section": "libs",
+      "sha256": "b6edcd7aa36a2a5a1abd2c52966d69a99eebdb69c8f5cb33cbf415b0875775e3",
+      "size": 12692,
+      "suite": "trixie",
+      "version": "1:4.0.2-2"
+    },
+    "/trixie/libaudit1:amd64=1:4.0.2-2+b2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/a/audit/libaudit1_4.0.2-2+b2_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libaudit.so.1",
+        "usr/lib/x86_64-linux-gnu/libaudit.so.1.0.0"
+      ],
+      "name": "libaudit1",
+      "section": "libs",
+      "sha256": "e5c200c6f9db0d0e5766c5cad66a686f46c7649868435fba966cdb0be59b42f2",
+      "size": 55080,
+      "suite": "trixie",
+      "version": "1:4.0.2-2+b2"
+    },
+    "/trixie/libbsd0:amd64=0.12.2-2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libmd0:amd64=1.1.0-2+b1"
+      ],
+      "filename": "pool/main/libb/libbsd/libbsd0_0.12.2-2_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libbsd.so.0",
+        "usr/lib/x86_64-linux-gnu/libbsd.so.0.12.2"
+      ],
+      "name": "libbsd0",
+      "section": "libs",
+      "sha256": "e5a85986fa6bec3307ab1bc860736b478b331882bc45e17675a7bdf88eecb43a",
+      "size": 130968,
+      "suite": "trixie",
+      "version": "0.12.2-2"
+    },
+    "/trixie/libbz2-1.0:amd64=1.0.8-6": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/b/bzip2/libbz2-1.0_1.0.8-6_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libbz2.so.1",
+        "usr/lib/x86_64-linux-gnu/libbz2.so.1.0",
+        "usr/lib/x86_64-linux-gnu/libbz2.so.1.0.4"
+      ],
+      "name": "libbz2-1.0",
+      "section": "libs",
+      "sha256": "cba4cda04244b5e481bb15524bc3c983a7d1b6f330013b9b381706a2fcb65310",
+      "size": 37912,
+      "suite": "trixie",
+      "version": "1.0.8-6"
+    },
+    "/trixie/libc6:amd64=2.41-12+deb13u3": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/g/glibc/libc6_2.41-12+deb13u3_amd64.deb",
+      "files": [
+        "etc/ld.so.conf.d/x86_64-linux-gnu.conf",
+        "usr/lib/x86_64-linux-gnu/gconv/ANSI_X3.110.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ARMSCII-8.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ASMO_449.so",
+        "usr/lib/x86_64-linux-gnu/gconv/BIG5.so",
+        "usr/lib/x86_64-linux-gnu/gconv/BIG5HKSCS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/BRF.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP10007.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1125.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1250.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1251.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1252.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1253.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1254.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1255.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1256.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1257.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP1258.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP737.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP770.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP771.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP772.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP773.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP774.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP775.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CP932.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CSN_369103.so",
+        "usr/lib/x86_64-linux-gnu/gconv/CWI.so",
+        "usr/lib/x86_64-linux-gnu/gconv/DEC-MCS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-AT-DE-A.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-AT-DE.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-CA-FR.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-DK-NO-A.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-DK-NO.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-ES-A.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-ES-S.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-ES.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-FI-SE-A.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-FI-SE.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-FR.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-IS-FRISS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-IT.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-PT.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-UK.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EBCDIC-US.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ECMA-CYRILLIC.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EUC-CN.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EUC-JISX0213.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EUC-JP-MS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EUC-JP.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EUC-KR.so",
+        "usr/lib/x86_64-linux-gnu/gconv/EUC-TW.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GB18030.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GBBIG5.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GBGBK.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GBK.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GEORGIAN-ACADEMY.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GEORGIAN-PS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GOST_19768-74.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GREEK-CCITT.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GREEK7-OLD.so",
+        "usr/lib/x86_64-linux-gnu/gconv/GREEK7.so",
+        "usr/lib/x86_64-linux-gnu/gconv/HP-GREEK8.so",
+        "usr/lib/x86_64-linux-gnu/gconv/HP-ROMAN8.so",
+        "usr/lib/x86_64-linux-gnu/gconv/HP-ROMAN9.so",
+        "usr/lib/x86_64-linux-gnu/gconv/HP-THAI8.so",
+        "usr/lib/x86_64-linux-gnu/gconv/HP-TURKISH8.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM037.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM038.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1004.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1008.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1008_420.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1025.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1026.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1046.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1047.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1097.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1112.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1122.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1123.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1124.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1129.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1130.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1132.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1133.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1137.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1140.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1141.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1142.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1143.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1144.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1145.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1146.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1147.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1148.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1149.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1153.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1154.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1155.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1156.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1157.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1158.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1160.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1161.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1162.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1163.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1164.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1166.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1167.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM12712.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1364.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1371.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1388.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1390.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM1399.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM16804.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM256.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM273.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM274.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM275.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM277.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM278.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM280.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM281.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM284.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM285.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM290.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM297.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM420.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM423.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM424.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM437.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM4517.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM4899.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM4909.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM4971.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM500.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM5347.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM803.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM850.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM851.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM852.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM855.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM856.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM857.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM858.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM860.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM861.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM862.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM863.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM864.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM865.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM866.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM866NAV.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM868.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM869.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM870.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM871.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM874.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM875.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM880.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM891.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM901.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM902.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM903.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM9030.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM904.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM905.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM9066.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM918.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM921.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM922.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM930.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM932.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM933.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM935.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM937.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM939.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM943.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IBM9448.so",
+        "usr/lib/x86_64-linux-gnu/gconv/IEC_P27-1.so",
+        "usr/lib/x86_64-linux-gnu/gconv/INIS-8.so",
+        "usr/lib/x86_64-linux-gnu/gconv/INIS-CYRILLIC.so",
+        "usr/lib/x86_64-linux-gnu/gconv/INIS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISIRI-3342.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO-2022-CN-EXT.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO-2022-CN.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO-2022-JP-3.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO-2022-JP.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO-2022-KR.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO-IR-197.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO-IR-209.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO646.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-1.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-10.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-11.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-13.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-14.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-15.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-16.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-2.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-3.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-4.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-5.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-6.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-7.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-8.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-9.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO8859-9E.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO_10367-BOX.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO_11548-1.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO_2033.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO_5427-EXT.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO_5427.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO_5428.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO_6937-2.so",
+        "usr/lib/x86_64-linux-gnu/gconv/ISO_6937.so",
+        "usr/lib/x86_64-linux-gnu/gconv/JOHAB.so",
+        "usr/lib/x86_64-linux-gnu/gconv/KOI-8.so",
+        "usr/lib/x86_64-linux-gnu/gconv/KOI8-R.so",
+        "usr/lib/x86_64-linux-gnu/gconv/KOI8-RU.so",
+        "usr/lib/x86_64-linux-gnu/gconv/KOI8-T.so",
+        "usr/lib/x86_64-linux-gnu/gconv/KOI8-U.so",
+        "usr/lib/x86_64-linux-gnu/gconv/LATIN-GREEK-1.so",
+        "usr/lib/x86_64-linux-gnu/gconv/LATIN-GREEK.so",
+        "usr/lib/x86_64-linux-gnu/gconv/MAC-CENTRALEUROPE.so",
+        "usr/lib/x86_64-linux-gnu/gconv/MAC-IS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/MAC-SAMI.so",
+        "usr/lib/x86_64-linux-gnu/gconv/MAC-UK.so",
+        "usr/lib/x86_64-linux-gnu/gconv/MACINTOSH.so",
+        "usr/lib/x86_64-linux-gnu/gconv/MIK.so",
+        "usr/lib/x86_64-linux-gnu/gconv/NATS-DANO.so",
+        "usr/lib/x86_64-linux-gnu/gconv/NATS-SEFI.so",
+        "usr/lib/x86_64-linux-gnu/gconv/PT154.so",
+        "usr/lib/x86_64-linux-gnu/gconv/RK1048.so",
+        "usr/lib/x86_64-linux-gnu/gconv/SAMI-WS2.so",
+        "usr/lib/x86_64-linux-gnu/gconv/SHIFT_JISX0213.so",
+        "usr/lib/x86_64-linux-gnu/gconv/SJIS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/T.61.so",
+        "usr/lib/x86_64-linux-gnu/gconv/TCVN5712-1.so",
+        "usr/lib/x86_64-linux-gnu/gconv/TIS-620.so",
+        "usr/lib/x86_64-linux-gnu/gconv/TSCII.so",
+        "usr/lib/x86_64-linux-gnu/gconv/UHC.so",
+        "usr/lib/x86_64-linux-gnu/gconv/UNICODE.so",
+        "usr/lib/x86_64-linux-gnu/gconv/UTF-16.so",
+        "usr/lib/x86_64-linux-gnu/gconv/UTF-32.so",
+        "usr/lib/x86_64-linux-gnu/gconv/UTF-7.so",
+        "usr/lib/x86_64-linux-gnu/gconv/VISCII.so",
+        "usr/lib/x86_64-linux-gnu/gconv/gconv-modules",
+        "usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache",
+        "usr/lib/x86_64-linux-gnu/gconv/gconv-modules.d/gconv-modules-extra.conf",
+        "usr/lib/x86_64-linux-gnu/gconv/libCNS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/libGB.so",
+        "usr/lib/x86_64-linux-gnu/gconv/libISOIR165.so",
+        "usr/lib/x86_64-linux-gnu/gconv/libJIS.so",
+        "usr/lib/x86_64-linux-gnu/gconv/libJISX0213.so",
+        "usr/lib/x86_64-linux-gnu/gconv/libKSC.so",
+        "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+        "usr/lib/x86_64-linux-gnu/libBrokenLocale.so.1",
+        "usr/lib/x86_64-linux-gnu/libanl.so.1",
+        "usr/lib/x86_64-linux-gnu/libc.so.6",
+        "usr/lib/x86_64-linux-gnu/libc_malloc_debug.so.0",
+        "usr/lib/x86_64-linux-gnu/libdl.so.2",
+        "usr/lib/x86_64-linux-gnu/libm.so.6",
+        "usr/lib/x86_64-linux-gnu/libmemusage.so",
+        "usr/lib/x86_64-linux-gnu/libmvec.so.1",
+        "usr/lib/x86_64-linux-gnu/libnsl.so.1",
+        "usr/lib/x86_64-linux-gnu/libnss_compat.so.2",
+        "usr/lib/x86_64-linux-gnu/libnss_dns.so.2",
+        "usr/lib/x86_64-linux-gnu/libnss_files.so.2",
+        "usr/lib/x86_64-linux-gnu/libnss_hesiod.so.2",
+        "usr/lib/x86_64-linux-gnu/libpcprofile.so",
+        "usr/lib/x86_64-linux-gnu/libpthread.so.0",
+        "usr/lib/x86_64-linux-gnu/libresolv.so.2",
+        "usr/lib/x86_64-linux-gnu/librt.so.1",
+        "usr/lib/x86_64-linux-gnu/libthread_db.so.1",
+        "usr/lib/x86_64-linux-gnu/libutil.so.1",
+        "usr/lib64/ld-linux-x86-64.so.2"
+      ],
+      "name": "libc6",
+      "section": "libs",
+      "sha256": "8ffd13165b9ee3f067e2ee670df718e48c1bdaa18676ac93d1de761dbbb3913c",
+      "size": 2849576,
+      "suite": "trixie",
+      "version": "2.41-12+deb13u3"
+    },
+    "/trixie/libcap-ng0:amd64=0.8.5-4+b1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/libc/libcap-ng/libcap-ng0_0.8.5-4+b1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libcap-ng.so.0",
+        "usr/lib/x86_64-linux-gnu/libcap-ng.so.0.0.0",
+        "usr/lib/x86_64-linux-gnu/libdrop_ambient.so.0",
+        "usr/lib/x86_64-linux-gnu/libdrop_ambient.so.0.0.0"
+      ],
+      "name": "libcap-ng0",
+      "section": "libs",
+      "sha256": "20a9e4b0619a3eb2566338223bed135dde5a601eaa2f8fdd5f20b94506addcac",
+      "size": 17584,
+      "suite": "trixie",
+      "version": "0.8.5-4+b1"
+    },
+    "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/libc/libcap2/libcap2_2.75-10+deb13u1+b1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libcap.so.2",
+        "usr/lib/x86_64-linux-gnu/libcap.so.2.75",
+        "usr/lib/x86_64-linux-gnu/libpsx.so.2",
+        "usr/lib/x86_64-linux-gnu/libpsx.so.2.75"
+      ],
+      "name": "libcap2",
+      "section": "libs",
+      "sha256": "860db6f80d400239744eee2b454f1d8e66b064e18dd0527535824887691e9cb7",
+      "size": 28988,
+      "suite": "trixie",
+      "version": "1:2.75-10+deb13u1+b1"
+    },
+    "/trixie/libcom-err2:amd64=1.47.2-3+b11": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/e/e2fsprogs/libcom-err2_1.47.2-3+b11_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libcom_err.so.2",
+        "usr/lib/x86_64-linux-gnu/libcom_err.so.2.1"
+      ],
+      "name": "libcom-err2",
+      "section": "libs",
+      "sha256": "e1feff126b3e8b3a7b18087e88681469b70d8f6d1b7c4e4b89d98577e1a2fdd7",
+      "size": 25036,
+      "suite": "trixie",
+      "version": "1.47.2-3+b11"
+    },
+    "/trixie/libcrypt1:amd64=1:4.4.38-1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/libx/libxcrypt/libcrypt1_4.4.38-1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libcrypt.so.1",
+        "usr/lib/x86_64-linux-gnu/libcrypt.so.1.1.0"
+      ],
+      "name": "libcrypt1",
+      "section": "libs",
+      "sha256": "0ebc144d662e3197982d1bf3a7b8b35ca845e54c68811de0328b1f0d7c67585c",
+      "size": 90072,
+      "suite": "trixie",
+      "version": "1:4.4.38-1"
+    },
+    "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/d/db5.3/libdb5.3t64_5.3.28+dfsg2-9_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libdb-5.3.so"
+      ],
+      "name": "libdb5.3t64",
+      "section": "libs",
+      "sha256": "18d02510ee78b67e4504ba050176797a200ff24214a7cd318082ab60ad7bf3fc",
+      "size": 703676,
+      "suite": "trixie",
+      "version": "5.3.28+dfsg2-9"
+    },
+    "/trixie/libdbus-1-3:amd64=1.16.2-2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1"
+      ],
+      "filename": "pool/main/d/dbus/libdbus-1-3_1.16.2-2_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libdbus-1.so.3",
+        "usr/lib/x86_64-linux-gnu/libdbus-1.so.3.38.3"
+      ],
+      "name": "libdbus-1-3",
+      "section": "libs",
+      "sha256": "bbcb711daff7e104b5f80f9b05475b6142674bfe65518a36a56e96a91068a3f5",
+      "size": 177904,
+      "suite": "trixie",
+      "version": "1.16.2-2"
+    },
+    "/trixie/libdebconfclient0:amd64=0.280": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/c/cdebconf/libdebconfclient0_0.280_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libdebconfclient.so.0",
+        "usr/lib/x86_64-linux-gnu/libdebconfclient.so.0.0.0"
+      ],
+      "name": "libdebconfclient0",
+      "section": "libs",
+      "sha256": "25acadc8b394bc86d05df16e70975e523f8f839a7d8d6d5e22c1cafdcef741aa",
+      "size": 10632,
+      "suite": "trixie",
+      "version": "0.280"
+    },
+    "/trixie/libgcc-s1:amd64=14.2.0-19": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3"
+      ],
+      "filename": "pool/main/g/gcc-14/libgcc-s1_14.2.0-19_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libgcc_s.so.1"
+      ],
+      "name": "libgcc-s1",
+      "section": "libs",
+      "sha256": "3c71917b490d1a17aed43196a2787a256ecf060526cdb20216a74bedc061b150",
+      "size": 72772,
+      "suite": "trixie",
+      "version": "14.2.0-19"
+    },
+    "/trixie/libkeyutils1:amd64=1.6.3-6": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/k/keyutils/libkeyutils1_1.6.3-6_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libkeyutils.so.1",
+        "usr/lib/x86_64-linux-gnu/libkeyutils.so.1.10"
+      ],
+      "name": "libkeyutils1",
+      "section": "libs",
+      "sha256": "0b11ad17be0300b63ad4eeb4c6450fed24d34b7b740f23e5363dcb29ee6d5eba",
+      "size": 9456,
+      "suite": "trixie",
+      "version": "1.6.3-6"
+    },
+    "/trixie/libldap2:amd64=2.6.10+dfsg-1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libsasl2-2:amd64=2.1.28+dfsg1-9",
+        "/trixie/libsasl2-modules-db:amd64=2.1.28+dfsg1-9",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/main/o/openldap/libldap2_2.6.10+dfsg-1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/liblber.so.2",
+        "usr/lib/x86_64-linux-gnu/liblber.so.2.0.200",
+        "usr/lib/x86_64-linux-gnu/libldap.so.2",
+        "usr/lib/x86_64-linux-gnu/libldap.so.2.0.200"
+      ],
+      "name": "libldap2",
+      "section": "libs",
+      "sha256": "60069e4a550ca890113fa89d3001417781b18e146ec5d637d31e368dec9909bd",
+      "size": 193576,
+      "suite": "trixie",
+      "version": "2.6.10+dfsg-1"
+    },
+    "/trixie/liblog4cplus-2.0.5t64:amd64=2.0.8-1.1+b2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libstdc++6:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/l/log4cplus/liblog4cplus-2.0.5t64_2.0.8-1.1+b2_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/liblog4cplus-2.0.so.3",
+        "usr/lib/x86_64-linux-gnu/liblog4cplus-2.0.so.3.4.7"
+      ],
+      "name": "liblog4cplus-2.0.5t64",
+      "section": "libs",
+      "sha256": "503cf77272ba7e8ed1eb29df30d97470eb4ae9a4e75b0640d8bf644348f41198",
+      "size": 199632,
+      "suite": "trixie",
+      "version": "2.0.8-1.1+b2"
+    },
+    "/trixie/libmariadb3:amd64=1:11.8.6-0+deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/mariadb-common:amd64=1:11.8.6-0+deb13u1",
+        "/trixie/mysql-common:amd64=5.8+1.1.1",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/main/m/mariadb/libmariadb3_11.8.6-0+deb13u1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libmariadb.so.3",
+        "usr/lib/x86_64-linux-gnu/libmariadb3/plugin/caching_sha2_password.so",
+        "usr/lib/x86_64-linux-gnu/libmariadb3/plugin/client_ed25519.so",
+        "usr/lib/x86_64-linux-gnu/libmariadb3/plugin/dialog.so",
+        "usr/lib/x86_64-linux-gnu/libmariadb3/plugin/mysql_clear_password.so",
+        "usr/lib/x86_64-linux-gnu/libmariadb3/plugin/parsec.so",
+        "usr/lib/x86_64-linux-gnu/libmariadb3/plugin/sha256_password.so"
+      ],
+      "name": "libmariadb3",
+      "section": "libs",
+      "sha256": "b2a2d1cdf7493c75d43916a18947700740964513ff5ff603cf5cbbf61e9e6385",
+      "size": 186516,
+      "suite": "trixie",
+      "version": "1:11.8.6-0+deb13u1"
+    },
+    "/trixie/libmd0:amd64=1.1.0-2+b1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/libm/libmd/libmd0_1.1.0-2+b1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libmd.so.0",
+        "usr/lib/x86_64-linux-gnu/libmd.so.0.1.0"
+      ],
+      "name": "libmd0",
+      "section": "libs",
+      "sha256": "7244ec3839b61fac0c1884fe08aaa040f26e8f1f35f1f5d3482eacefd30d1b44",
+      "size": 36272,
+      "suite": "trixie",
+      "version": "1.1.0-2+b1"
+    },
+    "/trixie/libpam-modules-bin:amd64=1.7.0-5": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/debconf:amd64=1.5.91",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libcrypt1:amd64=1:4.4.38-1",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libpam0g:amd64=1.7.0-5",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libselinux1:amd64=3.8.1-1",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1"
+      ],
+      "filename": "pool/main/p/pam/libpam-modules-bin_1.7.0-5_amd64.deb",
+      "files": [
+        "usr/lib/systemd/system/pam_namespace.service",
+        "usr/sbin/faillock",
+        "usr/sbin/mkhomedir_helper",
+        "usr/sbin/pam_namespace_helper",
+        "usr/sbin/pam_timestamp_check",
+        "usr/sbin/pwhistory_helper",
+        "usr/sbin/unix_chkpwd",
+        "usr/sbin/unix_update"
+      ],
+      "name": "libpam-modules-bin",
+      "section": "admin",
+      "sha256": "cc72066d008444317738e8e931d6131b301466b4e2dd5ef5baa75fb1a45d61a7",
+      "size": 49116,
+      "suite": "trixie",
+      "version": "1.7.0-5"
+    },
+    "/trixie/libpam-modules:amd64=1.7.0-5": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/debconf:amd64=1.5.91",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libcrypt1:amd64=1:4.4.38-1",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libpam-modules-bin:amd64=1.7.0-5",
+        "/trixie/libpam0g:amd64=1.7.0-5",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libselinux1:amd64=3.8.1-1",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1"
+      ],
+      "filename": "pool/main/p/pam/libpam-modules_1.7.0-5_amd64.deb",
+      "files": [
+        "etc/security/access.conf",
+        "etc/security/faillock.conf",
+        "etc/security/group.conf",
+        "etc/security/limits.conf",
+        "etc/security/namespace.conf",
+        "etc/security/namespace.init",
+        "etc/security/pam_env.conf",
+        "etc/security/pwhistory.conf",
+        "etc/security/sepermit.conf",
+        "etc/security/time.conf",
+        "usr/lib/x86_64-linux-gnu/security/pam_access.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_canonicalize_user.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_debug.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_deny.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_echo.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_env.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_exec.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_faildelay.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_faillock.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_filter.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_ftp.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_group.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_issue.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_keyinit.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_limits.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_listfile.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_localuser.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_loginuid.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_mail.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_mkhomedir.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_motd.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_namespace.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_nologin.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_permit.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_pwhistory.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_rhosts.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_rootok.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_securetty.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_selinux.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_sepermit.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_setquota.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_shells.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_stress.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_succeed_if.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_time.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_timestamp.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_tty_audit.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_umask.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_unix.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_userdb.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_usertype.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_warn.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_wheel.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_xauth.so"
+      ],
+      "name": "libpam-modules",
+      "section": "admin",
+      "sha256": "9679ade117f8775ac0471f48a92652ab8e8dcda4e2ff06de75158cded9cfd83c",
+      "size": 178696,
+      "suite": "trixie",
+      "version": "1.7.0-5"
+    },
+    "/trixie/libpam0g:amd64=1.7.0-5": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/debconf:amd64=1.5.91",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/p/pam/libpam0g_1.7.0-5_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libpam.so.0",
+        "usr/lib/x86_64-linux-gnu/libpam.so.0.85.1",
+        "usr/lib/x86_64-linux-gnu/libpam_misc.so.0",
+        "usr/lib/x86_64-linux-gnu/libpam_misc.so.0.82.1",
+        "usr/lib/x86_64-linux-gnu/libpamc.so.0",
+        "usr/lib/x86_64-linux-gnu/libpamc.so.0.82.1"
+      ],
+      "name": "libpam0g",
+      "section": "libs",
+      "sha256": "4f5bde27d8df2de6ea8990319b42d9974f56a3ba9907ce7296fd0f8964fc9fb1",
+      "size": 69880,
+      "suite": "trixie",
+      "version": "1.7.0-5"
+    },
+    "/trixie/libpcap0.8t64:amd64=1.10.5-2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libdbus-1-3:amd64=1.16.2-2",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1"
+      ],
+      "filename": "pool/main/libp/libpcap/libpcap0.8t64_1.10.5-2_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libpcap.so.0.8",
+        "usr/lib/x86_64-linux-gnu/libpcap.so.1.10.5"
+      ],
+      "name": "libpcap0.8t64",
+      "section": "libs",
+      "sha256": "6a756d536a5b0cd3ef92f19ff9f22ed80c66baadbc0fe55d599f4aa0c27d3f86",
+      "size": 168608,
+      "suite": "trixie",
+      "version": "1.10.5-2"
+    },
+    "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/p/pcre2/libpcre2-8-0_10.46-1~deb13u1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libpcre2-8.so.0",
+        "usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0"
+      ],
+      "name": "libpcre2-8-0",
+      "section": "libs",
+      "sha256": "6aa452af6a07e34498bf8e734e8789c9dd602fb34f12572e62dc1bba4889a60e",
+      "size": 298536,
+      "suite": "trixie",
+      "version": "10.46-1~deb13u1"
+    },
+    "/trixie/libsasl2-2:amd64=2.1.28+dfsg1-9": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libsasl2-modules-db:amd64=2.1.28+dfsg1-9",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/main/c/cyrus-sasl2/libsasl2-2_2.1.28+dfsg1-9_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libsasl2.so.2",
+        "usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25"
+      ],
+      "name": "libsasl2-2",
+      "section": "libs",
+      "sha256": "66e49d7ae026811b49a0050f18b0325960a2625ffd1ff60d91b7844a815fa9d2",
+      "size": 57512,
+      "suite": "trixie",
+      "version": "2.1.28+dfsg1-9"
+    },
+    "/trixie/libsasl2-modules-db:amd64=2.1.28+dfsg1-9": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.28+dfsg1-9_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/sasl2/libsasldb.so",
+        "usr/lib/x86_64-linux-gnu/sasl2/libsasldb.so.2",
+        "usr/lib/x86_64-linux-gnu/sasl2/libsasldb.so.2.0.25"
+      ],
+      "name": "libsasl2-modules-db",
+      "section": "libs",
+      "sha256": "a5c38659fbd62c33c6d9bfa2be43e75a572d1818531aad32dd74d0a58cc4bd19",
+      "size": 19768,
+      "suite": "trixie",
+      "version": "2.1.28+dfsg1-9"
+    },
+    "/trixie/libselinux1:amd64=3.8.1-1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1"
+      ],
+      "filename": "pool/main/libs/libselinux/libselinux1_3.8.1-1_amd64.deb",
+      "files": [
+        "usr/lib/tmpfiles.d/libselinux1.conf",
+        "usr/lib/x86_64-linux-gnu/libselinux.so.1"
+      ],
+      "name": "libselinux1",
+      "section": "libs",
+      "sha256": "68bb8d32bd8d6d7d2f5952a169db03d1484b46ae1e52abccdec42a19dccea5d5",
+      "size": 84680,
+      "suite": "trixie",
+      "version": "3.8.1-1"
+    },
+    "/trixie/libsemanage-common:amd64=3.8.1-1": {
+      "architecture": "all",
+      "depends_on": [],
+      "filename": "pool/main/libs/libsemanage/libsemanage-common_3.8.1-1_all.deb",
+      "files": [],
+      "name": "libsemanage-common",
+      "section": "libs",
+      "sha256": "65375d886749c236bd1da4d9990b7c2469d2fe66019a28e5614f6814376d3dcb",
+      "size": 7812,
+      "suite": "trixie",
+      "version": "3.8.1-1"
+    },
+    "/trixie/libsemanage2:amd64=3.8.1-1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libbz2-1.0:amd64=1.0.8-6",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libselinux1:amd64=3.8.1-1",
+        "/trixie/libsemanage-common:amd64=3.8.1-1",
+        "/trixie/libsepol2:amd64=3.8.1-1"
+      ],
+      "filename": "pool/main/libs/libsemanage/libsemanage2_3.8.1-1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libsemanage.so.2"
+      ],
+      "name": "libsemanage2",
+      "section": "libs",
+      "sha256": "f97da7505d17ad3bdd8fc56302256df7e158e5e0d8b02cb766654199cbc406a9",
+      "size": 95284,
+      "suite": "trixie",
+      "version": "3.8.1-1"
+    },
+    "/trixie/libsepol2:amd64=3.8.1-1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/libs/libsepol/libsepol2_3.8.1-1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libsepol.so.2"
+      ],
+      "name": "libsepol2",
+      "section": "libs",
+      "sha256": "3595d2d3a6d24695e7953f4f00cdfe6974c9242d9a8dfee8998e77fbf7b2ba09",
+      "size": 295588,
+      "suite": "trixie",
+      "version": "3.8.1-1"
+    },
+    "/trixie/libstdc++6:amd64=14.2.0-19": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/g/gcc-14/libstdc++6_14.2.0-19_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libstdc++.so.6",
+        "usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33"
+      ],
+      "name": "libstdc++6",
+      "section": "libs",
+      "sha256": "ab1fa05837aa7a92aae748fd07a18a35f7d18bb4a71c4724fe2bbf0e32089de0",
+      "size": 713628,
+      "suite": "trixie",
+      "version": "14.2.0-19"
+    },
+    "/trixie/libsystemd0:amd64=257.13-1~deb13u1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/s/systemd/libsystemd0_257.13-1~deb13u1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libsystemd.so.0",
+        "usr/lib/x86_64-linux-gnu/libsystemd.so.0.40.0"
+      ],
+      "name": "libsystemd0",
+      "section": "libs",
+      "sha256": "ab0d4127b5e46e6f8c015a1db15a62ba9ae274cdefa150083adf90ada0600ea1",
+      "size": 454648,
+      "suite": "trixie",
+      "version": "257.13-1~deb13u1"
+    },
+    "/trixie/libzstd1:amd64=1.5.7+dfsg-1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/libz/libzstd/libzstd1_1.5.7+dfsg-1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libzstd.so.1",
+        "usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7"
+      ],
+      "name": "libzstd1",
+      "section": "libs",
+      "sha256": "2f6a2aeacfc925eba8b00ac9139bc4bfccf8cacb09eb93de067074b26948eef9",
+      "size": 303836,
+      "suite": "trixie",
+      "version": "1.5.7+dfsg-1"
+    },
+    "/trixie/login.defs:amd64=1:4.17.4-2": {
+      "architecture": "all",
+      "depends_on": [],
+      "filename": "pool/main/s/shadow/login.defs_4.17.4-2_all.deb",
+      "files": [],
+      "name": "login.defs",
+      "section": "admin",
+      "sha256": "b4bbb8242cbf5588de7aafeb9d578a3dee1db2891f444ab454fd30bd80ccf2b4",
+      "size": 186124,
+      "suite": "trixie",
+      "version": "1:4.17.4-2"
+    },
+    "/trixie/mariadb-common:amd64=1:11.8.6-0+deb13u1": {
+      "architecture": "all",
+      "depends_on": [
+        "/trixie/mysql-common:amd64=5.8+1.1.1"
+      ],
+      "filename": "pool/main/m/mariadb/mariadb-common_11.8.6-0+deb13u1_all.deb",
+      "files": [],
+      "name": "mariadb-common",
+      "section": "database",
+      "sha256": "b5116ff56a60d471332d45bfd4ec50391fdcf5a40747bf7fe23ec8551cb71f9c",
+      "size": 29544,
+      "suite": "trixie",
+      "version": "1:11.8.6-0+deb13u1"
+    },
+    "/trixie/mysql-common:amd64=5.8+1.1.1": {
+      "architecture": "all",
+      "depends_on": [],
+      "filename": "pool/main/m/mysql-defaults/mysql-common_5.8+1.1.1_all.deb",
+      "files": [],
+      "name": "mysql-common",
+      "section": "database",
+      "sha256": "a4e36be39be45d6f5267ac71b92d7eecd40a15f25d52a0bfb9c5eaca1b90e534",
+      "size": 6784,
+      "suite": "trixie",
+      "version": "5.8+1.1.1"
+    },
+    "/trixie/passwd:amd64=1:4.17.4-2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/base-passwd:amd64=3.6.7",
+        "/trixie/debconf:amd64=1.5.91",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libacl1:amd64=2.3.2-2+b1",
+        "/trixie/libattr1:amd64=1:2.5.2-3",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libbsd0:amd64=0.12.2-2",
+        "/trixie/libbz2-1.0:amd64=1.0.8-6",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libcrypt1:amd64=1:4.4.38-1",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libdebconfclient0:amd64=0.280",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libmd0:amd64=1.1.0-2+b1",
+        "/trixie/libpam-modules-bin:amd64=1.7.0-5",
+        "/trixie/libpam-modules:amd64=1.7.0-5",
+        "/trixie/libpam0g:amd64=1.7.0-5",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libselinux1:amd64=3.8.1-1",
+        "/trixie/libsemanage-common:amd64=3.8.1-1",
+        "/trixie/libsemanage2:amd64=3.8.1-1",
+        "/trixie/libsepol2:amd64=3.8.1-1",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1",
+        "/trixie/login.defs:amd64=1:4.17.4-2"
+      ],
+      "filename": "pool/main/s/shadow/passwd_4.17.4-2_amd64.deb",
+      "files": [
+        "etc/default/useradd",
+        "etc/pam.d/chfn",
+        "etc/pam.d/chpasswd",
+        "etc/pam.d/chsh",
+        "etc/pam.d/newusers",
+        "etc/pam.d/passwd",
+        "usr/bin/chage",
+        "usr/bin/chfn",
+        "usr/bin/chsh",
+        "usr/bin/expiry",
+        "usr/bin/gpasswd",
+        "usr/bin/passwd",
+        "usr/lib/tmpfiles.d/passwd.conf",
+        "usr/sbin/chgpasswd",
+        "usr/sbin/chpasswd",
+        "usr/sbin/groupadd",
+        "usr/sbin/groupdel",
+        "usr/sbin/groupmod",
+        "usr/sbin/grpck",
+        "usr/sbin/grpconv",
+        "usr/sbin/grpunconv",
+        "usr/sbin/newusers",
+        "usr/sbin/pwck",
+        "usr/sbin/pwconv",
+        "usr/sbin/pwunconv",
+        "usr/sbin/shadowconfig",
+        "usr/sbin/useradd",
+        "usr/sbin/userdel",
+        "usr/sbin/usermod",
+        "usr/sbin/vigr",
+        "usr/sbin/vipw"
+      ],
+      "name": "passwd",
+      "section": "admin",
+      "sha256": "c5eaef41c6947d2888fa3462f787a7e02158b997bd0119154283f425ba57b8b8",
+      "size": 1228860,
+      "suite": "trixie",
+      "version": "1:4.17.4-2"
+    },
+    "/trixie/tcpdump:amd64=4.99.5-2": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie-security/libssl3t64:amd64=3.5.6-1~deb13u2",
+        "/trixie-security/openssl-provider-legacy:amd64=3.5.6-1~deb13u2",
+        "/trixie/adduser:amd64=3.152",
+        "/trixie/base-passwd:amd64=3.6.7",
+        "/trixie/debconf:amd64=1.5.91",
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libacl1:amd64=2.3.2-2+b1",
+        "/trixie/libattr1:amd64=1:2.5.2-3",
+        "/trixie/libaudit-common:amd64=1:4.0.2-2",
+        "/trixie/libaudit1:amd64=1:4.0.2-2+b2",
+        "/trixie/libbsd0:amd64=0.12.2-2",
+        "/trixie/libbz2-1.0:amd64=1.0.8-6",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libcap-ng0:amd64=0.8.5-4+b1",
+        "/trixie/libcap2:amd64=1:2.75-10+deb13u1+b1",
+        "/trixie/libcrypt1:amd64=1:4.4.38-1",
+        "/trixie/libdb5.3t64:amd64=5.3.28+dfsg2-9",
+        "/trixie/libdbus-1-3:amd64=1.16.2-2",
+        "/trixie/libdebconfclient0:amd64=0.280",
+        "/trixie/libgcc-s1:amd64=14.2.0-19",
+        "/trixie/libmd0:amd64=1.1.0-2+b1",
+        "/trixie/libpam-modules-bin:amd64=1.7.0-5",
+        "/trixie/libpam-modules:amd64=1.7.0-5",
+        "/trixie/libpam0g:amd64=1.7.0-5",
+        "/trixie/libpcap0.8t64:amd64=1.10.5-2",
+        "/trixie/libpcre2-8-0:amd64=10.46-1~deb13u1",
+        "/trixie/libselinux1:amd64=3.8.1-1",
+        "/trixie/libsemanage-common:amd64=3.8.1-1",
+        "/trixie/libsemanage2:amd64=3.8.1-1",
+        "/trixie/libsepol2:amd64=3.8.1-1",
+        "/trixie/libsystemd0:amd64=257.13-1~deb13u1",
+        "/trixie/libzstd1:amd64=1.5.7+dfsg-1",
+        "/trixie/login.defs:amd64=1:4.17.4-2",
+        "/trixie/passwd:amd64=1:4.17.4-2",
+        "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1"
+      ],
+      "filename": "pool/main/t/tcpdump/tcpdump_4.99.5-2_amd64.deb",
+      "files": [
+        "etc/apparmor.d/usr.bin.tcpdump",
+        "usr/bin/tcpdump"
+      ],
+      "name": "tcpdump",
+      "section": "net",
+      "sha256": "c35a180eb0ee118976c4648473de0beb36788dc2ec6986ab880722f5a9868ba6",
+      "size": 471048,
+      "suite": "trixie",
+      "version": "4.99.5-2"
+    },
+    "/trixie/zlib1g:amd64=1:1.3.dfsg+really1.3.1-1+b1": {
+      "architecture": "amd64",
+      "depends_on": [
+        "/trixie/gcc-14-base:amd64=14.2.0-19",
+        "/trixie/libc6:amd64=2.41-12+deb13u3",
+        "/trixie/libgcc-s1:amd64=14.2.0-19"
+      ],
+      "filename": "pool/main/z/zlib/zlib1g_1.3.dfsg+really1.3.1-1+b1_amd64.deb",
+      "files": [
+        "usr/lib/x86_64-linux-gnu/libz.so.1",
+        "usr/lib/x86_64-linux-gnu/libz.so.1.3.1"
+      ],
+      "name": "zlib1g",
+      "section": "libs",
+      "sha256": "015be740d6236ad114582dea500c1d907f29e16d6db00566ca32fb68d71ac90d",
+      "size": 88892,
+      "suite": "trixie",
+      "version": "1:1.3.dfsg+really1.3.1-1+b1"
+    }
+  },
+  "sources": {
+    "bookworm": {
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "components": [
+        "main"
+      ],
+      "types": [],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian/20260727T143429Z"
+      ]
+    },
+    "bookworm-security": {
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "components": [
+        "main"
+      ],
+      "types": [],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian-security/20260726T121236Z"
+      ]
+    },
+    "bookworm-updates": {
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "components": [
+        "main"
+      ],
+      "types": [],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian/20260727T143429Z"
+      ]
+    },
+    "docker-trixie": {
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "components": [
+        "stable"
+      ],
+      "origin": "docker",
+      "suite": "trixie",
+      "types": [],
+      "uris": [
+        "https://download.docker.com/linux/debian"
+      ]
+    },
+    "trixie": {
+      "architectures": [
+        "amd64",
+        "arm64",
+        "armhf"
+      ],
+      "components": [
+        "main",
+        "non-free-firmware"
+      ],
+      "types": [],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian/20260727T143429Z"
+      ]
+    },
+    "trixie-security": {
+      "architectures": [
+        "amd64",
+        "arm64",
+        "armhf"
+      ],
+      "components": [
+        "main"
+      ],
+      "types": [],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian-security/20260726T121236Z"
+      ]
+    },
+    "trixie-updates": {
+      "architectures": [
+        "amd64",
+        "arm64",
+        "armhf"
+      ],
+      "components": [
+        "main",
+        "non-free-firmware"
+      ],
+      "types": [],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian/20260727T143429Z"
+      ]
+    }
+  },
+  "version": 2
+}
