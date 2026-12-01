@@ -51,6 +51,10 @@ on:
       - .github/workflows/bazel-image-rules.yml
   workflow_dispatch:
     inputs:
+      t0_disk:
+        description: Publish the boot-checked Azure runtime disk for a T0 testbed
+        type: boolean
+        default: false
       device_data_cache:
         description: Measure the AMD64 VS device-data TAR on a fresh K3s runner
         type: choice
@@ -204,7 +208,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'
     runs-on: [self-hosted, linux, bazel-x64]
     # The first native build took 79 minutes; allow time for checks and cleanup.
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.t0_disk && 360 || 120 }}
     container:
       image: debian:trixie-20260918@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c
       # Use the existing native Sysmgr worker settings for nested Linux sandboxes.
@@ -247,6 +251,19 @@ jobs:
           mkdir -p artifacts/native-vs
           python3 -B tools/bazel/ci/source_mirrors.py --output "$RUNNER_TEMP/native-vs-mirrors.cfg"
           printf 'common --downloader_config=%s\n' "$RUNNER_TEMP/native-vs-mirrors.cfg" >> .bazelrc.user
+      - name: Select the Azure T0 installer configuration
+        if: inputs.t0_disk
+        env:
+          BUILD_NUMBER: ${{ github.run_id }}
+        run: |
+          python3 tools/bazel/ci/vs_build_identity.py target/bazel-inputs/vs-build-identity.json
+          . ./functions.sh
+          version=$(sonic_get_version)
+          printf '%s\n' \
+            'build --//tools/bazel/image/vs:enable_fips=true' \
+            'build --//tools/bazel/image/vs:include_dhcp_server=true' \
+            'build --//tools/bazel/image/vs:build_identity=//:target/bazel-inputs/vs-build-identity.json' \
+            "build --//tools/bazel/oci:image_version=$version" >> .bazelrc.user
       - name: Build the complete VS AMD64 Trixie FIPS DASH runtime installer
         run: |
           bazel build --remote_upload_local_results=true --config=syncd-dash \
@@ -258,6 +275,23 @@ jobs:
           bazel shutdown
           bazel test --remote_upload_local_results=true --config=syncd-dash \
             //tools/bazel/image/vs:sonic_vs_test
+      - name: Install and boot the T0 disk
+        id: t0_disk
+        if: inputs.t0_disk
+        run: |
+          # Drop the installer test graph before analyzing the full disk graph.
+          bazel shutdown
+          bazel build --config=syncd-dash //tools/bazel/image/vs:sonic-vs.img.gz
+          mkdir -p artifacts/t0
+          cp --reflink=auto bazel-bin/tools/bazel/image/vs/sonic-vs.img.gz artifacts/t0/
+          git rev-parse HEAD > artifacts/t0/revision.txt
+          (cd artifacts/t0 && sha256sum sonic-vs.img.gz > SHA256SUMS)
+      - name: Retain the verified installer for reproducing a disk failure
+        if: failure() && steps.t0_disk.outcome == 'failure'
+        run: |
+          sha256sum -c artifacts/native-vs/sonic-vs.bin.sha256
+          cp --reflink=auto bazel-bin/tools/bazel/image/vs/sonic-vs.bin artifacts/native-vs/
+          stat -c 'ONIE installer size: %s bytes' artifacts/native-vs/sonic-vs.bin
       - name: Verify debug selection without producing a second installer
         run: |
           # Release the previous command graph within the worker JVM heap budget.
@@ -269,10 +303,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: native-vs-installer-amd64
+          name: ${{ inputs.t0_disk && 'sonic-vs-t0-amd64' || 'native-vs-installer-amd64' }}
+          compression-level: 0
           path: |
+            artifacts/t0/
             artifacts/native-vs/*.json
             artifacts/native-vs/*.sha256
+            artifacts/native-vs/sonic-vs.bin
             bazel-testlogs/tools/bazel/image/vs/sonic_vs_test/test.xml
             bazel-testlogs/tools/bazel/image/vs/sonic_vs_test/test.log
           if-no-files-found: warn
