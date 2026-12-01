@@ -1,5 +1,6 @@
 load(":locale.bzl","host_locale")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@bazel_skylib//rules:run_binary.bzl", "run_binary")
 load("@config_engine_pip//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("@sonic_build_infra//tools/build_tools:defs.bzl", "build_tool", "build_tools_runtime")
@@ -113,9 +114,23 @@ py_test(
     deps = ["//tools/bazel/image:assembly_lib", "//tools/bazel/image:ldcache"],
 )
 
+# sonic-utilities compares this fingerprint with the destination image before a warm upgrade.
+run_binary(
+    name = "asic_config_checksum",
+    tool = "//files/build_scripts:generate_asic_config_checksum",
+    srcs = ["@sonic_swss//swssconfig:sample/netbouncer.json"],
+    outs = ["asic_config_checksum.sha1"],
+    args = [
+        "--output",
+        "$(execpath :asic_config_checksum.sha1)",
+        "$(execpath @sonic_swss//swssconfig:sample/netbouncer.json)",
+    ],
+)
+
 # The Make installer installs these checked-in files directly. Values are
 # destination path and final mode after its explicit chmod operations.
 _FILES = [
+    (":asic_config_checksum", "etc/sonic/asic_config_checksum", "0644"),
     (":hostname", "etc/hostname", "0644"),
     (":hosts", "etc/hosts", "0644"),
     ("//files/image_config:resolv-config/resolv-symlink.conf", "usr/lib/tmpfiles.d/resolv-symlink.conf", "0644"),

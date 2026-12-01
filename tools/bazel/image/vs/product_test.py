@@ -37,6 +37,7 @@ class Region(io.RawIOBase):
 
 
 parser = argparse.ArgumentParser()
+parser.add_argument("--asic-config", type=Path, required=True)
 for name in ('image', 'squashfs', 'docker', 'kernel', 'containers', 'identity', 'fips', 'version', 'variant', 'unsquashfs', 'expected-host', 'localedef', 'hft-settings', 'hft-service-script'):
     parser.add_argument('--' + name, required=True)
 parser.add_argument('--enable-fips', action='store_true')
@@ -119,6 +120,9 @@ assert cat('etc/hostname').decode().strip() == 'sonic'
 hosts = [line.split('#', 1)[0].split() for line in cat('etc/hosts').decode().splitlines()]
 loopback_names = {name for fields in hosts if fields and fields[0] == '127.0.0.1' for name in fields[1:]}
 assert {'sonic', 'localhost'} <= loopback_names
+
+# sonic-utilities compares this ASIC configuration checksum across images.
+assert cat('etc/sonic/asic_config_checksum').decode() == hashlib.sha1(a.asic_config.read_bytes()).hexdigest() + '\n'
 
 # The VS host records three minutes of process command lines when bootchart is enabled.
 assert cat('etc/systemd/bootchart.conf').splitlines() == [
