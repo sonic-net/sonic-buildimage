@@ -3,6 +3,7 @@ load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load(":containers.bzl", "VS_IMAGE_SETS")
 load(":defs.bzl", "sonic_vs_image")
 load(":kvm.bzl", "vs_installer_media", "vs_kvm_disk")
+load(":vhdx.bzl", "vs_vhdx")
 load("//tools/bazel/image/vs/host:apt_profile.bzl", "APT_PACKAGES")
 load(":sources.bzl", "FIPS_HOST_CONTROLS", "FIPS_HOST_PAYLOADS", "HOST_DIRECT_CONTROLS", "HOST_PYTHON_RUNTIME", "HOST_SOURCE_METADATA", "HOST_SOURCE_PAYLOADS")
 load(":dpkg_state.bzl", "host_dpkg_unpacked")
@@ -123,6 +124,10 @@ vs_installer_media(name = "installer_media", installer = ":sonic-vs.bin")
     ]
 ]
 filegroup(name = "uefi_vars", srcs = [":sonic-vs.img-uefi.img.gz"], output_group = "nvram")
+
+py_binary(name = "convert_vhdx", srcs = ["convert_vhdx.py"])
+vs_vhdx(name = "sonic-vs.vhdx", disk = ":sonic-vs.img.gz")
+vs_vhdx(name = "sonic-vs-k8s.vhdx.gz", disk = ":sonic-vs.img.gz", kubernetes_master = True)
 
 py_test(
     name = "sonic_vs_test",
