@@ -689,12 +689,7 @@ sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y in
 
 {% if include_bootchart == 'y' %}
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install systemd-bootchart
-sudo tee $FILESYSTEM_ROOT_ETC/systemd/bootchart.conf > /dev/null <<EOF
-[Bootchart]
-Samples=4500
-Frequency=25
-Cmdline=yes
-EOF
+sudo install -m 0644 "$IMAGE_CONFIGS/bootchart/bootchart.conf" "$FILESYSTEM_ROOT_ETC/systemd/bootchart.conf"
 {% if enable_bootchart == 'y' %}
 sudo LANG=C chroot $FILESYSTEM_ROOT systemctl enable systemd-bootchart
 {% endif %}
