@@ -114,7 +114,7 @@ docker_overlay2_store = rule(
 def _onie_impl(ctx):
     spec = _image_spec(ctx)
     inputs = []
-    for name in ["squashfs", "boot_files", "kernel_metadata", "initrd", "platform_archive", "dockerfs", "version_file", "install_sh", "sharch_body", "machine_conf", "default_platform_conf", "onie_image_conf", "arch_image_conf", "platforms_asic", "efi_sbatlevel", "platform_conf", "signing_cert", "signing_key"]:
+    for name in ["squashfs", "boot_files", "kernel_metadata", "initrd", "platform_archive", "dockerfs", "version_file", "install_sh", "sharch_body", "machine_conf", "default_platform_conf", "onie_image_conf", "arch_image_conf", "platforms_asic", "efi_sbatlevel", "platform_conf", "platform_metadata", "signing_cert", "signing_key"]:
         target = getattr(ctx.attr, name)
         if target:
             file = _single(target)
@@ -146,8 +146,8 @@ def _onie_impl(ctx):
 onie_installer = rule(
     implementation = _onie_impl,
     attrs = _IMAGE_ATTRS | {
-        name: attr.label(mandatory = name not in ["dockerfs", "version_file", "platform_conf", "arch_image_conf", "signing_cert", "signing_key"], allow_single_file = True)
-        for name in ["squashfs", "boot_files", "kernel_metadata", "initrd", "platform_archive", "dockerfs", "version_file", "install_sh", "sharch_body", "machine_conf", "default_platform_conf", "onie_image_conf", "arch_image_conf", "platforms_asic", "efi_sbatlevel", "platform_conf", "signing_cert", "signing_key"]
+        name: attr.label(mandatory = name not in ["dockerfs", "version_file", "platform_conf", "arch_image_conf", "platform_metadata", "signing_cert", "signing_key"], allow_single_file = True)
+        for name in ["squashfs", "boot_files", "kernel_metadata", "initrd", "platform_archive", "dockerfs", "version_file", "install_sh", "sharch_body", "machine_conf", "default_platform_conf", "onie_image_conf", "arch_image_conf", "platforms_asic", "efi_sbatlevel", "platform_conf", "platform_metadata", "signing_cert", "signing_key"]
     } | {
         "extra_files": attr.label_keyed_string_dict(allow_files = True),
         "extra_file_modes": attr.string_dict(),
