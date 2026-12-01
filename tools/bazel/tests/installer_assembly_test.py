@@ -129,6 +129,33 @@ sudo() {
                            cwd=self.work, check=True, capture_output=True, timeout=10)
         self.assertEqual((self.work / "builds").read_text().splitlines(), ["built", "built"])
 
+    def test_configured_host_packages_expand_only_for_enabled_vs_target(self):
+        source = (ROOT / "slave.mk").read_text()
+        start = source.index(
+            '\tif [[ "$@" == "target/sonic-vs.bin" && '
+            '"$${SONIC_VS_CONFIGURED_HOST_CACHE:-}" == y ]]; then')
+        block = source[start:source.index("\n\tfi", start) + len("\n\tfi")]
+
+        def run(target, enabled, packages):
+            (self.work / "Makefile").write_text(
+                ".ONESHELL:\nSHELL = /bin/bash\n.SHELLFLAGS = -eu -c\n"
+                f"export SONIC_VS_CONFIGURED_HOST_CACHE := {enabled}\n"
+                f"PACKAGES := {' '.join(packages)}\n"
+                ".PHONY: $(PACKAGES)\n$(PACKAGES):\n"
+                f"{target}: $(PACKAGES)\n{block}\n"
+                '\tprintf \'%s\\n\' "$${SONIC_CONFIGURED_HOST_PACKAGES-unset}" > packages\n')
+            subprocess.run(["make", "--no-print-directory", target], cwd=self.work,
+                           check=True, capture_output=True, timeout=10)
+            return (self.work / "packages").read_text().strip()
+
+        large = [f"target/debs/trixie/package-{index:05d}-{'x' * 40}.deb"
+                 for index in range(3000)]
+        self.assertEqual(run("target/sonic-broadcom.bin", "y", large), "unset")
+        self.assertEqual(run("target/sonic-vs.bin", "n", large), "unset")
+        packages = ["target/debs/trixie/fixture.deb",
+                    "target/python-wheels/trixie/fixture.whl", "target/ignored.txt"]
+        self.assertEqual(run("target/sonic-vs.bin", "y", packages), " ".join(packages[:2]))
+
 
 if __name__ == "__main__":
     unittest.main()

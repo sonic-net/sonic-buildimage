@@ -1888,7 +1888,7 @@ $(addprefix $(TARGET_PATH)/, $(SONIC_INSTALLERS)) : $(TARGET_PATH)/% : \
 	export SONIC_SQUASHFS_ZSTD_LEVEL="$(SONIC_SQUASHFS_ZSTD_LEVEL)"
 	export SONIC_VS_BATCH_PACKAGES="$(or $(SONIC_VS_BATCH_PACKAGES),0)"
 	if [[ "$@" == "target/sonic-vs.bin" && "$${SONIC_VS_CONFIGURED_HOST_CACHE:-}" == y ]]; then
-		export SONIC_CONFIGURED_HOST_PACKAGES="$(filter %.deb %.whl,$^)"
+		export SONIC_CONFIGURED_HOST_PACKAGES="$(if $(and $(filter target/sonic-vs.bin,$@),$(filter y,$(SONIC_VS_CONFIGURED_HOST_CACHE))),$(filter %.deb %.whl,$^))"
 	fi
 	# The receipt is private; only the completed summary bypasses the target log.
 	unset SONIC_IMAGE_TIMING_FILE SONIC_IMAGE_TIMING_CONTEXT
