@@ -125,6 +125,11 @@ assert cat('etc/systemd/bootchart.conf').splitlines() == [
     b'[Bootchart]', b'Samples=4500', b'Frequency=25', b'Cmdline=yes',
 ]
 
+# The build information commands and trusted APT key are shipped in the host DEB.
+hooks_link = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'usr/sbin/collect_version_files'])
+assert b'-> ../../usr/local/share/buildinfo/scripts/collect_version_files' in hooks_link
+assert hashlib.sha256(cat('etc/apt/trusted.gpg.d/microsoft.asc')).hexdigest() == '2fa9c05d591a1582a9aba276272478c262e95ad00acf60eaee1644d93941e3c6'
+
 os_release = cat('usr/lib/os-release')
 assert b'ID=debian' in os_release and b'VERSION_ID="13"' in os_release
 paragraphs = [dict(fields) for fields in Deb822.iter_paragraphs(cat('var/lib/dpkg/status').decode().splitlines())]
