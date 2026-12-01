@@ -940,10 +940,22 @@ dependencies = [
 
 [[package]]
 name = "injectorpp"
-version = "0.4.0"
-source = "git+https://github.com/microsoft/injectorppforrust.git?rev=c7317906a1d514ef99bf2fbd4c943908c265d280#c7317906a1d514ef99bf2fbd4c943908c265d280"
+version = "0.5.2"
+source = "git+https://github.com/microsoft/injectorppforrust.git?rev=eaf60983decdc38368ceadb53b3cd3b3cab10026#eaf60983decdc38368ceadb53b3cd3b3cab10026"
 dependencies = [
+ "injectorpp-macros",
  "libc",
+ "mach2",
+]
+
+[[package]]
+name = "injectorpp-macros"
+version = "0.5.2"
+source = "git+https://github.com/microsoft/injectorppforrust.git?rev=eaf60983decdc38368ceadb53b3cd3b3cab10026#eaf60983decdc38368ceadb53b3cd3b3cab10026"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1076,6 +1088,15 @@ name = "log"
 version = "0.4.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34080505efa8e45a4b816c349525ebe327ceaa8559756f0356cba97ef3bf7432"
+
+[[package]]
+name = "mach2"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a1b95cd5421ec55b445b5ae102f5ea0e768de1f82bd3001e11f426c269c3aea"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "match_cfg"
