@@ -43,7 +43,8 @@ def vs_host_layers(name, apt_packages, source_payloads, source_metadata, direct_
         username = "admin",
         password = "YourPaSsWoRd",
         change_default_password = False,
-        lastchg_day = int(build_values["lastchg_day"]),
+        build_identity = build_identity,
+        lastchg_day = int(build_values.get("lastchg_day", "-1")),
         mkpasswd = "@sonic_build_infra//tools/build_tools:mkpasswd",
     )
     layers = payloads + [":" + name + "_accounts"]
