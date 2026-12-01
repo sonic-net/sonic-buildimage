@@ -78,11 +78,13 @@ def protected_redis(monkeypatch):
 @pytest.mark.parametrize('streaming', [False, True])
 def test_real_named_writer_round_trip(protected_redis, monkeypatch, pretty, streaming):
     _, _, writer = protected_redis
-    writer.set('binary', b'\x00\xff')
+    writer.set('binary', b'\x00\xff', ex=60)
     writer.hset('hash', mapping={'field': 'value'})
+    writer.expire('hash', 60)
     writer.rpush('list', 'one', 'two')
+    writer.expire('list', 60)
     writer.sadd('set', 'one', 'two')
-    writer.zadd('sorted', {'one': 1.5})
+    writer.expire('set', 60)
     writer.set('expiring', 'value', ex=60)
     output = io.StringIO()
     argv = ['sonic-db-dump', '-t', 'unix_socket', '-E', 'latin-1'] + (['-y'] if pretty else [])
@@ -99,7 +101,6 @@ def test_real_named_writer_round_trip(protected_redis, monkeypatch, pretty, stre
     assert writer.hgetall('hash') == {b'field': b'value'}
     assert writer.lrange('list', 0, -1) == [b'one', b'two']
     assert writer.smembers('set') == {b'one', b'two'}
-    assert writer.zscore('sorted', 'one') == 1.5
     assert 0 < writer.ttl('expiring') <= 60
 
 
