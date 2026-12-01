@@ -607,12 +607,6 @@ sudo sed -i 's/^#ListenAddress ::/ListenAddress ::/' $FILESYSTEM_ROOT/etc/ssh/ss
 # Use libpam_systemd, since that's now needed for limiting login sessions
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install libpam-systemd
 
-## Config rsyslog
-sudo augtool -r $FILESYSTEM_ROOT --autosave "
-rm /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments
-set /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments/1 -n
-"
-
 sudo mkdir -p $FILESYSTEM_ROOT/var/core
 
 sudo cp files/image_config/sysctl/90-sonic.conf $FILESYSTEM_ROOT/usr/lib/sysctl.d/
@@ -812,6 +806,12 @@ rm -f "$sonic_version_tmp"
 if [ -f sonic_debian_extension.sh ]; then
     installer_timed extensions ./sonic_debian_extension.sh "$FILESYSTEM_ROOT" "$PLATFORM_DIR" "$IMAGE_DISTRO" "${host_extension_phase:-all}"
 fi
+
+# Configure rsyslog after the extension has installed its packages.
+sudo augtool -r $FILESYSTEM_ROOT --autosave "
+rm /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments
+set /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments/1 -n
+"
 
 ## Organization specific extensions such as Configuration & Scripts for features like AAA, ZTP...
 if [ "${enable_organization_extensions}" = "y" ]; then
