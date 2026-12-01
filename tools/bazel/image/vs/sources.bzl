@@ -6,6 +6,7 @@ Python distributions are provided separately by //tools/bazel/image/vs/python.
 """
 
 HOST_SOURCE_PAYLOADS = {
+    "sonic-build-hooks": "//src/sonic-build-hooks:runtime",
     "initramfs-tools-core": "//src/initramfs-tools:initramfs-tools-core.runtime",
     "initramfs-tools": "//src/initramfs-tools:initramfs-tools.runtime",
     "socat": "@socat//:socat_pkg",
@@ -47,6 +48,7 @@ HOST_SOURCE_PAYLOADS = {
 
 # Original DEB controls are already exported by these prebuilt/source adapters.
 HOST_DIRECT_CONTROLS = {
+    "//src/sonic-build-hooks:control": "sonic-build-hooks",
     "//src/radius/pam:libpam-radius-auth.control": "libpam-radius-auth",
     "@pam-tacplus//:libtac2.control": "libtac2",
     "@pam-tacplus//:libpam-tacplus.control": "libpam-tacplus",
