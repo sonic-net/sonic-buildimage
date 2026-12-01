@@ -991,3 +991,154 @@ use_repo(pip, "vs_runtime_pip")
 
 # Utilities owns its data package; the image supplies the declared CLI environment.
 register_toolchains("//tools/bazel/image/vs/utilities_data:toolchain")
+
+# Kubernetes master uses the same third-party releases as build_debian.sh
+# and sonic_debian_extension.j2. Pull the AMD64 manifest for each fixed tag.
+oci.pull(
+    name = "vs_k8s_kube_apiserver",
+    image = "registry.k8s.io/kube-apiserver",
+    digest = "sha256:9f4702dce0366b3aad03baaa2990de1bd24b74f0022c8497134e52b9712ada50",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_kube_apiserver")
+
+oci.pull(
+    name = "vs_k8s_kube_controller_manager",
+    image = "registry.k8s.io/kube-controller-manager",
+    digest = "sha256:bd065aba644694ea9cbbe02c03a7d09b6c354502ad80b69f7e94ba1b33d9d3d8",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_kube_controller_manager")
+
+oci.pull(
+    name = "vs_k8s_kube_scheduler",
+    image = "registry.k8s.io/kube-scheduler",
+    digest = "sha256:6b49fb1a068fdc45a4e540a3244281380bba28d6a26ce24573668850fdb3e7bf",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_kube_scheduler")
+
+oci.pull(
+    name = "vs_k8s_kube_proxy",
+    image = "registry.k8s.io/kube-proxy",
+    digest = "sha256:132b7fc61d18b3ec4a35348f6c915b429f4757d92196e2ea8cd937aea3db41df",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_kube_proxy")
+
+oci.pull(
+    name = "vs_k8s_pause",
+    image = "registry.k8s.io/pause",
+    digest = "sha256:369201a612f7b2b585a8e6ca99f77a36bcdbd032463d815388a96800b63ef2c8",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_pause")
+
+oci.pull(
+    name = "vs_k8s_coredns",
+    image = "registry.k8s.io/coredns/coredns",
+    digest = "sha256:10683d82b024a58cc248c468c2632f9d1b260500f7cd9bb8e73f751048d7d6d4",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_coredns")
+
+oci.pull(
+    name = "vs_k8s_etcd",
+    image = "registry.k8s.io/etcd",
+    digest = "sha256:de6a50021feadfde321d44cf1934a806595e59d9cc77d68f0ce85cef8d1ab2ed",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_etcd")
+
+oci.pull(
+    name = "vs_k8s_ui_metrics_scraper",
+    image = "docker.io/kubernetesui/metrics-scraper",
+    digest = "sha256:43227e8286fd379ee0415a5e2156a9439c4056807e3caa38e1dd413b0644807a",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_ui_metrics_scraper")
+
+oci.pull(
+    name = "vs_k8s_ui_dashboard",
+    image = "docker.io/kubernetesui/dashboard",
+    digest = "sha256:ca93706ef4e400542202d620b8094a7e4e568ca9b1869c71b053cdf8b5dc3029",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_ui_dashboard")
+
+http_file(
+    name = "vs_k8s_cri_tools_deb",
+    downloaded_file_path = "cri-tools_1.26.0-00_amd64.deb",
+    sha256 = "5ba786e8853986c7f9f51fe850086083e5cf3c3d34f3fc09aaadd63fa0b578df",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/cri-tools_1.26.0-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/cri-tools_1.26.0-00_amd64.deb",
+    ],
+)
+
+http_file(
+    name = "vs_k8s_kubeadm_deb",
+    downloaded_file_path = "kubeadm_1.22.2-00_amd64.deb",
+    sha256 = "040a3f855c24e7fd1b773a07081d578612c9e32dcf3e534b6f056602660c0c8c",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/kubeadm_1.22.2-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/kubeadm_1.22.2-00_amd64.deb",
+    ],
+)
+
+http_file(
+    name = "vs_k8s_kubectl_deb",
+    downloaded_file_path = "kubectl_1.22.2-00_amd64.deb",
+    sha256 = "9ef92050f0f5924a89dbdd8a62ea447828b1163f2d99b37f1f4b5435092959af",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/kubectl_1.22.2-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/kubectl_1.22.2-00_amd64.deb",
+    ],
+)
+
+http_file(
+    name = "vs_k8s_kubelet_deb",
+    downloaded_file_path = "kubelet_1.22.2-00_amd64.deb",
+    sha256 = "9beb7eb761639af99129b6a1a0fb83d909106140a5b445cbe6737a48fbb5d7f5",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/kubelet_1.22.2-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/kubelet_1.22.2-00_amd64.deb",
+    ],
+)
+
+http_file(
+    name = "vs_k8s_kubernetes_cni_deb",
+    downloaded_file_path = "kubernetes-cni_0.8.7-00_amd64.deb",
+    sha256 = "ca2303ea0eecadf379c65bad855f9ad7c95c16502c0e7b3d50edcb53403c500f",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/kubernetes-cni_0.8.7-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/kubernetes-cni_0.8.7-00_amd64.deb",
+    ],
+)
+
+# Mirantis did not publish a Debian Trixie package for v0.3.10. Its
+# Bookworm AMD64 binary has the same version and requires glibc >= 2.34.
+http_file(
+    name = "vs_k8s_cri_dockerd_deb",
+    downloaded_file_path = "cri-dockerd.deb",
+    sha256 = "595bfbf71a46b85b445c3b01c9fa04bd71c658882ccd95d0b50ba530cabb4f16",
+    urls = ["https://github.com/Mirantis/cri-dockerd/releases/download/v0.3.10/cri-dockerd_0.3.10.3-0.debian-bookworm_amd64.deb"],
+)
+
+k8s_apt = use_extension("//tools/bazel/image/vs/kubernetes:debian.bzl", "apt")
+k8s_apt.import_lock(
+    lock = "//tools/bazel/image/vs/kubernetes:apt.lock.json",
+    dependency_sets = ["vs_kubernetes_master_debian"],
+)
+use_repo(k8s_apt, "vs_kubernetes_master_debian")
+apt_inputs(
+    name = "vs_k8s_apt_inputs",
+    lock = "//tools/bazel/image/vs/kubernetes:apt.lock.json",
+)
+
+pip.parse(
+    hub_name = "vs_k8s_master_pip",
+    python_version = "3.13",
+    requirements_lock = "//tools/bazel/image/vs/kubernetes/python:requirements_lock.txt",
+)
+use_repo(pip, "vs_k8s_master_pip")
