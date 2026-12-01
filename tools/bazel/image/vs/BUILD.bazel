@@ -57,8 +57,9 @@ _IMAGE_REFERENCE_ARGS = select({
 })
 write_file(name = "machine_conf", out = "machine.conf", content = ["machine=vs", "platform=x86_64-vs-r0"])
 
-# This declared JSON records this authorized local acceptance run. Supply an
-# updated explicit identity input for another build; it is not a release default.
+# Local builds use a reproducible identity. CI supplies the run's JSON label.
+label_flag(name = "build_identity", build_setting_default = ":local_build_identity.json")
+
 sonic_vs_image(
     name = "sonic-vs.bin",
     apt_packages = APT_PACKAGES,
@@ -78,8 +79,8 @@ sonic_vs_image(
     }),
     debug = select({":debug": True, "//conditions:default": False}),
     image_version = "//tools/bazel/image/vs/metadata:image_version",
-    build_identity = ":local_build_identity.json",
-    build_values = {"username": "admin", "sonic_os_version": "13", "python_site_packages": "/usr/local/lib/python3.13/dist-packages", "CHANGE_DEFAULT_PASSWORD": "n", "lastchg_day": "20777"},
+    build_identity = ":build_identity",
+    build_values = {"username": "admin", "sonic_os_version": "13", "python_site_packages": "/usr/local/lib/python3.13/dist-packages", "CHANGE_DEFAULT_PASSWORD": "n"},
     platform_archive = ":platform_archive",
     platforms_asic = ":platforms_asic",
 )
@@ -91,8 +92,8 @@ py_test(
     main = "product_test.py",
     size = "large",
     timeout = "long",
-    data = ["//files/image_config:hft/hft.env", "//files/scripts:hft.sh", ":sonic-vs.bin", ":squashfs", ":docker_store", "//tools/bazel/image/kernel:metadata", "//tools/bazel/image/vs/metadata:containers.json", ":local_build_identity.json", ":expected_host_packages.json", "//src/sonic-fips:host-packages.json", "//tools/bazel/image/vs/metadata:image_version", "@sonic_build_infra//tools/build_tools:unsquashfs", "//tools/bazel/image/vs/host:localedef"],
-    args = ["--hft-settings=$(rootpath //files/image_config:hft/hft.env)", "--hft-service-script=$(rootpath //files/scripts:hft.sh)", "--image=$(rootpath :sonic-vs.bin)", "--squashfs=$(rootpath :squashfs)", "--docker=$(rootpath :docker_store)", "--kernel=$(rootpath //tools/bazel/image/kernel:metadata)", "--containers=$(rootpath //tools/bazel/image/vs/metadata:containers.json)", "--identity=$(rootpath :local_build_identity.json)", "--expected-host=$(rootpath :expected_host_packages.json)", "--fips=$(rootpath //src/sonic-fips:host-packages.json)", "--version=$(rootpath //tools/bazel/image/vs/metadata:image_version)", "--unsquashfs=$(rootpath @sonic_build_infra//tools/build_tools:unsquashfs)", "--localedef=$(rootpath //tools/bazel/image/vs/host:localedef)"] + select({":debug": ["--variant=debug"], "//conditions:default": ["--variant=runtime"]}) + select({":fips_enabled": ["--enable-fips"], "//conditions:default": []}) + _IMAGE_REFERENCE_ARGS,
+    data = ["//files/image_config:hft/hft.env", "//files/scripts:hft.sh", ":sonic-vs.bin", ":squashfs", ":docker_store", "//tools/bazel/image/kernel:metadata", "//tools/bazel/image/vs/metadata:containers.json", ":build_identity", ":expected_host_packages.json", "//src/sonic-fips:host-packages.json", "//tools/bazel/image/vs/metadata:image_version", "@sonic_build_infra//tools/build_tools:unsquashfs", "//tools/bazel/image/vs/host:localedef"],
+    args = ["--hft-settings=$(rootpath //files/image_config:hft/hft.env)", "--hft-service-script=$(rootpath //files/scripts:hft.sh)", "--image=$(rootpath :sonic-vs.bin)", "--squashfs=$(rootpath :squashfs)", "--docker=$(rootpath :docker_store)", "--kernel=$(rootpath //tools/bazel/image/kernel:metadata)", "--containers=$(rootpath //tools/bazel/image/vs/metadata:containers.json)", "--identity=$(rootpath :build_identity)", "--expected-host=$(rootpath :expected_host_packages.json)", "--fips=$(rootpath //src/sonic-fips:host-packages.json)", "--version=$(rootpath //tools/bazel/image/vs/metadata:image_version)", "--unsquashfs=$(rootpath @sonic_build_infra//tools/build_tools:unsquashfs)", "--localedef=$(rootpath //tools/bazel/image/vs/host:localedef)"] + select({":debug": ["--variant=debug"], "//conditions:default": ["--variant=runtime"]}) + select({":fips_enabled": ["--enable-fips"], "//conditions:default": []}) + _IMAGE_REFERENCE_ARGS,
 )
 
 py_test(
