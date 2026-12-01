@@ -135,6 +135,12 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         compression = "none",
         out = "dockerfs.tar",
     )
+    installer_values = {
+        "ARCH": "amd64",
+        "DEMO_TYPE": "OS",
+        "ONIE_IMAGE_PART_SIZE": "32768",
+        "OUTPUT_RAW_IMAGE": "target/sonic-vs.raw",
+    }
     onie_installer(
         name = name,
         squashfs = ":squashfs",
@@ -153,7 +159,10 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         onie_image_conf = "//:onie-image.conf",
         platforms_asic = platforms_asic,
         efi_sbatlevel = "//:installer/efi_sbatlevel.py",
-        installer_variables = {"ARCH": "amd64", "DEMO_TYPE": "OS", "ONIE_IMAGE_PART_SIZE": "32768", "EXTRA_CMDLINE_LINUX": "", "OUTPUT_RAW_IMAGE": "target/sonic-vs.raw"},
+        installer_variables = select({
+            ":fips_enabled": dict(installer_values, EXTRA_CMDLINE_LINUX = "sonic_fips=1"),
+            "//conditions:default": dict(installer_values, EXTRA_CMDLINE_LINUX = ""),
+        }),
         signing_mode = "no_sign",
         out = name,
     )
