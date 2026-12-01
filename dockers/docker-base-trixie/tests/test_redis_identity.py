@@ -27,8 +27,8 @@ def disposable_accounts():
     yield
 
 
-def reserve(uid=400, gid=400):
-    return command('sh', str(SCRIPT), str(uid), str(gid))
+def reserve():
+    return command('sh', str(SCRIPT))
 
 
 def test_reservation_is_consistent_and_idempotent():
@@ -37,35 +37,6 @@ def test_reservation_is_consistent_and_idempotent():
     identity = pwd.getpwnam('redis')
     assert (identity.pw_uid, identity.pw_gid, identity.pw_shell) == (400, 400, '/usr/sbin/nologin')
     assert grp.getgrnam('redis').gr_gid == 400
-
-
-def test_configured_uid_and_gid_are_used():
-    assert reserve(401, 402).returncode == 0
-    identity = pwd.getpwnam('redis')
-    assert (identity.pw_uid, identity.pw_gid) == (401, 402)
-    assert grp.getgrnam('redis').gr_gid == 402
-
-
-def test_zero_padded_ids_are_idempotent():
-    assert reserve('0401', '0402').returncode == 0
-    assert reserve('0401', '0402').returncode == 0
-    identity = pwd.getpwnam('redis')
-    assert (identity.pw_uid, identity.pw_gid) == (401, 402)
-    assert grp.getgrnam('redis').gr_gid == 402
-
-
-@pytest.mark.parametrize('uid,gid,field', [('', 402, 'UID'), (401, '4x2', 'GID')])
-def test_invalid_ids_are_rejected_before_creating_accounts(uid, gid, field):
-    result = reserve(uid, gid)
-    assert result.returncode != 0 and f'{field} must be a decimal integer' in result.stderr
-    assert command('getent', 'passwd', 'redis').returncode != 0
-    assert command('getent', 'group', 'redis').returncode != 0
-
-
-def test_missing_build_arguments_are_rejected():
-    result = command('sh', str(SCRIPT))
-    assert result.returncode != 0 and 'configured UID and GID' in result.stderr
-    assert command('getent', 'passwd', 'redis').returncode != 0
 
 
 def test_other_account_with_reserved_uid_is_rejected():

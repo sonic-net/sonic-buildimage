@@ -94,7 +94,7 @@ TARGET_PATH=$TARGET_PATH scripts/build_debian_base_system.sh $CONFIGURED_ARCH $I
 
 ## Reserve Redis before installing other service packages.
 sudo cp dockers/docker-base-trixie/reserve-redis-identity.sh "$FILESYSTEM_ROOT/tmp/"
-sudo LANG=C chroot "$FILESYSTEM_ROOT" sh /tmp/reserve-redis-identity.sh "$REDIS_USER_UID" "$REDIS_USER_GID"
+sudo LANG=C chroot "$FILESYSTEM_ROOT" sh /tmp/reserve-redis-identity.sh
 sudo rm "$FILESYSTEM_ROOT/tmp/reserve-redis-identity.sh"
 
 # Prepare buildinfo
