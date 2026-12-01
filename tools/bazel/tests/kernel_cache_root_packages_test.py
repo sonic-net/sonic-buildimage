@@ -296,6 +296,16 @@ class RootPackagesTest(unittest.TestCase):
                 self.assertFalse(any(name.endswith('.deb') for name in self.downloads))
                 self.log.unlink()
 
+    def test_trusted_receipt_before_packaging_patch_falls_back_without_downloading_debs(self):
+        url = next(url for url, body in self.responses.items()
+                   if '/sonic-linux-kernel/' in url and url.endswith('/source.json') and body is not None)
+        source = json.loads(self.responses[url])
+        source.setdefault('overlay', {})['patches-sonic/speakup.patch'] = 'sha256-' + 'B' * 43 + '='
+        self.responses[url] = json.dumps(source).encode()
+        self.build()
+        self.assertEqual(self.log.read_text().splitlines(), ['build', 'cquery'])
+        self.assertFalse(any(name.endswith('.deb') for name in self.downloads))
+
     def test_evicted_package_and_legacy_index_use_normal_root_build(self):
         index = json.loads(self.index.read_text())
         pkg = json.loads(self.original[packages.MANIFEST])['packages'][0]

@@ -72,7 +72,7 @@ jobs:
           CI_CPU: ${{ matrix.cpu }}
           CI_DISTRIBUTION: ${{ matrix.distribution }}
           # Use the published dependencies from the maintained registry.
-          SONIC_BAZEL_REGISTRY: https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/main
+          SONIC_BAZEL_REGISTRY: https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -83,7 +83,6 @@ jobs:
           printf '%s\n' "$CI_HEAD_SHA" "$CI_BASE_SHA" "$CI_ARCHITECTURE" "$CI_DISTRIBUTION" "$SONIC_BAZEL_REGISTRY" > artifacts/inputs.txt
           options=(
             "--registry=$SONIC_BAZEL_REGISTRY"
-            --registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main
             --registry=https://bcr.bazel.build
             "--host_platform=@sonic_build_infra//platforms:${CI_CPU}_trixie"
             "--platforms=@sonic_build_infra//platforms:${CI_CPU}_${CI_DISTRIBUTION}"

@@ -85,6 +85,8 @@ jobs:
     name: Make in sonic-slave (${{ matrix.architecture }})
     if: github.event_name == 'workflow_dispatch'
     needs: checks
+    env:
+      COMMON_SEED_REPOSITORY: ${{ github.repository_owner }}/sonic-swss-common
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -128,11 +130,12 @@ jobs:
           python3 - <<'PY'
           import json, os, re, urllib.request
           from pathlib import Path
+          repository = os.environ['COMMON_SEED_REPOSITORY']
           run_id = os.environ['SEED_RUN']
           if not re.fullmatch(r'[0-9]+', run_id):
               raise SystemExit('seed_run must be a successful Common workflow run ID')
           request = urllib.request.Request(
-              'https://api.github.com/repos/securely1g/sonic-swss-common/actions/runs/' + run_id,
+              f'https://api.github.com/repos/{repository}/actions/runs/{run_id}',
               headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
                        'Accept': 'application/vnd.github+json'})
           with urllib.request.urlopen(request) as response:
@@ -141,7 +144,7 @@ jobs:
                   or run['path'] not in ('.github/workflows/bazel-buildimage-cache.yml',
                                          '.github/workflows/bazel-remote-cache.yml')
                   or run['event'] != 'workflow_dispatch'
-                  or run['head_repository']['full_name'] != 'securely1g/sonic-swss-common'
+                  or run['head_repository']['full_name'] != repository
                   or not re.fullmatch(r'[0-9a-f]{40}', run['head_sha'])):
               raise SystemExit('Expected a successful manual Common cache seed run')
           receipt = {key: run[key] for key in ('id', 'html_url', 'head_sha', 'path', 'event', 'conclusion')}
@@ -153,7 +156,7 @@ jobs:
         if: ${{ !inputs.preflight_only }}
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          repository: securely1g/sonic-swss-common
+          repository: ${{ env.COMMON_SEED_REPOSITORY }}
           run-id: ${{ inputs.seed_run }}
           github-token: ${{ github.token }}
           name: common-buildimage-cache-${{ matrix.architecture }}
@@ -162,7 +165,7 @@ jobs:
         if: ${{ !inputs.preflight_only }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: securely1g/sonic-swss-common
+          repository: ${{ env.COMMON_SEED_REPOSITORY }}
           ref: ${{ steps.seed.outputs.revision }}
           path: artifacts/private/common-checkout
           persist-credentials: false

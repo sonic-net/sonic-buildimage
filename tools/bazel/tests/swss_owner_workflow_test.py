@@ -57,7 +57,7 @@ class SwssOwnerWorkflowTest(unittest.TestCase):
     def test_bootstrap_verifies_config_before_appending_to_existing_caches(self):
         from tools.bazel.ci import source_mirrors
 
-        fixture = ROOT / "tools/bazel/tests/fixtures/source-mirrors-9697f3db.cfg"
+        fixture = ROOT / "tools/bazel/tests/fixtures/source-mirrors-2d897e0a.cfg"
         self.assertEqual(hashlib.sha256(fixture.read_bytes()).hexdigest(), source_mirrors.SHA256)
         for filename, job in JOBS:
             steps = yaml.safe_load((ROOT / ".github/workflows" / filename).read_text())["jobs"][job]["steps"]
@@ -92,7 +92,12 @@ class SwssOwnerWorkflowTest(unittest.TestCase):
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertEqual(config.read_text(), before + "common --downloader_config=" + str(selected) + "\n")
                         local = (ROOT / "tools/bazel/debian_mirrors.cfg").read_bytes()
-                        self.assertEqual(selected.read_bytes(), local + b"\n" + fixture.read_bytes())
+                        policy = selected.read_bytes()
+                        self.assertTrue(policy.startswith(local + b"\n"))
+                        self.assertNotIn(b"github.com/securely1g/", policy)
+                        for line in fixture.read_bytes().splitlines():
+                            if line.startswith(b"rewrite ") and b"github.com/securely1g/" not in line:
+                                self.assertIn(line + b"\n", policy)
 
     def test_real_wrapper_selects_complete_catalog_and_respects_private_cache_overrides(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -106,7 +111,7 @@ class SwssOwnerWorkflowTest(unittest.TestCase):
                                     env=dict(os.environ, PATH=str(root)+":/usr/bin:/bin"), capture_output=True, text=True, check=True)
             args = json.loads(result.stdout)
             self.assertIn("--nohome_rc", args)
-            self.assertIn("--registry=https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/"+CATALOG, args)
+            self.assertIn("--registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/"+CATALOG, args)
             self.assertEqual(args[-2:], ["--disk_cache=/private/disk", "@sonic_swss//crates/countersyncd:common_rust_test"])
 
     def test_image_keeps_direct_debug_providers_and_library_only_metadata(self):
