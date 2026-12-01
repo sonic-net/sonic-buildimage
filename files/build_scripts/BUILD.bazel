@@ -1,0 +1,7 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+
+py_binary(
+    name = "generate_asic_config_checksum",
+    srcs = ["generate_asic_config_checksum.py"],
+    visibility = ["//tools/bazel/image/vs/host:__pkg__"],
+)
