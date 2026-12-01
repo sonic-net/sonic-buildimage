@@ -85,6 +85,9 @@ sonic_vs_image(
     platforms_asic = ":platforms_asic",
 )
 
+# Materialize the exact OCI layouts and version selected for the installer.
+filegroup(name = "disk_scan_inputs", srcs = [":docker_store"], output_group = "scan_inputs")
+
 py_test(
     name = "sonic_vs_test",
     srcs = ["product_test.py"],
