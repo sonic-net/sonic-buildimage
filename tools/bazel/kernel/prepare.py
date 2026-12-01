@@ -74,10 +74,10 @@ def regular(path):
     return path
 
 
-def git(workspace, *args):
+def git(workspace, *args, timeout=60):
     return subprocess.check_output(
         ["git", "-c", "safe.directory=" + str(workspace), "-C", str(workspace), *args],
-        text=True, timeout=60).strip()
+        text=True, timeout=timeout).strip()
 
 
 def endpoint(value):
