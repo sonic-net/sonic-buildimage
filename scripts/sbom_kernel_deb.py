@@ -40,7 +40,7 @@ def _installed_hash(root, archive, member):
     return expected
 
 
-# Each listed release overlays the same two packaging patches on its gitlink.
+# These releases first published the two packaging patches listed below.
 # Keep their immutable publication URLs available when the SBOM runs offline.
 REGISTRY_OVERLAY_COMMITS = {
     "0.0.3-96c621843a2bc9dbbe17eb890c8c6e1cea5e834b": (
@@ -52,10 +52,20 @@ REGISTRY_OVERLAY_COMMITS = {
     "0.0.6-966f3fa27cb8298fd6875fe7b538c9ecb392284f": (
         "sonic-net", "2d897e0a1317f24836f9a11ad8416ec3716c16da"),
 }
+# Later registry recipes can retain the exact overlay files from an earlier
+# public recipe. Link to their original immutable publication in the SBOM.
+SPEAKUP_RELEASE = "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f"
+PATCH_SOURCE_RELEASE = {
+    SPEAKUP_RELEASE: "0.0.6-966f3fa27cb8298fd6875fe7b538c9ecb392284f",
+}
 REGISTRY_PATCH_HASHES = {
     "patches-debian/bazel-install-outputs.patch": "ce84bcecd9c98abcdd5c4d7e65e4cc57c66f97fb8f654c78604ab066201a4611",
     "patches-debian/bazel-relocatable-tools.patch": "d4f28a1e44b37532e1fa4476525d0ff575bc4e74f03a36e72133fe6ddd728414",
 }
+SPEAKUP_PATCH = "patches-sonic/speakup-allow-long-input-paths-in-map-generators.patch"
+# The registry vendors the bytes proposed in sonic-net/sonic-linux-kernel#679.
+SPEAKUP_PATCH_COMMIT = "e999ae54fefee69cb7635a41c4eec8da32286735"
+SPEAKUP_PATCH_SHA256 = "c250d32f518de7581e76af26041f2887c79b34e585220b9c17b2eb45b296c617"
 
 
 def _patches(workspace, manifest, commit, module_version=None):
@@ -68,20 +78,26 @@ def _patches(workspace, manifest, commit, module_version=None):
                    if record["name"] in {"disable-secureboot-config-checks.patch", "bazel-debug-sources.patch",
                                          "bazel-relocatable-tools.patch", "bazel-install-outputs.patch"})
     inventory = {item["name"]: item["sha256"] for item in manifest["source_files"]}
-    publication = REGISTRY_OVERLAY_COMMITS.get(module_version)
-    overlays = REGISTRY_PATCH_HASHES if publication else {}
+    patch_release = PATCH_SOURCE_RELEASE.get(module_version, module_version)
+    publication = REGISTRY_OVERLAY_COMMITS.get(patch_release)
     source_url = kernel.kernel_source_repository(module_version)
+    overlays = {}
+    if publication:
+        owner, revision = publication
+        prefix = (f"https://github.com/{owner}/sonic-bazel-registry/blob/{revision}/"
+                  f"modules/sonic-linux-kernel/{patch_release}/overlay/")
+        overlays = {path: (digest, prefix + path) for path, digest in REGISTRY_PATCH_HASHES.items()}
+    if module_version == SPEAKUP_RELEASE:
+        overlays[SPEAKUP_PATCH] = (SPEAKUP_PATCH_SHA256,
+                                   f"{source_url}/blob/{SPEAKUP_PATCH_COMMIT}/{SPEAKUP_PATCH}")
     patch_sources = []
     for record in records:
         path = Path(record["path"]).resolve().relative_to(source).as_posix()
         if path not in overlays:
             patch_sources.append((path, record, source_url + "/blob/" + commit + "/" + path))
-    for path, digest in overlays.items():
+    for path, (digest, url) in overlays.items():
         # These exact packaging patches carry no CVE claims. The replaced
         # gitlink file may have different content or may be absent altogether.
-        owner, revision = publication
-        url = (f"https://github.com/{owner}/sonic-bazel-registry/blob/{revision}/"
-               f"modules/sonic-linux-kernel/{module_version}/overlay/{path}")
         patch_sources.append((path, {"path": path, "sha256": digest}, url))
 
     patches, properties = [], []
