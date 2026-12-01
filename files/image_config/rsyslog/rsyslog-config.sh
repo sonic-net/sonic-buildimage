@@ -59,6 +59,29 @@ sonic-cfggen -d -t /usr/share/sonic/templates/rsyslog.conf.j2 \
     -a "{\"udp_server_ip\": \"$udp_server_ip\", \"hostname\": \"$hostname\", \"docker0_ip\": \"$docker0_ip\", \"forward_with_osversion\": \"$syslog_with_osversion\", \"os_version\": \"$os_version\", \"syslog_counter\": \"$syslog_counter\"}" \
     > "$TMPFILE"
 
+# Keep the docker0 inputs in /run, empty at boot, so the rsyslogd started
+# before docker0 exists does not try to bind them; the restart below loads them.
+DOCKER0_INPUTS_DIR=/run/sonic-rsyslog
+DOCKER0_INPUTS="$DOCKER0_INPUTS_DIR/docker0-inputs.conf"
+docker0_inputs_failed=false
+docker0_inputs_changed=false
+if [ -n "$docker0_ip" ] && [ "$docker0_ip" != "$udp_server_ip" ]; then
+    docker0_inputs=$(printf 'input(type="imudp" address="%s" port="514")\ninput(type="imrelp" address="%s" port="2514")' \
+        "$docker0_ip" "$docker0_ip")
+    if [ "$(cat "$DOCKER0_INPUTS" 2>/dev/null)" != "$docker0_inputs" ]; then
+        docker0_inputs_changed=true
+        if ! { mkdir -p "$DOCKER0_INPUTS_DIR" && \
+               printf '%s\n' "$docker0_inputs" > "$DOCKER0_INPUTS"; }; then
+            rm -f "$DOCKER0_INPUTS"
+            echo "Failed to update $DOCKER0_INPUTS; docker0 inputs not configured" >&2
+            docker0_inputs_failed=true
+        fi
+    fi
+elif [ -f "$DOCKER0_INPUTS" ]; then
+    rm -f "$DOCKER0_INPUTS"
+    docker0_inputs_changed=true
+fi
+
 if [ ! -f /etc/rsyslog.conf ] || ! cmp -s "$TMPFILE" /etc/rsyslog.conf; then
     # Config changed (or first boot) — install and restart
     if cp "$TMPFILE" /etc/rsyslog.conf; then
@@ -68,12 +91,18 @@ if [ ! -f /etc/rsyslog.conf ] || ! cmp -s "$TMPFILE" /etc/rsyslog.conf; then
         exit 1
     fi
 else
-    if [[ ($NUM_ASIC -gt 1) || -n "$docker0_ip" ]]; then
-        # docker0 may not be present when rsyslog.service starts. Restart
-        # whenever the generated configuration binds a docker0 socket.
+    if [[ ($NUM_ASIC -gt 1) || -n "$docker0_ip" ]] || $docker0_inputs_changed; then
+        # Restart to load runtime inputs or recover sockets unavailable at boot.
         systemctl restart rsyslog
     else
         # Config unchanged — just signal rsyslog to re-open log files
         systemctl kill -s HUP rsyslog
     fi
 fi
+rsyslog_status=$?
+
+# Fail the unit only after the restart above, so loopback logging keeps working.
+if $docker0_inputs_failed; then
+    exit 1
+fi
+exit $rsyslog_status
