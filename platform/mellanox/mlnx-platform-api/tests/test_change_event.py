@@ -533,6 +533,49 @@ class TestFastRemoveInsert:
     @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
+    def test_first_poll_after_asic_up(self, mock_time, mock_create_poll, mock_get_fd):
+        # The nodes of an ASIC that came up are registered again, and the SDK
+        # sends one dummy event on each of them. hw_present = 1 on a present
+        # module is that dummy event, not a removal and insertion.
+        c = chassis.Chassis()
+        c.initialize_sfp()
+        s = c._sfp_list[0]
+        s.state = sfp.STATE_SW_CONTROL
+        c._asic_modules_dict = {'asic0': {s}}
+        mock_poll = mock.MagicMock()
+        mock_create_poll.return_value = mock_poll
+        mock_poll.poll = mock.MagicMock(return_value=[(1, 10)])
+        self._poll_files(mock_get_fd, ('hw_present', 'power_good', 'present'))
+        timeout = 1000
+
+        # first poll: the dummy event of the SDK
+        mock_time.side_effect = itertools.count(0, timeout)
+        _, change_event = c.get_change_event(timeout)
+        assert not change_event['sfp']
+
+        # the ASIC goes down and comes up again
+        c._disable_polling_for_asic('asic0')
+        c._enable_polling_for_asic('asic0')
+        assert 1 in c.registered_fds
+
+        # first poll of the new node: the dummy event of the SDK
+        mock_time.side_effect = itertools.count(0, timeout)
+        _, change_event = c.get_change_event(timeout)
+        assert not change_event['sfp']
+        assert s.state == sfp.STATE_SW_CONTROL
+        assert not c._deferred_insert_ports
+
+    @mock.patch('sonic_platform.chassis.Chassis.get_asic_change_event', mock.MagicMock(return_value={}))
+    @mock.patch('sonic_platform.wait_sfp_ready_task.WaitSfpReadyTask.get_ready_set', mock.MagicMock(return_value=set()))
+    @mock.patch('sonic_platform.sfp.SFP.get_fd')
+    @mock.patch('select.poll')
+    @mock.patch('time.monotonic')
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode', mock.MagicMock(return_value=True))
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.get_sfp_count', mock.MagicMock(return_value=1))
+    @mock.patch('sonic_platform.chassis.extract_RJ45_ports_index', mock.MagicMock(return_value=[]))
+    @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
+    @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
+    @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
     def test_first_poll_in_resetting(self, mock_time, mock_create_poll, mock_get_fd):
         # A module still in reset at the first poll: hw_present = 1 is the dummy event
         c = chassis.Chassis()
