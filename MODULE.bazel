@@ -659,6 +659,7 @@ apt_inputs(
 
 # Pinned comparison tool; no image or package build is scheduled by this include.
 include("//tools/bazel/equivalence_checker:equivalence.MODULE.bazel")
+include("//src/sonic-build-hooks:deps.MODULE.bazel")
 
 # Resolve the deployed image's Python versions from the Make SNMP version list.
 # The smbus source distribution compiles its bundled i2c library and extension.
