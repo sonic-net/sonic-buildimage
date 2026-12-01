@@ -79,7 +79,7 @@ def _docker_store_impl(ctx):
         fail("zstd compression requires zstd")
     images = []
     inputs = []
-    for target, tags in ctx.attr.images.items():
+    for target, tags in (ctx.attr.images | ctx.attr.extra_images).items():
         layout = _single(target)
         images.append([layout.path, tags])
         inputs.append(layout)
@@ -100,6 +100,7 @@ docker_overlay2_store = rule(
     implementation = _docker_store_impl,
     attrs = {
         "images": attr.label_keyed_string_dict(mandatory = True),
+        "extra_images": attr.label_keyed_string_dict(),
         "tar_split_json": attr.label(mandatory = True, executable = True, cfg = "exec"),
         "compression": attr.string(default = "gzip", values = ["none", "gzip", "zstd"]),
         "version_file": attr.label(allow_single_file = True),
