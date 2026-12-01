@@ -402,11 +402,15 @@ run_pip_command()
         parameters+=("${tmp_version_file}")
     fi
 
+    # The hook builds without isolation, so a source build uses the build tools installed
+    # here. Remember whether the hook, not the caller, asked for it.
+    local hook_no_isolation=n
     if [ "$install" == "y" ] && [ "$ENABLE_VERSION_CONTROL_PY" == "y" ]; then
+        [[ " ${parameters[*]} " == *" --no-build-isolation "* ]] || hook_no_isolation=y
         parameters+=("--no-build-isolation")
     fi
 
-    local result attempt pins pin name before
+    local result attempt pins pin name before param
     local pip_log=$(mktemp)
     for attempt in 1 2 3 4 5; do
         if [ ! -z "$(get_version_cache_option)" ]; then
@@ -437,8 +441,24 @@ run_pip_command()
             drop_pip_pin $tmp_version_file $name
             newly_released+=" $name"
         done
-        # Stop when nothing was released; the same install would fail the same way.
-        [ "$(wc -l < $tmp_version_file)" == "$before" ] && break
+        [ "$(wc -l < $tmp_version_file)" != "$before" ] && continue
+        # A package built from source, such as one with no wheel for this architecture, can
+        # need build tools that are not installed here. Build it once more in pip's isolated
+        # build environment, which fetches them for the build only. The frozen versions stay
+        # constraints on everything the install puts in place.
+        if [ "$hook_no_isolation" == "y" ] &&
+           grep -qE 'metadata-generation-failed|failed-wheel-build|Failed building wheel|Failed to build' $pip_log; then
+            echo "pip build hook: a package failed to build without build isolation, building it isolated; the frozen versions stay constraints" 1>&2
+            local isolated=()
+            for param in "${parameters[@]}"; do
+                [ "$param" == "--no-build-isolation" ] || isolated+=("$param")
+            done
+            parameters=("${isolated[@]}")
+            hook_no_isolation=n
+            continue
+        fi
+        # Nothing changed; the same install would fail the same way.
+        break
     done
     # Keep a release only when the install it was made for succeeded.
     if [ "$result" == 0 ] && [ -n "$newly_released" ] && [ -f "$pip_version_file" ]; then
