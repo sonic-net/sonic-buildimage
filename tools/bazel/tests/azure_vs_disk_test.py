@@ -1,0 +1,194 @@
+"""Check which configured Bazel disks Azure publishes under each public filename."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import textwrap
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class AzureVsDiskTest(unittest.TestCase):
+    def init_repository(self, work):
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=Test", "-c",
+                                            "user.email=test@example.org", *args], cwd=work, text=True)
+        git("init", "--quiet")
+        (work / "MODULE.bazel").write_text("original\n")
+        git("add", ".")
+        git("commit", "--quiet", "-m", "fixture")
+        return git
+
+    def test_version_on_clean_and_dirty_tagged_checkouts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            git = self.init_repository(work)
+            git("tag", "fixture")
+            command = ["bash", "-eu", "-c", 'source "$1"; sonic_get_version', "bash", ROOT / "functions.sh"]
+            env = os.environ.copy()
+            env.pop("BUILD_TIMESTAMP", None)
+            self.assertEqual(subprocess.check_output(command, cwd=work, env=env, text=True).strip(), "fixture")
+            (work / "MODULE.bazel").write_text("modified\n")
+            self.assertRegex(subprocess.check_output(command, cwd=work, env=env, text=True).strip(),
+                             r"^fixture-dirty-\d{8}\.\d{6}$")
+            env["BUILD_TIMESTAMP"] = "custom"
+            self.assertEqual(subprocess.check_output(command, cwd=work, env=env, text=True).strip(),
+                             "fixture-dirty-custom")
+
+    def test_namespace_maps_azure_worker_and_cache_to_host_owner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            tools = work / "tools/bazel/ci"
+            tools.mkdir(parents=True)
+            for name in ("build_vs_disk.sh", "azure-vs.Dockerfile"):
+                shutil.copyfile(ROOT / "tools/bazel/ci" / name, tools / name)
+            (tools / "vs_build_identity.py").touch()
+            shutil.copyfile(ROOT / "functions.sh", work / "functions.sh")
+            docker = work / "docker"
+            docker.write_text('''#!/bin/sh
+if [ "$1" = build ]; then
+    echo worker
+else
+    printf '%s\n' "$@" > run-args
+fi
+''')
+            docker.chmod(0o755)
+            env = dict(os.environ, PATH=f"{work}:{os.environ['PATH']}", XDG_CACHE_HOME=str(work / "cache"),
+                       SONIC_IMAGE_VERSION="test")
+            env.pop("USER", None)
+            subprocess.run(["bash", tools / "build_vs_disk.sh"], cwd=work, env=env, check=True)
+            args = (work / "run-args").read_text().splitlines()
+            self.assertIn("HOME=/root", args)
+            self.assertIn(f"{work / 'cache' / 'sonic-azure-vs'}:/root", args)
+            self.assertIn(f"USER={os.getuid()}", args)
+            self.assertIn(f"--map-users=0:{os.getuid()}:1", args)
+            self.assertIn(f"--map-groups=0:{os.getgid()}:1", args)
+            self.assertEqual(args[args.index("--entrypoint") + 1], "/usr/bin/unshare")
+            self.assertEqual(set(arg for arg in args if arg.startswith("--cap-add=")),
+                             {"--cap-add=SETUID", "--cap-add=SETGID", "--cap-add=SETFCAP",
+                              "--cap-add=SYS_ADMIN"})
+            for flag in ("--cap-drop=ALL", "--security-opt=no-new-privileges", "seccomp=unconfined",
+                         "apparmor=unconfined", "systempaths=unconfined"):
+                self.assertIn(flag, args)
+            self.assertLess(args.index("--setuid=0"), args.index("--worker"))
+
+    def test_kubernetes_pin_changes_trigger_pr_disk(self):
+        template = (ROOT / ".azure-pipelines/template-skipvstest.yml").read_text()
+        script = textwrap.dedent(template.split("- script: |\n", 1)[1].split("    displayName:", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            git = self.init_repository(work)
+            git("update-ref", "refs/remotes/origin/target", "HEAD")
+            command = ["bash", "-c", script.replace("$(System.PullRequest.TargetBranchName)", "target")]
+            for name, changed in (("other", "NO"), ("MODULE.bazel", "YES")):
+                (work / name).write_text("modified\n")
+                git("add", name)
+                git("commit", "--quiet", "-m", name)
+                result = subprocess.run(command, cwd=work, text=True, capture_output=True, check=True)
+                self.assertIn(f"K8S_MASTER_CHANGED;]{changed}", result.stdout)
+
+    def test_installer_and_disk_share_a_scan_and_attest_their_own_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            scripts = work / "scripts"
+            scripts.mkdir()
+            shutil.copyfile(ROOT / "scripts/sbom_emit_provenance.py", scripts / "sbom_emit_provenance.py")
+            scan = scripts / "build_sbom.sh"
+            scan.write_text('''#!/bin/sh
+set -eu
+echo scan >> calls
+printf '{"metadata": {"component": {"name": "sonic-vs"}}}' > "$TARGET_PATH/$SBOM_TARGET_ARTIFACT.cdx.json"
+echo spdx > "$TARGET_PATH/$SBOM_TARGET_ARTIFACT.spdx.json"
+''')
+            scan.chmod(0o755)
+            (work / "store").write_text('{"images": []}')
+            (work / "catalog").write_text('{"containers": {}}')
+            products = ("sonic-vs.img.gz", "sonic-vs.bin")
+            target = work / "target"
+            target.mkdir()
+            for name in products:
+                (target / name).write_bytes(name.encode())
+                (target / (name + ".intoto.json")).write_text("stale")
+            vs = "//tools/bazel/image/vs:"
+            command = ["python3", ROOT / "tools/bazel/ci/vs_disk_metadata.py",
+                       "--disk", "target/" + products[0], "--bazel-target", vs + products[0],
+                       "--companion", "target/" + products[1], vs + products[1],
+                       "--store", "store", "--execroot", ".", "--catalog", "catalog",
+                       "--squashfs", "fixture", "--unsquashfs", "/bin/true"]
+            env = dict(os.environ, ENABLE_SBOM="y", SBOM_FORMAT="both")
+            subprocess.run(command, cwd=work, env=env, check=True)
+            self.assertEqual((work / "calls").read_text().splitlines(), ["scan"])
+            for suffix in (".cdx.json", ".spdx.json"):
+                self.assertEqual((target / (products[0] + suffix)).read_bytes(),
+                                 (target / (products[1] + suffix)).read_bytes())
+            for name in products:
+                evidence = json.loads((target / (name + ".intoto.json")).read_text())
+                self.assertEqual(evidence["subject"],
+                                 [{"name": name, "digest": {"sha256": hashlib.sha256(name.encode()).hexdigest()}}])
+                definition = evidence["predicate"]["buildDefinition"]
+                self.assertEqual(definition["externalParameters"]["bazelTarget"], vs + name)
+                self.assertIn("file://target/" + name + ".cdx.json",
+                              [dep["uri"] for dep in definition["resolvedDependencies"]])
+            subprocess.run(command, cwd=work, env=dict(env, ENABLE_SBOM="n"), check=True)
+            for name in products:
+                for suffix in (".cdx.json", ".spdx.json", ".intoto.json"):
+                    self.assertFalse((target / (name + suffix)).exists())
+
+    def test_each_public_disk_comes_from_its_requested_configuration(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            tools = work / "tools/bazel/ci"
+            tools.mkdir(parents=True)
+            for name in ("build_vs_disk.sh", "vs_disk_metadata.py"):
+                shutil.copyfile(ROOT / "tools/bazel/ci" / name, tools / name)
+            (tools / "source_mirrors.py").write_text("")
+            catalog = work / "tools/bazel/image/vs/metadata/containers.json"
+            catalog.parent.mkdir(parents=True)
+            catalog.write_text(json.dumps({"containers": {"docker-hft": {"local_package": False}}}))
+            (work / "target").mkdir()
+            (work / "layout").mkdir()
+            stub = work / "bazel"
+            stub.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import sys
+if sys.argv[1] == 'info':
+    print(Path.cwd())
+    sys.exit(0)
+assert sys.argv[1] == 'build', sys.argv
+output = Path('bazel-bin/tools/bazel/image/vs')
+output.mkdir(parents=True, exist_ok=True)
+profile = next((arg for arg in sys.argv if arg.endswith(('variant=debug', 'master=true'))), 'runtime')
+for label in sys.argv[2:]:
+    if label.startswith('//'):
+        name = label.split(':')[-1]
+        if name == 'uefi_vars':
+            name = 'sonic-vs.img-uefi_vars.fd'
+        (output / name).write_text(profile)
+(output / 'docker_store.inputs.json').write_text('{"images":[["layout","docker-hft:{version}"]]}')
+""")
+            stub.chmod(0o755)
+            env = dict(os.environ, PATH=f"{work}:{os.environ['PATH']}", SONIC_IMAGE_VERSION="test",
+                       ENABLE_SBOM="n", ENABLE_SOURCE_ARCHIVE="n", BUILD_MULTIASIC_KVM="y")
+            subprocess.run(["bash", tools / "build_vs_disk.sh", "--worker", "--debug", "--kubernetes", "--vhdx"],
+                           cwd=work, env=env, check=True)
+            target = work / "target"
+            expected = {
+                "sonic-vs-dbg.img.gz": "--//tools/bazel/image/vs:variant=debug",
+                "sonic-vs-k8s.vhdx.gz": "--//tools/bazel/image/vs:include_kubernetes_master=true",
+                **dict.fromkeys(("sonic-vs.img.gz", "sonic-vs.img-uefi.img.gz", "sonic-vs.img-uefi_vars.fd",
+                                 "sonic-4asic-vs.img.gz", "sonic-6asic-vs.img.gz", "sonic-vs.bin", "sonic-vs.vhdx"),
+                                "runtime"),
+            }
+            for name, profile in expected.items():
+                self.assertEqual((target / name).read_text(), profile, name)
+            for name in ("sonic-vs.img.gz", "sonic-vs-dbg.img.gz", "sonic-vs-k8s.vhdx.gz"):
+                self.assertEqual((target / (name + ".dockers")).read_text(), "target/docker-hft.gz\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

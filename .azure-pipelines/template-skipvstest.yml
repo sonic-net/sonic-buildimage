@@ -3,9 +3,12 @@ steps:
   - script: |
       set -ex
       tar_branch=origin/$(System.PullRequest.TargetBranchName)
-      # Check if k8s master entrance script is changed
+      # Build the optional disk when its host service or Bazel inputs change.
       K8S_MASTER_CHANGED=NO
-      if git diff $tar_branch..HEAD --name-only | grep -F files/image_config/kubernetes/kubernetes_master_entrance.sh; then
+      changes=$(git diff --name-only "$tar_branch...HEAD" -- MODULE.bazel \
+          files/image_config/kubernetes/kubernetes_master_entrance.sh \
+          files/image_config/kubernetes/kubernetes_master_entrance.service tools/bazel/image/vs/kubernetes)
+      if [[ -n $changes ]]; then
         K8S_MASTER_CHANGED=YES
       fi
       set +x
