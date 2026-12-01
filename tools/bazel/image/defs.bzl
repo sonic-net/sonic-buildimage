@@ -56,7 +56,7 @@ sonic_squashfs = rule(
     },
 )
 
-def _spec_action(ctx, spec, inputs, tools, mnemonic):
+def _spec_action(ctx, spec, inputs, tools, mnemonic, expose_inputs = False):
     out = ctx.actions.declare_file(ctx.attr.out)
     spec["out"] = out.path
     request = ctx.actions.declare_file(ctx.label.name + ".inputs.json")
@@ -69,7 +69,10 @@ def _spec_action(ctx, spec, inputs, tools, mnemonic):
         outputs = [out],
         mnemonic = mnemonic,
     )
-    return [DefaultInfo(files = depset([out]))]
+    providers = [DefaultInfo(files = depset([out]))]
+    if expose_inputs:
+        providers.append(OutputGroupInfo(scan_inputs = depset([request] + inputs)))
+    return providers
 
 def _docker_store_impl(ctx):
     if ctx.attr.compression == "zstd" and not ctx.attr.zstd:
@@ -91,7 +94,7 @@ def _docker_store_impl(ctx):
     if ctx.file.version_file:
         spec["version_file"] = ctx.file.version_file.path
         inputs.append(ctx.file.version_file)
-    return _spec_action(ctx, spec, inputs, tools, "DockerOverlay2Store")
+    return _spec_action(ctx, spec, inputs, tools, "DockerOverlay2Store", expose_inputs = True)
 
 docker_overlay2_store = rule(
     implementation = _docker_store_impl,
