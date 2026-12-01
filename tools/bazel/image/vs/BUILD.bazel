@@ -2,6 +2,7 @@ load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load(":containers.bzl", "VS_DEBUG_IMAGES", "VS_IMAGES")
 load(":defs.bzl", "sonic_vs_image")
+load(":kvm.bzl", "vs_installer_media", "vs_kvm_disk")
 load("//tools/bazel/image/vs/host:apt_profile.bzl", "APT_PACKAGES")
 load(":sources.bzl", "FIPS_HOST_CONTROLS", "FIPS_HOST_PAYLOADS", "HOST_DIRECT_CONTROLS", "HOST_PYTHON_RUNTIME", "HOST_SOURCE_METADATA", "HOST_SOURCE_PAYLOADS")
 load(":dpkg_state.bzl", "host_dpkg_unpacked")
@@ -87,6 +88,35 @@ sonic_vs_image(
 
 # Materialize the exact OCI layouts and version selected for the installer.
 filegroup(name = "disk_scan_inputs", srcs = [":docker_store"], output_group = "scan_inputs")
+
+# All VM topologies install identical OS bytes. The recovery ISO identifies
+# the platform to the installer and populates the persistent ONIE partition.
+label_flag(name = "kvm_login_config", build_setting_default = "//rules:config")
+config_setting(name = "amd64_guest", constraint_values = ["@platforms//cpu:x86_64"])
+py_binary(
+    name = "build_kvm",
+    srcs = ["build_kvm.py"],
+    deps = ["//:vs_install_console", "@vs_runtime_pip//pexpect"],
+)
+vs_installer_media(name = "installer_media", installer = ":sonic-vs.bin")
+[
+    vs_kvm_disk(
+        name = filename,
+        media = ":installer_media",
+        recovery = recovery,
+        platform = platform,
+        asics = asics,
+        uefi = uefi,
+        target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+    )
+    for filename, recovery, platform, asics, uefi in [
+        ("sonic-vs.img.gz", "@vs_onie_recovery//file", "x86_64-kvm_x86_64-r0", 1, False),
+        ("sonic-vs.img-uefi.img.gz", "@vs_onie_recovery//file", "x86_64-kvm_x86_64-r0", 1, True),
+        ("sonic-4asic-vs.img.gz", "@vs_onie_recovery_4asic//file", "x86_64-kvm_x86_64_4_asic-r0", 4, False),
+        ("sonic-6asic-vs.img.gz", "@vs_onie_recovery_6asic//file", "x86_64-kvm_x86_64_6_asic-r0", 6, False),
+    ]
+]
+filegroup(name = "uefi_vars", srcs = [":sonic-vs.img-uefi.img.gz"], output_group = "nvram")
 
 py_test(
     name = "sonic_vs_test",
