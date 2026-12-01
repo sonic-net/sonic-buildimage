@@ -66,6 +66,8 @@ exports_files(
         "interfaces/interfaces-config.sh",
         "interfaces/interfaces.j2",
         "kdump/vmcore-sysctl.conf",
+        "kubernetes/kubernetes_master_entrance.service",
+        "kubernetes/kubernetes_master_entrance.sh",
         "logrotate/logrotate-config.service",
         "logrotate/logrotate-config.sh",
         "logrotate/logrotate.d/alternatives",
