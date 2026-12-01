@@ -151,14 +151,6 @@ def test_other_console_and_mux_operations_are_denied(executable, arguments):
     ["show", "rule", "--", "DATAACL", "RULE_1"],
     ["show", "rule", "--", "EDGE ACL"],
     ["show", "rule", "--", "EDGE ACL", "ALLOW SSH"],
-])
-def test_acl_display_runs_as_root(arguments):
-    result = ordinary_sudo(arguments, "acl-loader")
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == {"uid": 0, "args": arguments, "pythonpath": None}
-
-
-@pytest.mark.parametrize("arguments", [
     ["update", "full", "/tmp/acl.json"],
     ["update", "incremental", "/tmp/acl.json"],
     ["delete", "DATAACL"],
@@ -166,7 +158,7 @@ def test_acl_display_runs_as_root(arguments):
     ["show", "rule", "--unexpected", "--", "DATAACL"],
     ["show", "table", "--", "DATAACL\nupdate full /tmp/acl.json"],
 ])
-def test_acl_mutations_and_unlisted_command_forms_are_denied(arguments):
+def test_acl_loader_is_not_allowed_through_sudo(arguments):
     result = ordinary_sudo(arguments, "acl-loader")
     assert result.returncode != 0
     assert not result.stdout
