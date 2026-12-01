@@ -74,7 +74,7 @@ class ConfigurationTest(unittest.TestCase):
         modules.write_text("overlay\n")
         base = self.root / "base.tar"
         unit = "[Install]\nWantedBy=multi-user.target\n"
-        layer(base, {"etc/debian_version": "13.1\n", "etc/shadow": "admin:hash-from-account-producer:1:0:99999:7:::\n",
+        layer(base, {"etc/motd": "SONiC host\n", "etc/debian_version": "13.1\n", "etc/shadow": "admin:hash-from-account-producer:1:0:99999:7:::\n",
                      "etc/group": "root:x:0:\nshadow:x:42:\n", "etc/initramfs-tools/modules": "loop\n",
                      "etc/default/kexec": "LOAD_KEXEC=true\n", "etc/systemd/networkd.conf": "#ManageForeignNextHops=yes\n",
                      "etc/init.d/nslcd": "# Required-Start: $remote_fs\n", "etc/ssh/sshd_config": "#ListenAddress ::\nUseDNS yes\n",
@@ -97,7 +97,7 @@ class ConfigurationTest(unittest.TestCase):
                    "built_by": "declared-builder", "sonic_os_version": "13", "username": "admin", "python_site_packages": "/usr/local/lib/python3.13/dist-packages",
                    "sonic_asic_platform": "vs", "ENABLE_FRR_SNMP_AGENT": "y", "enable_auto_tech_support": "y",
                    "FILESYSTEM_DOCKERFS": "dockerfs.tar.gz", "DOCKERFS_DIR": "docker", "DOCKER_RAMFS_SIZE": "3500M"}
-        self.spec = {"containers": str(metadata), "image_version": str(version), "kernel_metadata": str(kernel), "base_layers": [str(base)],
+        self.spec = {"debug_motd": str(source / "files/image_config/environment/motd.debug"), "containers": str(metadata), "image_version": str(version), "kernel_metadata": str(kernel), "base_layers": [str(base)],
                      "templates": {("sonic-utilities-data/templates/" + p.name if "sonic-utilities-data/templates/" in str(p) else str(p.relative_to(source))): str(p) for p in templates}, "local_images": {"docker-macsec": str(local_image)},
                      "image_repositories": {"docker-database": "docker-database", "docker-macsec": "docker-macsec"},
                      "units": {name: str(source / path) for name, path in {
@@ -148,6 +148,8 @@ class ConfigurationTest(unittest.TestCase):
             self.assertNotIn("etc/systemd/system/multi-user.target.wants/chrony.service", archive.getnames())
             self.assertEqual(archive.getmember("etc/systemd/system-generators/systemd-ssh-generator").linkname, "/dev/null")
             self.assertIn(b"AllowAgentForwarding no", read("etc/ssh/sshd_config"))
+            self.assertNotIn("etc/motd", archive.getnames())
+            self.assertNotIn(b"-v /src:/src:ro", read("usr/bin/database.sh"))
 
     def test_dhcp_server_option_installs_selected_package_and_cli(self):
         """Azure can include DHCP server while administrators still decide when to start it."""
@@ -206,6 +208,8 @@ class ConfigurationTest(unittest.TestCase):
         self.spec["local_images"]["docker-macsec"] = str(debug_layout)
         with self.produce() as archive:
             packages = json.load(archive.extractfile("var/lib/sonic-package-manager/packages.json"))
+            self.assertIn(b"SONiC host\n**************\nRunning DEBUG image", archive.extractfile("etc/motd").read())
+            self.assertIn(b"-v /src:/src:ro -v /debug:/debug:rw", archive.extractfile("usr/bin/database.sh").read())
             self.assertEqual(packages["database"]["repository"], "docker-database-dbg")
             self.assertEqual(packages["macsec"]["docker-image-reference"], "docker-macsec-dbg:latest")
             self.assertIn(b"docker-database-dbg:latest", archive.extractfile("usr/bin/database.sh").read())

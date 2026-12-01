@@ -1,0 +1,24 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -54,2 +54,8 @@
+ source_package_controls(name="audisp-tacplus.control",metadata=":audisp-tacplus.runtime_metadata",package="audisp-tacplus")
+ py_test(name="installation_test",srcs=["installation_test.py"],args=["$(rootpath :audisp-tacplus.runtime)","$(rootpath :audisp-tacplus.control)","$(rootpath @audisp_tacplus_src//:audisp-tacplus.conf)","$(rootpath @audisp_tacplus_src//:audisp-tacplus.rules)","$(rootpath :audisp-tacplus.runtime.debug_symbols)","$(rootpath @audisp_tacplus_src//:audisp-tacplus.8)","$(rootpath @audisp_tacplus_src//:README)","$(rootpath @audisp_tacplus_src//:NEWS)","$(rootpath @audisp_tacplus_src//:debian/changelog)"],data=[":audisp-tacplus.runtime",":audisp-tacplus.control","@audisp_tacplus_src//:audisp-tacplus.conf","@audisp_tacplus_src//:audisp-tacplus.rules",":audisp-tacplus.runtime.debug_symbols","@audisp_tacplus_src//:audisp-tacplus.8","@audisp_tacplus_src//:README","@audisp_tacplus_src//:NEWS","@audisp_tacplus_src//:debian/changelog"],deps=["@sonic_build_infra//deb:elf_metadata"])
++
++alias(
++    name = "debug_sources",
++    actual = "@audisp_tacplus_src//:debug_sources",
++    visibility = ["//visibility:public"],
++)
+diff --git a/source.BUILD.bazel b/source.BUILD.bazel
+--- a/source.BUILD.bazel
++++ b/source.BUILD.bazel
+@@ -4,2 +4,8 @@
+ exports_files(glob(["**"]))
+ cc_binary(name="audisp-tacplus",srcs=["audisp-tacplus.c","password.c","regex_helper.c","trace.c","local_accounting.c","sudoers_helper.c"]+glob(["*.h"]),copts=["-DHAVE_CONFIG_H"]+private_includes()+["-O","-Wno-stringop-truncation","-g","-O2","-fstack-protector-strong","-fstack-clash-protection","-fcf-protection","-Wformat","-Werror=format-security","-Wdate-time","-U_FORTIFY_SOURCE","-D_FORTIFY_SOURCE=2","-Wall","-Werror"],features=["-rules_go_unsupported_feature","-opt","-strip_debug_symbols","sonic_as_needed"],linkopts=["-Wl,-z,relro"],linkstatic=False,deps=["@audisp-tacplus//:config_headers","@pam-tacplus//:libtac","@pam-tacplus//:libtacsupport","@tacacs_build_debian//libauparse-dev:libauparse_cc","@tacacs_build_debian//libaudit-dev:libaudit_cc"])
++
++filegroup(
++    name = "debug_sources",
++    srcs = glob(["**/*.c", "**/*.cpp", "**/*.h", "**/*.hpp"]),
++    visibility = ["//visibility:public"],
++)
