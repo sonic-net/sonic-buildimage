@@ -159,6 +159,8 @@ single_version_override(
 single_version_override(
     module_name = "libnl3",
     version = "3.7.0.sonic.11",
+    patches = ["//tools/bazel/image/vs/debug:libnl3-debug-sources.patch"],
+    patch_strip = 1,
 )
 
 single_version_override(
@@ -1143,3 +1145,5 @@ pip.parse(
     requirements_lock = "//tools/bazel/image/vs/kubernetes/python:requirements_lock.txt",
 )
 use_repo(pip, "vs_k8s_master_pip")
+
+include("//tools/bazel/image/vs/debug:debug.MODULE.bazel")
