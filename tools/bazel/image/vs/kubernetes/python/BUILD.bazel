@@ -1,0 +1,38 @@
+"""Python dependencies for control-plane monitoring, TLS, and etcd backup."""
+
+load("@sonic_build_infra//python:wheel_layer.bzl", "wheel_layer")
+load("@vs_k8s_master_pip//:requirements.bzl", "all_whl_requirements", "whl_requirement")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "constraints.txt",
+    "requirements.in",
+    "requirements_lock.txt",
+])
+
+# The VS host already owns these distributions. In particular its cryptography
+# library must continue to use the selected system OpenSSL implementation.
+_HOST_WHEELS = {whl_requirement(name): True for name in [
+    "certifi",
+    "cffi",
+    "charset-normalizer",
+    "cryptography",
+    "idna",
+    "psutil",
+    "pycparser",
+    "python-dateutil",
+    "pyyaml",
+    "requests",
+    "six",
+    "typing-extensions",
+    "tzdata",
+    "urllib3",
+]}
+
+wheel_layer(
+    name = "runtime",
+    headers = "/usr/local/include/python3.13",
+    site_packages = "/usr/local/lib/python3.13/dist-packages",
+    wheels = [wheel for wheel in all_whl_requirements if wheel not in _HOST_WHEELS],
+)
