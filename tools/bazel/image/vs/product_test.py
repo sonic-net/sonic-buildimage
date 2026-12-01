@@ -120,7 +120,7 @@ for package in json.loads(Path(a.fips).read_text()):
 assert status['initramfs-tools']['Version'] == '0.142' and status['initramfs-tools-core']['Version'] == '0.142'
 assert 'sonic-platform-vs' not in status, 'platform module remains a lazy installer package'
 sonic = dict(line.split(':', 1) for line in cat('etc/sonic/sonic_version.yml').decode().splitlines() if ':' in line)
-for key, expected in {'build_version': version, 'kernel_version': release, 'commit_id': identity['commit_id'], 'branch': identity['branch'], 'built_by': identity['built_by']}.items():
+for key, expected in {'build_version': version, 'kernel_version': release, 'commit_id': identity['commit_id'], 'branch': identity['branch'], 'built_by': identity['built_by'], 'build_date': identity['build_date'], 'build_number': identity['build_number']}.items():
     assert sonic[key].strip().strip("'\"") == expected, key
 shadow = next(line.split(':') for line in cat('etc/shadow').decode().splitlines() if line.startswith('admin:'))
 users = json.loads(cat('etc/sonic/default_users.json'))
