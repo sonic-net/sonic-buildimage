@@ -124,6 +124,7 @@ _FILES = [
     ("//files/image_config:sed_mgmt/sed_pw_reset.sh", "usr/local/bin/sed_pw_reset.sh", "0755"),
     ("//files/image_config:sed_mgmt/sed_pw_tpm_recovery.sh", "usr/local/bin/sed_pw_tpm_recovery.sh", "0755"),
     ("//files/image_config:sed_mgmt/sed-pw-tpm-recovery.service", "usr/lib/systemd/system/sed-pw-tpm-recovery.service", "0644"),
+    ("//files/image_config:bootchart/bootchart.conf", "etc/systemd/bootchart.conf", "0644"),
     ("//files/image_config:environment/environment", "etc/environment", "0644"),
     ("//files/image_config:environment/motd", "etc/motd", "0644"),
     ("//files/image_config:environment/logout_message", "etc/logout_message", "0644"),

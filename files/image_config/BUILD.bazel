@@ -23,6 +23,7 @@ exports_files(
         "bannerconfig/banner-config.sh",
         "bash/bash.bash_logout",
         "bash/bash.bashrc",
+        "bootchart/bootchart.conf",
         "chrony/check_ntp_status.sh",
         "chrony/chrony-config.sh",
         "chrony/chrony.conf.j2",
