@@ -41,11 +41,14 @@ for name in ('image', 'squashfs', 'docker', 'kernel', 'containers', 'identity', 
     parser.add_argument('--' + name, required=True)
 parser.add_argument('--enable-fips', action='store_true')
 parser.add_argument('--image-reference', action='append', required=True)
+parser.add_argument('--include-dhcp-server', action='store_true')
 a = parser.parse_args()
 kernel, spec, identity = [json.loads(Path(path).read_text()) for path in (a.kernel, a.containers, a.identity)]
 version = Path(a.version).read_text().strip(); release = kernel['kernel_release']
 selected = {name: value for name, value in spec['containers'].items() if value['installed']}
 assert len(selected) == 29 and 'docker-hft' in selected, 'default VS must include all 29 Make images'
+if a.include_dhcp_server:
+    selected['docker-dhcp-server'] = spec['containers']['docker-dhcp-server']
 image_repositories = dict(reference.split('=', 1) for reference in a.image_reference)
 # Independently reviewed original Make selection: one-image.mk:8-12 uses
 # installed debug archives with runtime fallback; docker-dash-engine.mk keeps
@@ -67,6 +70,16 @@ with tarfile.open(a.docker) as store:
 
 def cat(path):
     return subprocess.check_output([a.unsquashfs, '-cat', a.squashfs, path], stderr=subprocess.PIPE)
+
+features = json.loads(cat('etc/sonic/init_cfg.json'))['FEATURE']
+if a.include_dhcp_server:
+    assert features['dhcp_server']['state'] == 'disabled'
+    assert features['dhcp_server']['support_syslog_rate_limit'] == 'False'
+    assert b'dhcp_server' in cat('usr/lib/systemd/system/dhcp_server.service')
+    for command in ('config', 'show', 'clear'):
+        assert cat('usr/local/lib/python3.13/dist-packages/' + command + '/plugins/dhcp-server.py')
+else:
+    assert 'dhcp_server' not in features
 
 # Decode the actual libc archive with the same selected Trixie tool ABI.
 with tempfile.TemporaryDirectory() as temporary:

@@ -170,7 +170,11 @@ def build(spec):
     if (configuration["platform"], configuration["architecture"], configuration["distribution"],
             configuration["fips"], configuration["dash"]) != ("vs", "amd64", "trixie", True, True):
         raise ValueError("host configuration requires the declared VS AMD64 Trixie FIPS DASH profile")
-    selected = {repo: entry for repo, entry in metadata["containers"].items() if entry["installed"]}
+    image_repositories = spec["image_repositories"]
+    selected = {
+        repo: entry for repo, entry in metadata["containers"].items()
+        if entry["installed"] or (entry.get("optional") and repo in image_repositories)
+    }
     context = dict(spec["context"])
     if spec.get("build_identity"):
         identity = json.loads(Path(spec["build_identity"]).read_text())
@@ -186,7 +190,6 @@ def build(spec):
     version = Path(spec["image_version"]).read_text().strip()
     if not version or "\n" in version:
         raise ValueError("image version must be one nonempty line")
-    image_repositories = spec["image_repositories"]
     raw_manifests = {repo: render_container_metadata(metadata, repo, version, image_repositories[repo] != repo)[0] for repo in selected}
     manifests = {repo: _manifest_defaults(manifest) for repo, manifest in raw_manifests.items()}
     kernel = json.loads(Path(spec["kernel_metadata"]).read_text())
@@ -215,7 +218,7 @@ def build(spec):
     for service, flag in {"teamd": "include_teamd", "radv": "include_router_advertiser", "lldp": "include_lldp",
                           "snmp": "include_snmp", "sflow": "include_sflow", "gnmi": "include_system_gnmi",
                           "otel": "include_system_otel", "eventd": "include_system_eventd", "bmp": "include_system_bmp",
-                          "macsec": "include_macsec", "mux": "include_mux", "nat": "include_nat",
+                          "dhcp_server": "include_dhcp_server", "macsec": "include_macsec", "mux": "include_mux", "nat": "include_nat",
                           "p4rt": "include_p4rt", "mgmt-framework": "include_mgmt_framework", "dash-ha": "include_dash_ha"}.items():
         context[flag] = "y" if service in features else "n"
     for repository, manifest in manifests.items():
