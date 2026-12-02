@@ -31,16 +31,17 @@ def test_disabled_build_ignores_restored_activation_and_creates_no_runtime(boot,
     intent.write_text(content)
     with mock.patch.object(startup, 'selection', side_effect=AssertionError('must not read activation')):
         assert startup.prepare_selected(intent_path=intent, runtime=runtime) == []
-        assert not startup.runtime_required(intent_path=intent, runtime=runtime)
+        assert not startup.runtime_required(runtime=runtime)
     assert not runtime.exists()
 
 
 def test_missing_build_setting_blocks_startup(boot):
     marker, intent, runtime = boot
     marker.unlink()
-    for operation in (startup.prepare_selected, startup.runtime_required):
-        with pytest.raises(FileNotFoundError):
-            operation(intent_path=intent, runtime=runtime)
+    with pytest.raises(FileNotFoundError):
+        startup.prepare_selected(intent_path=intent, runtime=runtime)
+    with pytest.raises(FileNotFoundError):
+        startup.runtime_required(runtime=runtime)
     assert not runtime.exists()
 
 
@@ -48,7 +49,7 @@ def test_enabled_build_allows_explicit_selection(boot):
     marker, intent, runtime = boot
     marker.write_text('y\n')
     assert startup.prepare_selected(intent_path=intent, runtime=runtime) == ['redis', 'redis_bmp']
-    assert startup.runtime_required(intent_path=intent, runtime=runtime)
+    assert startup.runtime_required(runtime=runtime)
     inode = (runtime / 'local-system/writer.secret').stat().st_ino
     assert startup.prepare_selected(intent_path=intent, runtime=runtime) == ['redis', 'redis_bmp']
     assert (runtime / 'local-system/writer.secret').stat().st_ino == inode
@@ -88,7 +89,7 @@ def test_untrusted_build_setting_owner_is_rejected(boot):
 
 
 @pytest.mark.parametrize('remove', [False, True])
-def test_selected_boot_cannot_downgrade_when_build_setting_changes(boot, remove):
+def test_selected_boot_is_unchanged_when_build_setting_changes(boot, remove):
     marker, intent, runtime = boot
     marker.write_text('y\n')
     startup.prepare_selected(intent_path=intent, runtime=runtime)
@@ -96,10 +97,8 @@ def test_selected_boot_cannot_downgrade_when_build_setting_changes(boot, remove)
         marker.unlink()
     else:
         marker.write_text('n\n')
-    error = FileNotFoundError if remove else startup.CredentialStateError
-    for operation in (startup.prepare_selected, startup.runtime_required):
-        with pytest.raises(error):
-            operation(intent_path=intent, runtime=runtime)
+    assert startup.prepare_selected(intent_path=intent, runtime=runtime) == ['redis', 'redis_bmp']
+    assert startup.runtime_required(runtime=runtime)
 
 
 def test_image_build_option_default_and_installation(tmp_path):
@@ -124,5 +123,8 @@ def test_image_build_option_default_and_installation(tmp_path):
             assert result.returncode != 0
             continue
         assert result.returncode == 0, result.stderr
-        with mock.patch.object(startup, 'BUILD_SETTING', image / 'usr/share/sonic/redis-auth/build-enabled'):
+        installed = image / 'usr/share/sonic/redis-auth'
+        for name in ('database_config.json.j2', 'database_global.json.j2'):
+            assert (installed / name).read_bytes() == (root / 'dockers/docker-database' / name).read_bytes()
+        with mock.patch.object(startup, 'BUILD_SETTING', installed / 'build-enabled'):
             assert startup.build_enabled() is (mode == 'y')

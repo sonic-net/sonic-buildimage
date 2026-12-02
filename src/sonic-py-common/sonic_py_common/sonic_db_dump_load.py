@@ -8,11 +8,9 @@ def sonic_db_dump_load():
     from redisdl import dump, dumps, load
     from swsscommon.swsscommon import SonicDBConfig, SonicDBKey
     from sonic_py_common import multi_asic
-    from swsscommon.redis import connection_pool
 
     DUMP = 1
     LOAD = 2
-    DEFAULT_DB = 'APPL_DB'
 
     def initialize_database_config(options):
         is_multi_asic = multi_asic.is_multi_asic()
@@ -20,27 +18,6 @@ def sonic_db_dump_load():
             options.netns = multi_asic.get_current_namespace() or ''
         if options.netns or is_multi_asic:
             SonicDBConfig.initializeGlobalConfig()
-
-    def database_connection_kwargs(dbname, key, conntype):
-        args = {'db': SonicDBConfig.getDbId(dbname, key)}
-        if conntype is None:
-            conntype = 'tcp'
-
-        if conntype == 'tcp':
-            args['host'] = SonicDBConfig.getDbHostname(dbname, key)
-            args['port'] = SonicDBConfig.getDbPort(dbname, key)
-            args['unix_socket_path'] = None
-        elif conntype == 'unix_socket':
-            socket_path = SonicDBConfig.getDbSock(dbname, key)
-            if not socket_path:
-                raise ValueError('No Unix socket is configured for database {}'.format(dbname))
-            args['host'] = None
-            args['port'] = None
-            args['unix_socket_path'] = socket_path
-        else:
-            raise TypeError('redis connection type is tcp or unix_socket')
-
-        return args
 
     def options_to_kwargs(options):
         args = {}
@@ -60,19 +37,20 @@ def sonic_db_dump_load():
             args['empty'] = True
         if hasattr(options, 'backend') and options.backend:
             args['streaming_backend'] = options.backend
-        if hasattr(options, 'dbname'):
+        if hasattr(options, 'dbname') and options.dbname:
             key = SonicDBKey(options.netns)
-            args.update(database_connection_kwargs(options.dbname, key, options.conntype))
-            pool_options = dict(args)
-            pool_options.pop('empty', None)
-            pool_options.pop('streaming_backend', None)
-            pool_options.pop('pretty', None)
-            pool_options.pop('keys', None)
-            pool_options.pop('use_expireat', None)
-            pool_options.setdefault('encoding', 'utf-8')
-            args['connection_pool'] = connection_pool(
-                authenticate=action == LOAD and args['unix_socket_path'] is not None,
-                **pool_options)
+            if options.conntype == 'tcp':
+                args['host'] = SonicDBConfig.getDbHostname(options.dbname, key)
+                args['port'] = SonicDBConfig.getDbPort(options.dbname, key)
+                args['db'] = SonicDBConfig.getDbId(options.dbname, key)
+                args['unix_socket_path'] = None
+            elif options.conntype == "unix_socket":
+                args['host'] = None
+                args['port'] = None
+                args['db'] = SonicDBConfig.getDbId(options.dbname, key)
+                args['unix_socket_path'] = SonicDBConfig.getDbSock(options.dbname, key)
+            else:
+                raise TypeError('redis connection type is tcp or unix_socket')
 
         return args
 
@@ -84,7 +62,8 @@ def sonic_db_dump_load():
             output = sys.stdout
 
         kwargs = options_to_kwargs(options)
-        if options.pretty:
+        if kwargs.get('pretty') and kwargs.get('unix_socket_path'):
+            # redisdl.dump() drops the socket path and key filter in pretty mode.
             output.write(dumps(**kwargs))
         else:
             dump(output, **kwargs)
@@ -94,16 +73,37 @@ def sonic_db_dump_load():
 
     def do_load(options, args):
         initialize_database_config(options)
-        if len(args) > 0:
-            input = open(args[0], 'rb')
-        else:
-            input = sys.stdin
-
         kwargs = options_to_kwargs(options)
-        load(input, **kwargs)
+        unix_socket_path = kwargs.get('unix_socket_path')
+        if options.conntype == 'unix_socket' and not unix_socket_path:
+            raise ValueError('Unix restore requires --dbname with a configured Unix socket')
 
-        if len(args) > 0:
-            input.close()
+        stream = open(args[0], 'rb') if args else sys.stdin
+        try:
+            if unix_socket_path is None:
+                load(stream, **kwargs)
+                return
+
+            import redisdl
+            from swsscommon.redis import connection_pool
+            pool = connection_pool(
+                unix_socket_path=unix_socket_path, db=kwargs['db'],
+                encoding=options.encoding or 'utf-8', password=options.password,
+                authenticate=True)
+
+            def unix_client(*_args, **_kwargs):
+                return redisdl.RedisWrapper(connection_pool=pool)
+
+            # Both redis-dump-load loaders obtain their connection from this factory.
+            original_client = redisdl.client
+            redisdl.client = unix_client
+            try:
+                load(stream, **kwargs)
+            finally:
+                redisdl.client = original_client
+        finally:
+            if args:
+                stream.close()
 
     script_name = os.path.basename(sys.argv[0])
     if re.search(r'load(?:$|\.)', script_name):
@@ -135,29 +135,23 @@ def sonic_db_dump_load():
     parser.add_option('-w', '--password', help='connect with PASSWORD')
     parser.add_option('--netns', help='Namespace string to use asic0/asic1.../asicn', default='')
     if help == DUMP:
-        parser.add_option('-n', '--dbname', help='use DATABASE (default: APPL_DB)', default=DEFAULT_DB)
-        parser.add_option(
-            '-t', '--conntype',
-            help='redis connection type (tcp or unix_socket); default: tcp')
+        parser.add_option('-n', '--dbname', help='dump DATABASE (APPL_DB/ASIC_DB...)')
+        parser.add_option('-t', '--conntype', help='indicate redis connection type (tcp[default] or unix_socket)', default='tcp')
         parser.add_option('-k', '--keys', help='dump only keys matching specified glob-style pattern')
         parser.add_option('-o', '--output', help='write to OUTPUT instead of stdout')
         parser.add_option('-y', '--pretty', help='split output on multiple lines and indent it', action='store_true')
         parser.add_option('-E', '--encoding', help='set encoding to use while decoding data from redis', default='utf-8')
     elif help == LOAD:
-        parser.add_option('-n', '--dbname', help='use DATABASE (default: APPL_DB)', default=DEFAULT_DB)
-        parser.add_option(
-            '-t', '--conntype',
-            help='redis connection type (tcp or unix_socket); default: tcp')
+        parser.add_option('-n', '--dbname', help='dump DATABASE (APPL_DB/ASIC_DB...)')
+        parser.add_option('-t', '--conntype', help='indicate redis connection type (tcp[default] or unix_socket)', default='tcp')
         parser.add_option('-e', '--empty', help='delete all keys in destination db prior to loading', action='store_true')
         parser.add_option('-E', '--encoding', help='set encoding to use while encoding data to redis', default='utf-8')
         parser.add_option('-B', '--backend', help='use specified streaming backend')
         parser.add_option('-A', '--use-expireat', help='use EXPIREAT rather than TTL/EXPIRE', action='store_true')
     else:
         parser.add_option('-l', '--load', help='load data into redis (default is to dump data from redis)', action='store_true')
-        parser.add_option('-n', '--dbname', help='use DATABASE (default: APPL_DB)', default=DEFAULT_DB)
-        parser.add_option(
-            '-t', '--conntype',
-            help='redis connection type (tcp or unix_socket); default: tcp')
+        parser.add_option('-n', '--dbname', help='dump DATABASE (APPL_DB/ASIC_DB/COUNTERS_DB/CONFIG_DB...)')
+        parser.add_option('-t', '--conntype', help='indicate redis connection type (tcp[default] or unix_socket)', default='tcp')
         parser.add_option('-k', '--keys', help='dump only keys matching specified glob-style pattern')
         parser.add_option('-o', '--output', help='write to OUTPUT instead of stdout (dump mode only)')
         parser.add_option('-y', '--pretty', help='split output on multiple lines and indent it (dump mode only)', action='store_true')

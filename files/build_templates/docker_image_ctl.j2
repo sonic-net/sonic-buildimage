@@ -9,16 +9,16 @@
 
 {%- if docker_container_name == "database" %}
 set_redis_socket_permissions() {
-    local socket="$1" mode=0760 selected
+    local socket="$1" selected
     if [ "${REDIS_AUTH_MODE:-legacy}" == "enforce" ]; then
         selected=$(jq -r --arg socket "$socket" \
             'any(.[]; .unix_socket == $socket)' /run/redis-auth/local.json) || exit 1
         if [ "$selected" == "true" ]; then
-            # Redis ACLs preserve reads and authenticate writes on this socket.
-            mode=0766
+            # Redis applies the protected socket mode on every process start.
+            return 0
         fi
     fi
-    chgrp -f redis "$socket" && chmod -f "$mode" "$socket"
+    chgrp -f redis "$socket" && chmod -f 0760 "$socket"
 }
 
 link_namespace() {
@@ -419,7 +419,10 @@ function postStartAction()
         fi
 
         # Preserve local reader admission on explicitly protected sockets.
-        REDIS_BMP_SOCK="/var/run/redis${DEV}/redis_bmp.sock"
+        REDIS_BMP_SOCK="/var/run/redis/redis_bmp.sock"
+        if [ "$REDIS_AUTH_MODE" == "enforce" ]; then
+            REDIS_BMP_SOCK="/var/run/redis${DEV}/redis_bmp.sock"
+        fi
         set_redis_socket_permissions "$REDIS_BMP_SOCK"
         REDIS_SOCK="/var/run/redis${DEV}/redis.sock"
     else
@@ -519,11 +522,17 @@ start() {
 
     # Mount the boot-owned parent directory so restarts use current files.
     REDIS_AUTH_MNT=()
-    if [ "$EUID" -eq 0 ]; then
+    {%- if docker_container_name == "database" %}
+    if [ "$DATABASE_TYPE" == "chassisdb" ]; then
+        REDIS_AUTH_MODE=legacy
+    elif [ "$EUID" -eq 0 ]; then
         REDIS_AUTH_MODE=$(/usr/bin/redis_auth_startup.py --check) || exit 1
     else
         REDIS_AUTH_MODE=$(sudo -n /usr/bin/redis_auth_startup.py --check) || exit 1
     fi
+    {%- else %}
+    REDIS_AUTH_MODE=$(/usr/bin/redis_auth_startup.py --mode) || exit 1
+    {%- endif %}
     if [ "$REDIS_AUTH_MODE" == "enforce" ]; then
         {%- if docker_container_name == "database" %}
         if [ -n "$DATABASE_TYPE" ] || [ "${NUM_DPU:-0}" -gt 0 ]; then
@@ -532,11 +541,12 @@ start() {
         fi
         {%- endif %}
         REDIS_AUTH_MNT=(-v /run/redis-auth:/run/redis-auth:ro --env REDIS_AUTH_REQUIRED=1)
-        # Container units can run as the existing administrator account.
+        {%- if docker_container_name in ["snmp", "gnmi"] %}
+        # These host-side pre-start hooks write chassis serial metadata.
         if [ "$EUID" -ne 0 ]; then
             SONIC_DB_CLI="sudo -n $SONIC_DB_CLI"
-            SONIC_CFGGEN="sudo -n $SONIC_CFGGEN"
         fi
+        {%- endif %}
     fi
 
     {%- if sonic_asic_platform == "broadcom" %}
@@ -616,7 +626,7 @@ start() {
     fi
 
     if [ -n "$RUNTIME_VARS_JSON" ]; then
-        $SONIC_CFGGEN -j "$RUNTIME_VARS_JSON" --write-to-db
+        $SONIC_CFGGEN -j "$RUNTIME_VARS_JSON" --write-to-db --redis-unix-socket
     fi
     {%- endif %}
 
