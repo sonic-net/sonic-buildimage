@@ -49,7 +49,7 @@ def copy_with_hash(source, destination, expected_size):
     return digest.hexdigest()
 
 
-def select_artifact(repository, run_id, revision, api):
+def select_artifact(repository, run_id, revision, api, deadline):
     """Tie the artifact to a successful, boot-tested single-ASIC FIPS/DHCP run."""
     run_path = f"actions/runs/{run_id}"
     run = api(run_path)
@@ -58,8 +58,14 @@ def select_artifact(repository, run_id, revision, api):
             and run["event"] == "workflow_dispatch" and run["path"] == WORKFLOW,
             "Unexpected producer repository or workflow")
     require(run["head_sha"] == revision, "Workflow dispatch commit differs from the Azure checkout")
-    require(run["status"] == "completed" and run["conclusion"] == "success",
-            "The producer workflow has not passed")
+    # The mirror publishes its receipt before GitHub can close the workflow.
+    while run["status"] != "completed":
+        remaining = deadline - time.monotonic()
+        require(remaining > 0, "Timed out waiting for the producer workflow to finish")
+        print(f"Waiting for GitHub Actions run {run_id} to finish", flush=True)
+        time.sleep(min(30, remaining))
+        run = api(run_path)
+    require(run["conclusion"] == "success", "The producer workflow has not passed")
     jobs = api(f'{run_path}/attempts/{run["run_attempt"]}/jobs?per_page=100')["jobs"]
     producers = [job for job in jobs if job["name"] == JOB and job["conclusion"] == "success"]
     require(len(producers) == 1, "Expected one successful native VS installer job")
@@ -175,7 +181,7 @@ def import_disk(repository, revision, output, *, run_id=None, wait_seconds=3 * 3
         url = f"https://api.github.com/repos/{repository}/{path}"
         return github_json(url, deadline)
 
-    artifact, attempt, job_id = select_artifact(repository, run_id, revision, api)
+    artifact, attempt, job_id = select_artifact(repository, run_id, revision, api, deadline)
     require(receipt["run_attempt"] == attempt and receipt["artifact_id"] == artifact["id"],
             "Release receipt differs from GitHub's successful attempt or artifact")
     output.parent.mkdir(parents=True, exist_ok=True)

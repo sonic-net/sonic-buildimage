@@ -85,6 +85,25 @@ class ImportDiskTest(unittest.TestCase):
                     self.run_import()
         self.assertFalse(self.target.exists())
 
+    def test_receipt_can_arrive_before_workflow_completion(self):
+        """Publishing the receipt is the final job, so GitHub may still report in_progress."""
+        with patch.dict(self.run, status="in_progress", conclusion=None):
+            def finish(_):
+                self.run.update(status="completed", conclusion="success")
+            with patch.object(importer.time, "sleep", side_effect=finish) as sleep:
+                self.run_import()
+            sleep.assert_called_once_with(30)
+        self.assertTrue(self.target.is_dir())
+
+    def test_incomplete_or_failed_workflow_cannot_publish(self):
+        with patch.dict(self.run, status="in_progress", conclusion=None):
+            with patch.object(importer.time, "monotonic", side_effect=[10, 10, 20000]):
+                with self.assertRaisesRegex(ValueError, "Timed out"):
+                    self.run_import()
+        with patch.dict(self.run, conclusion="failure"), self.assertRaisesRegex(ValueError, "not passed"):
+            self.run_import()
+        self.assertFalse(self.target.exists())
+
     def test_rejects_pr_head_dispatch_for_azure_merge(self):
         # A correct-looking revision.txt alone cannot authorize a different workflow commit.
         with patch.dict(self.run, head_sha="c" * 40), self.assertRaisesRegex(ValueError, "dispatch commit"):

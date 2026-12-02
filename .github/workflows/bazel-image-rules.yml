@@ -11,6 +11,8 @@ on:
       - rules/sonic-device-data.mk
       - tools/bazel/tests/device_data_install_test.py
       - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/import_vs_disk.py
+      - tools/bazel/tests/import_vs_disk_test.py
       - tools/bazel/ci/resources.py
       - tools/bazel/image/**
       - tools/bazel/build_container_batch.py
@@ -36,6 +38,8 @@ on:
       - rules/sonic-device-data.mk
       - tools/bazel/tests/device_data_install_test.py
       - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/import_vs_disk.py
+      - tools/bazel/tests/import_vs_disk_test.py
       - tools/bazel/ci/resources.py
       - tools/bazel/image/**
       - tools/bazel/build_container_batch.py
@@ -110,6 +114,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify the Azure disk import contract
+        if: matrix.architecture == 'amd64'
+        run: python3 -B tools/bazel/tests/import_vs_disk_test.py
       - name: Check out Bazel module submodules
         run: bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
       - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
@@ -204,6 +211,9 @@ jobs:
 
   native-vs-installer:
     name: Native Bazel VS installer (AMD64)
+    outputs:
+      artifact_id: ${{ steps.runner_cleanup_upload_0.outputs.artifact-id }}
+      artifact_digest: ${{ steps.runner_cleanup_upload_0.outputs.artifact-digest }}
     # Run this installer on explicit dispatch. The regular VS build runs in the SONiC slave.
     if: github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'
     # The optional disk boots QEMU on the same worker class as the full VS producer.
@@ -323,3 +333,47 @@ jobs:
           BAZEL_CLEANUP_JOB_STATUS: ${{ job.status }}
           BAZEL_CLEANUP_UPLOAD_STEPS: '["runner_cleanup_upload_0"]'
         run: python3 -B -m tools.bazel.ci.cleanup_container_bazel --migrated-job --mark-artifacts
+
+  publish-t0-disk:
+    name: Publish the verified T0 disk for Azure
+    needs: [contracts, native-vs-installer]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.t0_disk &&
+      (github.repository == 'securely1g/sonic-buildimage' || github.repository == 'sonic-net/sonic-buildimage') &&
+      github.ref == format('refs/tags/bazel-t0-{0}', github.sha)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # Keep the write token on a hosted runner. It only copies opaque bytes.
+      - name: Publish the original Actions ZIP and producer receipt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.native-vs-installer.outputs.artifact_id }}
+          UPLOAD_DIGEST: ${{ needs.native-vs-installer.outputs.artifact_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/tags/bazel-t0-$GITHUB_SHA" && "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          tag="bazel-t0-$GITHUB_SHA"
+          api="repos/$GITHUB_REPOSITORY"
+          archive=sonic-vs-t0-amd64.zip
+          digest=${UPLOAD_DIGEST#sha256:}
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          gh api "$api/actions/artifacts/$ARTIFACT_ID" | jq -e --arg digest "sha256:$digest" '
+            .name == "sonic-vs-t0-amd64" and .expired == false and .digest == $digest and
+            .id == (env.ARTIFACT_ID | tonumber) and .workflow_run.id == (env.GITHUB_RUN_ID | tonumber) and
+            .workflow_run.repository_id == (env.GITHUB_REPOSITORY_ID | tonumber) and
+            .workflow_run.head_sha == env.GITHUB_SHA'
+          gh api "$api/actions/artifacts/$ARTIFACT_ID/zip" > "$archive"
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum --check
+          jq -n '{repository: env.GITHUB_REPOSITORY, revision: env.GITHUB_SHA,
+            run_id: (env.GITHUB_RUN_ID | tonumber), run_attempt: (env.GITHUB_RUN_ATTEMPT | tonumber),
+            artifact_id: (env.ARTIFACT_ID | tonumber)}' > producer.json
+          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          # gh stages both assets in a draft and publishes only after both uploads succeed.
+          gh release create "$tag" "$archive" producer.json --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Single-ASIC T0 disk for $GITHUB_SHA" --notes "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
