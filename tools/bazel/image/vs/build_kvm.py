@@ -183,6 +183,7 @@ def verify_disk(args, disk, scratch, username, password):
             check_boot(console, username, password, run_command=require_command,
                        commands=("uptime", "mountpoint -q /host",
                                  "test -s /etc/sonic/sonic_version.yml",
+                                 "grep -Eq '^[0-9a-f]{32}$' /etc/machine-id",
                                  'test -d "/lib/modules/$(uname -r)"', ROUTING_IMAGE, "sync"))
         except (pexpect.TIMEOUT, pexpect.EOF):
             raise RuntimeError("VS guest did not complete its login and CLI checks") from None
