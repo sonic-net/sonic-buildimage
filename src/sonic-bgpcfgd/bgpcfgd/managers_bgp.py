@@ -331,9 +331,6 @@ class BGPPeerMgrBase(Manager):
                 return False
             if vnet_data.get("evpn_enabled") != "true":
                 vnet_data = None
-        if (data.get("address_family") == "evpn" or vnet_data) and self.get_lo_ipv4("Loopback0|") is None:
-            log_info("EVPN peer '(%s|%s)' will wait for the Loopback0 ipv4 address" % (vrf, nbr))
-            return False
 
         print_data = vrf, nbr, data
         bgp_asn = self.directory.get_slot("CONFIG_DB", swsscommon.CFG_DEVICE_METADATA_TABLE_NAME)["localhost"]["bgp_asn"]

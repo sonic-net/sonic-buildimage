@@ -724,13 +724,6 @@ def test_add_evpn_peer_global_session_only():
         assert "vrf Vnet1" not in pushed
 
 @patch('bgpcfgd.managers_bgp.log_info')
-def test_add_evpn_peer_waits_for_lo0(mocked_log_info):
-    for constant in load_constant_files():
-        m = constructor(constant, bgp_router_id="8.8.8.8", with_lo0_ipv4=False)
-        assert not m.set_handler("10.100.0.1", dict(EVPN_PEER))
-        mocked_log_info.assert_called_with("EVPN peer '(default|10.100.0.1)' will wait for the Loopback0 ipv4 address")
-
-@patch('bgpcfgd.managers_bgp.log_info')
 def test_add_vnet_peer_waits_for_its_vnet(mocked_log_info):
     for constant in load_constant_files():
         m = constructor(constant)
