@@ -1,5 +1,5 @@
 {
-  "lock_sha256": "6a9a9ec9c9b99ff3f592034f3bc503eeb916dc69d891149e4c434118a9bb9009",
+  "lock_sha256": "3a21f1133b0a8b0934a772e855e71456403f42a58610cf64cecbed538aa5a697",
   "packages": {
     "azure-common": {
       "hashes": [
@@ -244,6 +244,15 @@
       "requirement": "jsonpointer==3.12",
       "url": null,
       "version": "3.12"
+    },
+    "jsonschema": {
+      "hashes": [
+        "000e68abd33c972a5248544925a0cae7d1125f9bf6c58280d37546b946769a08",
+        "6ff5f3180870836cae40f06fa10419f557208175f13ad7bc26caa77beb1f6e02"
+      ],
+      "requirement": "jsonschema==2.6.0",
+      "url": null,
+      "version": "2.6.0"
     },
     "lazy-object-proxy": {
       "hashes": [
@@ -689,8 +698,8 @@
       "version": "0.12.0"
     }
   },
-  "plan_sha256": "641f7a2af9667a0e7e1d807a1b2f0723dfd3f88fd8223ec21efce83edbd53b5d",
-  "requirements_sha256": "dd65b28ac6686238733fd4a4d80e2ea294e20a87e036a670d4c151ba1273bfe9",
+  "plan_sha256": "b9190729e8873400f5a015f08d6f0f10b0d856c8165f8f2cdaa52b471df9cddd",
+  "requirements_sha256": "d25122a61e7c74dfb8207674c6a1dcf9a0fa6509433654a726237206056127c3",
   "schema_version": 1,
   "uv_version": "0.12.18"
 }
