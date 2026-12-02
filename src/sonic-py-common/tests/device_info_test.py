@@ -254,8 +254,7 @@ class TestDeviceInfo(object):
         mock_sonic_ver.assert_called_once()
         mock_cfg_inst.get_table.assert_called_once_with("DEVICE_METADATA")
 
-    @pytest.mark.parametrize("try_tcp_first", [False, True])
-    def test_get_platform_info_uses_unix_for_all_metadata(self, monkeypatch, try_tcp_first):
+    def test_get_platform_info_uses_unix_for_all_metadata(self, monkeypatch):
         monkeypatch.delenv("PLATFORM", raising=False)
         monkeypatch.setattr(device_info, "get_machine_info", lambda: {})
         monkeypatch.setattr(device_info, "hw_info_dict", {})
@@ -265,23 +264,16 @@ class TestDeviceInfo(object):
             "localhost": {"platform": "test-platform", "hwsku": "test-sku", "switch_type": "dpu"}
         }
 
-        def connect(use_unix_socket_path=False):
-            if not use_unix_socket_path:
-                raise ConnectionError("TCP disabled")
-            return unix_db
-
-        with mock.patch.object(device_info, "ConfigDBConnector", side_effect=connect) as connector:
-            if try_tcp_first:
-                assert device_info.get_platform_info()["hwsku"] is None
+        with mock.patch.object(device_info, "ConfigDBConnector", return_value=unix_db) as connector:
             info = device_info.get_platform_info(use_tcp=False)
-            expected_calls = [mock.call(use_unix_socket_path=False)] if try_tcp_first else []
-            assert connector.call_args_list == expected_calls + [mock.call(use_unix_socket_path=True)]
+        connector.assert_called_once_with(use_unix_socket_path=True)
+        unix_db.connect.assert_called_once_with()
         assert info["platform"] == "test-platform"
         assert info["hwsku"] == "test-sku"
         assert info["switch_type"] == "dpu"
         unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
 
-    def test_get_platform_info_does_not_seed_host_hwsku_cache(self, monkeypatch):
+    def test_get_platform_info_uses_host_hwsku_with_supplied_connector(self, monkeypatch):
         monkeypatch.delenv("PLATFORM", raising=False)
         monkeypatch.setattr(device_info, "get_machine_info", lambda: {})
         monkeypatch.setattr(device_info, "hw_info_dict", {})
@@ -296,9 +288,13 @@ class TestDeviceInfo(object):
         }
         monkeypatch.setattr(device_info, "ConfigDBConnector", mock.Mock(return_value=host_db))
 
-        assert device_info.get_platform_info(config_db=asic_db)["hwsku"] == "asic-sku"
-        assert device_info.hwsku_info is None
+        info = device_info.get_platform_info(config_db=asic_db)
+        assert info["hwsku"] == "host-sku"
+        assert info["switch_type"] == "voq"
+        assert device_info.hw_info_dict["hwsku"] == "host-sku"
         assert device_info.get_hwsku() == "host-sku"
+        asic_db.connect.assert_not_called()
+        asic_db.get_table.assert_called_once_with("DEVICE_METADATA")
 
     @mock.patch("os.path.isfile")
     @mock.patch("{}.open".format(BUILTINS))

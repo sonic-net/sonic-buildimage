@@ -709,33 +709,34 @@ def get_platform_info(config_db=None, use_tcp=True):
 
     version_info = get_sonic_version_info()
 
-    hw_info = {'platform': get_platform(config_db=None), 'hwsku': hwsku_info if config_db is None else None}
+    open_connector = config_db is None
+    hw_info_dict['platform'] = get_platform(config_db=None)
+    hw_info_dict['hwsku'] = hwsku_info if open_connector else get_hwsku()
     if version_info:
-        hw_info['asic_type'] = version_info.get('asic_type')
+        hw_info_dict['asic_type'] = version_info.get('asic_type')
     try:
-        hw_info['asic_count'] = len(get_asic_presence_list())
+        hw_info_dict['asic_count'] = len(get_asic_presence_list())
     except:
-        hw_info['asic_count'] = 'N/A'
+        hw_info_dict['asic_count'] = 'N/A'
 
     try:
         # TODO: enforce caller to provide config_db explicitly and remove its default value
-        if config_db is None:
+        if open_connector:
             config_db = ConfigDBConnector(use_unix_socket_path=not use_tcp)
             config_db.connect()
 
         metadata = config_db.get_table('DEVICE_METADATA')["localhost"]
-        if not hw_info['platform']:
-            hw_info['platform'] = metadata.get('platform')
-        hw_info['hwsku'] = metadata.get('hwsku')
+        if not hw_info_dict['platform']:
+            hw_info_dict['platform'] = metadata.get('platform')
+        if open_connector:
+            hw_info_dict['hwsku'] = metadata.get('hwsku')
         switch_type = metadata.get('switch_type')
         if switch_type:
-            hw_info['switch_type'] = switch_type
-        if hw_info['platform'] and hw_info['hwsku']:
-            hw_info_dict = hw_info
+            hw_info_dict['switch_type'] = switch_type
     except Exception:
         pass
 
-    return hw_info
+    return hw_info_dict
 
 
 def get_chassis_info(use_tcp=True):
