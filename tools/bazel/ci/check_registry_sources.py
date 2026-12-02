@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import shlex
+import subprocess
 from urllib.parse import unquote, urlsplit
 
 from tools.bazel.ci.https_download import open_https
@@ -67,7 +68,70 @@ def fetch(url):
         return response.read()
 
 
-def check_lock(lock, read=fetch, *, sonic_manifests=None):
+def buildimage_revision(module, url):
+    """Recognize this repository even when a manifest names it through a mirror."""
+    parsed = urlsplit(url)
+    if parsed.hostname not in GITHUB_HOSTS:
+        return None
+    parts = unquote(parsed.path).strip("/").split("/")
+    if parsed.hostname == "api.github.com" and parts[:1] == ["repos"]:
+        parts = parts[1:]
+    if [p.lower() for p in parts[:2]] != ["sonic-net", "sonic-buildimage"]:
+        return None
+    route = "/".join(parts[2:])
+    match = None
+    if parsed.hostname == "codeload.github.com":
+        match = re.fullmatch(r"(?:tar\.gz|zip)/([0-9a-f]{40})", route)
+    elif parsed.hostname in ("github.com", "www.github.com"):
+        match = re.fullmatch(r"archive/([0-9a-f]{40})\.(?:tar\.gz|zip)", route)
+    if not match or parsed.scheme != "https" or parsed.netloc.lower() != parsed.hostname or parsed.query or parsed.fragment:
+        raise ValueError(f"{module}: expected a buildimage archive pinned to a full Git commit: {url}")
+    return match[1]
+
+
+def check_buildimage_sources(manifests, checkout):
+    """Compare the archived source directory before registry overlays with the tested commit."""
+    git = ["git", "-C", str(checkout)]
+    modules = []
+    for entry in manifests:
+        module, source = entry["module"], entry["source"]
+        urls = [source["url"], *source.get("mirror_urls", [])]
+        revisions = {pin for url in urls if (pin := buildimage_revision(module, url))}
+        if not revisions:
+            continue
+        if len(revisions) != 1:
+            raise ValueError(f"{module}: buildimage archive and mirrors name different commits")
+        pin = revisions.pop()
+        archive_root = f"sonic-buildimage-{pin}/"
+        prefix = source.get("strip_prefix", "")
+        path = prefix.removeprefix(archive_root)
+        # The PR workflow watches src/**. Require an explicit change to both
+        # the workflow and this check before accepting sources elsewhere.
+        if (path == prefix or not re.fullmatch(r"src/(?:[A-Za-z0-9._+-]+/)*[A-Za-z0-9._+-]+", path)
+                or any(part in (".", "..") for part in path.split("/"))):
+            raise ValueError(f"{module}: unexpected buildimage source strip_prefix: {prefix}")
+        modules.append((module, pin, path))
+
+    # Actions normally checks out only the tested commit. Fetch just the
+    # missing snapshots from the official repository, without tags or submodules.
+    missing = [pin for pin in sorted({pin for _, pin, _ in modules})
+               if subprocess.run([*git, "cat-file", "-e", pin + "^{commit}"],
+                                 stderr=subprocess.DEVNULL).returncode]
+    if missing:
+        subprocess.run([*git, "fetch", "--depth=1", "--no-tags", "--no-recurse-submodules",
+                        "--no-write-fetch-head",
+                        "https://github.com/sonic-net/sonic-buildimage.git", *missing], check=True)
+
+    for module, pin, path in modules:
+        trees = [subprocess.check_output([*git, "ls-tree", "--full-tree", "--format=%(objecttype) %(objectname)",
+                                          ref, "--", path], text=True).strip() for ref in (pin, "HEAD")]
+        if not trees[0].startswith("tree ") or trees[0] != trees[1]:
+            raise ValueError(f"{module}: {path} differs from its published buildimage source or is missing. "
+                             f"Inspect 'git diff {pin} HEAD -- {path}' and update the module pin.")
+    return len(modules)
+
+
+def check_lock(lock, read=fetch, *, sonic_manifests=None, buildimage_checkout=None):
     hashes = lock["registryFileHashes"]
     for url in hashes:
         if not REGISTRY_PATH.fullmatch(url):
@@ -91,6 +155,9 @@ def check_lock(lock, read=fetch, *, sonic_manifests=None):
     with ThreadPoolExecutor(max_workers=8) as pool:
         verified = [entry for entry in pool.map(check_manifest, sources) if entry]
     check_urls(lock["moduleExtensions"])
+    if buildimage_checkout is not None:
+        count = check_buildimage_sources(verified, buildimage_checkout)
+        print(f"Checked {count} registry source directories against the buildimage checkout.")
     if sonic_manifests is not None:
         sonic_manifests.write_text(json.dumps(verified, indent=2) + "\n")
     return len(sources)
@@ -106,5 +173,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     for config in args.config:
         check_config(config)
-    count = check_lock(json.loads(args.lock.read_bytes()), sonic_manifests=args.sonic_manifests)
+    count = check_lock(json.loads(args.lock.read_bytes()), sonic_manifests=args.sonic_manifests,
+                       buildimage_checkout=Path.cwd())
     print(f"Checked {count} resolved source manifests and the recorded module extensions.")
