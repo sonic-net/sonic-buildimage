@@ -148,6 +148,7 @@ exports_files(
         "syslog/host_umount.sh",
         "syslog/override.conf",
         "system-health/system-health.service",
+        "systemd/auditd.service.d/log-directory.conf",
         "systemd/journald.conf",
         "systemd/network/99-default.link",
         "systemd/set-epoch.service",

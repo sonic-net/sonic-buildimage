@@ -208,6 +208,7 @@ _FILES = [
     ("//files/image_config:logrotate/logrotate-config.service", "usr/lib/systemd/system/logrotate-config.service", "0644"),
     ("//files/image_config:logrotate/logrotate-config.sh", "usr/bin/logrotate-config.sh", "0755"),
     ("//files/image_config:logrotate/timerOverride.conf", "etc/systemd/system/logrotate.timer.d/timerOverride.conf", "0644"),
+    ("//files/image_config:systemd/auditd.service.d/log-directory.conf", "etc/systemd/system/auditd.service.d/log-directory.conf", "0644"),
     ("//files/image_config:systemd/journald.conf", "etc/systemd/journald.conf", "0644"),
     ("//files/image_config:interfaces/interfaces-config.service", "usr/lib/systemd/system/interfaces-config.service", "0644"),
     ("//files/image_config:interfaces/interfaces-config.sh", "usr/bin/interfaces-config.sh", "0755"),
