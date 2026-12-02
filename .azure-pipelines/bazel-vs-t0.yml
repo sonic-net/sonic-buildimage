@@ -7,7 +7,7 @@ stages:
 - stage: ImportBazelVS
   displayName: Import the boot-tested VS disk
   dependsOn: []
-  condition: and(succeeded(), ne(variables['bazelVsT0Repository'], 'none'))
+  condition: and(succeeded(), ne(variables['bazelVsT0Repository'], 'none'), eq(variables['bazelVsT0DiskReady'], 'true'))
   jobs:
   - job: import_vs
     pool:

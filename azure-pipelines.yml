@@ -35,6 +35,12 @@ resources:
     name: sonic-net/sonic-buildimage
     endpoint: sonic-net
     ref: master
+  # This pilot ref advances to the tested merge commit after GitHub publishes its disk.
+  - repository: publishedT0Disk
+    type: github
+    name: securely1g/sonic-buildimage
+    endpoint: sonic-net
+    ref: refs/heads/bazel-t0-31303-published
 
 parameters:
 - name: TIMEOUT_IN_MINUTES_PR_TEST
@@ -58,13 +64,18 @@ variables:
 - name: ENABLE_FIPS
   value: y
 - name: bazelVsT0Repository
-  ${{ if parameters.BAZEL_VS_T0 }}:
-    value: sonic-net/sonic-buildimage
   # Draft pilot. Azure validates this upstream PR at its synthetic merge commit.
-  ${{ elseif and(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/pull/31303/merge')) }}:
+  ${{ if and(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/pull/31303/merge')) }}:
     value: securely1g/sonic-buildimage
+  ${{ elseif parameters.BAZEL_VS_T0 }}:
+    value: sonic-net/sonic-buildimage
   ${{ else }}:
     value: none
+- name: bazelVsT0DiskReady
+  ${{ if eq(variables.bazelVsT0Repository, 'securely1g/sonic-buildimage') }}:
+    value: $[ and(ne(resources.repositories.publishedT0Disk.version, ''), eq(resources.repositories.publishedT0Disk.version, variables['Build.SourceVersion'])) ]
+  ${{ else }}:
+    value: 'true'
 - name: BUILD_BRANCH
   ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
     value: $(System.PullRequest.TargetBranch)
@@ -87,7 +98,7 @@ stages:
 - stage: CacheKeyLint
   displayName: 'dpkg cache-key completeness (PR gate)'
   dependsOn: []
-  condition: eq(variables['Build.Reason'], 'PullRequest')
+  condition: and(eq(variables['Build.Reason'], 'PullRequest'), ne(variables['bazelVsT0Repository'], 'securely1g/sonic-buildimage'))
   pool:
     vmImage: 'ubuntu-22.04'
   jobs:
