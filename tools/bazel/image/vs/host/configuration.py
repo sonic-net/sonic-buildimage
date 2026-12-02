@@ -369,6 +369,9 @@ def build(spec):
         edits = {"etc/default/kexec": [(r"LOAD_KEXEC=true", "LOAD_KEXEC=false")],
                  "etc/systemd/networkd.conf": [(r"#ManageForeignRoutingPolicyRules=yes", "ManageForeignRoutingPolicyRules=no"),
                                                (r"#ManageForeignNextHops=yes", "ManageForeignNextHops=no")],
+                 # Monit checks /var/run/rsyslogd.pid. Debian's -iNONE disables
+                 # the PID file; build_debian.sh keeps only the foreground flag.
+                 "usr/lib/systemd/system/rsyslog.service": [(r"(?m)^(ExecStart=/usr/sbin/rsyslogd)(?:[ \t]+[^\n]*)?$", r"\1 -n")],
                  "usr/lib/systemd/system/rc-local.service.d/debian.conf": [(r"(?m)^After=network-online.target\n", "")],
                  "etc/init.d/nslcd": [(r"(?m)^(# Required-Start:.*)$", r"\1 networking.service")]}
         for path, changes in edits.items():
