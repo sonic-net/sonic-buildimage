@@ -4,10 +4,12 @@
             "sonic-dns:DNS_NAMESERVER": {
                 "DNS_NAMESERVER_LIST": [
                     {
-                        "ip": "192.168.1.1"
+                        "ip": "192.168.1.1",
+                        "sequence": 2
                     },
                     {
-                        "ip": "fe80:1000:2000:3000::1"
+                        "ip": "fe80:1000:2000:3000::1",
+                        "sequence": 1
                     }
                 ]
             },
@@ -61,6 +63,18 @@
                     "timeout": 1,
                     "attempts": 1
                 }
+            }
+        }
+    },
+    "DNS_NAMESERVER_INVALID_SEQUENCE": {
+        "sonic-dns:sonic-dns": {
+            "sonic-dns:DNS_NAMESERVER": {
+                "DNS_NAMESERVER_LIST": [
+                    {
+                        "ip": "192.168.1.1",
+                        "sequence": 0
+                    }
+                ]
             }
         }
     },

@@ -11,8 +11,11 @@
         "eStr": "Too many elements."
     },
     "DNS_OPTIONS_NO_NAMESERVER" : {
-        "desc": "DNS options specified without nameserver.",
-        "eStrKey": "When"
+        "desc": "DNS options remain valid without a static nameserver."
+    },
+    "DNS_NAMESERVER_INVALID_SEQUENCE" : {
+        "desc": "DNS nameserver resolver sequence must be one-based.",
+        "eStrKey": "Range"
     },
     "DNS_OPTIONS_INVALID_SEARCH" : {
         "desc": "DNS nameserver search invalid.",

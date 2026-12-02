@@ -2577,6 +2577,47 @@ assert config == original, 'Rendering mutated the ConfigDB input'
         self.run_script(argument, output_file=self.output_file)
         assert utils.cmp(expected, self.output_file), self.run_diff(expected, self.output_file)
 
+    def test_dns_template_preserves_server_order(self):
+        conf_template = os.path.join(self.test_dir, '..', '..', '..', 'files', 'image_config', 'resolv-config', 'resolv.conf.j2')
+        ordered_dns_conf = os.path.join(self.test_dir, 'data', 'dns', 'ordered_dns.json')
+
+        self.run_script(['-j', ordered_dns_conf, '-t', conf_template], output_file=self.output_file)
+        with open(self.output_file) as rendered:
+            nameservers = [line.strip() for line in rendered if line.startswith('nameserver ')]
+        assert nameservers == [
+            'nameserver 192.0.2.3',
+            'nameserver 192.0.2.1',
+            'nameserver 192.0.2.2',
+        ]
+
+    def test_dns_template_invalid_and_duplicate_sequence(self):
+        conf_template = os.path.join(self.test_dir, '..', '..', '..', 'files', 'image_config', 'resolv-config', 'resolv.conf.j2')
+        dns_conf = os.path.join(self.test_dir, 'data', 'dns', 'invalid_sequence_dns.json')
+
+        self.run_script(['-j', dns_conf, '-t', conf_template], output_file=self.output_file)
+        with open(self.output_file) as rendered:
+            nameservers = [line.strip() for line in rendered if line.startswith('nameserver ')]
+        assert nameservers == [
+            'nameserver 192.0.2.7',
+            'nameserver 192.0.2.9',
+            'nameserver 192.0.2.2',
+            'nameserver 192.0.2.3',
+            'nameserver 192.0.2.4',
+            'nameserver 192.0.2.5',
+            'nameserver 192.0.2.6',
+        ]
+
+    def test_dns_template_renders_options_without_nameserver(self):
+        conf_template = os.path.join(self.test_dir, '..', '..', '..', 'files', 'image_config', 'resolv-config', 'resolv.conf.j2')
+        options_only_conf = os.path.join(self.test_dir, 'data', 'dns', 'options_only_dns.json')
+
+        self.run_script(['-j', options_only_conf, '-t', conf_template], output_file=self.output_file)
+        with open(self.output_file) as rendered:
+            content = rendered.read()
+        assert 'search example.test' in content
+        assert 'options ndots:2' in content
+        assert 'nameserver ' not in content
+
     def test_buffers_edgezone_aggregator_render_template(self):
         self._test_buffers_render_template('arista', 'x86_64-arista_7060_cx32s', 'Arista-7060CX-32S-D48C8', 'sample-arista-7060-t0-minigraph.xml', 'buffers.json.j2', 'buffer-arista7060-t0.json')
 

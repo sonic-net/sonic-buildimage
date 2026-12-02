@@ -16,6 +16,10 @@ module sonic-dns {
 
     description "Domain Name System (DNS) resolver configuration YANG module for SONiC OS.";
 
+    revision 2026-11-05 {
+        description "Preserve DNS server sequence and allow options without static nameservers.";
+    }
+
     revision 2023-02-14 {
         description "Initial version";
     }
@@ -36,12 +40,19 @@ module sonic-dns {
                     description "IPv4 or IPv6 address of a DNS nameserver.";
                     type inet:ip-address;
                 }
+
+                leaf sequence {
+                    description "Optional one-based resolver sequence. Lower values are tried first; rows without this leaf retain legacy address ordering.";
+                    type uint32 {
+                        range "1..max";
+                    }
+                }
             } /* end of list DNS_NAMESERVER_LIST */
 
         } /* end of container DNS_NAMESERVER */
 
         container DNS_OPTIONS {
-            description "DNS resolver options; requires at least one nameserver to be configured.";
+            description "DNS resolver options can remain configured without a static nameserver.";
 
             container GLOBAL {
                 leaf-list search {
@@ -74,7 +85,6 @@ module sonic-dns {
                 }
             } /* end of container GLOBAL */
 
-            when "count(../DNS_NAMESERVER/DNS_NAMESERVER_LIST/ip) > 0";
         } /* end of container DNS_OPTIONS */
 
     } /* end of container sonic-dns */

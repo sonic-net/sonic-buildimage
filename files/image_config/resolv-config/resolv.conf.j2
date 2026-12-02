@@ -1,8 +1,18 @@
-{% for ip in DNS_NAMESERVER|sort %}
+{# Preserve configured resolver sequence; legacy rows without sequence remain
+   deterministic after sequenced rows. #}
+{%- set ordered_nameservers = [] -%}
+{%- for ip, row in (DNS_NAMESERVER|default({}, true)).items() -%}
+{%- set raw_sequence = row.get('sequence', '')|string -%}
+{%- set sequence = raw_sequence|int if raw_sequence.isdigit() else 4294967296 -%}
+{%- if sequence < 1 or sequence > 4294967295 -%}
+{%- set sequence = 4294967296 -%}
+{%- endif -%}
+{%- set _ = ordered_nameservers.append((sequence, ip)) -%}
+{%- endfor -%}
+{% for _, ip in ordered_nameservers|sort -%}
 nameserver {{ ip }}
-{% endfor -%}
-
-{%- if DNS_OPTIONS is defined and DNS_OPTIONS["GLOBAL"] is defined %}
+{% endfor %}
+{% if DNS_OPTIONS is defined and DNS_OPTIONS["GLOBAL"] is defined %}
 {%   if DNS_OPTIONS["GLOBAL"]["search"] is defined %}
 search {{ DNS_OPTIONS["GLOBAL"]["search"] | join(" ") }}
 {%   endif %}
