@@ -698,7 +698,7 @@ def get_sonic_version_file():
 # Get hardware information
 def get_platform_info(config_db=None):
     """
-    Get hardware information. Cache results for the default host lookup.
+    Get hardware information. Cache complete results for the default host lookup.
     """
     global hw_info_dict
 
@@ -710,7 +710,7 @@ def get_platform_info(config_db=None):
 
     version_info = get_sonic_version_info()
 
-    hw_info = hw_info_dict if use_host_cache else {}
+    hw_info = {}
     hw_info['platform'] = get_platform()
     hw_info['hwsku'] = get_hwsku()
     if version_info:
@@ -730,6 +730,8 @@ def get_platform_info(config_db=None):
         switch_type = metadata.get('switch_type')
         if switch_type:
             hw_info['switch_type'] = switch_type
+        if use_host_cache and hw_info['platform'] and hw_info['hwsku']:
+            hw_info_dict = hw_info
     except Exception:
         pass
 

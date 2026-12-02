@@ -279,6 +279,28 @@ class TestDeviceInfo(object):
         supplied_db.get_table.assert_called_once_with("DEVICE_METADATA")
         host_db.get_table.assert_called_once_with("DEVICE_METADATA")
 
+    def test_platform_info_retries_failed_host_lookup(self, monkeypatch):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        monkeypatch.setattr(device_info, "get_hwsku", mock.Mock(return_value="test-sku"))
+        host_db = mock.Mock()
+        host_db.connect.side_effect = [ConnectionError("CONFIG_DB unavailable"), None]
+        host_db.get_table.return_value = {"localhost": {"switch_type": "npu"}}
+        connector = mock.Mock(return_value=host_db)
+        monkeypatch.setattr(device_info, "ConfigDBConnector", connector)
+
+        partial_info = device_info.get_platform_info()
+        assert partial_info["hwsku"] == "test-sku"
+        assert "switch_type" not in partial_info
+        assert not device_info.hw_info_dict
+
+        info = device_info.get_platform_info()
+        assert info["switch_type"] == "npu"
+        assert device_info.get_platform_info() is info
+        assert connector.call_count == 2
+        assert host_db.connect.call_count == 2
+        host_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
     @mock.patch("os.path.isfile")
     @mock.patch("{}.open".format(BUILTINS))
     @mock.patch("sonic_py_common.device_info.get_path_to_platform_dir")
