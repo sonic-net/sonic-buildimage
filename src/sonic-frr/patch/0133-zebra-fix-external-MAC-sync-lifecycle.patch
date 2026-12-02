@@ -1,0 +1,366 @@
+From f50b8596e88c977ba1c1063e627cdb7ebc4d6710 Mon Sep 17 00:00:00 2001
+From: Patrice Brissette <pbrisset@cisco.com>
+Date: Wed, 2 Dec 2026 08:13:05 -0500
+Subject: [PATCH] zebra: fix external MAC sync lifecycle
+
+Backport the external MAC learning review fixes from FRRouting/frr#21863
+to the SONiC FRR 10.7.1 patch stack.
+
+Withdraw an expired sync MAC even after its access bridge is gone, and
+remove the VXLAN FDB entry if the ES was using network-port fallback.
+Keep the pin while a surviving proxy or synced neighbor needs it. Use
+the real BGP readiness flags so an active MAC advertises a new ESI or
+mobility sequence learned from a proxy path.
+
+Flush external MAC state and notify the dataplane provider before
+clearing the old bridge mapping on deletion or a master change. Guard
+missing VNI lookups and document the sticky bridge FDB encoding.
+
+Omit kernel FDB extended flags in external MAC learning mode. Keep
+the dataplane static bit so the SONiC FPM provider can manage ASIC
+pins independently of the kernel FDB encoding.
+
+Remove unused external MAC learning state from ZEBRA_CAPABILITIES.
+SONiC selects the mode through its configuration and the Zebra startup
+option. Preserve the existing graceful-restart byte and expose the mode
+through the CLI and operational YANG data.
+
+Signed-off-by: Patrice Brissette <pbrisset@cisco.com>
+---
+ lib/zclient.c          |  2 --
+ lib/zclient.h          |  1 -
+ zebra/kernel_netlink.c |  3 +-
+ zebra/rt_netlink.c     | 18 ++++--------
+ zebra/zapi_msg.c       |  1 -
+ zebra/zebra_evpn_mac.c | 76 ++++++++++++++++++++++++--------------------------
+ zebra/zebra_evpn_mh.c  |  6 ++--
+ zebra/zebra_evpn_mh.h  |  1 -
+ zebra/zebra_l2.c       | 12 ++++----
+ zebra/zebra_router.h   |  1 -
+ 10 files changed, 53 insertions(+), 68 deletions(-)
+
+diff --git a/lib/zclient.c b/lib/zclient.c
+index 092a34bfa4..957b98c9ce 100644
+--- a/lib/zclient.c
++++ b/lib/zclient.c
+@@ -4467,8 +4467,6 @@ static int zclient_capability_decode(ZAPI_CALLBACK_ARGS)
+ 	STREAM_GETL(s, cap.ecmp);
+ 	STREAM_GETC(s, cap.role);
+ 	STREAM_GETC(s, cap.v6_with_v4_nexthop);
+-	STREAM_FORWARD_GETP(s, 1); /* graceful restart */
+-	STREAM_GETC(s, cap.kernel_mac_ext_learn);
+ 
+ 	if (zclient->zebra_capabilities)
+ 		(*zclient->zebra_capabilities)(&cap);
+diff --git a/lib/zclient.h b/lib/zclient.h
+index 85c132760c..9bd16247b4 100644
+--- a/lib/zclient.h
++++ b/lib/zclient.h
+@@ -288,7 +288,6 @@ struct zclient_capabilities {
+ 	bool mpls_enabled;
+ 	enum mlag_role role;
+ 	bool v6_with_v4_nexthop;
+-	bool kernel_mac_ext_learn;
+ };
+ 
+ /* Graceful Restart Capabilities message */
+diff --git a/zebra/kernel_netlink.c b/zebra/kernel_netlink.c
+index 894f0c3219..aac0d7b455 100644
+--- a/zebra/kernel_netlink.c
++++ b/zebra/kernel_netlink.c
+@@ -1279,8 +1279,7 @@ static int nl_batch_read_resp(struct nl_batch *bth, struct nlsock *nl)
+ 						      false);
+ 
+ 			if (err == -1 && !nl_local_mac_del_already_gone(ctx, h))
+-				dplane_ctx_set_status(
+-					ctx, ZEBRA_DPLANE_REQUEST_FAILURE);
++				dplane_ctx_set_status(ctx, ZEBRA_DPLANE_REQUEST_FAILURE);
+ 
+ 			if (IS_ZEBRA_DEBUG_KERNEL)
+ 				zlog_debug("%s: netlink error message seq=%d ",
+diff --git a/zebra/rt_netlink.c b/zebra/rt_netlink.c
+index 626e5414ad..221ae47cb8 100644
+--- a/zebra/rt_netlink.c
++++ b/zebra/rt_netlink.c
+@@ -4525,7 +4525,6 @@ ssize_t netlink_macfdb_update_ctx(struct zebra_dplane_ctx *ctx, void *data,
+ 	uint32_t update_flags;
+ 	bool nfy = false;
+ 	uint8_t nfy_flags = 0;
+-	uint32_t nda_ext_flags = 0;
+ 	int proto = RTPROT_ZEBRA;
+ 
+ 	if (dplane_ctx_get_type(ctx) != 0)
+@@ -4552,12 +4551,9 @@ ssize_t netlink_macfdb_update_ctx(struct zebra_dplane_ctx *ctx, void *data,
+ 		 * and would be ignored anyway.
+ 		 */
+ 		if (dplane_ctx_mac_is_sticky(ctx)) {
+-			/* sticky the entry from moving */
++			/* NTF_STICKY requests that the FDB entry not move. */
+ 			flags |= NTF_STICKY;
+-			/* NUD_NOARP: it will not time out, update or change in any way.
+-			 * Translate in bridge static entry in kernel. Apply to ARP/ND.
+-			 * It prevents ARP move.
+-			 */
++			/* NUD_NOARP is the FDB state for a static entry. */
+ 			state |= NUD_NOARP;
+ 		}
+ 		/* NTF_EXT_LEARNED:  to indicate that they are external mac
+@@ -4581,8 +4577,6 @@ ssize_t netlink_macfdb_update_ctx(struct zebra_dplane_ctx *ctx, void *data,
+ 		update_flags = dplane_ctx_mac_get_update_flags(ctx);
+ 		if (update_flags & DPLANE_MAC_REMOTE)
+ 			flags |= NTF_SELF;
+-		if (update_flags & DPLANE_MAC_SET_STATIC)
+-			nda_ext_flags |= NTF_E_MH_PEER_SYNC;
+ 	} else {
+ 		update_flags = dplane_ctx_mac_get_update_flags(ctx);
+ 		if (update_flags & DPLANE_MAC_REMOTE) {
+@@ -4627,7 +4621,7 @@ ssize_t netlink_macfdb_update_ctx(struct zebra_dplane_ctx *ctx, void *data,
+ 		else
+ 			vid_buf[0] = '\0';
+ 
+-		zlog_debug("Tx %s family %s IF %s(%u)%s %sMAC %pEA dst %pIA nhg %u%s%s%s%s%s%s",
++		zlog_debug("Tx %s family %s IF %s(%u)%s %sMAC %pEA dst %pIA nhg %u%s%s%s%s%s",
+ 			   nl_msg_type_to_str(cmd), nl_family_to_str(AF_BRIDGE),
+ 			   dplane_ctx_get_ifname(ctx), dplane_ctx_get_ifindex(ctx), vid_buf,
+ 			   dplane_ctx_mac_is_sticky(ctx) ? "sticky " : "", mac, &vtep_ip, nhg_id,
+@@ -4635,16 +4629,14 @@ ssize_t netlink_macfdb_update_ctx(struct zebra_dplane_ctx *ctx, void *data,
+ 			   (update_flags & DPLANE_MAC_WAS_STATIC) ? " clr_sync" : "",
+ 			   (update_flags & DPLANE_MAC_SET_STATIC) ? " static" : "",
+ 			   (update_flags & DPLANE_MAC_SET_INACTIVE) ? " inactive" : "",
+-			   (nda_ext_flags & NTF_E_MH_PEER_SYNC) ? " peer-sync" : "",
+ 			   nfy ? " nfy" : "");
+ 	}
+ 
+ 	total = netlink_neigh_update_msg_encode(ctx, cmd,
+ 						(const void *)dplane_ctx_mac_get_addr(ctx),
+ 						ETH_ALEN, &vtep_ip, true, AF_BRIDGE, 0, flags,
+-						state, nhg_id, nfy, nfy_flags,
+-						nda_ext_flags != 0 /*ext*/,
+-						nda_ext_flags /*ext_flags*/, data, datalen, proto);
++						state, nhg_id, nfy, nfy_flags, false /*ext*/,
++						0 /*ext_flags*/, data, datalen, proto);
+ 
+ 	return total;
+ }
+diff --git a/zebra/zapi_msg.c b/zebra/zapi_msg.c
+index dd61d46935..a716ede345 100644
+--- a/zebra/zapi_msg.c
++++ b/zebra/zapi_msg.c
+@@ -2463,7 +2463,6 @@ static void zsend_capabilities(struct zserv *client, struct zebra_vrf *zvrf)
+ 	stream_putc(s, zebra_mlag_get_role());
+ 	stream_putc(s, zrouter.zav.v6_with_v4_nexthop);
+ 	stream_putc(s, zrouter.graceful_restart);
+-	stream_putc(s, zrouter.zav.kernel_mac_ext_learn);
+ 	stream_putw_at(s, 0, stream_get_endp(s));
+ 	zserv_send_message(client, s);
+ }
+diff --git a/zebra/zebra_evpn_mac.c b/zebra/zebra_evpn_mac.c
+index 0d88150f17..6139770aa8 100644
+--- a/zebra/zebra_evpn_mac.c
++++ b/zebra/zebra_evpn_mac.c
+@@ -332,12 +332,15 @@ static void zebra_evpn_mac_get_access_info(struct zebra_mac *mac,
+ 		/* get the access port from the es */
+ 		*p_ifp = mac->es->zif ? mac->es->zif->ifp : NULL;
+ 		/* get the vlan from the EVPN */
++		*vid = 0;
+ 		if (mac->zevpn->vxlan_if) {
+ 			zif = mac->zevpn->vxlan_if->info;
+-			vni = zebra_vxlan_if_vni_find(zif, mac->zevpn->vni);
++			vni = zif ? zebra_vxlan_if_vni_find(zif, mac->zevpn->vni) : NULL;
++			if (!vni) {
++				*p_ifp = NULL;
++				return;
++			}
+ 			*vid = vni->access_vlan;
+-		} else {
+-			*vid = 0;
+ 		}
+ 	} else {
+ 		struct zebra_ns *zns;
+@@ -1516,6 +1519,26 @@ void zebra_evpn_mac_send_add_del_to_client(struct zebra_mac *mac,
+ 						  mac->flags, true);
+ }
+ 
++/* External learning cannot rely on kernel aging after the last pin is gone. */
++static void zebra_evpn_expire_sync_mac(struct zebra_mac *mac)
++{
++	if (mac->es && zebra_evpn_es_local_mac_via_network_port(mac->es)) {
++		zebra_evpn_rem_mac_uninstall(mac->zevpn, mac, false);
++	} else {
++		struct interface *ifp;
++		struct zebra_if *zif;
++		vlanid_t vid;
++
++		zebra_evpn_mac_get_access_info(mac, &ifp, &vid);
++		zif = ifp ? ifp->info : NULL;
++		if (zif && zif->brslave_info.br_if)
++			dplane_local_mac_del(ifp, zif->brslave_info.br_if, vid, &mac->macaddr);
++	}
++
++	/* The access port or bridge may already have been removed. */
++	zebra_evpn_del_local_mac(mac->zevpn, mac, true);
++}
++
+ /* MAC hold timer is used to age out peer-active flag.
+  *
+  * During this wait time we expect the dataplane component or an
+@@ -1551,22 +1574,15 @@ static void zebra_evpn_mac_hold_exp_cb(struct event *t)
+ 			   zebra_evpn_zebra_mac_flag_dump(mac, mac_buf, sizeof(mac_buf)));
+ 	}
+ 
+-	/* A dataplane module that learns local MACs also ages them, so only a
+-	 * local-inactive MAC is flushed here; an active one stays until the
+-	 * module reports it gone.
++	/* Keep the pin while a proxy route or a synced neighbor needs it.
++	 * Once the last reference is gone, flush the inactive MAC so the
++	 * hardware can learn it dynamically. A dataplane module that learns
++	 * local MACs also ages active entries itself.
+ 	 */
+-	if (zebra_mac_ext_learn_mode() &&
++	if (zebra_mac_ext_learn_mode() && !new_static &&
+ 	    (!zebra_neigh_dplane_mac_learning() ||
+ 	     CHECK_FLAG(mac->flags, ZEBRA_MAC_LOCAL_INACTIVE))) {
+-		vlanid_t vid;
+-		struct interface *ifp;
+-		/* Upon expiry, MAC is deleted from DP. */
+-		zebra_evpn_mac_get_access_info(mac, &ifp, &vid);
+-		if (ifp)
+-			zebra_evpn_flush_local_mac(mac, ifp);
+-		else
+-			/* No interface, just delete from zebra */
+-			zebra_evpn_del_local_mac(mac->zevpn, mac, true);
++		zebra_evpn_expire_sync_mac(mac);
+ 	} else {
+ 		/* re-program the local mac in the dataplane if the mac is no
+ 		 * longer static
+@@ -1634,18 +1650,9 @@ void zebra_evpn_sync_mac_del(struct zebra_mac *mac)
+ 	new_static = zebra_evpn_mac_is_static(mac);
+ 
+ 	if (zebra_mac_ext_learn_mode() && !new_static &&
+-	    CHECK_FLAG(mac->flags, ZEBRA_MAC_LOCAL_INACTIVE)) {
+-		/* Clear the MAC from Peer Proxy, as no age out will happen for extern mode */
+-		struct interface *ifp;
+-		vlanid_t vid;
+-
+-		zebra_evpn_mac_get_access_info(mac, &ifp, &vid);
+-		if (ifp)
+-			zebra_evpn_flush_local_mac(mac, ifp);
+-		else
+-			/* No interface, just delete from zebra */
+-			zebra_evpn_del_local_mac(mac->zevpn, mac, true);
+-	} else if (old_static != new_static)
++	    CHECK_FLAG(mac->flags, ZEBRA_MAC_LOCAL_INACTIVE))
++		zebra_evpn_expire_sync_mac(mac);
++	else if (old_static != new_static)
+ 		/* program the local mac in the kernel */
+ 		zebra_evpn_sync_mac_dp_install(mac, false, false, __func__);
+ }
+@@ -1858,21 +1865,12 @@ struct zebra_mac *zebra_evpn_proc_sync_mac_update(struct zebra_evpn *zevpn,
+ 		if (old_static != new_static)
+ 			inform_dataplane = true;
+ 
+-		/* when going from peer-active to peer-proxy, nothing should be happening
+-		 * Route is maintain in BGP
+-		 */
+-		if (zebra_mac_ext_learn_mode() && CHECK_FLAG(new_flags, ZEBRA_MAC_ES_PEER_PROXY)) {
+-			old_bgp_ready = false;
+-			new_bgp_ready = false;
+-		} else {
+-			old_bgp_ready = zebra_evpn_mac_is_ready_for_bgp(old_flags);
+-			new_bgp_ready = zebra_evpn_mac_is_ready_for_bgp(mac->flags);
+-		}
++		old_bgp_ready = zebra_evpn_mac_is_ready_for_bgp(old_flags);
++		new_bgp_ready = zebra_evpn_mac_is_ready_for_bgp(mac->flags);
+ 		if (old_bgp_ready != new_bgp_ready)
+ 			inform_bgp = true;
+ 	}
+ 
+-
+ 	/* update sequence number; if that results in a new local sequence
+ 	 * inform bgp
+ 	 */
+diff --git a/zebra/zebra_evpn_mh.c b/zebra/zebra_evpn_mh.c
+index e77912597e..7ce0e91973 100644
+--- a/zebra/zebra_evpn_mh.c
++++ b/zebra/zebra_evpn_mh.c
+@@ -2344,7 +2344,7 @@ static void zebra_evpn_es_setup_evis(struct zebra_evpn_es *es)
+ 	}
+ }
+ 
+-void zebra_evpn_flush_local_mac(struct zebra_mac *mac, struct interface *ifp)
++static void zebra_evpn_flush_local_mac(struct zebra_mac *mac, struct interface *ifp)
+ {
+ 	vlanid_t vid;
+ 	struct zebra_if *zif;
+@@ -2358,7 +2358,9 @@ void zebra_evpn_flush_local_mac(struct zebra_mac *mac, struct interface *ifp)
+ 
+ 	if (mac->zevpn->vxlan_if) {
+ 		zif = mac->zevpn->vxlan_if->info;
+-		vni = zebra_vxlan_if_vni_find(zif, mac->zevpn->vni);
++		vni = zif ? zebra_vxlan_if_vni_find(zif, mac->zevpn->vni) : NULL;
++		if (!vni)
++			return;
+ 		vid = vni->access_vlan;
+ 	} else {
+ 		vid = 0;
+diff --git a/zebra/zebra_evpn_mh.h b/zebra/zebra_evpn_mh.h
+index 007aae6451..96a94bfbc0 100644
+--- a/zebra/zebra_evpn_mh.h
++++ b/zebra/zebra_evpn_mh.h
+@@ -427,7 +427,6 @@ void zebra_evpn_es_type0_esi_update(struct zebra_if *zif, esi_t *esi);
+ void zebra_evpn_es_df_pref_update(struct zebra_if *zif, uint16_t df_pref);
+ void zebra_evpn_es_bypass_cfg_update(struct zebra_if *zif, bool bypass);
+ void zebra_evpn_mh_uplink_cfg_update(struct zebra_if *zif, bool set);
+-void zebra_evpn_flush_local_mac(struct zebra_mac *mac, struct interface *ifp);
+ 
+ void zebra_evpn_mh_if_init(struct zebra_if *zif);
+ 
+diff --git a/zebra/zebra_l2.c b/zebra/zebra_l2.c
+index f7c2bbbf9f..c10146128f 100644
+--- a/zebra/zebra_l2.c
++++ b/zebra/zebra_l2.c
+@@ -78,9 +78,9 @@ static void map_slaves_to_bridge(struct interface *br_if, int link,
+ 							chgflags);
+ 					}
+ 				}
+-			} else {
+-				if (br_slave->br_if == br_if)
+-					br_slave->br_if = NULL;
++			} else if (br_slave->br_if == br_if) {
++				zebra_neigh_dplane_port_flush(ifp);
++				br_slave->br_if = NULL;
+ 			}
+ 		}
+ 	}
+@@ -456,6 +456,9 @@ void zebra_l2if_update_bridge_slave(struct interface *ifp,
+ 
+ 	ctx.chgflags = ZEBRA_VXLIF_MASTER_CHANGE;
+ 
++	/* Apply the FDB flush while the old bridge mapping is still available. */
++	if (old_bridge_ifindex != IFINDEX_INTERNAL && old_bridge_ifindex != bridge_ifindex)
++		zebra_neigh_dplane_port_flush(ifp);
+ 
+ 	zif->brslave_info.ns_id = ns_id;
+ 	zif->brslave_info.bridge_ifindex = bridge_ifindex;
+@@ -468,9 +471,6 @@ void zebra_l2if_update_bridge_slave(struct interface *ifp,
+ 		if (zif->es_info.es)
+ 			zebra_evpn_es_local_br_port_update(zif);
+ 	} else if (old_bridge_ifindex != IFINDEX_INTERNAL) {
+-		/* The kernel flushed the port's FDB entries as it left. */
+-		zebra_neigh_dplane_port_flush(ifp);
+-
+ 		/*
+ 		 * In the case of VxLAN, invoke the handler for EVPN.
+ 		 * Note that this should be done *prior*
+diff --git a/zebra/zebra_router.h b/zebra/zebra_router.h
+index f0f96839f4..517de136a7 100644
+--- a/zebra/zebra_router.h
++++ b/zebra/zebra_router.h
+@@ -250,7 +250,6 @@ struct zebra_router {
+ extern struct zebra_router zrouter;
+ extern uint32_t rcvbufsize;
+ 
+-/* Returns true if zebra is operating in MAC-EXT-LEARN (kernel external MAC learning) mode */
+ static inline bool zebra_mac_ext_learn_mode(void)
+ {
+ 	return zrouter.zav.kernel_mac_ext_learn;
