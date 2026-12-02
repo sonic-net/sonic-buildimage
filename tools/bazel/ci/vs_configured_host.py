@@ -37,7 +37,7 @@ ENABLE_FRR_SNMP_AGENT default_buffer_model enable_auto_tech_support enable_pfcwd
 include_dhcp_server include_iccpd include_kubernetes include_lldp include_macsec
 include_mgmt_framework include_mux include_nat include_p4rt include_redfish include_restapi
 include_router_advertiser include_sflow include_snmp include_system_eventd include_system_gnmi
-include_system_otel include_system_telemetry include_teamd installer_services
+include_system_otel include_teamd installer_services
 shutdown_bgp_on_start sonic_asic_platform
 """.split()
 
