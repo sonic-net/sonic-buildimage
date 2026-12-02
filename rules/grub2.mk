@@ -1,6 +1,6 @@
 # grub2 package
 
-GRUB2_VERSION := 2.14-5
+GRUB2_VERSION = 2.14-5
 
 export GRUB2_VERSION
 
@@ -40,4 +40,4 @@ endif
 # The .c, .cpp, .h & .hpp files under src/{$DBG_SRC_ARCHIVE list}
 # are archived into debug one image to facilitate debugging.
 #
-DBG_SRC_ARCHIVE += openssh
+DBG_SRC_ARCHIVE += grub2

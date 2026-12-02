@@ -148,6 +148,9 @@ if [[ ${SONIC_VS_UNPERSONALIZED_BASE:-} == y ]]; then
     scripts/vs_host_base_state.sh check-inputs
 fi
 
+## Locally built grub (rules/grub2.mk); match the exact version so stale debs in target/debs are never picked up.
+grub_deb_suffix=_${GRUB2_VERSION}_${CONFIGURED_ARCH}.deb
+
 ## Check if not a last stage of RFS build
 if [[ $RFS_SPLIT_LAST_STAGE != y ]]; then
 
@@ -526,8 +529,6 @@ sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y in
     systemd-sysv \
     chrony
 
-## Locally built grub (rules/grub2.mk); match the exact version so stale debs in target/debs are never picked up.
-grub_deb_suffix=_${GRUB2_VERSION}_${CONFIGURED_ARCH}.deb
 if [[ $TARGET_BOOTLOADER == grub ]]; then
 	[ -n "$GRUB2_VERSION" ] || { echo "Error: GRUB2_VERSION is not set"; exit 1; }
 	sudo cp $debs_path/grub-common$grub_deb_suffix $debs_path/grub2-common$grub_deb_suffix $FILESYSTEM_ROOT
