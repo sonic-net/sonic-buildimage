@@ -100,3 +100,76 @@ class PsuSensors(unittest.TestCase):
             self.psu.voltage = 12.1
             self.assertEqual(self.voltage.get_minimum_recorded(), 12100)
             self.assertEqual(self.voltage.get_maximum_recorded(), 12100)
+
+
+
+class InputPsu(sensors.PsuInputTelemetry):
+    def __init__(self):
+        self.psu_index = 2
+        self.get_name = Mock(return_value="PSU2")
+        self.get_presence = Mock(return_value=True)
+        self.get_status = Mock(return_value=True)
+        self.pddf_obj = Mock()
+
+
+class PsuInput(unittest.TestCase):
+    def setUp(self):
+        self.psu = InputPsu()
+        self.values = {"psu_v_in": "227500", "psu_i_in": "312.5", "psu_p_in": "76000000"}
+
+        def read(device, attribute):
+            return {"status": self.values[attribute]} if attribute in self.values else None
+
+        self.psu.pddf_obj.get_attr_name_output.side_effect = read
+
+    def test_api_units_and_selected_psu(self):
+        self.assertEqual(self.psu.get_input_voltage(), 227.5)
+        self.assertEqual(self.psu.get_input_current(), 0.3125)
+        self.assertEqual(self.psu.get_input_power(), 76)
+        self.psu.pddf_obj.get_attr_name_output.assert_called_with("PSU2", "psu_p_in")
+
+    def test_absent_or_faulted_psu_does_not_read_bus(self):
+        for getter in (self.psu.get_presence, self.psu.get_status):
+            getter.return_value = False
+            for method in (self.psu.get_input_voltage, self.psu.get_input_current, self.psu.get_input_power):
+                self.assertIsNone(method())
+            getter.return_value = True
+        self.psu.pddf_obj.get_attr_name_output.assert_not_called()
+
+    def test_missing_invalid_and_error_readings_recover(self):
+        for attr, method in (("psu_v_in", self.psu.get_input_voltage),
+                             ("psu_i_in", self.psu.get_input_current),
+                             ("psu_p_in", self.psu.get_input_power)):
+            for value in (None, "", "bad", "nan", "inf", "-1", True, False):
+                self.values[attr] = value
+                self.assertIsNone(method())
+            del self.values[attr]
+            self.assertIsNone(method())
+            self.values[attr] = "0"
+            self.assertEqual(method(), 0)
+        reader = self.psu.pddf_obj.get_attr_name_output
+        reader.side_effect = OSError
+        self.assertIsNone(self.psu.get_input_power())
+        reader.side_effect = None
+        reader.return_value = {"status": "80000000"}
+        self.assertEqual(self.psu.get_input_power(), 80)
+
+    def test_input_sensors_units_limits_and_recovery(self):
+        for cls, name, expected, unit, attr in (
+                (sensors.PsuInputVoltageSensor, "Voltage", 227500, "mV", "psu_v_in"),
+                (sensors.PsuInputCurrentSensor, "Current", 312.5, "mA", "psu_i_in")):
+            sensor = cls(self.psu, 2)
+            self.assertEqual(sensor.get_name(), "PSU2_Input_" + name)
+            self.assertEqual(sensor.get_position_in_parent(), 2)
+            self.assertEqual(sensor.get_unit(), unit)
+            self.assertEqual(sensor.get_value(), expected)
+            for method in (sensor.get_low_threshold, sensor.get_high_threshold,
+                           sensor.get_low_critical_threshold, sensor.get_high_critical_threshold):
+                self.assertIsNone(method())
+            self.values[attr] = None
+            self.assertIsNone(sensor.get_value())
+            self.assertIsNone(sensor.get_minimum_recorded())
+            self.assertIsNone(sensor.get_maximum_recorded())
+            self.values[attr] = str(expected + 1)
+            self.assertEqual(sensor.get_minimum_recorded(), expected + 1)
+            self.assertEqual(sensor.get_maximum_recorded(), expected + 1)
