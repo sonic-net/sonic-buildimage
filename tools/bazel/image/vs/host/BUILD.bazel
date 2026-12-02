@@ -136,6 +136,7 @@ _FILES = [
     (":asic_config_checksum", "etc/sonic/asic_config_checksum", "0644"),
     (":hostname", "etc/hostname", "0644"),
     (":hosts", "etc/hosts", "0644"),
+    ("@sonic_platform_common//:sonic_platform_base/bmc_fw_update.py", "usr/bin/bmc_fw_update.py", "0755"),
     ("//files/image_config:resolv-config/resolv-symlink.conf", "usr/lib/tmpfiles.d/resolv-symlink.conf", "0644"),
     ("//files/image_config:sed_mgmt/sed_pw_utils.sh", "usr/local/bin/sed_pw_utils.sh", "0755"),
     ("//files/image_config:sed_mgmt/sed_pw_change.sh", "usr/local/bin/sed_pw_change.sh", "0755"),
