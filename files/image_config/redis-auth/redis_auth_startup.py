@@ -27,6 +27,7 @@ BUILD_SETTING = Path('/usr/share/sonic/redis-auth/build-enabled')
 CONFIG = Path('/etc/sonic')
 NETNS = Path('/run/netns')
 DATABASE_TEMPLATE = Path('/usr/share/sonic/redis-auth/database_config.json.j2')
+DATABASE_GLOBAL_TEMPLATE = DATABASE_TEMPLATE.with_name('database_global.json.j2')
 USERNAME = 'sonic-trusted-writer'
 POLICY_FILE = 'local.json'
 INVENTORY_FILE = 'server/instances.json'
@@ -115,48 +116,59 @@ def check_topology():
     must establish ownership and remote-client requirements before enforcement.
     """
     directory, numbers = platform_layout()
-    source = CONFIG / ('old_config' if os.path.lexists(CONFIG / 'pending_config_migration') else '')
+    saved = CONFIG / 'old_config'
+    config_dirs = (CONFIG, saved)
+    source = saved if os.path.lexists(CONFIG / 'pending_config_migration') else CONFIG
     metadata = json.loads(read_setting(source / 'config_db.json'))['DEVICE_METADATA']['localhost']
-    environment, platform = directory / 'platform_env.conf', directory / 'platform.json'
-    flags = platform_settings(environment) if os.path.lexists(environment) else {}
-    data = json.loads(read_setting(platform.resolve(strict=True))) if os.path.lexists(platform) else {}
     roles = {'ToRRouter', 'LeafRouter', 'BackEndToRRouter', 'BackEndLeafRouter',
              'ToRSwitch', 'MgmtToRRouter', 'MgmtLeafRouter', 'MgmtAccessRouter'}
     if (not isinstance(metadata, dict) or metadata.get('platform') != directory.name
             or metadata.get('switch_type', 'npu') != 'npu' or metadata.get('type') not in roles
-            or metadata.get('subtype') not in (None, 'DualToR')
-            or any(flags.get(key, '0') != '0' for key in ('supervisor', 'disaggregated_chassis', 'switch_bmc'))
-            or not isinstance(data, dict) or 'DPU' in data or 'DPUS' in data
-            or os.path.lexists(directory / 'chassisdb.conf')
-            or any(os.path.lexists(base / name) for base in (CONFIG, CONFIG / 'old_config')
+            or metadata.get('subtype') not in (None, 'DualToR')):
+        raise CredentialStateError('unsupported Redis device metadata')
+
+    environment = directory / 'platform_env.conf'
+    flags = platform_settings(environment) if os.path.lexists(environment) else {}
+    if any(flags.get(key, '0') != '0' for key in ('supervisor', 'disaggregated_chassis', 'switch_bmc')):
+        raise CredentialStateError('unsupported Redis platform flags')
+
+    platform = directory / 'platform.json'
+    data = json.loads(read_setting(platform.resolve(strict=True))) if os.path.lexists(platform) else {}
+    if not isinstance(data, dict) or 'DPU' in data or 'DPUS' in data:
+        raise CredentialStateError('unsupported Redis platform layout')
+
+    if (os.path.lexists(directory / 'chassisdb.conf')
+            or any(os.path.lexists(base / name) for base in config_dirs
                    for name in ('chassisdb_address', 'enable_multidb'))
-            or any(list(base.glob('database_config*dpu*.json')) for base in (CONFIG, CONFIG / 'old_config'))):
-        raise CredentialStateError('unsupported Redis deployment or namespace layout')
-    allowed = {prefix + number + '.json' for number in numbers for prefix in ('config_db', 'database_config')}
-    expected = {'asic' + number for number in numbers if number}
-    if (not {path.name for path in NETNS.glob('asic*')} <= expected
-            or any(path.name not in allowed for base in (CONFIG, CONFIG / 'old_config')
-                   for prefix in ('config_db', 'database_config') for path in base.glob(prefix + '[0-9]*.json'))):
+            or any(path for base in config_dirs for path in base.glob('database_config*dpu*.json'))):
+        raise CredentialStateError('unsupported Redis chassis, multi-database, or DPU configuration')
+
+    prefixes = ('config_db', 'database_config')
+    allowed_files = {prefix + number + '.json' for prefix in prefixes for number in numbers if number}
+    expected_namespaces = {'asic' + number for number in numbers if number}
+    if any(path.name not in expected_namespaces for path in NETNS.glob('asic*')):
         raise CredentialStateError('unsupported Redis namespace layout')
+    if any(path.name not in allowed_files for base in config_dirs
+           for prefix in prefixes for path in base.glob(prefix + '[0-9]*.json')):
+        raise CredentialStateError('unexpected numbered Redis configuration file')
+
     global_config = effective_override('database_global.json')
-    includes = [{'include': '../../redis' + number + '/sonic-db/database_config.json',
-                 **({'namespace': 'asic' + number} if number else {})} for number in numbers]
-    if (os.path.lexists(global_config) and json.loads(read_setting(global_config))['INCLUDES'] !=
-            includes):
-        raise CredentialStateError('unsupported Redis global database includes')
+    if os.path.lexists(global_config):
+        import jinja2
+        expected = json.loads(jinja2.Template(read_setting(DATABASE_GLOBAL_TEMPLATE)).render(
+            NAMESPACE_COUNT=max(1, len(numbers) - 1), NAMESPACE_PREFIX='asic', NUM_DPU=0))
+        if json.loads(read_setting(global_config))['INCLUDES'] != expected['INCLUDES']:
+            raise CredentialStateError('unsupported Redis global database includes')
     return numbers
 
 
-def configured_instances(numbers=None):
+def configured_instances(numbers):
     """Discover owned local servers using the entrypoint's saved/current inputs.
 
     Return one endpoint record per owned process. Namespace support extends this
     inventory; it does not add credential, ACL or activation paths. References to
     another host never enter it. Shared servers need reviewed TCP exceptions.
     """
-    if any(os.path.lexists(base / 'enable_multidb') for base in (CONFIG, CONFIG / 'old_config')):
-        raise CredentialStateError('the multi-database layout is not qualified for enforcement')
-    numbers = platform_layout()[1] if numbers is None else numbers
     result, sockets = {}, set()
     for number in numbers:
         try:
@@ -184,22 +196,23 @@ def configured_instances(numbers=None):
     return result
 
 
-def selection(path=INTENT, *, qualify=False):
+def selection(path=INTENT):
     intent = read_intent(path)
     if intent['mode'] == 'legacy':
         return [], {}
-    numbers = check_topology() if qualify else None
-    instances = configured_instances(numbers)
+    instances = configured_instances(check_topology())
     exceptions = set(intent['tcp_exceptions'])
     names = {identity.rsplit('/', 1)[-1] for identity in instances}
-    if exceptions - names or any(item['port'] == 0 for identity, item in instances.items()
-                                 if identity.rsplit('/', 1)[-1] in exceptions):
+    if exceptions - names:
         raise CredentialStateError('TCP exceptions must name configured TCP processes')
-    selected = sorted(identity for identity in instances if identity.rsplit('/', 1)[-1] not in exceptions)
+    for identity, instance in instances.items():
+        exempt = identity.rsplit('/', 1)[-1] in exceptions
+        if exempt and instance['port'] == 0:
+            raise CredentialStateError('TCP exceptions must name configured TCP processes')
+        instance['protected'] = not exempt
+    selected = sorted(identity for identity, instance in instances.items() if instance['protected'])
     if not selected:
         raise CredentialStateError('enforcement must select at least one local Redis process')
-    for name, instance in instances.items():
-        instance['protected'] = name in selected
     return selected, instances
 
 
@@ -281,7 +294,7 @@ def prepare_selected(*, intent_path=INTENT, runtime=RUNTIME):
         inventory = json.loads(read_setting(runtime / INVENTORY_FILE))
         return sorted(name for name, item in inventory.items() if item['protected'])
 
-    selected, instances = selection(intent_path, qualify=True) if build_enabled() else ([], {})
+    selected, instances = selection(intent_path) if build_enabled() else ([], {})
     if not selected:
         if any(os.path.lexists(runtime / name) for name in (POLICY_FILE, INVENTORY_FILE, ACL_FILE)):
             raise CredentialStateError('Redis boot state is incomplete; reboot required')

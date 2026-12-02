@@ -118,7 +118,7 @@ def test_logical_tcp_exception_applies_to_every_namespace(multi):
 
 def test_saved_namespace_override_survives_restore(multi):
     intent, runtime, _ = multi
-    inventory = startup.configured_instances()
+    inventory = startup.configured_instances(['', '0', '1'])
     override, _ = container_map(inventory, '0', '127.0.0.1')
     override['INSTANCES']['redis']['port'] = 6391
     saved = startup.CONFIG / 'old_config'

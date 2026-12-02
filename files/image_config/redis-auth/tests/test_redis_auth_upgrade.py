@@ -172,6 +172,58 @@ def test_first_boot_marks_migration_before_preparation_restores_policy(migration
     assert not original.exists()
 
 
+@pytest.mark.parametrize('asic_count', [1, 2, 4])
+@pytest.mark.parametrize('valid_saved_includes', [True, False])
+def test_first_boot_validates_saved_global_override(migration, root_directory, monkeypatch,
+                                                    asic_count, valid_saved_includes):
+    config, host, original = migration
+    (original.parent / 'config_db.json').write_bytes((startup.CONFIG / 'config_db.json').read_bytes())
+    monkeypatch.setattr(startup, 'CONFIG', config)
+    marker = config / 'build-enabled'
+    marker.write_text('y\n')
+    monkeypatch.setattr(startup, 'BUILD_SETTING', marker)
+    (startup.platform_directory() / 'asic.conf').write_text(f'NUM_ASIC={asic_count}\n')
+
+    includes = [{'include': '../../redis/sonic-db/database_config.json'}]
+    if asic_count > 1:
+        includes.extend({'namespace': f'asic{number}',
+                         'include': f'../../redis{number}/sonic-db/database_config.json'}
+                        for number in range(asic_count))
+    invalid = includes + [{'container_name': 'dpu0', 'include': '../../redisdpu0/sonic-db/database_config.json'}]
+    saved_value = json.dumps({'INCLUDES': includes if valid_saved_includes else invalid, 'VERSION': '0.9'})
+    (original.parent / 'database_global.json').write_text(saved_value)
+    current = config / 'database_global.json'
+    current.write_text(json.dumps({'INCLUDES': invalid if valid_saved_includes else includes}))
+
+    result = migrate(config, host)
+    assert result.returncode == 0, result.stderr
+    result = restore(config, pending=False, host=host)
+    assert result.returncode == 0, result.stderr
+    saved = config / 'old_config/database_global.json'
+    assert saved.read_text() == saved_value
+
+    intent, runtime = config / 'redis-auth.json', root_directory / 'runtime'
+    if not valid_saved_includes:
+        with pytest.raises(CredentialStateError, match='global database includes'):
+            startup.prepare_selected(intent_path=intent, runtime=runtime)
+        assert not startup.boot_file(runtime).exists()
+        assert not runtime.exists()
+        return
+
+    selected = startup.prepare_selected(intent_path=intent, runtime=runtime)
+    assert len(selected) == 2 * len(includes)
+    launcher = (IMAGE_CONFIG.parent / 'build_templates/docker_image_ctl.j2').read_text()
+    start = launcher.index('if [ -f /etc/sonic/old_config/database_global.json ]; then')
+    end = launcher.index('\n            fi', start)
+    script = launcher[start:end].replace('/etc/sonic', shlex.quote(str(config))) + '\nfi\n'
+    result = subprocess.run(['bash', '-ec', script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert not saved.exists()
+    assert current.read_text() == saved_value
+    assert startup.runtime_required(runtime=runtime)
+    assert startup.prepare_selected(intent_path=intent, runtime=runtime) == selected
+
+
 def test_untrusted_owner_stays_rejected_after_copy(tmp_path):
     original = tmp_path / 'old_config/redis-auth.json'
     original.parent.mkdir()

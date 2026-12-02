@@ -123,5 +123,8 @@ def test_image_build_option_default_and_installation(tmp_path):
             assert result.returncode != 0
             continue
         assert result.returncode == 0, result.stderr
-        with mock.patch.object(startup, 'BUILD_SETTING', image / 'usr/share/sonic/redis-auth/build-enabled'):
+        installed = image / 'usr/share/sonic/redis-auth'
+        for name in ('database_config.json.j2', 'database_global.json.j2'):
+            assert (installed / name).read_bytes() == (root / 'dockers/docker-database' / name).read_bytes()
+        with mock.patch.object(startup, 'BUILD_SETTING', installed / 'build-enabled'):
             assert startup.build_enabled() is (mode == 'y')

@@ -92,7 +92,7 @@ def test_inventory_change_or_tampering_requires_reboot(boot):
     ('unix_socket_path', '/tmp/redis.sock'), ('database_type', 'dpudb')])
 def test_unqualified_endpoints_are_not_exempted_automatically(boot, field, value):
     intent, runtime = boot
-    instances = startup.configured_instances()
+    instances = startup.configured_instances([''])
     instances['redis'][field] = value
     (startup.CONFIG / 'database_config.json').write_text(json.dumps({'INSTANCES': instances}))
     intent.write_text('{"mode":"enforce"}')
@@ -115,7 +115,7 @@ def test_policy_capacity_is_checked_before_password_creation(boot):
 
 def test_remote_reference_cannot_become_a_local_server_policy(boot):
     intent, runtime = boot
-    instances = startup.configured_instances()
+    instances = startup.configured_instances([''])
     instances['remote_redis'] = instances.pop('redis_bmp')
     (startup.CONFIG / 'database_config.json').write_text(json.dumps({'INSTANCES': instances}))
     intent.write_text('{"mode":"enforce"}')
@@ -126,7 +126,7 @@ def test_remote_reference_cannot_become_a_local_server_policy(boot):
 
 def test_saved_override_wins_before_and_after_launcher_restore(boot):
     intent, runtime = boot
-    current = startup.configured_instances()
+    current = startup.configured_instances([''])
     saved = copy.deepcopy(current)
     saved['redis']['port'] = 6381
     (startup.CONFIG / 'database_config.json').write_text(json.dumps({'INSTANCES': current}))

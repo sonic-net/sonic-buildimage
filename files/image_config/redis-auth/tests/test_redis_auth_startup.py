@@ -142,7 +142,9 @@ class StartupTest(unittest.TestCase):
         self.select(mode='enforce')
         self.assertEqual(self.prepare(), ['redis', 'redis_bmp'])
         policy = json.loads((self.runtime / 'local.json').read_text())
-        self.assertEqual({entry['unix_socket'] for entry in policy}, {item['unix_socket_path'] for item in startup.configured_instances().values()})
+        instances = startup.configured_instances([''])
+        self.assertEqual({entry['unix_socket'] for entry in policy},
+                         {item['unix_socket_path'] for item in instances.values()})
         self.assertTrue(all(entry['tcp_port'] == 0 for entry in policy))
         secret = self.runtime / 'local-system/writer.secret'
         inode = secret.stat().st_ino
@@ -259,10 +261,10 @@ class StartupTest(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE((self.runtime / 'server').stat().st_mode), mode)
 
     def database(self):
-        return {'INSTANCES': startup.configured_instances()}
+        return {'INSTANCES': startup.configured_instances([''])}
 
     def additional(self):
-        return {'INSTANCES': {name: {'is_protected_mode': True} for name in startup.configured_instances()}}
+        return {'INSTANCES': {name: {'is_protected_mode': True} for name in startup.configured_instances([''])}}
 
     def configured(self, database=None, additional=None, policy=None, environ=None, chassis=False):
         if policy is None:
@@ -411,7 +413,7 @@ class StartupTest(unittest.TestCase):
             self.prepare()
         finally:
             os.umask(previous)
-        for name in startup.configured_instances():
+        for name in startup.configured_instances(['']):
             path = self.root / 'sockets' / (name + '.sock')
             process = self.start_socket_server(path, enforce=True, databases=100)
             reader, writer = Redis(path), Redis(path)
