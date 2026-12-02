@@ -13,6 +13,8 @@ load("//tools/bazel/oci:sonic_docker_archive.bzl", "sonic_docker_archive")
 
 package(default_visibility = ["//visibility:public"])
 
+exports_files(glob(["base_image_files/*"]), visibility = ["//tools/bazel/image/vs/host:__pkg__"])
+
 _PARENT = "//dockers/docker-config-engine-trixie:docker-config-engine-trixie"
 _COMPATIBLE = ["@platforms//cpu:x86_64", "@sonic_build_infra//platforms:trixie", "@platforms//os:linux"]
 
