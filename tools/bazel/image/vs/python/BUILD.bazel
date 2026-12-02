@@ -126,7 +126,21 @@ _SOURCE_NAMES = [
 python_runtime_plan(
     name = "plan",
     packages = _SOURCES + _APT_SOURCES,
-    roots = _SOURCE_NAMES + _APT_DISTRIBUTIONS.values() + ["redis==3.5.3", "psutil", "blkinfo", "ipaddr", "grpcio==1.71.0", "grpcio-tools==1.71.0", "smbus2", "telnetlib3", "pyangbind==0.8.7", "systemd-python", "azure-storage==0.36.0"],
+    roots = _SOURCE_NAMES + _APT_DISTRIBUTIONS.values() + [
+        # sonic_debian_extension.j2 installs the host IPMI command for BMC access.
+        "python-ipmi==0.6.1",
+        "redis==3.5.3",
+        "psutil",
+        "blkinfo",
+        "ipaddr",
+        "grpcio==1.71.0",
+        "grpcio-tools==1.71.0",
+        "smbus2",
+        "telnetlib3",
+        "pyangbind==0.8.7",
+        "systemd-python",
+        "azure-storage==0.36.0",
+    ],
     source_distributions = _SOURCE_NAMES + _APT_DISTRIBUTIONS.values(),
     site_packages = ["/usr/local/lib/python3.13/dist-packages", "/usr/lib/python3/dist-packages"],
     python_version = "3.13",
