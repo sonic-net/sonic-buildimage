@@ -194,9 +194,8 @@ jobs:
 
   native-vs-installer:
     name: Native Bazel VS installer (AMD64)
-    if: >-
-      (github.event_name != 'workflow_dispatch' || inputs.device_data_cache == 'off') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # Run this installer on explicit dispatch. The regular VS build runs in the SONiC slave.
+    if: github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'
     runs-on: [self-hosted, linux, bazel-x64]
     # The first native build took 79 minutes; allow time for checks and cleanup.
     timeout-minutes: 120
