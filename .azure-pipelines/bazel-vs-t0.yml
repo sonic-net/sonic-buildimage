@@ -34,12 +34,17 @@ stages:
   condition: and(succeeded(), eq(dependencies.ImportBazelVS.result, 'Succeeded'))
   variables:
   - group: SONiC-Elastictest
+  - name: sonicMgmtCommit
+    value: $[ resources.repositories['sonic-mgmt'].version ]
   jobs:
   - job: t0_elastictest
-    displayName: Single-ASIC T0 BGP and VLAN forwarding
+    displayName: Single-ASIC T0 BGP and static-route forwarding
     pool: sonic-ubuntu-1c-2
     timeoutInMinutes: 480
     steps:
+    - checkout: sonic-mgmt
+      clean: true
+      fetchDepth: 1
     - template: .azure-pipelines/run-test-elastictest-template.yml@sonic-mgmt
       parameters:
         TOPOLOGY: t0
@@ -50,6 +55,7 @@ stages:
         KVM_BUILD_ID: $(Build.BuildId)
         KVM_IMAGE_BUILD_PIPELINE_ID: $(System.DefinitionId)
         MGMT_BRANCH: master
-        SCRIPTS: bgp/test_bgp_fact.py,vlan/test_vlan_ping.py
+        MGMT_COMMIT_HASH: $(sonicMgmtCommit)
+        SCRIPTS: bgp/test_bgp_fact.py,route/test_static_route.py::test_static_route
         STOP_ON_FAILURE: 'True'
         EXPECTED_RESULT: SUCCESS

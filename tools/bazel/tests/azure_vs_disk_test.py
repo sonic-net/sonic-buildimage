@@ -42,14 +42,19 @@ class AzureVsDiskTest(unittest.TestCase):
 
         self.assertEqual(t0["dependsOn"], import_stage["stage"])
         self.assertIn("eq(dependencies.ImportBazelVS.result, 'Succeeded')", t0["condition"])
+        test_revision = next(v for v in t0["variables"] if v.get("name") == "sonicMgmtCommit")
+        self.assertEqual(test_revision["value"], "$[ resources.repositories['sonic-mgmt'].version ]")
         job, = t0["jobs"]
-        lifecycle, = job["steps"]
+        checkout, lifecycle = job["steps"]
+        self.assertEqual(checkout["checkout"], "sonic-mgmt")
         self.assertEqual(lifecycle["template"], ".azure-pipelines/run-test-elastictest-template.yml@sonic-mgmt")
         args = lifecycle["parameters"]
         self.assertEqual((args["TOPOLOGY"], args["NUM_ASIC"], args["TEST_PLAN_NUM"]), ("t0", 1, "1"))
         self.assertEqual((args["KVM_BUILD_ID"], args["KVM_IMAGE_BUILD_PIPELINE_ID"]),
                          ("$(Build.BuildId)", "$(System.DefinitionId)"))
-        self.assertEqual(set(args["SCRIPTS"].split(",")), {"bgp/test_bgp_fact.py", "vlan/test_vlan_ping.py"})
+        self.assertEqual(args["MGMT_COMMIT_HASH"], "$(sonicMgmtCommit)")
+        self.assertEqual(set(args["SCRIPTS"].split(",")),
+                         {"bgp/test_bgp_fact.py", "route/test_static_route.py::test_static_route"})
         self.assertEqual((args["STOP_ON_FAILURE"], args["EXPECTED_RESULT"]), ("True", "SUCCESS"))
 
     def init_repository(self, work):
