@@ -494,6 +494,10 @@ tar(
         "./etc/sonic/frr/frr.conf type=file uid=300 gid=300 mode=0640 time=0 content=$(location :empty_file)",
         "./etc/sonic/frr/vtysh.conf type=file uid=300 gid=300 mode=0640 time=0 content=$(location :empty_file)",
         "./etc/resolv.conf type=file uid=0 gid=0 mode=0644 time=0 content=$(location :empty_file)",
+        # With an empty ID systemd generates one per VM. A missing file starts
+        # its interactive first-boot wizard and takes over SONiC's serial console.
+        "./etc/machine-id type=file uid=0 gid=0 mode=0444 time=0 content=$(location :empty_file)",
+        "./var/lib/dbus/machine-id type=link uid=0 gid=0 mode=0777 time=0 link=/etc/machine-id",
     ] + [
         "./" + path + " type=dir uid=0 gid=0 mode=" + mode + " time=0"
         for path, mode in [("usr/share/doc", "0755"), ("usr/share/locale", "0755"), ("var/lib/apt/lists", "0755"), ("tmp", "1777")]
