@@ -45,7 +45,15 @@ module sonic-vlan {
 		prefix sag;
 	}
 
+	import sonic-ipv6-nd-common {
+		prefix ipv6nd;
+	}
+
 	description "VLAN yang Module for SONiC OS";
+
+	revision 2026-12-02 {
+		description "Add IPv6 ND Router Advertisement leaves and the VLAN_INTERFACE_ND_PREFIX table.";
+	}
 
 	revision 2026-10-30 {
 		description "Count priority-tagged VLAN members in the one-untagged-VLAN-per-port check.";
@@ -143,11 +151,18 @@ module sonic-vlan {
 					}
 				}
 
+				leaf send_redirects {
+					description "Enable/disable ICMP redirects for the vlan interface";
+					type boolean;
+				}
+
 				leaf ipv6_use_link_local_only {
 					description "Enable/Disable IPv6 link local address on vlan interface";
 					type stypes:mode-status;
 					default disable;
 				}
+
+				uses ipv6nd:ipv6-nd-ra-interface;
 
 				leaf static_anycast_gateway {
 					description
@@ -346,6 +361,39 @@ module sonic-vlan {
 			/* end of list VLAN_MEMBER_LIST */
 		}
 		/* end of container VLAN_MEMBER */
+
+		container VLAN_INTERFACE_ND_PREFIX {
+
+			description "Per-prefix IPv6 ND Router Advertisement attributes for VLAN interfaces";
+
+			list VLAN_INTERFACE_ND_PREFIX_LIST {
+
+				description "Per-prefix IPv6 ND Router Advertisement attributes for a VLAN interface. These prefixes are advertised in RAs independently of interface address assignment.";
+
+				key "name ip-prefix";
+
+				leaf name {
+					description "VLAN interface name (e.g., Vlan100)";
+					must "(current() = /vlan:sonic-vlan/vlan:VLAN_INTERFACE/vlan:VLAN_INTERFACE_LIST[vlan:name=current()]/vlan:name)"
+					{
+						error-message "Must condition not satisfied, the VLAN_INTERFACE entry for this VLAN is missing. Add it first, Example: 'Vlan100': {}";
+					}
+
+					type leafref {
+						path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
+					}
+				}
+
+				leaf ip-prefix {
+					description "IPv6 address prefix to advertise in Router Advertisements";
+					type stypes:sonic-ip6-prefix;
+				}
+
+				uses ipv6nd:ipv6-nd-ra-prefix;
+			}
+			/* end of VLAN_INTERFACE_ND_PREFIX_LIST */
+		}
+		/* end of VLAN_INTERFACE_ND_PREFIX container */
 	}
 	/* end of container sonic-vlan */
 }

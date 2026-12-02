@@ -54,5 +54,55 @@
     "INTERFACE_INVALID_MAC_ADDR": {
         "desc": "Set invalid interface mac address.",
         "eStrKey": "Pattern"
+    },
+    "INTERFACE_SEND_REDIRECTS_VALID": {
+        "desc": "Configure send_redirects on interface."
+    },
+    "INTERFACE_VALID_IPV6_RA_CONFIG": {
+        "desc": "Configure valid IPv6 RA scalar attributes on an interface."
+    },
+    "INTERFACE_VALID_IPV6_RA_PREFIX_CONFIG": {
+        "desc": "Configure valid IPv6 RA prefix advertisement attributes on an IPv6 prefix."
+    },
+    "INTERFACE_VALID_IPV6_RA_PREFIX_KEYS_ONLY": {
+        "desc": "Configure a keys-only IPv6 RA prefix row (name and ip-prefix only)."
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_ON_IPV4": {
+        "desc": "Configure IPv6 RA prefix attribute on an IPv4 prefix.",
+        "eStrKey": "Pattern"
+    },
+    "INTERFACE_INVALID_IPV6_RA_REACHABLE_TIME": {
+        "desc": "Configure IPv6 RA reachable time out of range.",
+        "eStr": "Invalid IPv6 RA reachable time, valid range is 1..3600000 ms."
+    },
+    "INTERFACE_INVALID_IPV6_RA_INTERVAL_RANGE": {
+        "desc": "Configure IPv6 RA interval out of range.",
+        "eStr": "Invalid IPv6 RA interval, valid range is 1..1800 seconds."
+    },
+    "INTERFACE_INVALID_IPV6_RA_MTU_RANGE": {
+        "desc": "Configure IPv6 RA MTU out of range.",
+        "eStr": "Invalid IPv6 RA MTU, valid range is 1..65535."
+    },
+    "INTERFACE_VALID_IPV6_RA_PREFIX_EXT_CONFIG": {
+        "desc": "Configure valid extended IPv6 RA prefix attributes (lifetimes, router-address, off-link, no-autoconfig)."
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_NO_ADVERTISE_WITH_VALID_LIFETIME": {
+        "desc": "Configure nd_prefix_no_advertise together with nd_prefix_valid_lifetime.",
+        "eStr": "nd_prefix_no_advertise cannot be combined with valid/preferred lifetime or router-address/off-link/no-autoconfig flags."
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_VALID_LIFETIME_WITH_NO_ADVERTISE": {
+        "desc": "Configure nd_prefix_valid_lifetime on a prefix already marked no-advertise.",
+        "eStr": "nd_prefix_valid_lifetime cannot be combined with nd_prefix_no_advertise."
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_PREFERRED_EXCEEDS_VALID": {
+        "desc": "Configure nd_prefix_preferred_lifetime greater than nd_prefix_valid_lifetime.",
+        "eStr": "nd_prefix_preferred_lifetime must not exceed nd_prefix_valid_lifetime."
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_NO_INTERFACE_ENTRY": {
+        "desc": "Configure an IPv6 RA prefix on a port that has no INTERFACE entry.",
+        "eStrKey": "Must",
+        "eStr": [
+            "the INTERFACE entry for this interface is missing"
+        ]
     }
 }

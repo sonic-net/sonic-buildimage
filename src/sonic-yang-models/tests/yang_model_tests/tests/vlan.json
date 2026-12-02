@@ -168,5 +168,54 @@
     "VLAN_INTERFACE_WITH_MISSING_VNET": {
         "desc": "Attempt to reference VNET name without the VNET being present.",
         "eStrKey": "LeafRef"
+    },
+    "VLAN_INTERFACE_ND_FLAGS_VALID": {
+        "desc": "Configure VLAN interface ND flags."
+    },
+    "VLAN_INTERFACE_SEND_REDIRECTS_VALID": {
+        "desc": "Configure send_redirects on VLAN interface."
+    },
+    "VLAN_INTERFACE_VALID_IPV6_RA_CONFIG": {
+        "desc": "Configure valid IPv6 RA scalar attributes on a VLAN interface."
+    },
+    "VLAN_INTERFACE_INVALID_IPV6_RA_REACHABLE_TIME": {
+        "desc": "Configure IPv6 RA reachable time out of range on VLAN interface.",
+        "eStr": "Invalid IPv6 RA reachable time, valid range is 1..3600000 ms."
+    },
+    "VLAN_INTERFACE_INVALID_IPV6_RA_INTERVAL_RANGE": {
+        "desc": "Configure IPv6 RA interval out of range on a VLAN interface.",
+        "eStr": "Invalid IPv6 RA interval, valid range is 1..1800 seconds."
+    },
+    "VLAN_INTERFACE_INVALID_IPV6_RA_MTU_RANGE": {
+        "desc": "Configure IPv6 RA MTU out of range on a VLAN interface.",
+        "eStr": "Invalid IPv6 RA MTU, valid range is 1..65535."
+    },
+    "VLAN_INTERFACE_VALID_IPV6_RA_PREFIX_KEYS_ONLY": {
+        "desc": "Configure a keys-only IPv6 RA prefix row on a VLAN interface."
+    },
+    "VLAN_INTERFACE_VALID_IPV6_RA_PREFIX_CONFIG": {
+        "desc": "Configure valid IPv6 RA prefix no-advertise on a VLAN interface."
+    },
+    "VLAN_INTERFACE_VALID_IPV6_RA_PREFIX_EXT_CONFIG": {
+        "desc": "Configure valid extended IPv6 RA prefix attributes on a VLAN interface."
+    },
+    "VLAN_INTERFACE_INVALID_IPV6_RA_PREFIX_ON_IPV4": {
+        "desc": "Configure IPv6 RA prefix attribute on an IPv4 prefix for a VLAN interface.",
+        "eStrKey": "Pattern"
+    },
+    "VLAN_INTERFACE_INVALID_IPV6_RA_PREFIX_NO_ADVERTISE_WITH_VALID_LIFETIME": {
+        "desc": "Configure nd_prefix_no_advertise together with nd_prefix_valid_lifetime on a VLAN interface.",
+        "eStr": "nd_prefix_no_advertise cannot be combined with valid/preferred lifetime or router-address/off-link/no-autoconfig flags."
+    },
+    "VLAN_INTERFACE_INVALID_IPV6_RA_PREFIX_PREFERRED_EXCEEDS_VALID": {
+        "desc": "Configure nd_prefix_preferred_lifetime greater than nd_prefix_valid_lifetime on a VLAN interface.",
+        "eStr": "nd_prefix_preferred_lifetime must not exceed nd_prefix_valid_lifetime."
+    },
+    "VLAN_INTERFACE_INVALID_IPV6_RA_PREFIX_NO_VLAN_INTERFACE_ENTRY": {
+        "desc": "Configure an IPv6 RA prefix on a VLAN that has no VLAN_INTERFACE entry.",
+        "eStrKey": "Must",
+        "eStr": [
+            "the VLAN_INTERFACE entry for this VLAN is missing"
+        ]
     }
 }

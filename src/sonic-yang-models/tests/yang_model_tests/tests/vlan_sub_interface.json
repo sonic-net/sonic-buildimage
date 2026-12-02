@@ -80,5 +80,44 @@
     "VLAN_SUB_INTERFACE_INVALID_IPV6_LINK_LOCAL": {
         "desc": "Configure VLAN sub interface with an invalid ipv6_use_link_local_only value.",
         "eStr": "Invalid value \"true\" in \"ipv6_use_link_local_only\" element."
+    },
+    "VLAN_SUB_INTERFACE_SEND_REDIRECTS_VALID": {
+        "desc": "Configure send_redirects on VLAN sub-interface."
+    },
+    "VLAN_SUB_INTERFACE_VALID_IPV6_RA_CONFIG": {
+        "desc": "Configure valid IPv6 RA scalar attributes on a VLAN sub-interface."
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_REACHABLE_TIME": {
+        "desc": "Configure IPv6 RA reachable time out of range on a VLAN sub-interface.",
+        "eStr": "Invalid IPv6 RA reachable time, valid range is 1..3600000 ms."
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_INTERVAL_RANGE": {
+        "desc": "Configure IPv6 RA interval out of range on a VLAN sub-interface.",
+        "eStr": "Invalid IPv6 RA interval, valid range is 1..1800 seconds."
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_MTU_RANGE": {
+        "desc": "Configure IPv6 RA MTU out of range on a VLAN sub-interface.",
+        "eStr": "Invalid IPv6 RA MTU, valid range is 1..65535."
+    },
+    "VLAN_SUB_INTERFACE_VALID_IPV6_RA_PREFIX_KEYS_ONLY": {
+        "desc": "Configure a keys-only IPv6 RA prefix row on a VLAN sub-interface."
+    },
+    "VLAN_SUB_INTERFACE_VALID_IPV6_RA_PREFIX_CONFIG": {
+        "desc": "Configure valid IPv6 RA prefix no-advertise on a VLAN sub-interface."
+    },
+    "VLAN_SUB_INTERFACE_VALID_IPV6_RA_PREFIX_EXT_CONFIG": {
+        "desc": "Configure valid extended IPv6 RA prefix attributes on a VLAN sub-interface."
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_ON_IPV4": {
+        "desc": "Configure IPv6 RA prefix attribute on an IPv4 prefix for a VLAN sub-interface.",
+        "eStrKey": "Pattern"
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_NO_ADVERTISE_WITH_VALID_LIFETIME": {
+        "desc": "Configure nd_prefix_no_advertise together with nd_prefix_valid_lifetime on a VLAN sub-interface.",
+        "eStr": "nd_prefix_no_advertise cannot be combined with valid/preferred lifetime or router-address/off-link/no-autoconfig flags."
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_PREFERRED_EXCEEDS_VALID": {
+        "desc": "Configure nd_prefix_preferred_lifetime greater than nd_prefix_valid_lifetime on a VLAN sub-interface.",
+        "eStr": "nd_prefix_preferred_lifetime must not exceed nd_prefix_valid_lifetime."
     }
 }

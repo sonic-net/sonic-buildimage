@@ -26,7 +26,20 @@ module sonic-interface {
 		prefix svnet;
 	}
 
+	import sonic-ipv6-nd-common {
+		prefix ipv6nd;
+	}
+
 	description "Physical Ethernet interface L3 configuration including IP addressing, VRF binding, and NAT zones";
+
+	revision 2026-12-02 {
+		description "Add IPv6 ND Router Advertisement leaves and the INTERFACE_ND_PREFIX table.";
+	}
+
+	revision 2026-05-21 {
+		description "Add send_redirects leaf to control ICMP redirects on physical interfaces";
+	}
+
 
 	revision 2025-03-06 {
 		description "Add leaf vnet_name";
@@ -98,9 +111,16 @@ module sonic-interface {
 					default disable;
 				}
 
+				uses ipv6nd:ipv6-nd-ra-interface;
+
 				leaf mac_addr {
 					description "Assign administrator-provided MAC address to Interface";
 					type yang:mac-address;
+				}
+
+				leaf send_redirects {
+					description "Enable/disable ICMP redirects for the physical interface";
+					type boolean;
 				}
 
                 leaf loopback_action {
@@ -170,5 +190,39 @@ module sonic-interface {
 
 		}
 		/* end of INTERFACE container */
+
+		container INTERFACE_ND_PREFIX {
+
+			description "Per-prefix IPv6 ND Router Advertisement attributes for physical Ethernet interfaces";
+
+			list INTERFACE_ND_PREFIX_LIST {
+
+				description "Per-prefix IPv6 ND Router Advertisement attributes for a physical Ethernet interface. These prefixes are advertised in RAs independently of interface address assignment.";
+
+				key "name ip-prefix";
+
+				leaf name {
+					description "Reference to a physical Ethernet port that must also exist in INTERFACE_LIST";
+					must "(current() = /intf:sonic-interface/intf:INTERFACE/intf:INTERFACE_LIST[intf:name=current()]/intf:name)"
+					{
+						error-message "Must condition not satisfied, the INTERFACE entry for this interface is missing. Add it first, Example: 'Ethernet0': {}";
+					}
+
+					type leafref {
+						path /port:sonic-port/port:PORT/port:PORT_LIST/port:name;
+					}
+				}
+
+				leaf ip-prefix {
+					description "IPv6 address prefix to advertise in Router Advertisements";
+					type stypes:sonic-ip6-prefix;
+				}
+
+				uses ipv6nd:ipv6-nd-ra-prefix;
+			}
+			/* end of INTERFACE_ND_PREFIX_LIST */
+
+		}
+		/* end of INTERFACE_ND_PREFIX container */
 	}
 }

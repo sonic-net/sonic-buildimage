@@ -12,6 +12,11 @@ module sonic-static-route {
   description
     "STATIC ROUTE yang Module for SONiC OS";
 
+  revision 2026-12-02 {
+    description
+      "Add bfd to STATIC_ROUTE_LIST, per nexthop as in OpenConfig static next-hops.";
+  }
+
   revision 2026-11-25 {
     description
       "Both key shapes take the same leaves, including tag. bfd and advertise take one
@@ -97,6 +102,14 @@ module sonic-static-route {
     }
     description
       "Route tag per nexthop, comma-separated, 0-4294967295 (uint32). 0 means no tag.";
+  }
+
+  typedef static-route-bfd-list {
+    type string {
+      pattern "((true|false),)*(true|false)";
+    }
+    description
+      "BFD flag per nexthop, comma-separated. A single value applies to every nexthop.";
   }
 
   container sonic-static-route {
@@ -225,6 +238,12 @@ module sonic-static-route {
           error-message
             "tag must have one comma-separated entry per nexthop.";
         }
+        must "not(bfd) or not(contains(bfd, ',')) or not(nexthop) or nexthop = ''"
+           + " or string-length(nexthop) - string-length(translate(nexthop, ',', ''))"
+           + "  = string-length(bfd) - string-length(translate(bfd, ',', ''))" {
+          error-message
+            "bfd must have one value, or one comma-separated entry per nexthop.";
+        }
         must "not(vrf_name = 'default'"
            + "      and ../STATIC_ROUTE_TEMPLATE_LIST[prefix = current()/prefix])" {
           error-message
@@ -292,6 +311,12 @@ module sonic-static-route {
           type static-route-tag-list;
           description
             "Route tag of each nexthop. Absent means no tag.";
+        }
+        leaf bfd {
+          type static-route-bfd-list;
+          default "false";
+          description
+            "Enable BFD monitoring per nexthop. A single value applies to every nexthop.";
         }
       } /* end of list STATIC_ROUTE_LIST */
     } /* end of container STATIC_ROUTE */
