@@ -107,6 +107,9 @@ with tempfile.TemporaryDirectory() as temporary:
 assert cat('etc/machine-id') == b'', 'each VM needs a fresh systemd machine ID'
 dbus_id = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'var/lib/dbus/machine-id'])
 assert b'-> /etc/machine-id' in dbus_id
+localtime = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'etc/localtime'])
+assert b'-> /usr/share/zoneinfo/Etc/UTC' in localtime
+assert cat('usr/share/zoneinfo/Etc/UTC').startswith(b'TZif')
 assert b'LANG=en_US.UTF-8' in cat('etc/locale.conf')
 assert any(line.split() == ['en_US.UTF-8', 'UTF-8'] for line in cat('etc/locale.gen').decode().splitlines())
 locale_link = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'etc/default/locale'])
