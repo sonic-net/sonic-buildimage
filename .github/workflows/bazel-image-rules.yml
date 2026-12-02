@@ -274,6 +274,7 @@ jobs:
           # Release the previous command graph within the worker JVM heap budget.
           bazel shutdown
           bazel test --remote_upload_local_results=true --config=syncd-dash \
+            //tools/bazel/image/vs:container_host_files_test \
             //tools/bazel/image/vs:sonic_vs_test
       - name: Install and boot the T0 disk
         id: t0_disk

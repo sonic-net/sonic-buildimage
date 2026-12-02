@@ -14,6 +14,8 @@ load("//tools/bazel/oci:sonic_docker_archive.bzl", "sonic_docker_archive")
 
 package(default_visibility = ["//visibility:public"])
 
+exports_files(glob(["base_image_files/*"]), visibility = ["//tools/bazel/image/vs/host:__pkg__"])
+
 exports_files(["requirements_lock.txt"])
 
 exports_files(glob([
