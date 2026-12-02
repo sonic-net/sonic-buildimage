@@ -69,6 +69,7 @@ http_archive(
         "//src/sonic-frr:patch/0129-zebra-count-a-local-MAC-delete-with-no-kernel-entry-.patch",
         "//src/sonic-frr:patch/0130-lib-fix-use-after-free-in-agentx_events_update.patch",
         "//src/sonic-frr:patch/0131-SONiC-ONLY-zebra-Copy-the-VxLAN-encap-data-to-a-nexthop-resolved-through-EVPN.patch",
+        "//src/sonic-frr:patch/0132-zebra-delete-an-ES-port-s-VLAN-br-port-entry-when-th.patch",
         "//src/sonic-frr:0001-bazel-xrelfo.patch",
         "//src/sonic-frr:0002-bazel-documentation.patch",
     ],
