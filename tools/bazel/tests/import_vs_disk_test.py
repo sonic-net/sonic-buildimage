@@ -52,12 +52,15 @@ class ImportDiskTest(unittest.TestCase):
         self.zip = stream.getvalue()
         self.artifact.update(digest="sha256:" + hashlib.sha256(self.zip).hexdigest(), size_in_bytes=len(self.zip))
 
-    def run_import(self):
+    def run_import(self, *, missing_asset=None, artifacts=None):
         prefix = f"https://api.github.com/repos/{self.repo}/actions/runs/13"
         reply = {prefix: self.run, prefix + "/attempts/2/jobs?per_page=100": {"jobs": [self.job]},
-                 prefix + "/artifacts?name=sonic-vs-t0-amd64&per_page=100": {"artifacts": [self.artifact]}}
+                 prefix + "/artifacts?name=sonic-vs-t0-amd64&per_page=100": {
+                     "artifacts": [self.artifact] if artifacts is None else artifacts}}
         release = f"https://github.com/{self.repo}/releases/download/bazel-t0-{self.revision}/"
         def asset(url):
+            if missing_asset and url == release + missing_asset:
+                raise HTTPError(url, 404, "not published", {}, None)
             return io.BytesIO({release + "producer.json": json.dumps(self.receipt).encode(),
                                release + "sonic-vs-t0-amd64.zip": self.zip}[url])
         def github(url, host, *, timeout, headers):
@@ -85,23 +88,12 @@ class ImportDiskTest(unittest.TestCase):
                     self.run_import()
         self.assertFalse(self.target.exists())
 
-    def test_receipt_can_arrive_before_workflow_completion(self):
-        """Publishing the receipt is the final job, so GitHub may still report in_progress."""
-        with patch.dict(self.run, status="in_progress", conclusion=None):
-            def finish(_):
-                self.run.update(status="completed", conclusion="success")
-            with patch.object(importer.time, "sleep", side_effect=finish) as sleep:
-                self.run_import()
-            sleep.assert_called_once_with(30)
-        self.assertTrue(self.target.is_dir())
-
-    def test_incomplete_or_failed_workflow_cannot_publish(self):
-        with patch.dict(self.run, status="in_progress", conclusion=None):
-            with patch.object(importer.time, "monotonic", side_effect=[10, 10, 20000]):
-                with self.assertRaisesRegex(ValueError, "Timed out"):
+    def test_worker_rejects_incomplete_or_failed_producer_without_waiting(self):
+        for status, result in (("queued", None), ("in_progress", None), ("completed", "failure")):
+            with self.subTest(status=status), patch.dict(self.run, status=status, conclusion=result):
+                with patch.object(importer.time, "sleep", side_effect=AssertionError("must not wait")), \
+                     self.assertRaisesRegex(ValueError, "has not passed"):
                     self.run_import()
-        with patch.dict(self.run, conclusion="failure"), self.assertRaisesRegex(ValueError, "not passed"):
-            self.run_import()
         self.assertFalse(self.target.exists())
 
     def test_rejects_pr_head_dispatch_for_azure_merge(self):
@@ -137,12 +129,25 @@ class ImportDiskTest(unittest.TestCase):
             self.run_import()
         self.assertFalse(self.target.exists())
 
-    def test_polls_only_until_the_public_receipt_arrives(self):
-        missing = HTTPError("https://github.com", 404, "not published", {}, None)
-        with patch.object(importer, "open_release_asset", side_effect=[missing, io.BytesIO(b'{"run_id": 13}')]), \
-             patch.object(importer.time, "sleep") as sleep, redirect_stdout(io.StringIO()):
-            self.assertEqual(importer.producer_receipt("https://github.com", 180), {"run_id": 13})
-            sleep.assert_called_once()
+    def test_missing_receipt_archive_or_actions_artifact_fails_without_waiting(self):
+        with patch.object(importer.time, "sleep", side_effect=AssertionError("must not wait")):
+            for name in ("producer.json", importer.ARTIFACT + ".zip"):
+                with self.subTest(name=name), self.assertRaises(HTTPError) as error:
+                    self.run_import(missing_asset=name)
+                self.assertEqual(error.exception.code, 404)
+            with self.assertRaisesRegex(ValueError, "Expected one available T0 disk artifact"):
+                self.run_import(artifacts=[])
+        self.assertFalse(self.target.exists())
+
+    def test_long_rate_limit_does_not_hold_an_azure_worker(self):
+        exhausted = HTTPError("https://api.github.com", 403, "rate limit",
+                              {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "86500"}, None)
+        with patch.object(importer, "open_https", side_effect=exhausted), \
+             patch.object(importer.time, "time", return_value=100), \
+             patch.object(importer.time, "monotonic", return_value=0), \
+             patch.object(importer.time, "sleep", side_effect=AssertionError("must not wait")):
+            with self.assertRaises(HTTPError):
+                importer.github_json("https://api.github.com", 60)
 
     def test_public_api_waits_for_rate_limit_reset(self):
         exhausted = HTTPError("https://api.github.com", 403, "rate limit",

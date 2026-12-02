@@ -49,7 +49,7 @@ def copy_with_hash(source, destination, expected_size):
     return digest.hexdigest()
 
 
-def select_artifact(repository, run_id, revision, api, deadline):
+def select_artifact(repository, run_id, revision, api):
     """Tie the artifact to a successful, boot-tested single-ASIC FIPS/DHCP run."""
     run_path = f"actions/runs/{run_id}"
     run = api(run_path)
@@ -58,14 +58,8 @@ def select_artifact(repository, run_id, revision, api, deadline):
             and run["event"] == "workflow_dispatch" and run["path"] == WORKFLOW,
             "Unexpected producer repository or workflow")
     require(run["head_sha"] == revision, "Workflow dispatch commit differs from the Azure checkout")
-    # The mirror publishes its receipt before GitHub can close the workflow.
-    while run["status"] != "completed":
-        remaining = deadline - time.monotonic()
-        require(remaining > 0, "Timed out waiting for the producer workflow to finish")
-        print(f"Waiting for GitHub Actions run {run_id} to finish", flush=True)
-        time.sleep(min(30, remaining))
-        run = api(run_path)
-    require(run["conclusion"] == "success", "The producer workflow has not passed")
+    require(run["status"] == "completed" and run["conclusion"] == "success",
+            f"Producer run {run_id} has not passed ({run['status']}, {run['conclusion']})")
     jobs = api(f'{run_path}/attempts/{run["run_attempt"]}/jobs?per_page=100')["jobs"]
     producers = [job for job in jobs if job["name"] == JOB and job["conclusion"] == "success"]
     require(len(producers) == 1, "Expected one successful native VS installer job")
@@ -108,22 +102,12 @@ def open_release_asset(url):
         return open_https(location, origin, timeout=180)
 
 
-def producer_receipt(url, wait_seconds):
-    """Azure PR validation can start before the GitHub producer publishes the disk."""
-    deadline = time.monotonic() + wait_seconds
-    while True:
-        try:
-            with open_release_asset(url) as response:
-                data = response.read(16 * 1024 + 1)
-            require(len(data) <= 16 * 1024, "Oversized producer receipt")
-            return json.loads(data)
-        except HTTPError as error:
-            remaining = deadline - time.monotonic()
-            if error.code not in (404, 429, 500, 502, 503, 504) or remaining <= 0:
-                raise
-            error.close()
-            print(f"Waiting for GitHub producer receipt ({error.code})", flush=True)
-            time.sleep(min(60, remaining))
+def producer_receipt(url):
+    """The Azure worker consumes an already published release for this revision."""
+    with open_release_asset(url) as response:
+        data = response.read(16 * 1024 + 1)
+    require(len(data) <= 16 * 1024, "Oversized producer receipt")
+    return json.loads(data)
 
 
 def github_json(url, deadline):
@@ -165,23 +149,25 @@ def unpack_disk(archive, revision, output):
     return actual
 
 
-def import_disk(repository, revision, output, *, run_id=None, wait_seconds=3 * 3600):
+def import_disk(repository, revision, output, *, run_id=None):
     require(re.fullmatch(r"[A-Za-z0-9-]+/sonic-buildimage", repository), "Invalid producer repository")
     require(re.fullmatch(r"[0-9a-f]{40}", revision), "Expected a full Azure checkout revision")
     release = f"https://github.com/{repository}/releases/download/bazel-t0-{revision}"
-    deadline = time.monotonic() + wait_seconds
-    receipt = producer_receipt(f"{release}/producer.json", wait_seconds)
+    receipt = producer_receipt(f"{release}/producer.json")
     require(receipt["repository"] == repository and receipt["revision"] == revision,
             "Producer receipt identifies a different repository or source revision")
     require(type(receipt["run_id"]) is int and receipt["run_id"] > 0
             and (run_id is None or receipt["run_id"] == run_id), "Unexpected producer run ID")
     run_id = receipt["run_id"]
+    # Only transient REST failures share this retry budget. Missing artifacts and
+    # incomplete runs fail immediately so the worker never waits for a producer.
+    deadline = time.monotonic() + 60
 
     def api(path):
         url = f"https://api.github.com/repos/{repository}/{path}"
         return github_json(url, deadline)
 
-    artifact, attempt, job_id = select_artifact(repository, run_id, revision, api, deadline)
+    artifact, attempt, job_id = select_artifact(repository, run_id, revision, api)
     require(receipt["run_attempt"] == attempt and receipt["artifact_id"] == artifact["id"],
             "Release receipt differs from GitHub's successful attempt or artifact")
     output.parent.mkdir(parents=True, exist_ok=True)
