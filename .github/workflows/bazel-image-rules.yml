@@ -32,7 +32,7 @@ jobs:
         env:
           CACHE_MODE: ${{ inputs.device_data_cache }}
         run: PYTHONPATH="$GITHUB_WORKSPACE" python3 -B -m tools.bazel.ci.device_data_benchmark "$CACHE_MODE" --report artifacts/device-data/measurement.json
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: device-data-${{ inputs.device_data_cache }}
           path: artifacts/device-data/*.json
@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
       - name: Check out Bazel module submodules
         run: bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
-      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-version: 1.29.0
           bazelisk-cache: true
@@ -142,7 +142,7 @@ jobs:
             --report artifacts/image-rule-actions/boot-bundle-cache.json
       - name: Retain public rule action evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-rule-actions-${{ matrix.architecture }}
           path: artifacts/image-rule-actions/
@@ -181,7 +181,7 @@ jobs:
           migrated-job: 'true'
       - name: Prepare the pinned image source submodules
         run: bash tools/bazel/ci/prepare_image_submodules.sh
-      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-version: 1.29.0
           bazelisk-cache: true
@@ -220,7 +220,7 @@ jobs:
       - name: Retain the acceptance results
         id: runner_cleanup_upload_0
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-vs-installer-amd64
           path: |
