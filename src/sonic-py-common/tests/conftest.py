@@ -4,6 +4,9 @@ import os
 import platform
 import subprocess
 import sys
+import time
+
+import pytest
 
 target_architecture = os.environ.get("CONFIGURED_ARCH", platform.machine())
 is_armhf = target_architecture == "armhf" or target_architecture.startswith(
