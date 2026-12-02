@@ -7,8 +7,8 @@
 !target/debs/**/*.deb
 !target/debs/**/*.deb.log
 !target/debs/**/*.deb-install.log
-!target/python-wheels/*.whl
-!target/python-wheels/*.whl.log
-!target/python-wheels/*.whl-install.log
+!target/python-wheels/**/*.whl
+!target/python-wheels/**/*.whl.log
+!target/python-wheels/**/*.whl-install.log
 # Explicitly include source archive for static analysis
 !target/sonic-buildimage-source/**
