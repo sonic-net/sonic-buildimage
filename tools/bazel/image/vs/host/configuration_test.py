@@ -79,6 +79,7 @@ class ConfigurationTest(unittest.TestCase):
                      "usr/share/initramfs-tools/scripts/init-bottom/udev": '#!/bin/sh -e\n\nPREREQS=""\n\nprereqs() { echo "$PREREQS"; }\n\n',
                      "etc/default/kexec": "LOAD_KEXEC=true\n", "etc/systemd/networkd.conf": "#ManageForeignNextHops=yes\n",
                      "etc/init.d/nslcd": "# Required-Start: $remote_fs\n", "etc/ssh/sshd_config": "#ListenAddress ::\nUseDNS yes\n",
+                     "usr/lib/systemd/system/rsyslog.service": "[Service]\nExecStart=/usr/sbin/rsyslogd -n -iNONE\nRestart=on-failure\n",
                      "usr/lib/systemd/system/systemd-networkd-wait-online.service": unit})
         self.metadata = {"schema": 1, "configuration": {"platform": "vs", "architecture": "amd64", "distribution": "trixie", "fips": True, "dash": True}, "containers": {}}
         for repository, name, local in [("docker-database", "database", False), ("docker-macsec", "macsec", True)]:
@@ -115,6 +116,12 @@ class ConfigurationTest(unittest.TestCase):
     def produce(self):
         build(self.spec)
         return tarfile.open(self.spec["out"])
+
+    def test_rsyslog_keeps_its_pid_file_for_monit(self):
+        """Make leaves rsyslog in the foreground and lets it write the PID Monit watches."""
+        with self.produce() as archive:
+            unit = archive.extractfile("usr/lib/systemd/system/rsyslog.service").read()
+            self.assertEqual(unit, b"[Service]\nExecStart=/usr/sbin/rsyslogd -n\nRestart=on-failure\n")
 
     def test_hft_is_installed_and_disabled_by_default(self):
         catalog = json.loads((self.source / "tools/bazel/image/vs/metadata/containers.json").read_bytes())
