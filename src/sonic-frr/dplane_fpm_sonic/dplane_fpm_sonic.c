@@ -1491,6 +1491,31 @@ static int fpm_dplane_mac_port_flush(struct interface *ifp)
 	return 0;
 }
 
+/* Seed the L3MH cache from active hardware learns on the main thread. */
+static int fpm_l3mh_mac_seed(void)
+{
+	struct fpm_hw_mac_entry *e;
+
+	frr_each (fpm_hw_macs, &hw_macs, e) {
+		struct interface *br_if = NULL;
+		struct interface *ifp;
+		struct ethaddr mac;
+
+		/* A held dynamic learn is stale until the hardware reports it again. */
+		if (e->held)
+			continue;
+
+		ifp = fpm_mac_bridge_port(e->hm.ifindex, &br_if);
+		if (!ifp || !if_is_operative(ifp) || zebra_evpn_map_vlan(ifp, br_if, e->hm.vid))
+			continue;
+
+		memcpy(mac.octet, e->hm.mac, ETH_ALEN);
+		zebra_evpn_l3vni_local_mac_update(ifp, br_if, &mac, e->hm.vid, true);
+	}
+
+	return 0;
+}
+
 /* Runs inside zebra's VNI processing, so the MACs follow once it is done. One
  * pass serves a burst of reads, such as one per L2VNI.
  */
@@ -5030,6 +5055,7 @@ static int fpm_nl_new(struct event_loop *tm)
 		zlog_debug("%s register status: %d", prov_name, rv);
 
 	hook_register(zebra_dplane_mac_read, fpm_dplane_mac_read);
+	hook_register(zebra_l3mh_mac_seed, fpm_l3mh_mac_seed);
 	hook_register(zebra_dplane_mac_port_flush, fpm_dplane_mac_port_flush);
 	hook_register(zebra_dplane_mac_port_up, fpm_dplane_mac_port_up);
 
