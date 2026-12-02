@@ -143,6 +143,11 @@ assert any(line.split() == ['en_US.UTF-8', 'UTF-8'] for line in cat('etc/locale.
 locale_link = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'etc/default/locale'])
 assert b'-> ../locale.conf' in locale_link
 
+# The separately mounted /var/log can start empty on a new disk.
+assert cat('etc/systemd/system/auditd.service.d/log-directory.conf') == (
+    b'[Service]\nLogsDirectory=audit\nLogsDirectoryMode=0750\n'
+)
+
 rsyslog_unit = cat('usr/lib/systemd/system/rsyslog.service').splitlines()
 assert [line for line in rsyslog_unit if line.startswith(b'ExecStart=')] == [b'ExecStart=/usr/sbin/rsyslogd -n']
 assert b'check process rsyslog with pidfile /var/run/rsyslogd.pid' in cat('etc/monit/conf.d/sonic-host').splitlines()
