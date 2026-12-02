@@ -11,6 +11,7 @@ import uuid
 from tools.bazel.ci import artifact_validation, base_images, bmp_loaded, frr_image, swss_layer, teamd_image, vs_container_validation
 from tools.bazel.ci.artifact_validation import require, sha
 from tools.bazel.ci.vs_container_validation import PMON
+from tools.bazel.ci.vs_validation_bundles import PARENT_IMAGES
 
 ROOT = Path(__file__).resolve().parents[3]
 OCI = ROOT / "tools/bazel/oci"
@@ -155,7 +156,7 @@ def verify_parent(directory, bundle, variant, inventory, inherited):
 def verify_full_parent(directory, bundle, variant, tag):
     """Compare the assembled service with its published parent and declared owner replacements."""
     image = bundle["image"]
-    parent_image = CONFIG if image == SWSS or image in SUPERVISED else SWSS
+    parent_image = PARENT_IMAGES[image]
     parent_record = json.loads((directory / "parent.json").read_bytes())
     require(parent_record["image"] == parent_image, "Wrong VS parent for " + image)
     parent = vs_container_validation.read_oci(directory, "parent")
