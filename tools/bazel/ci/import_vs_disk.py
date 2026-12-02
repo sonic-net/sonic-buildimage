@@ -1,6 +1,7 @@
 """Verify a GitHub Actions VS disk and stage it for the current Azure build."""
 
 import argparse
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -12,8 +13,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from tools.bazel.ci.https_download import open_https
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from https_download import open_https
 
 
 ARTIFACT = "sonic-vs-t0-amd64"
@@ -21,12 +22,13 @@ DISK = "sonic-vs.img.gz"
 PREFIX = "artifacts/t0/"
 WORKFLOW = ".github/workflows/bazel-image-rules.yml"
 JOB = "Native Bazel VS installer (AMD64)"
+UPLOAD_STEP = "Retain the acceptance results"
 STEPS = {
     "Select the Azure T0 installer configuration",
     "Build the complete VS AMD64 Trixie FIPS DASH runtime installer",
     "Verify the produced installer contents and installation layout",
     "Install and boot the T0 disk",
-    "Retain the acceptance results",
+    UPLOAD_STEP,
 }
 
 
@@ -73,6 +75,13 @@ def select_artifact(repository, run_id, revision, api):
     require(source["id"] == run_id and source["head_sha"] == run["head_sha"]
             and source["repository_id"] == run["repository"]["id"],
             "Artifact does not belong to the selected run")
+    # GitHub lists artifacts across all attempts of a workflow run. The upload
+    # step timestamps distinguish this attempt from a previous run of the job.
+    upload = next(step for step in job["steps"] if step["name"] == UPLOAD_STEP)
+    uploaded = datetime.fromisoformat(artifact["created_at"].replace("Z", "+00:00"))
+    start = datetime.fromisoformat(upload["started_at"].replace("Z", "+00:00"))
+    end = datetime.fromisoformat(upload["completed_at"].replace("Z", "+00:00"))
+    require(start <= uploaded <= end, "Artifact was not created during this attempt's upload step")
     require(re.fullmatch(r"sha256:[0-9a-f]{64}", artifact.get("digest") or ""),
             "GitHub did not supply the artifact SHA-256")
     return artifact, run["run_attempt"], job["id"]

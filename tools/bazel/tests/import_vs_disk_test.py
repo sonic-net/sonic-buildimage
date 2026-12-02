@@ -13,8 +13,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from zipfile import ZipFile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from tools.bazel.ci import import_vs_disk as importer
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+import import_vs_disk as importer
 
 
 class ImportDiskTest(unittest.TestCase):
@@ -33,7 +33,10 @@ class ImportDiskTest(unittest.TestCase):
                     "run_attempt": 2, "head_sha": self.revision}
         self.job = {"name": importer.JOB, "id": 31, "conclusion": "success",
                     "steps": [{"name": name, "conclusion": "success"} for name in importer.STEPS]}
+        self.upload = next(step for step in self.job["steps"] if step["name"] == importer.UPLOAD_STEP)
+        self.upload.update(started_at="2026-12-02T08:43:43Z", completed_at="2026-12-02T08:44:12Z")
         self.artifact = {"id": 47, "name": importer.ARTIFACT, "expired": False,
+                         "created_at": "2026-12-02T08:44:12Z",
                          "workflow_run": {"id": 13, "head_sha": self.revision, "repository_id": 5}}
         self.make_zip()
 
@@ -86,6 +89,14 @@ class ImportDiskTest(unittest.TestCase):
         # A correct-looking revision.txt alone cannot authorize a different workflow commit.
         with patch.dict(self.run, head_sha="c" * 40), self.assertRaisesRegex(ValueError, "dispatch commit"):
             self.run_import()
+        self.assertFalse(self.target.exists())
+
+    def test_rejects_artifacts_outside_the_current_attempts_upload(self):
+        """A disk from an earlier attempt shares the run ID, SHA and artifact name."""
+        for created_at in ("2026-12-02T06:00:00Z", "2026-12-02T08:44:13Z"):
+            with self.subTest(created_at=created_at), patch.dict(self.artifact, created_at=created_at):
+                with self.assertRaisesRegex(ValueError, "this attempt's upload step"):
+                    self.run_import()
         self.assertFalse(self.target.exists())
 
     def test_rejects_skipped_boot_and_wrong_workflow(self):
