@@ -139,7 +139,7 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
                          effects = host.effects + [":module_indexes", ":kernel_links", ":kdump_configuration", ":kdump_installed"])
     sonic_squashfs(
         name = "squashfs",
-        layers = layers + [":module_indexes", ":kernel_links", ":kdump_configuration", ":kdump_installed", ":host_installed", "//tools/bazel/image/vs/host:final_cleanup"],
+        layers = layers + [":module_indexes", ":kernel_links", ":kdump_configuration", ":kdump_installed", ":host_installed", ":container_host_files", "//tools/bazel/image/vs/host:final_cleanup"],
         excludes = ["boot", "var/lib/docker", "platform"],
         compression = "zstd",
         block_size = 1048576,

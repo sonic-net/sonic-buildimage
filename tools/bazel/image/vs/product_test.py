@@ -38,6 +38,7 @@ class Region(io.RawIOBase):
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--asic-config-checksum", type=Path, required=True)
+parser.add_argument("--container-host-files", nargs="+", required=True)
 for name in ('image', 'squashfs', 'docker', 'kernel', 'containers', 'identity', 'fips', 'version', 'variant', 'unsquashfs', 'expected-host', 'localedef', 'hft-settings', 'hft-service-script'):
     parser.add_argument('--' + name, required=True)
 parser.add_argument('--enable-fips', action='store_true')
@@ -86,6 +87,23 @@ with tarfile.open(a.docker) as store:
 
 def cat(path):
     return subprocess.check_output([a.unsquashfs, '-cat', a.squashfs, path], stderr=subprocess.PIPE)
+
+# Check the finished SquashFS, including swssloglevel which overlays a package
+# binary and the three different PMON host commands backed by the same script.
+with tempfile.TemporaryDirectory() as directory:
+    expected = {}
+    for archive_path in a.container_host_files:
+        with tarfile.open(archive_path) as archive:
+            for entry in archive:
+                if entry.isfile():
+                    expected[entry.name.removeprefix('./')] = (entry.mode, archive.extractfile(entry).read())
+    assert 'usr/bin/vtysh' in expected
+    root = Path(directory) / 'squashfs'
+    subprocess.run([a.unsquashfs, '-no-progress', '-no-xattrs', '-d', str(root), a.squashfs, *expected], check=True)
+    for path, (mode, contents) in expected.items():
+        installed = root / path
+        assert stat.S_IMODE(installed.stat().st_mode) == mode, path
+        assert installed.read_bytes() == contents, path
 
 features = json.loads(cat('etc/sonic/init_cfg.json'))['FEATURE']
 if a.include_dhcp_server:
