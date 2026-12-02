@@ -464,7 +464,8 @@ py_test(
     imports = ["."],
     srcs = ["configuration.py", "configuration_test.py"],
     main = "configuration_test.py",
-    data = [":configuration_templates", ":host_units", "//files/image_config:environment/motd.debug", "//files/image_config:chrony/override.conf", "//tools/bazel/image/vs/metadata:containers.json"],
+    env = {"VS_TEST_PATCH": "$(rootpath @sonic_build_infra//tools/build_tools:patch)"},
+    data = [":configuration_templates", ":host_units", "//files/initramfs-tools:udev.patch", "@sonic_build_infra//tools/build_tools:patch", "//files/image_config:environment/motd.debug", "//files/image_config:chrony/override.conf", "//tools/bazel/image/vs/metadata:containers.json"],
     deps = [
         "@rules_python//python/runfiles",
         "//tools/bazel/image:assembly_lib",
