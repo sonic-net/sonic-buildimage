@@ -60,6 +60,9 @@ variables:
 - name: bazelVsT0Repository
   ${{ if parameters.BAZEL_VS_T0 }}:
     value: sonic-net/sonic-buildimage
+  # Draft pilot. Azure validates this upstream PR at its synthetic merge commit.
+  ${{ elseif and(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/pull/31303/merge')) }}:
+    value: securely1g/sonic-buildimage
   ${{ else }}:
     value: none
 - name: BUILD_BRANCH
