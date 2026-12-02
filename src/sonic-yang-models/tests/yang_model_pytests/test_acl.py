@@ -58,7 +58,7 @@ class TestACL:
 
     @pytest.mark.parametrize(
         "tc,dscp,packet_action",
-        [("0", None, None), ("255", None, None), ("5", "46", None), ("5", "46", "FORWARD")]
+        [("0", None, None), ("15", None, None), ("5", "46", None), ("5", "46", "FORWARD")]
     )
     def test_rule_tc_action(self, yang_model, dscp_acl_config, tc, dscp, packet_action):
         rule = dscp_acl_config["sonic-acl:sonic-acl"]["sonic-acl:ACL_RULE"]["ACL_RULE_LIST"][0]
@@ -69,7 +69,7 @@ class TestACL:
             rule["PACKET_ACTION"] = packet_action
         yang_model.load_data(dscp_acl_config)
 
-    @pytest.mark.parametrize("tc", ["-1", "256", "invalid", "1.5", ""])
+    @pytest.mark.parametrize("tc", ["-1", "16", "255", "256", "invalid", "1.5", ""])
     def test_neg_rule_tc_action(self, yang_model, dscp_acl_config, tc):
         rule = dscp_acl_config["sonic-acl:sonic-acl"]["sonic-acl:ACL_RULE"]["ACL_RULE_LIST"][0]
         rule["TC_ACTION"] = tc

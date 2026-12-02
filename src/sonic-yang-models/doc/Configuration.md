@@ -441,8 +441,9 @@ support and ASIC/SAI `SET_DSCP` capability at the selected ingress or egress sta
 ***ACL traffic-class action***
 
 An ACL rule can specify `"TC_ACTION": "5"` to set the internal traffic class
-on matching packets. Valid values are integers from 0 to 255; usable traffic
-classes and stage support depend on the ASIC/SAI. Include `TC_ACTION` in the
+on matching packets. Valid values are integers from 0 to 15, using the same
+traffic-class type as the QoS maps; usable classes and stage support depend
+on the ASIC/SAI. Include `TC_ACTION` in the
 custom table type's `ACTIONS` list. It can be used alone or with `DSCP_ACTION`
 and optional `PACKET_ACTION`, and requires SWSS support and SAI `SET_TC` capability.
 DSCP rewriting does not itself reclassify traffic: to follow the rewritten
