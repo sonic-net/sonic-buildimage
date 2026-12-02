@@ -17,13 +17,14 @@
 
 {# If a protocol is bound to a route-map that does not exist, zebra drops all
    routes of that protocol. frrcfgd therefore waits until the route-map has
-   an entry in ROUTE_MAP before binding it. In frrcfgd mode, skip those
-   bindings here too, so a reboot does the same thing as the running config.
-   Other modes render every binding. #}
+   an entry in ROUTE_MAP before binding it. An entry counts only if it has
+   route_operation, since a row without one does not create the route-map.
+   In frrcfgd mode, skip those bindings here too, so a reboot does the same
+   thing as the running config. Other modes render every binding. #}
 {% set prm_ns = namespace(configured=none) %}
 {% if DEVICE_METADATA is defined and DEVICE_METADATA.localhost is defined and DEVICE_METADATA.localhost.frr_mgmt_framework_config == "true" %}
 {%   set prm_ns.configured = [] %}
-{%   for rm_key in (ROUTE_MAP if ROUTE_MAP is defined else {}) %}
+{%   for rm_key, rm_val in (ROUTE_MAP if ROUTE_MAP is defined else {}).items() if rm_val is mapping and 'route_operation' in rm_val %}
 {%     set _ = prm_ns.configured.append(rm_key.split('|')[0] if rm_key is string else rm_key[0]) %}
 {%   endfor %}
 {% endif %}
