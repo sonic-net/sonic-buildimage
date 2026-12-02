@@ -1,6 +1,48 @@
 name: Image assembly rule contracts
 
 on:
+  pull_request:
+    paths:
+      - .github/actions/bazel-post-job-cleanup/**
+      - tools/bazel/ci/cleanup_container_bazel.py
+      - tools/bazel/tests/migrated_job_cleanup_test.py
+      - src/sonic-device-data/**
+      - scripts/install_device_data.py
+      - rules/sonic-device-data.mk
+      - tools/bazel/tests/device_data_install_test.py
+      - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/resources.py
+      - tools/bazel/image/**
+      - tools/bazel/build_container_batch.py
+      - tools/bazel/common.bazelrc
+      - tools/bazel/ci/source_mirrors.py
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/tests/integration/container_batch.py
+      - tools/bazel/tests/integration/boot_bundle_cache.py
+      - tools/bazel/image-assembly-design.md
+      - MODULE.bazel
+      - .github/workflows/bazel-image-rules.yml
+  push:
+    branches: [master]
+    paths:
+      - .github/actions/bazel-post-job-cleanup/**
+      - tools/bazel/ci/cleanup_container_bazel.py
+      - tools/bazel/tests/migrated_job_cleanup_test.py
+      - src/sonic-device-data/**
+      - scripts/install_device_data.py
+      - rules/sonic-device-data.mk
+      - tools/bazel/tests/device_data_install_test.py
+      - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/resources.py
+      - tools/bazel/image/**
+      - tools/bazel/build_container_batch.py
+      - tools/bazel/common.bazelrc
+      - tools/bazel/ci/source_mirrors.py
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/tests/integration/container_batch.py
+      - tools/bazel/tests/integration/boot_bundle_cache.py
+      - MODULE.bazel
+      - .github/workflows/bazel-image-rules.yml
   workflow_dispatch:
     inputs:
       device_data_cache:
@@ -152,9 +194,8 @@ jobs:
 
   native-vs-installer:
     name: Native Bazel VS installer (AMD64)
-    if: >-
-      (github.event_name != 'workflow_dispatch' || inputs.device_data_cache == 'off') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # Run this installer on explicit dispatch. The regular VS build runs in the SONiC slave.
+    if: github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'
     runs-on: [self-hosted, linux, bazel-x64]
     # The first native build took 79 minutes; allow time for checks and cleanup.
     timeout-minutes: 120
