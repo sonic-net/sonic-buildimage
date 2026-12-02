@@ -2508,12 +2508,21 @@ class BGPConfigDaemon:
         # Bindings held back until frrcfgd has pushed their route-map:
         # "<vrf>|<afi>|<proto>" key -> route_map name.
         self.protocol_route_map_pending = {}
+        # With template restore, frr.conf already has each binding whose
+        # route-map has an entry with route_operation (self.route_map), and
+        # skips the rest. With config replay, FRR starts with none of them, and
+        # the ROUTE_MAP replay below binds each one whose route-map it pushes.
+        replay = self.config_mode == "unified" and self.use_template_render_for_restore == 'false'
         prm_table = self.config_db.get_table('PROTOCOL_ROUTE_MAP')
         for key, entry in prm_table.items():
             prm_key = '|'.join(key) if isinstance(key, tuple) else str(key)
             rm = entry.get('route_map') if isinstance(entry, dict) else None
-            if rm:
+            if not rm:
+                continue
+            if not replay and self.route_map.get(rm):
                 self.protocol_route_map_state[prm_key] = rm
+            else:
+                self.protocol_route_map_pending[prm_key] = rm
 
         self.table_handler_list = [
             ('VRF', self.vrf_handler),
@@ -3343,10 +3352,13 @@ class BGPConfigDaemon:
                         if dval.op != CachedDataWithOp.OP_NONE:
                             enable = (dval.op != CachedDataWithOp.OP_DELETE)
                             no_arg = CommandArgument(self, enable)
+                            held = (not enable) and self.__hold_protocol_route_maps_if_last(map_name, seq_no)
                             command = ['vtysh', '-c', 'configure terminal',
                                        '-c', '{:no-prefix}route-map {} {} {}'.format(no_arg, map_name, dval.data, seq_no)]
                             if not self.__run_command(table, command):
                                 syslog.syslog(syslog.LOG_ERR, 'failed to configure route-map {} seq {}'.format(map_name, seq_no))
+                                if held:
+                                    self.__apply_pending_protocol_route_maps(map_name)
                                 continue
                             if dval.op == CachedDataWithOp.OP_DELETE:
                                 self.__delete_route_map(map_name, seq_no, data)
@@ -3369,10 +3381,13 @@ class BGPConfigDaemon:
                     if map_name not in self.route_map or seq_no not in self.route_map[map_name]:
                         syslog.syslog(syslog.LOG_ERR, 'route-map {} seq {} not found for delete'.format(map_name, seq_no))
                         continue
+                    held = self.__hold_protocol_route_maps_if_last(map_name, seq_no)
                     command = ['vtysh', '-c', 'configure terminal',
                                '-c', 'no route-map {} {} {}'.format(map_name, self.route_map[map_name][seq_no], seq_no)]
                     if not self.__run_command(table, command):
                         syslog.syslog(syslog.LOG_ERR, 'failed running route-map delete command')
+                        if held:
+                            self.__apply_pending_protocol_route_maps(map_name)
                         continue
                     self.__delete_route_map(map_name, seq_no, data)
             elif table == 'ROUTE_REDISTRIBUTE':
@@ -4293,6 +4308,32 @@ class BGPConfigDaemon:
             self.protocol_route_map_state.pop(prm_key, None)
         else:
             self.protocol_route_map_state[prm_key] = new_rm
+
+    def __hold_protocol_route_maps_if_last(self, map_name, seq_no):
+        """
+        Before the last entry of route-map map_name is removed, unbind the
+        protocols bound to it and hold them again, as if the route-map had
+        never been configured. Without this zebra keeps a binding to a
+        route-map it no longer has and drops all routes of that protocol,
+        while a reboot (frr.conf) skips the binding. Unbinding first also
+        avoids that drop for the moment between the two commands.
+
+        Returns True if any binding was held.
+        """
+        if set(self.route_map.get(map_name, {})) != {seq_no}:
+            return False
+        held = False
+        for prm_key, route_map in list(self.protocol_route_map_state.items()):
+            if route_map != map_name:
+                continue
+            syslog.syslog(syslog.LOG_INFO,
+                          'PROTOCOL_ROUTE_MAP: last entry of route-map {} removed; holding {} until it is back'.format(
+                              map_name, prm_key))
+            self.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', prm_key, None)
+            if prm_key not in self.protocol_route_map_state:
+                self.protocol_route_map_pending[prm_key] = route_map
+                held = True
+        return held
 
     def __apply_pending_protocol_route_maps(self, map_name):
         """Apply the PROTOCOL_ROUTE_MAP bindings held back for route-map map_name."""

@@ -1017,6 +1017,125 @@ def test_prm_held_binding_replaced_by_update(run_cmd):
     assert daemon.protocol_route_map_pending == {}
 
 
+def _prm_startup_daemon(run_cmd, tables, replay=False):
+    """Build a daemon whose __init__ reads tables from CONFIG_DB. Returns the
+    daemon and the vtysh commands sent during __init__."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon, ExtConfigDBConnector
+    metadata = {}
+    if replay:
+        metadata = {'docker_routing_config_mode': 'unified', 'use_template_render_for_restore': 'false'}
+    run_cmd.return_value = True
+    with patch.object(ExtConfigDBConnector, 'get_table', create=True,
+                      side_effect=lambda name: tables.get(name, {})), \
+         patch.object(ExtConfigDBConnector, 'get_entry', create=True,
+                      side_effect=lambda table, key: metadata if table == 'DEVICE_METADATA' else {}), \
+         patch.object(ExtConfigDBConnector, 'serialize_key', create=True,
+                      side_effect=lambda key, *a: '|'.join(key) if isinstance(key, tuple) else key):
+        daemon = BGPConfigDaemon()
+    sent = [c[0][1] for c in run_cmd.call_args_list]
+    run_cmd.reset_mock()
+    return daemon, sent
+
+
+_PRM_STARTUP_TABLES = {
+    'ROUTE_MAP': {('RM_OK', '10'): {'route_operation': 'permit'},
+                  ('RM_DESC', '10'): {'description': 'no route_operation'}},
+    'PROTOCOL_ROUTE_MAP': {('default', 'IPv4', 'static'): {'route_map': 'RM_OK'},
+                           ('default', 'IPv4', 'bgp'): {'route_map': 'RM_EMPTY'},
+                           ('default', 'IPv6', 'bgp'): {'route_map': 'RM_DESC'}},
+}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_startup_holds_binding_without_route_map(run_cmd):
+    """At startup a binding counts as applied only if frr.conf rendered it,
+    i.e. its route-map has an entry with route_operation. The rest are held
+    and bound once the route-map is added."""
+    daemon, sent = _prm_startup_daemon(run_cmd, _PRM_STARTUP_TABLES)
+    assert sent == []
+    assert daemon.protocol_route_map_state == {'default|IPv4|static': 'RM_OK'}
+    assert daemon.protocol_route_map_pending == {
+        'default|IPv4|bgp': 'RM_EMPTY', 'default|IPv6|bgp': 'RM_DESC'}
+
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    rm_hdlr('ROUTE_MAP', 'RM_EMPTY|10', {'route_operation': 'permit'})
+    assert run_cmd.call_args_list[-1][0][1] == _prm_cmd('ip protocol bgp route-map RM_EMPTY')
+    assert daemon.protocol_route_map_state['default|IPv4|bgp'] == 'RM_EMPTY'
+    assert daemon.protocol_route_map_pending == {'default|IPv6|bgp': 'RM_DESC'}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_startup_replay_binds_after_route_map(run_cmd):
+    """With config replay instead of frr.conf, FRR starts with no bindings, so
+    all are held, and the ROUTE_MAP replay binds each one whose route-map it
+    pushes. The rest stay held until their route-map is added."""
+    daemon, sent = _prm_startup_daemon(run_cmd, _PRM_STARTUP_TABLES, replay=True)
+    assert _prm_cmd('ip protocol static route-map RM_OK') in sent, sent
+    assert not [c for c in sent if 'protocol bgp route-map' in ' '.join(c)], sent
+    assert daemon.protocol_route_map_state == {'default|IPv4|static': 'RM_OK'}
+    assert daemon.protocol_route_map_pending == {
+        'default|IPv4|bgp': 'RM_EMPTY', 'default|IPv6|bgp': 'RM_DESC'}
+
+
+def _bound_prm_daemon(run_cmd, prm_key, route_map, seqs=('10',)):
+    """A daemon with route_map pushed (seqs) and prm_key bound to it."""
+    daemon = _make_prm_daemon(run_cmd, initial_table={prm_key: {'route_map': route_map}}, route_maps=())
+    daemon.route_map = {route_map: {seq: 'permit' for seq in seqs}}
+    return daemon
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_last_route_map_entry_delete_holds_binding(run_cmd):
+    """Deleting the last entry of a bound route-map unbinds the protocol
+    first and holds it, as a reboot would: zebra would otherwise keep a
+    binding to a route-map it no longer has and drop every route of the
+    protocol. Re-adding the route-map binds it again."""
+    daemon = _bound_prm_daemon(run_cmd, 'default|IPv4|static', 'RM_S')
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    rm_hdlr('ROUTE_MAP', 'RM_S|10', None)
+    sent = [c[0][1] for c in run_cmd.call_args_list]
+    assert sent == [_prm_cmd('no ip protocol static route-map RM_S'),
+                    ['vtysh', '-c', 'configure terminal', '-c', 'no route-map RM_S permit 10']], sent
+    assert daemon.protocol_route_map_state == {}
+    assert daemon.protocol_route_map_pending == {'default|IPv4|static': 'RM_S'}
+
+    run_cmd.reset_mock()
+    rm_hdlr('ROUTE_MAP', 'RM_S|20', {'route_operation': 'permit'})
+    assert run_cmd.call_args_list[-1][0][1] == _prm_cmd('ip protocol static route-map RM_S')
+    assert daemon.protocol_route_map_state == {'default|IPv4|static': 'RM_S'}
+    assert daemon.protocol_route_map_pending == {}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_non_last_route_map_entry_delete_keeps_binding(run_cmd):
+    """Deleting one entry of several leaves the binding alone."""
+    daemon = _bound_prm_daemon(run_cmd, 'default|IPv4|static', 'RM_S', seqs=('10', '20'))
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    rm_hdlr('ROUTE_MAP', 'RM_S|10', None)
+    assert not [c for c in run_cmd.call_args_list if c[0][0] == 'PROTOCOL_ROUTE_MAP']
+    assert daemon.protocol_route_map_state == {'default|IPv4|static': 'RM_S'}
+    assert daemon.protocol_route_map_pending == {}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_failed_last_route_map_entry_delete_rebinds(run_cmd):
+    """If FRR refuses the route-map delete, the route-map is still there, so
+    the binding is put back."""
+    daemon = _bound_prm_daemon(run_cmd, 'default|IPv4|static', 'RM_S')
+    run_cmd.side_effect = lambda table, cmd, *a: 'no route-map RM_S permit 10' not in cmd
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    rm_hdlr('ROUTE_MAP', 'RM_S|10', None)
+    sent = [c[0][1] for c in run_cmd.call_args_list]
+    assert sent[-1] == _prm_cmd('ip protocol static route-map RM_S'), sent
+    assert daemon.protocol_route_map_state == {'default|IPv4|static': 'RM_S'}
+    assert daemon.protocol_route_map_pending == {}
+
+
 _PRM_TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), '..', '..', '..',
                                  'dockers', 'docker-fpm-frr', 'frr')
 
@@ -1083,6 +1202,8 @@ def test_protocol_route_map_template_holds_binding_without_route_map():
     }, DEVICE_METADATA=_FRRCFGD_MODE, ROUTE_MAP={
         'RM_OK|10': {'route_operation': 'permit'},
         ('RM_OK6', '20'): {'route_operation': 'permit'},
+        # A row without route_operation does not create the route-map.
+        'RM_EMPTY|10': {'description': 'no route_operation'},
     })
     assert _prm_lines(out) == [
         'ip protocol static route-map RM_OK',
