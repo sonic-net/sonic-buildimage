@@ -487,12 +487,8 @@ sudo cp files/initramfs-tools/file $FILESYSTEM_ROOT/etc/initramfs-tools/hooks/fi
 sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/hooks/file
 
 # Have systemd create the auditd log directory
-sudo mkdir -p ${FILESYSTEM_ROOT}/etc/systemd/system/auditd.service.d
-sudo tee ${FILESYSTEM_ROOT}/etc/systemd/system/auditd.service.d/log-directory.conf >/dev/null <<EOF
-[Service]
-LogsDirectory=audit
-LogsDirectoryMode=0750
-EOF
+sudo install -D -m 0644 files/image_config/systemd/auditd.service.d/log-directory.conf \
+    "$FILESYSTEM_ROOT/etc/systemd/system/auditd.service.d/log-directory.conf"
 
 # latest tcpdump control resource access with AppArmor.
 # override tcpdump profile to allow tcpdump access TACACS config file.
