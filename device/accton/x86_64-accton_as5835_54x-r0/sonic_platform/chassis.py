@@ -8,6 +8,7 @@
 
 import sys
 import subprocess
+import syslog
 
 try:
     from sonic_platform_base.chassis_base import ChassisBase
@@ -251,4 +252,13 @@ class Chassis(ChassisBase):
             return False
         else:
             return self._api_helper.write_txt_file(SYSLED_FNODE, mode)
-            
+
+
+    def get_watchdog(self):
+        if self._watchdog is None:
+            try:
+                from sonic_platform.watchdog import Watchdog
+                self._watchdog = Watchdog()
+            except (ImportError, OSError, RuntimeError) as error:
+                syslog.syslog(syslog.LOG_WARNING, str(error))
+        return self._watchdog
