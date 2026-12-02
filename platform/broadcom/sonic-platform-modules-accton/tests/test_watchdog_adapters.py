@@ -58,6 +58,8 @@ class PlatformWatchdogTest(unittest.TestCase):
             )
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
+            identity = "wdat_wdt" if model == "as5835_54x" else "iTCO_wdt"
+            (self.device / "identity").write_text(identity + "\n")
             device = module.Watchdog()
             self.assertFalse(device.is_armed())
             self.assertEqual(device.get_remaining_time(), -1)
@@ -92,6 +94,9 @@ class PlatformWatchdogTest(unittest.TestCase):
                 watchdog = chassis.get_watchdog()
                 self.assertIsInstance(watchdog, adapter.Watchdog)
                 self.assertIs(chassis.get_watchdog(), watchdog)
+                chassis._watchdog = None
+                with patch.object(self.module.PddfWatchdog, "SYSFS", self.root / "missing"):
+                    self.assertIsNone(chassis.get_watchdog())
         self.open.assert_not_called()
 
     def test_missing_adapter_logs_original_error_without_nameerror(self):

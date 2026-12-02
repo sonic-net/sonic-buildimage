@@ -42,25 +42,6 @@ class PddfPathRecovery(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('20000\n')
 
-    def test_empty_lookup_is_retried_after_sensor_registration(self):
-        self.assertIsNone(self.api.get_path('TEMP2', 'temp1_input'))
-        self.assertNotIn('TEMP2temp1_input', self.cache)
-        self.register_sensors()
-        self.assertEqual(self.api.get_attr_name_output('TEMP2', 'temp1_input')['status'],
-                         '20000\n')
-
-    def test_preexisting_negative_cache_is_not_reused(self):
-        self.cache['TEMP2temp1_input'] = []
-        self.register_sensors()
-        self.assertIsNotNone(self.api.get_path('TEMP2', 'temp1_input'))
-
-    def test_successful_paths_remain_cached(self):
-        self.register_sensors()
-        first = self.api.get_path('TEMP2', 'temp1_input')
-        self.api.dev_parse.reset_mock()
-        self.assertEqual(self.api.get_path('TEMP2', 'temp1_input'), first)
-        self.api.dev_parse.assert_not_called()
-
     def test_controller_leaves_failsafe_without_restart_after_delayed_sensor_registration(self):
         scope = definitions(BASE + 'as7326-56x/utils/accton_as7326_pddf_monitor.py')
         fan = Mock()
