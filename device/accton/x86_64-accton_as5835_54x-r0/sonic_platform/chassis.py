@@ -47,6 +47,8 @@ class Chassis(ChassisBase):
         self._api_helper = APIHelper()
         self.is_host = self._api_helper.is_host()
         
+        from .pddf_context import load_environment
+        self.pddf_obj, self.plugin_data = load_environment()
         self.config_data = {}
         
         self.__initialize_fan()
@@ -67,7 +69,7 @@ class Chassis(ChassisBase):
     def __initialize_fan(self):
        from sonic_platform.fan_drawer import FanDrawer
        for fant_index in range(NUM_FAN_TRAY):
-           fandrawer = FanDrawer(fant_index)
+           fandrawer = FanDrawer(fant_index, self.pddf_obj, self.plugin_data)
            self._fan_drawer_list.append(fandrawer)
            self._fan_list.extend(fandrawer._fan_list)
 
@@ -75,7 +77,7 @@ class Chassis(ChassisBase):
         from sonic_platform.psu import Psu
         from sonic_platform.psu_sensor import PsuVoltageSensor, PsuCurrentSensor
         for index in range(0, NUM_PSU):
-            psu = Psu(index)
+            psu = Psu(index, self.pddf_obj, self.plugin_data)
             self._psu_list.append(psu)
             self._voltage_sensor_list.append(PsuVoltageSensor(psu, index + 1))
             self._current_sensor_list.append(PsuCurrentSensor(psu, index + 1))
@@ -83,7 +85,7 @@ class Chassis(ChassisBase):
     def __initialize_thermals(self):
         from sonic_platform.thermal import Thermal, CpuThermal
         for index in range(0, NUM_THERMAL):
-            thermal = Thermal(index)
+            thermal = Thermal(index, self.pddf_obj, self.plugin_data)
             self._thermal_list.append(thermal)
         self._thermal_list.extend(CpuThermal.discover(len(self._thermal_list)))
     
