@@ -430,7 +430,7 @@ run_pip_command()
         # pip also names a package whose pin it cannot apply because the installed copy came
         # from a Debian package it cannot uninstall. Release only those, for the rest of this
         # build, and try again.
-        pins=$( (sed -n 's/.*The user requested (constraint) \([^ ]*\)==.*/\1/p' $pip_log
+        pins=$( (sed -n 's/.*The user requested (constraint) \([^ =]*\)==.*/\1/p' $pip_log
                  sed -n "s/.*Cannot uninstall '\{0,1\}\([A-Za-z0-9][A-Za-z0-9._-]*\).*/\1/p" $pip_log) | sort -u)
         before=$(wc -l < $tmp_version_file)
         for name in $pins; do
