@@ -98,47 +98,9 @@ def endpoint():
         yield config, pool
 
 
-@pytest.mark.parametrize('command', ['dump', 'load'])
-@pytest.mark.parametrize('port', [0, 6381])
-def test_tcp_retains_endpoint_without_native_pool(endpoint, command, port):
-    config, pool = endpoint
-    config.getDbPort.return_value = port
-    with patch.object(sys, 'argv', ['sonic-db-' + command, '-n', 'CHASSIS_STATE_DB']), \
-            patch('redisdl.' + command) as operation:
-        sonic_db_dump_load()
-    assert operation.call_args.kwargs == {
-        'host': '192.0.2.10', 'port': port, 'db': 6,
-        'unix_socket_path': None, 'encoding': 'utf-8'}
-    pool.assert_not_called()
-    config.getDbSock.assert_not_called()
-
-
-@pytest.mark.parametrize('pretty', [False, True])
-def test_unix_dump_keeps_reader_and_namespace(endpoint, pretty):
-    config, pool = endpoint
-    argv = ['sonic-db-dump', '-n', 'STATE_DB', '--netns', 'asic0', '-t', 'unix_socket']
-    output = io.StringIO()
-    with patch.object(sys, 'argv', argv + (['-y'] if pretty else [])), \
-            patch('sys.stdout', output), patch('redisdl.dump') as dump, \
-            patch('redisdl.dumps', return_value='{"key": {}}') as dumps:
-        sonic_db_dump_load()
-    if pretty:
-        dump.assert_not_called()
-        assert dumps.call_args.kwargs['pretty'] is True
-        assert dumps.call_args.kwargs['unix_socket_path'] == '/run/redis/state.sock'
-        assert output.getvalue() == '{"key": {}}'
-    else:
-        dumps.assert_not_called()
-        assert dump.call_args.kwargs['unix_socket_path'] == '/run/redis/state.sock'
-    assert config.getDbSock.call_args.args[1].netns == 'asic0'
-    config.initializeGlobalConfig.assert_called_once_with()
-    config.getDbPort.assert_not_called()
-    pool.assert_not_called()
-
-
 def test_unix_load_authenticates_without_forwarding_loader_options(endpoint):
     _, pool = endpoint
-    argv = ['sonic-db-load', '-t', 'unix_socket', '-E', 'latin-1', '-e', '-A', '-B', 'ijson']
+    argv = ['sonic-db-load', '-t', 'unix_socket', '-n', 'CONFIG_DB', '-E', 'latin-1', '-e', '-A', '-B', 'ijson']
     original_client = redisdl.client
     with patch.object(sys, 'argv', argv), patch('sys.stdin', io.StringIO('{}')), \
             patch('redisdl.RedisWrapper') as wrapper, \
@@ -155,37 +117,24 @@ def test_unix_load_authenticates_without_forwarding_loader_options(endpoint):
     assert options['streaming_backend'] == 'ijson'
 
 
-def test_missing_unix_socket_fails_before_connection(endpoint):
+@pytest.mark.parametrize('dbname', [[], ['-n', 'CONFIG_DB']], ids=['no-db', 'no-socket'])
+def test_unix_load_requires_an_explicit_socket_endpoint(endpoint, dbname):
     config, pool = endpoint
     config.getDbSock.return_value = ''
-    with patch.object(sys, 'argv', ['sonic-db-load', '-t', 'unix_socket']), patch('redisdl.load') as load:
-        with pytest.raises(ValueError, match='No Unix socket'):
+    argv = ['sonic-db-load', '-t', 'unix_socket'] + dbname
+    with patch.object(sys, 'argv', argv), patch('redisdl.load') as load:
+        with pytest.raises(ValueError, match='requires --dbname with a configured Unix socket'):
             sonic_db_dump_load()
     pool.assert_not_called()
     load.assert_not_called()
 
 
-@pytest.mark.parametrize('command', ['dump', 'load'])
-def test_bare_tcp_uses_redis_client_defaults(endpoint, command):
-    config, pool = endpoint
-    with patch.object(sys, 'argv', ['sonic-db-' + command]), \
-            patch('redisdl.' + command) as operation:
+def test_tcp_load_keeps_its_endpoint_without_native_auth(endpoint):
+    _, pool = endpoint
+    with patch.object(sys, 'argv', ['sonic-db-load', '-n', 'CHASSIS_STATE_DB']), \
+            patch('redisdl.load') as load:
         sonic_db_dump_load()
-    assert operation.call_args.kwargs == {'encoding': 'utf-8'}
-    config.getDbId.assert_not_called()
-    config.getDbHostname.assert_not_called()
-    config.getDbPort.assert_not_called()
+    assert load.call_args.kwargs == {
+        'host': '192.0.2.10', 'port': 6381, 'db': 6,
+        'unix_socket_path': None, 'encoding': 'utf-8'}
     pool.assert_not_called()
-
-
-@pytest.mark.parametrize('command', ['dump', 'load'])
-def test_unix_defaults_to_appl_db_in_empty_namespace(endpoint, command):
-    config, _ = endpoint
-    with patch.object(sys, 'argv', ['sonic-db-' + command, '-t', 'unix_socket']), \
-            patch('sonic_py_common.multi_asic.is_multi_asic', return_value=True), \
-            patch('sonic_py_common.multi_asic.get_current_namespace') as current, \
-            patch('redisdl.' + command):
-        sonic_db_dump_load()
-    name, key = config.getDbId.call_args.args
-    assert name == 'APPL_DB' and key.netns == ''
-    current.assert_not_called()

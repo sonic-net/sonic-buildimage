@@ -1,10 +1,9 @@
-"""Generate ignored protobuf modules and provide shared test fixtures."""
+"""Generate ignored protobuf modules before importing package tests."""
 
 import os
 import platform
-import subprocess
+import stat
 import sys
-import time
 
 import pytest
 
@@ -27,28 +26,33 @@ else:
     generate()
 
 
+# These unit fixtures exercise real modes and symlinks without requiring chown.
+# The explicit root acceptance files use actual ownership and UID transitions.
 @pytest.fixture
-def legacy_redis(tmp_path):
-    import redis
+def root_owned_auth_files(monkeypatch):
+    from sonic_py_common import redis_auth
 
-    path = str(tmp_path / 'redis.sock')
-    server = subprocess.Popen([
-        'redis-server', '--port', '0', '--unixsocket', path,
-        '--save', '', '--appendonly', 'no'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    client = redis.Redis(unix_socket_path=path)
-    try:
-        for _ in range(200):
-            try:
-                client.ping()
-                break
-            except redis.ConnectionError:
-                if server.poll() is not None:
-                    pytest.fail('fixture Redis exited')
-                time.sleep(0.01)
-        else:
-            pytest.fail('fixture Redis did not start')
-        yield path, client
-    finally:
-        client.close()
-        server.terminate()
-        server.wait(timeout=10)
+    original_os = redis_auth.os
+    owners = []
+
+    class FixtureOS:
+        def __getattr__(self, name):
+            return getattr(original_os, name)
+
+        def fstat(self, fd):
+            info = original_os.fstat(fd)
+            path = original_os.readlink('/proc/self/fd/' + str(fd))
+            for directory, owner in reversed(owners):
+                if path == directory or path.startswith(directory + '/'):
+                    values = list(info)
+                    values[stat.ST_UID] = owner
+                    return original_os.stat_result(values)
+            return info
+
+    def register(directory, owner=0):
+        if original_os.geteuid() == 0 and owner == 0:
+            return
+        owners.append((original_os.path.realpath(directory), owner))
+        monkeypatch.setattr(redis_auth, 'os', FixtureOS())
+
+    return register
