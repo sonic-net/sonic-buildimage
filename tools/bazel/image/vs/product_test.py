@@ -104,6 +104,9 @@ with tempfile.TemporaryDirectory() as temporary:
     locale_archive.write_bytes(cat('usr/lib/locale/locale-archive'))
     locales = subprocess.check_output([a.localedef, '--list-archive', '--prefix=' + temporary], text=True).splitlines()
     assert 'en_US.utf8' in locales
+assert cat('etc/machine-id') == b'', 'each VM needs a fresh systemd machine ID'
+dbus_id = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'var/lib/dbus/machine-id'])
+assert b'-> /etc/machine-id' in dbus_id
 assert b'LANG=en_US.UTF-8' in cat('etc/locale.conf')
 assert any(line.split() == ['en_US.UTF-8', 'UTF-8'] for line in cat('etc/locale.gen').decode().splitlines())
 locale_link = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'etc/default/locale'])
