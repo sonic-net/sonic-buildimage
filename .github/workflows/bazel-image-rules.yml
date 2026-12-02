@@ -206,7 +206,8 @@ jobs:
     name: Native Bazel VS installer (AMD64)
     # Run this installer on explicit dispatch. The regular VS build runs in the SONiC slave.
     if: github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'
-    runs-on: [self-hosted, linux, bazel-x64]
+    # The optional disk boots QEMU on the same worker class as the full VS producer.
+    runs-on: ${{ fromJSON(inputs.t0_disk && '["self-hosted","linux","bazel-x64","vs"]' || '["self-hosted","linux","bazel-x64"]') }}
     # The first native build took 79 minutes; allow time for checks and cleanup.
     timeout-minutes: ${{ inputs.t0_disk && 360 || 120 }}
     container:
