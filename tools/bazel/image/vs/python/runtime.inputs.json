@@ -1,5 +1,5 @@
 {
-  "lock_sha256": "8296ca3d95210284fe6d9c9999935731f4526cb249cfd3844123718a45971eec",
+  "lock_sha256": "6a9a9ec9c9b99ff3f592034f3bc503eeb916dc69d891149e4c434118a9bb9009",
   "packages": {
     "azure-common": {
       "hashes": [
@@ -443,6 +443,15 @@
       "url": null,
       "version": "4.0.0"
     },
+    "python-ipmi": {
+      "hashes": [
+        "a4f3e738555f5ebfecbcd4b395ca62884c1057cbe24c29d4b9549799d57fb62e",
+        "b1ac819ad28649b540d38c946de38266c0e7ab3cc3a2b041bcfd713e367f434d"
+      ],
+      "requirement": "python-ipmi==0.6.1",
+      "url": null,
+      "version": "0.6.1"
+    },
     "redis": {
       "hashes": [
         "0e7e0cfca8660dea8b7d5cd8c4f6c5e29e11f31158c0b0ae91a397f00e5a05a2",
@@ -680,8 +689,8 @@
       "version": "0.12.0"
     }
   },
-  "plan_sha256": "043cdd503bb8b0a57237cd4c496aeb4907d74f5898f77b7280a366239cade479",
-  "requirements_sha256": "bfd24bbdc2e68bd1e85dffd054ca134613e8ba995eed0efe85b6d141d2a14264",
+  "plan_sha256": "641f7a2af9667a0e7e1d807a1b2f0723dfd3f88fd8223ec21efce83edbd53b5d",
+  "requirements_sha256": "dd65b28ac6686238733fd4a4d80e2ea294e20a87e036a670d4c151ba1273bfe9",
   "schema_version": 1,
   "uv_version": "0.12.18"
 }
