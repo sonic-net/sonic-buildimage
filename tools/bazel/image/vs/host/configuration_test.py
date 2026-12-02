@@ -76,6 +76,7 @@ class ConfigurationTest(unittest.TestCase):
         unit = "[Install]\nWantedBy=multi-user.target\n"
         layer(base, {"etc/motd": "SONiC host\n", "etc/debian_version": "13.1\n", "etc/shadow": "admin:hash-from-account-producer:1:0:99999:7:::\n",
                      "etc/group": "root:x:0:\nshadow:x:42:\n", "etc/initramfs-tools/modules": "loop\n",
+                     "usr/share/initramfs-tools/scripts/init-bottom/udev": '#!/bin/sh -e\n\nPREREQS=""\n\nprereqs() { echo "$PREREQS"; }\n\n',
                      "etc/default/kexec": "LOAD_KEXEC=true\n", "etc/systemd/networkd.conf": "#ManageForeignNextHops=yes\n",
                      "etc/init.d/nslcd": "# Required-Start: $remote_fs\n", "etc/ssh/sshd_config": "#ListenAddress ::\nUseDNS yes\n",
                      "usr/lib/systemd/system/systemd-networkd-wait-online.service": unit})
@@ -97,7 +98,8 @@ class ConfigurationTest(unittest.TestCase):
                    "built_by": "declared-builder", "sonic_os_version": "13", "username": "admin", "python_site_packages": "/usr/local/lib/python3.13/dist-packages",
                    "sonic_asic_platform": "vs", "ENABLE_FRR_SNMP_AGENT": "y", "enable_auto_tech_support": "y",
                    "FILESYSTEM_DOCKERFS": "dockerfs.tar.gz", "DOCKERFS_DIR": "docker", "DOCKER_RAMFS_SIZE": "3500M"}
-        self.spec = {"debug_motd": str(source / "files/image_config/environment/motd.debug"), "containers": str(metadata), "image_version": str(version), "kernel_metadata": str(kernel), "base_layers": [str(base)],
+        self.spec = {"patch": os.environ.get("VS_TEST_PATCH", "patch"), "udev_patch": str(source / "files/initramfs-tools/udev.patch"),
+                     "debug_motd": str(source / "files/image_config/environment/motd.debug"), "containers": str(metadata), "image_version": str(version), "kernel_metadata": str(kernel), "base_layers": [str(base)],
                      "templates": {("sonic-utilities-data/templates/" + p.name if "sonic-utilities-data/templates/" in str(p) else str(p.relative_to(source))): str(p) for p in templates}, "local_images": {"docker-macsec": str(local_image)},
                      "image_repositories": {"docker-database": "docker-database", "docker-macsec": "docker-macsec"},
                      "units": {name: str(source / path) for name, path in {
@@ -129,6 +131,12 @@ class ConfigurationTest(unittest.TestCase):
             control = archive.extractfile("usr/bin/hft.sh").read()
             for option in (b"--cap-add=NET_ADMIN", b"/etc/sonic:/etc/sonic:ro", b"/etc/localtime:/etc/localtime:ro"):
                 self.assertIn(option, control)
+
+    def test_udev_moves_dev_after_the_final_root_is_mounted(self):
+        with self.produce() as archive:
+            hook = archive.getmember("usr/share/initramfs-tools/scripts/init-bottom/udev")
+            self.assertEqual(hook.mode, 0o755)
+            self.assertIn(b'PREREQS="union-mount"', archive.extractfile(hook).read().splitlines())
 
     def test_package_registration_binds_real_image_and_preserves_account_hash(self):
         with self.produce() as archive:

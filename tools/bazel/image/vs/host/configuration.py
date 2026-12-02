@@ -10,7 +10,9 @@ import io
 import json
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 import tarfile
+import tempfile
 
 from tools.bazel.image.vs.metadata.generate import render as render_container_metadata
 from jinja2 import DictLoader, Environment
@@ -353,6 +355,15 @@ def build(spec):
         out.entries["etc/sonic/default_users.json"] = (kind, content, mode, uid, int(shadow_groups[0]))
         rendered("etc/sonic/sonic_version.yml", "files/build_templates/sonic_version.yml.j2")
         rendered("etc/sonic/bmc_config.json", "files/build_templates/bmc_config.json.j2")
+        # init-bottom/udev moves /dev into the final root. Apply the same source
+        # patch as build_debian.sh so this happens after union-mount replaces /.
+        udev = "usr/share/initramfs-tools/scripts/init-bottom/udev"
+        with tempfile.NamedTemporaryFile() as hook:
+            hook.write(_root_file(tree, udev))
+            hook.flush()
+            patched = subprocess.run([spec["patch"], "--batch", "--fuzz=0", "--silent", "--output=-",
+                                      hook.name, spec["udev_patch"]], check=True, stdout=subprocess.PIPE)
+        out.file(udev, patched.stdout, 0o755)
         modules = _root_file(tree, "etc/initramfs-tools/modules").decode()
         out.file("etc/initramfs-tools/modules", modules + Path(spec["modules"]).read_text())
         edits = {"etc/default/kexec": [(r"LOAD_KEXEC=true", "LOAD_KEXEC=false")],
