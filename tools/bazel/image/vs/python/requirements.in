@@ -23,6 +23,7 @@ protobuf<8,>=5.29.6
 psutil
 pyangbind==0.8.7
 pyroute2>=0.7.7
+python-ipmi==0.6.1
 redis
 redis==3.5.3
 scp==0.14.5

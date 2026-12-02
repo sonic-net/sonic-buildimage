@@ -111,6 +111,9 @@ assert cat(bmc_command) == cat('usr/local/lib/python3.13/dist-packages/sonic_pla
 bmc_listing = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, bmc_command], text=True)
 assert any(line.split()[:2] == ['-rwxr-xr-x', '0/0'] and line.endswith('/' + bmc_command)
            for line in bmc_listing.splitlines()), bmc_command
+# The pinned python-ipmi wheel supplies both the BMC client and its command.
+assert cat('usr/local/lib/python3.13/dist-packages/pyipmi/ipmitool.py')
+assert cat('usr/local/bin/ipmitool.py').splitlines()[0] == b'#!/usr/bin/python3'
 
 features = json.loads(cat('etc/sonic/init_cfg.json'))['FEATURE']
 if a.include_dhcp_server:
