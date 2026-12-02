@@ -3,6 +3,7 @@
 import http.client
 import json
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -52,7 +53,15 @@ def main(image):
                     finally:
                         conn.close()
                 if name == "gnmi_watchdog":
-                    assert response.status == 200 and result == {"gnmi_status": "OK"}, result
+                    # The isolated watchdog has no gNMI listener or CONFIG_DB overrides.
+                    assert response.status == 500 and result == {
+                        "gnmi_status": "ERROR: no TCP listener on port 8080",
+                        "xpath_commands": [],
+                        "xpath_load_errors": [],
+                    }, (response.status, result)
+                    assert shutil.which("gnmi_get"), "missing gNMI probe client"
+                    xpaths = json.loads(Path("/cmd_list.json").read_bytes())["xpaths"]
+                    assert xpaths and all(isinstance(path, str) and path for path in xpaths), xpaths
                 else:
                     # This container has neither a Docker socket nor a BMP listener.
                     assert response.status == 500, result

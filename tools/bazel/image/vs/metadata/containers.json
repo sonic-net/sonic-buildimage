@@ -574,7 +574,7 @@
           "clear": ""
         }
       },
-      "run_options": "-t --pid=host -v /lib/systemd/system:/lib/systemd/system:rw -v /etc/sonic:/etc/sonic:ro -v /etc/localtime:/etc/localtime:ro",
+      "run_options": "-t --pid=host -v /lib/systemd/system:/lib/systemd/system:rw -v /etc/sonic:/etc/sonic:ro -v /var/run/gnmi:/var/run/gnmi:ro -v /etc/localtime:/etc/localtime:ro",
       "local_package": false,
       "installed": true,
       "default_feature_owner": "",
