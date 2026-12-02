@@ -427,11 +427,6 @@ module sonic-route-map {
                     description "Refer extended community from extended community list";
                 }
 
-                leaf-list set_large_community_inline {
-                    type string;
-                    description "Set large community string. Large community format is GlobalAdmin:LocalData1:LocalData2 (e.g., 650001:1:10). Append 'additive' to add to existing communities instead of replacing (e.g., '650001:1:10 additive')";
-                }
-
                 leaf set_tag {
                     type uint32;
                     description
@@ -452,55 +447,7 @@ module sonic-route-map {
                          matched by this route-map. This maps to the IPv4 next-hop
                          unchanged action and does not preserve IPv6 next-hops.";
                 }
-
-                leaf set_src {
-                    type inet:ip-address;
-                    description
-                        "Set source IP address for route. Supports both IPv4 (e.g., 7.7.7.7)
-                         and IPv6 (e.g., 2004::7) addresses.";
-                }
             }
         }
-        container PROTOCOL_ROUTE_MAP {
-
-            description "Filter routing info exchanged between zebra and protocol";
-
-            list PROTOCOL_ROUTE_MAP_LIST {
-
-                key "vrf_name protocol addr_family";
-
-                leaf vrf_name {
-                    type union {
-                        type string {
-                            pattern "default";
-                        }
-                        //type leafref {
-                        //    path "/vrf:sonic-vrf/vrf:VRF/vrf:VRF_LIST/vrf:name";
-                        //}
-                    }
-                    description "VRF name for protocol route map configuration";
-                }
-
-                leaf protocol {
-                    type string;
-                    description "IP protocols such as bgp, connected, ospf and static";
-                }
-
-                leaf addr_family {
-                    type string;
-                    description "Address family ipv4/ipv6";
-                }
-
-                leaf route_map {
-                    mandatory true;
-                    type leafref {
-                        path "../../../ROUTE_MAP_SET/ROUTE_MAP_SET_LIST/name";
-                    }
-                    description "Route map name to apply to the protocol";
-                }
-            }
-            /* end of PROTOCOL_ROUTE_MAP_LIST */
-        }
-        /* end of container PROTOCOL_ROUTE_MAP */
     }
 }

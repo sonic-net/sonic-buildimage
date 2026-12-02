@@ -147,17 +147,6 @@
         "desc": "Configure nd_prefix_preferred_lifetime greater than nd_prefix_valid_lifetime on a portchannel interface.",
         "eStr": "nd_prefix_preferred_lifetime must not exceed nd_prefix_valid_lifetime."
     },
-    "PORT_CHANNEL_VALID_FALLBACK_TIMEOUT": {
-        "desc": "Configure PortChannel with a valid LACP fallback_timeout."
-    },
-    "PORT_CHANNEL_OUT_OF_RANGE_FALLBACK_TIMEOUT": {
-        "desc": "Configure PortChannel with out-of-range LACP fallback_timeout.",
-        "eStrKey": "Range"
-    },
-    "PORT_CHANNEL_FALLBACK_TIMEOUT_WITH_FALLBACK_DISABLED": {
-        "desc": "Configure fallback_timeout when LACP fallback is disabled.",
-        "eStrKey": "When"
-    },
     "PORTCHANNEL_INTERFACE_INVALID_IPV6_RA_PREFIX_NO_PORTCHANNEL_INTERFACE_ENTRY": {
         "desc": "Configure an IPv6 RA prefix on a PortChannel that has no PORTCHANNEL_INTERFACE entry.",
         "eStrKey": "Must",

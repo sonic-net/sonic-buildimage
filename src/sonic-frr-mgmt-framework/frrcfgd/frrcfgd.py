@@ -130,7 +130,6 @@ class BgpdClientMgr(threading.Thread):
             'OSPFV2_ROUTER_PASSIVE_INTERFACE': ['ospfd'],
             'STATIC_ROUTE': ['mgmtd'],
             'NHT': ['zebra'],
-            'PROTOCOL_ROUTE_MAP': ['zebra'],
             'PIM_GLOBALS': ['pimd'],
             'PIM_INTERFACE': ['pimd'],
             'IGMP_INTERFACE': ['pimd'],
@@ -1003,48 +1002,6 @@ class CommandArgument(object):
         elif format == 'pim_hello_parms':
             self.value = ' '.join(self.value.split(','))
         return self.to_str()
-
-def hdl_protocol_route_map(daemon, cmd_str, op, st_idx, args, data):
-    if len(args) < 4:
-        syslog.syslog(syslog.LOG_ERR, 'hdl_protocol_route_map: insufficient arguments')
-        return None
-
-    vrf_name = args[0]
-    protocol = args[1]
-    addr_family = args[2]
-    route_map = args[3]
-
-    # Only support default VRF and BGP protocol
-    if vrf_name != 'default':
-        syslog.syslog(syslog.LOG_ERR, 'hdl_protocol_route_map: only default VRF supported, got vrf {}'.format(vrf_name))
-        return None
-
-    if protocol != 'bgp':
-        syslog.syslog(syslog.LOG_ERR, 'hdl_protocol_route_map: only bgp protocol supported, got {}'.format(protocol))
-        return None
-
-    # Determine IP version prefix
-    if addr_family == 'ipv4':
-        ip_prefix = 'ip'
-    elif addr_family == 'ipv6':
-        ip_prefix = 'ipv6'
-    else:
-        syslog.syslog(syslog.LOG_ERR, 'hdl_protocol_route_map: invalid address family {}'.format(addr_family))
-        return None
-
-    cmd_list = []
-
-    # Prefix commands with [zebra] to ensure they only go to zebra daemon
-    if op == CachedDataWithOp.OP_DELETE:
-        cmd_list.append('[zebra]no {} protocol bgp'.format(ip_prefix))
-    else:
-        if route_map and route_map.strip():
-            cmd_list.append('[zebra]{} protocol bgp route-map {}'.format(ip_prefix, route_map.strip()))
-        else:
-            syslog.syslog(syslog.LOG_ERR, 'hdl_protocol_route_map: empty route_map name')
-            return None
-
-    return cmd_list
 
 def hdl_tx_add_paths(daemon, cmd_str, op, st_idx, args, data):
     if len(args) < 3:
@@ -2100,7 +2057,6 @@ class BGPConfigDaemon:
                          ('set_local_pref',                 '[bgpd]{no:no-prefix}set local-preference {}'),
                          ('set_ipv6_next_hop_global',       '[bgpd]{no:no-prefix}set ipv6 next-hop global {}'),
                          ('set_ipv6_next_hop_prefer_global', '[bgpd]{no:no-prefix}set ipv6 next-hop prefer-global', ['true', 'false']),
-                         ('set_src',                        '[mgmtd]{no:no-prefix}set src {}'),
                          (['set_metric_action', '+set_metric', '+set_med'], '{}set metric {} ', handle_rmap_set_metric),
                          ('set_med',                        '{no:no-prefix}set metric {}'),
                          (('set_asn', '+set_repeat_asn'),   '[bgpd]{no:no-prefix}set as-path prepend {:repeat}', hdl_set_asn),
@@ -2117,7 +2073,6 @@ class BGPConfigDaemon:
                          ('set_evpn_rmac',                  '[bgpd]{no:no-prefix}set evpn rmac {}'),
                          ('description',                    '{no:no-prefix}description {}')
     ]
-    route_map_mgmtd_fields = frozenset(['set_src'])
 
     bfd_peer_shop_key_map = [('enabled',                        '{no:no-prefix}shutdown', ['false', 'true']),
                          ('desired-minimum-tx-interval',        '{no:no-prefix}transmit-interval {}'),
@@ -2244,8 +2199,6 @@ class BGPConfigDaemon:
     evpn_mh_interface_key_map = [('mh_uplink', '{no:no-prefix}evpn mh uplink', ['true', 'false']),
                                  ('bypass', '{no:no-prefix}evpn mh bypass', ['true', 'false'])]
 
-    protocol_route_map_key_map = [('route_map', '{no:no-prefix}', hdl_protocol_route_map)]
-
     pim_interface_key_map = [('mode', '{no:no-prefix}ip pim', ['sm','']),
                              ('dr-priority', '{no:no-prefix}ip pim drpriority {}'),
                              ('hello-interval', '{no:no-prefix}ip pim hello {:pim_hello_parms}',
@@ -2320,7 +2273,6 @@ class BGPConfigDaemon:
                       'NHT':                            nht_key_map,
                       'EVPN_MH_GLOBAL':                 evpn_mh_global_key_map,
                       'EVPN_MH_INTERFACE':              evpn_mh_interface_key_map,
-                      'PROTOCOL_ROUTE_MAP':             protocol_route_map_key_map,
                       'PIM_GLOBALS':                    pim_global_key_map,
                       'PIM_INTERFACE':                  pim_interface_key_map,
                       'IGMP_INTERFACE':                 igmp_mcast_grp_key_map,
@@ -2541,8 +2493,7 @@ class BGPConfigDaemon:
 
     def __init__(self):
         self.config_db = ExtConfigDBConnector({'STATIC_ROUTE': {'nexthop', 'ifname', 'distance', 'nexthop-vrf', 'blackhole', 'track', 'bfd'},
-                                               'NHT': {'ipv4_resolve_via_default', 'ipv6_resolve_via_default'},
-                                               'PROTOCOL_ROUTE_MAP': {'route_map'}})
+                                               'NHT': {'ipv4_resolve_via_default', 'ipv6_resolve_via_default'}})
         try:
             self.config_db.connect()
         except Exception as e:
@@ -2770,7 +2721,6 @@ class BGPConfigDaemon:
             ('EVPN_MH_INTERFACE', self.evpn_mh_interface_handler),
             ('EVPN_ETHERNET_SEGMENT', self.evpn_ethernet_segment_handler),
             ('PORTCHANNEL', self.portchannel_handler),
-            ('PROTOCOL_ROUTE_MAP', self.bgp_table_handler_common),
             ('PIM_GLOBALS', self.bgp_table_handler_common),
             ('PIM_INTERFACE', self.bgp_table_handler_common),
             ('IGMP_INTERFACE', self.bgp_table_handler_common),
@@ -3373,19 +3323,10 @@ class BGPConfigDaemon:
             dval.status = CachedDataWithOp.STAT_SUCC
             dval.op = CachedDataWithOp.OP_DELETE
 
-    @staticmethod
-    def __route_map_has_mgmtd_attrs(data):
-        return any(field in data for field in BGPConfigDaemon.route_map_mgmtd_fields)
-
-    def __run_route_map_seq_delete(self, table, map_name, operation, seq_no, data):
+    def __run_route_map_seq_delete(self, table, map_name, operation, seq_no):
         command = vtysh_cmd('configure terminal', 'no route-map {} {} {}'.format(
             map_name, operation, seq_no))
-        if not self.__run_command(table, command):
-            return False
-        if self.__route_map_has_mgmtd_attrs(data):
-            if not self.__run_command(table, command, daemons=['mgmtd']):
-                return False
-        return True
+        return self.__run_command(table, command)
 
     @staticmethod
     def __vrf_based_table(table_name):
@@ -4195,7 +4136,7 @@ class BGPConfigDaemon:
                         if dval.op != CachedDataWithOp.OP_NONE:
                             if dval.op == CachedDataWithOp.OP_DELETE:
                                 if not self.__run_route_map_seq_delete(
-                                        table, map_name, dval.data, seq_no, data):
+                                        table, map_name, dval.data, seq_no):
                                     syslog.syslog(syslog.LOG_ERR, 'failed to configure route-map {} seq {}'.format(map_name, seq_no))
                                     continue
                                 self.__delete_route_map(map_name, seq_no, data)
@@ -4227,7 +4168,7 @@ class BGPConfigDaemon:
                         syslog.syslog(syslog.LOG_ERR, 'route-map {} seq {} not found for delete'.format(map_name, seq_no))
                         continue
                     if not self.__run_route_map_seq_delete(
-                            table, map_name, self.route_map[map_name][seq_no], seq_no, data):
+                            table, map_name, self.route_map[map_name][seq_no], seq_no):
                         syslog.syslog(syslog.LOG_ERR, 'failed running route-map delete command')
                         continue
                     self.__delete_route_map(map_name, seq_no, data)
@@ -4964,24 +4905,6 @@ class BGPConfigDaemon:
                     syslog.syslog(syslog.LOG_ERR, 'failed running ip igmp interface config command')
                     continue
 
-            elif table == 'PROTOCOL_ROUTE_MAP':
-                if key is None:
-                    syslog.syslog(syslog.LOG_ERR, 'PROTOCOL_ROUTE_MAP: key is None')
-                    continue
-                key_parts = key.split('|')
-                if len(key_parts) != 2:
-                    syslog.syslog(syslog.LOG_ERR, 'PROTOCOL_ROUTE_MAP: expected 2 parts in key (protocol|addr_family), got {}'.format(key))
-                    continue
-                vrf_name = prefix
-                protocol = key_parts[0]
-                addr_family = key_parts[1]
-                syslog.syslog(syslog.LOG_INFO, 'PROTOCOL_ROUTE_MAP: vrf={}, protocol={}, addr_family={}'.format(vrf_name, protocol, addr_family))
-
-                # Construct command
-                cmd_prefix = ['configure terminal']
-                if not key_map.run_command(self, table, data, cmd_prefix, vrf_name, protocol, addr_family):
-                    syslog.syslog(syslog.LOG_ERR, 'failed running PROTOCOL_ROUTE_MAP config command')
-                    continue
             else:
                 # Generic handler for tables without specific handling (e.g., NHT).
                 if key_map is not None:

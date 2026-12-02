@@ -192,8 +192,7 @@
                     "set_tag": 300,
                     "match_evpn_route_type": "prefix",
                     "set_evpn_rmac": "local",
-                    "set_next_hop_unchanged": true,
-                    "set_src": "10.1.0.1"
+                    "set_next_hop_unchanged": true
                 }
                 ]
             }
@@ -813,50 +812,6 @@
             }
         }
     },
-    "PROTOCOL_ROUTE_MAP_VALID": {
-        "sonic-route-map:sonic-route-map": {
-            "sonic-route-map:ROUTE_MAP_SET": {
-                "ROUTE_MAP_SET_LIST": [
-                    {
-                        "name": "map1"
-                    }
-                ]
-            },
-            "sonic-route-map:ROUTE_MAP": {
-                "ROUTE_MAP_LIST": [
-                    {
-                        "name": "map1",
-                        "stmt_name": 1,
-                        "route_operation": "permit"
-                    }
-                ]
-            },
-            "sonic-route-map:PROTOCOL_ROUTE_MAP": {
-                "PROTOCOL_ROUTE_MAP_LIST": [
-                    {
-                        "vrf_name": "default",
-                        "protocol": "bgp",
-                        "addr_family": "ipv4",
-                        "route_map": "map1"
-                    }
-                ]
-            }
-        }
-    },
-    "PROTOCOL_ROUTE_MAP_INVALID_RT_MAP": {
-        "sonic-route-map:sonic-route-map": {
-            "sonic-route-map:PROTOCOL_ROUTE_MAP": {
-                "PROTOCOL_ROUTE_MAP_LIST": [
-                    {
-                        "vrf_name": "default",
-                        "protocol": "bgp",
-                        "addr_family": "ipv4",
-                        "route_map": "missing_map"
-                    }
-                ]
-            }
-        }
-    },
     "ROUTE_MAP_EXTENDED_LEAVES_VALID": {
         "sonic-route-map:sonic-route-map": {
             "sonic-route-map:ROUTE_MAP": {
@@ -868,9 +823,7 @@
                         "description": "extended route-map statement",
                         "next_statement": 20,
                         "on_match_next": false,
-                        "on_match_goto_statement": 30,
-                        "set_large_community_inline": ["650001:1:10"],
-                        "set_src": "10.0.0.1"
+                        "on_match_goto_statement": 30
                     }
                 ]
             }
@@ -922,19 +875,6 @@
                     "name": "map22",
                     "stmt_name": 22,
                     "set_next_hop_unchanged": "not_bool"
-                }
-                ]
-            }
-        }
-    },
-    "ROUTE_MAP_INVALID_SET_SRC": {
-        "sonic-route-map:sonic-route-map":{
-            "sonic-route-map:ROUTE_MAP": {
-                "ROUTE_MAP_LIST": [
-                {
-                    "name": "map23",
-                    "stmt_name": 23,
-                    "set_src": "not-an-ip"
                 }
                 ]
             }

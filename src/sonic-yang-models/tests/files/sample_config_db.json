@@ -2118,9 +2118,7 @@
                 "description": "sample route-map statement",
                 "next_statement": "2",
                 "on_match_next": "false",
-                "on_match_goto_statement": "3",
-                "set_large_community_inline": ["650001:1:10"],
-                "set_src": "10.0.0.1"
+                "on_match_goto_statement": "3"
             }
         },
         "ROUTE_REDISTRIBUTE": {
@@ -3494,10 +3492,6 @@
         },
         "NHT": {
             "default": {"ipv4_resolve_via_default": "true", "ipv6_resolve_via_default": "false"}
-        },
-        "PROTOCOL_ROUTE_MAP": {
-            "default|bgp|ipv4": {"route_map": "map1"},
-            "default|bgp|ipv6": {"route_map": "map1"}
         },
         "INTERFACE_ND_PREFIX": {
             "Ethernet18|2001:db8:a::/64": {

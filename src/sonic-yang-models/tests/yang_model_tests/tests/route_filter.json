@@ -143,15 +143,8 @@
         "desc": "Configure route map table with non-existing VLAN sub-interface for match_interface.",
         "eStrKey": "LeafRef"
     },
-    "PROTOCOL_ROUTE_MAP_VALID": {
-        "desc": "Configure protocol route map table."
-    },
-    "PROTOCOL_ROUTE_MAP_INVALID_RT_MAP": {
-        "desc": "Refer non-existing route map in protocol route map.",
-        "eStrKey": "LeafRef"
-    },
     "ROUTE_MAP_EXTENDED_LEAVES_VALID": {
-        "desc": "Configure route map with description, next_statement, and set_src."
+        "desc": "Configure route map with description, next_statement, and on-match goto."
     },
     "PREFIX_SET_DESCRIPTION_VALID": {
         "desc": "Configure description on prefix set."
@@ -175,13 +168,6 @@
         "eStrKey": "InvalidValue",
         "eStr": [
             "set_next_hop_unchanged"
-        ]
-    },
-    "ROUTE_MAP_INVALID_SET_SRC": {
-        "desc": "Invalid IP address format for set_src.",
-        "eStrKey": "InvalidValue",
-        "eStr": [
-            "set_src"
         ]
     }
 }

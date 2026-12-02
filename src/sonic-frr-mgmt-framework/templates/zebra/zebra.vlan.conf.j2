@@ -107,30 +107,3 @@ ipv6 nht resolve-via-default
 {% endif %}
 {% endfor %}
 {% endif %}
-{% if PROTOCOL_ROUTE_MAP %}
-{% for key, config in PROTOCOL_ROUTE_MAP.items() %}
-{%- if key is string and '|' in key %}
-{%- set parts = key.split('|') %}
-{%- set vrf_name = parts[0] %}
-{%- set protocol = parts[1] %}
-{%- set addr_family = parts[2] %}
-{%- elif key is not string and key|length > 2 %}
-{%- set vrf_name = key[0] %}
-{%- set protocol = key[1] %}
-{%- set addr_family = key[2] %}
-{%- else %}
-{%- set vrf_name = 'default' %}
-{%- set protocol = 'unknown' %}
-{%- set addr_family = 'unknown' %}
-{%- endif %}
-{% if vrf_name == 'default' and protocol == 'bgp' %}
-{% if config['route_map'] is defined and config['route_map'] %}
-{% if addr_family == 'ipv4' %}
-ip protocol bgp route-map {{ config['route_map'] }}
-{% elif addr_family == 'ipv6' %}
-ipv6 protocol bgp route-map {{ config['route_map'] }}
-{% endif %}
-{% endif %}
-{% endif %}
-{% endfor %}
-{% endif %}

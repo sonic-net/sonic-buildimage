@@ -1131,80 +1131,6 @@ def test_unified_mode_cache_reset_enables_pg_creation(run_cmd):
         "PEER_V4 must be tracked in bgp_peer_group cache after creation"
 
 
-@patch.dict('sys.modules', **mockmapping)
-@patch('frrcfgd.frrcfgd.g_run_command')
-def test_route_map_set_src(run_cmd):
-    """ROUTE_MAP set_src is applied as 'set src <ip>' under the route-map.
-
-    'set src' is northbound-owned in FRR, so only mgmtd accepts it.
-    """
-    from frrcfgd.frrcfgd import BGPConfigDaemon
-    run_cmd.return_value = True
-    daemon = BGPConfigDaemon()
-
-    rmap_hdlr = [h for t, h in daemon.table_handler_list if t == 'ROUTE_MAP'][0]
-
-    for seq, addr in (('10', '7.7.7.7'), ('20', '2004::7')):
-        key = 'RM_SET_SRC|' + seq
-        run_cmd.reset_mock()
-        rmap_hdlr('ROUTE_MAP', key, {'route_operation': 'permit', 'set_src': addr})
-
-        set_src_calls = []
-        for c in run_cmd.call_args_list:
-            cmd = c[0][1]
-            text = ' '.join(cmd) if isinstance(cmd, list) else cmd
-            if 'set src {}'.format(addr) in text:
-                set_src_calls.append(c)
-        assert len(set_src_calls) == 1, \
-            "expected a single 'set src {}' command; cmds={}".format(
-                    addr, _get_vtysh_commands(run_cmd))
-        cmd, daemons = set_src_calls[0][0][1], set_src_calls[0][0][3]
-        text = ' '.join(cmd) if isinstance(cmd, list) else cmd
-        assert 'route-map RM_SET_SRC permit {}'.format(seq) in text, \
-            "'set src' must be applied under the route-map sequence; cmd={}".format(text)
-        assert daemons == ['mgmtd'], \
-            "'set src' must be sent to mgmtd only, got {}".format(daemons)
-
-        run_cmd.reset_mock()
-        rmap_hdlr('ROUTE_MAP', key, {'route_operation': 'permit'})
-        assert any('no set src {}'.format(addr) in (
-                    ' '.join(c[0][1]) if isinstance(c[0][1], list) else c[0][1])
-                   for c in run_cmd.call_args_list), \
-            "expected 'no set src {}' when field is removed; cmds={}".format(
-                    addr, _get_vtysh_commands(run_cmd))
-
-
-@patch.dict('sys.modules', **mockmapping)
-@patch('frrcfgd.frrcfgd.g_run_command')
-def test_route_map_set_src_row_delete(run_cmd):
-    """Whole-sequence ROUTE_MAP delete must also target mgmtd when set_src is present."""
-    from frrcfgd.frrcfgd import BGPConfigDaemon
-    run_cmd.return_value = True
-    daemon = BGPConfigDaemon()
-    rmap_hdlr = [h for t, h in daemon.table_handler_list if t == 'ROUTE_MAP'][0]
-
-    key = 'RM_SET_SRC|10'
-    rmap_hdlr('ROUTE_MAP', key, {'route_operation': 'permit', 'set_src': '7.7.7.7'})
-    run_cmd.reset_mock()
-
-    rmap_hdlr('ROUTE_MAP', key, None)
-
-    delete_calls = []
-    for c in run_cmd.call_args_list:
-        cmd = c[0][1]
-        text = ' '.join(cmd) if isinstance(cmd, list) else cmd
-        if 'no route-map RM_SET_SRC permit 10' in text:
-            delete_calls.append(c)
-    assert len(delete_calls) == 2, \
-        "expected delete to default daemons and mgmtd; cmds={}".format(
-                _get_vtysh_commands(run_cmd))
-    default_daemons = delete_calls[0][0][3]
-    assert default_daemons is None or default_daemons == ['zebra', 'bgpd', 'ospfd'], \
-        "first delete must use ROUTE_MAP default daemons, got {}".format(default_daemons)
-    assert delete_calls[1][0][3] == ['mgmtd'], \
-        "second delete must target mgmtd when set_src is present, got {}".format(
-                delete_calls[1][0][3])
-
 # Regression tests for BGP peer-group handling in `config load` event order
 
 class PeerGroupHarness:
@@ -1519,11 +1445,6 @@ evpn_route_map_data = [
         CmdMapTestInfo('ROUTE_MAP', 'RT_TEST|20', {'set_next_hop_unchanged': 'true'},
                        conf_rmap_cmd('RT_TEST', 'permit', '20') + ['{}set ip next-hop unchanged'],
                        False, None, None, ['bgpd']),
-        CmdMapTestInfo('ROUTE_MAP', 'RT_TEST|30', {'route_operation': 'permit'},
-                       [conf_cmd, '{}route-map RT_TEST permit 30'], True, None, None, None, None),
-        CmdMapTestInfo('ROUTE_MAP', 'RT_TEST|30', {'set_src': '7.7.7.7'},
-                       conf_rmap_cmd('RT_TEST', 'permit', '30') + ['{}set src 7.7.7.7'],
-                       False, None, None, ['mgmtd']),
 ]
 
 def test_evpn_af():
