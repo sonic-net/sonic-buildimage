@@ -143,6 +143,10 @@ assert any(line.split() == ['en_US.UTF-8', 'UTF-8'] for line in cat('etc/locale.
 locale_link = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, 'etc/default/locale'])
 assert b'-> ../locale.conf' in locale_link
 
+# The DB integrity command and the schema validator it imports ship together.
+assert cat('usr/local/bin/check_db_integrity.py')
+assert cat('usr/local/lib/python3.13/dist-packages/jsonschema/validators.py')
+
 # Debian ships a second Scapy under /usr/lib. The pinned SONiC wheel has priority.
 scapy_site = 'usr/local/lib/python3.13/dist-packages/'
 assert cat(scapy_site + 'scapy/VERSION').strip() == b'2.6.1.dev0'

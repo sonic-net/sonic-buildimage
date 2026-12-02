@@ -129,6 +129,8 @@ python_runtime_plan(
     roots = _SOURCE_NAMES + _APT_DISTRIBUTIONS.values() + [
         # sonic_debian_extension.j2 installs the host IPMI command for BMC access.
         "python-ipmi==0.6.1",
+        # check_db_integrity.py validates the database dump with the host-pinned schema library.
+        "jsonschema==2.6.0",
         "redis==3.5.3",
         "psutil",
         "blkinfo",
