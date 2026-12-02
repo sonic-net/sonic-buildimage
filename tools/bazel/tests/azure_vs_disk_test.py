@@ -10,10 +10,48 @@ import tempfile
 import textwrap
 import unittest
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
 class AzureVsDiskTest(unittest.TestCase):
+    def test_pilot_imports_one_disk_and_tests_it_in_the_same_azure_build(self):
+        """The pilot's T0 test must consume the verified disk without scheduling an Azure image build."""
+        pipeline = yaml.safe_load((ROOT / "azure-pipelines.yml").read_text())
+        parameters = {p["name"]: p for p in pipeline["parameters"]}
+        self.assertIs(parameters["BAZEL_VS_T0"]["default"], False)
+        stages = {s["stage"]: s for s in pipeline["stages"] if "stage" in s}
+        for name in ("BuildVS", "Build"):
+            self.assertIn("eq(variables['bazelVsT0Repository'], 'none')", stages[name]["condition"])
+        self.assertIn("in(dependencies.BuildVS.result, 'Succeeded', 'SucceededWithIssues')",
+                      stages["Test"]["condition"])
+
+        entry = next(s for s in pipeline["stages"] if s.get("template") == ".azure-pipelines/bazel-vs-t0.yml")
+        pilot = yaml.safe_load((ROOT / entry["template"]).read_text())
+        import_stage, t0 = pilot["stages"]
+        self.assertIn("ne(variables['bazelVsT0Repository'], 'none')", import_stage["condition"])
+        checkout, download, publish = import_stage["jobs"][0]["steps"]
+        self.assertEqual(checkout["checkout"], "self")
+        self.assertIn("import_vs_disk.py", download["bash"])
+        self.assertNotRegex(download["bash"], r"\b(?:make|bazel(?:isk)?\s+build)\b")
+        self.assertIn('--revision "$BUILD_SOURCEVERSION"', download["bash"])
+        self.assertIn('"$BUILD_ARTIFACTSTAGINGDIRECTORY/target"', download["bash"])
+        self.assertEqual((publish["publish"], publish["artifact"]),
+                         ("$(Build.ArtifactStagingDirectory)", "sonic-buildimage.vs"))
+
+        self.assertEqual(t0["dependsOn"], import_stage["stage"])
+        self.assertIn("eq(dependencies.ImportBazelVS.result, 'Succeeded')", t0["condition"])
+        job, = t0["jobs"]
+        lifecycle, = job["steps"]
+        self.assertEqual(lifecycle["template"], ".azure-pipelines/run-test-elastictest-template.yml@sonic-mgmt")
+        args = lifecycle["parameters"]
+        self.assertEqual((args["TOPOLOGY"], args["NUM_ASIC"], args["TEST_PLAN_NUM"]), ("t0", 1, "1"))
+        self.assertEqual((args["KVM_BUILD_ID"], args["KVM_IMAGE_BUILD_PIPELINE_ID"]),
+                         ("$(Build.BuildId)", "$(System.DefinitionId)"))
+        self.assertEqual(set(args["SCRIPTS"].split(",")), {"bgp/test_bgp_fact.py", "vlan/test_vlan_ping.py"})
+        self.assertEqual((args["STOP_ON_FAILURE"], args["EXPECTED_RESULT"]), ("True", "SUCCESS"))
+
     def init_repository(self, work):
         def git(*args):
             return subprocess.check_output(["git", "-c", "user.name=Test", "-c",

@@ -45,6 +45,11 @@ parameters:
   type: boolean
   default: true
 
+- name: BAZEL_VS_T0
+  displayName: Test a GitHub-built single-ASIC VS disk
+  type: boolean
+  default: false
+
 variables:
 - template: .azure-pipelines/azure-pipelines-repd-build-variables.yml@buildimage
 - template: .azure-pipelines/template-variables.yml@buildimage
@@ -52,6 +57,11 @@ variables:
   value: rcache
 - name: ENABLE_FIPS
   value: y
+- name: bazelVsT0Repository
+  ${{ if parameters.BAZEL_VS_T0 }}:
+    value: sonic-net/sonic-buildimage
+  ${{ else }}:
+    value: none
 - name: BUILD_BRANCH
   ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
     value: $(System.PullRequest.TargetBranch)
@@ -59,6 +69,10 @@ variables:
     value: $(Build.SourceBranchName)
 
 stages:
+- template: .azure-pipelines/bazel-vs-t0.yml
+  parameters:
+    producerRepository: $(bazelVsT0Repository)
+
 # Tier 1 - per-PR dpkg cache-key completeness gate. Static analysis (no build)
 # over rules/*.mk, rules/*.dep, slave.mk and Makefile.cache. In --base (diff)
 # mode the audit fails (P0, exit 1) on any completeness gap THIS PR introduces,
@@ -99,6 +113,7 @@ stages:
 - stage: BuildVS
   pool: sonicso1ES-amd64
   dependsOn: []
+  condition: and(succeeded(), eq(variables['bazelVsT0Repository'], 'none'))
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
@@ -123,6 +138,7 @@ stages:
 - stage: Build
   pool: sonicso1ES-amd64
   dependsOn: []
+  condition: and(succeeded(), eq(variables['bazelVsT0Repository'], 'none'))
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
