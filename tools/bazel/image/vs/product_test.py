@@ -105,6 +105,13 @@ with tempfile.TemporaryDirectory() as directory:
         assert stat.S_IMODE(installed.stat().st_mode) == mode, path
         assert installed.read_bytes() == contents, path
 
+# The installer exposes the platform-common module as a standalone host command.
+bmc_command = 'usr/bin/bmc_fw_update.py'
+assert cat(bmc_command) == cat('usr/local/lib/python3.13/dist-packages/sonic_platform_base/bmc_fw_update.py')
+bmc_listing = subprocess.check_output([a.unsquashfs, '-lln', a.squashfs, bmc_command], text=True)
+assert any(line.split()[:2] == ['-rwxr-xr-x', '0/0'] and line.endswith('/' + bmc_command)
+           for line in bmc_listing.splitlines()), bmc_command
+
 features = json.loads(cat('etc/sonic/init_cfg.json'))['FEATURE']
 if a.include_dhcp_server:
     assert features['dhcp_server']['state'] == 'disabled'
