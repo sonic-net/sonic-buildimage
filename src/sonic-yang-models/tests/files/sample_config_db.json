@@ -1,8 +1,16 @@
 {
     "SAMPLE_CONFIG_DB_JSON": {
+        "FDB_SYNC": {
+            "global": {
+                "mac_sync_mode": "fpm"
+            }
+        },
         "VRF": {
                 "Vrf_blue": {
                     "vni" : "100"
+                },
+                "default": {
+                    "vni" : "200"
                 }
         },
         "SUBNET_DECAP": {
@@ -498,6 +506,10 @@
                 "vlanid": "12",
                 "mtu": "9216",
                 "admin_status": "up"
+            },
+            "Vlan222": {
+                "description": "dhcpv4 relay",
+                "vlanid": "222"
             }
 
         },
@@ -1288,7 +1300,8 @@
                 "nat_zone": "1",
                 "loopback_action": "forward",
                 "ipv6_use_link_local_only": "enable",
-                "mac_addr": "12:34:56:78:90:ab"
+                "mac_addr": "12:34:56:78:90:ab",
+                "proxy_arp": "enabled"
             },
             "Ethernet112|2a04:5555:40:a709::2/126": {
                 "scope": "global",
@@ -1461,6 +1474,13 @@
                 "bgp_neighbor_table": "true",
                 "bgp_rib_in_table": "false",
                 "bgp_rib_out_table": "false"
+            }
+        },
+        "GNMI_CLIENT": {
+            "certs": {
+                "ca_crt": "/etc/sonic/credentials/dsmsroot.cer",
+                "client_crt": "/etc/sonic/credentials/gnmi_client.cer",
+                "client_key": "/etc/sonic/credentials/gnmi_client.key"
             }
         },
         "GNMI": {
@@ -2081,9 +2101,12 @@
             "policy": {
                 "system_leak_policy": "enabled",
                 "system_critical_leak_action": "power_off",
+                "system_major_leak_action": "syslog_only",
                 "system_minor_leak_action": "syslog_only",
+                "system_major_leak_num_min_sensors": "2",
                 "rack_mgr_leak_policy": "enabled",
                 "rack_mgr_critical_alert_action": "syslog_only",
+                "rack_mgr_major_alert_action": "syslog_only",
                 "rack_mgr_minor_alert_action": "syslog_only"
             }
         },
@@ -2568,7 +2591,8 @@
                 "mac_address": "f9:22:83:99:22:a1,f9:22:83:99:22:a2",
                 "vni": "10011,10012",
                 "consistent_hashing_buckets": "10",
-                "metric": "0"
+                "metric": "0",
+                "install_on_kernel": "true"
             },
             "vnet1|fc00:1::/64" : {
                 "endpoint": "2001:db8::1",
@@ -2989,6 +3013,11 @@
                 "max_events": "1024"
             }
         },
+        "SAI_PROFILE": {
+            "SAI_NUM_ECMP_MEMBERS": {
+                "value": "32"
+            }
+        },
         "SYSTEM_DEFAULTS": {
             "tunnel_qos_remap": {
                 "status": "enabled"
@@ -3041,6 +3070,14 @@
                 "ifname": "Ethernet14",
                 "nexthop": "10.184.229.212",
                 "nexthop-vrf": "default"
+            },
+            "30.30.30.0/24": {
+                "blackhole": "false,false",
+                "distance": "10,20",
+                "ifname": "Ethernet14,Ethernet14",
+                "nexthop": "10.184.229.212,10.184.229.213",
+                "nexthop-vrf": "default,default",
+                "tag": "100,200"
             }
         },
         "KUBERNETES_MASTER": {
