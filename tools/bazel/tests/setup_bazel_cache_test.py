@@ -124,8 +124,10 @@ class SetupBazelCacheTest(unittest.TestCase):
         self.assertLess(steps.index(handoff), steps.index(policy))
         self.assertLess(steps.index(policy), steps.index(prefetch))
         self.assertLess(steps.index(prefetch), steps.index(build))
+        events = document.get("on", document.get(True))
+        self.assertIn("workflow_dispatch", events)
         for event in ("pull_request", "push"):
-            self.assertIn(HELPER, document.get("on", document.get(True))[event]["paths"])
+            self.assertIn(HELPER, events[event]["paths"])
         with tempfile.TemporaryDirectory(prefix="sysmgr cache ") as temporary:
             root = Path(temporary)
             env = self.prepare(root, "build --disk_cache=/disk\ncommon --repository_cache=/repo\n")
@@ -181,6 +183,7 @@ Path(os.environ['RECORD']).write_text(json.dumps(sys.argv[1:]))
                 self.assertEqual(job["steps"].index(repairs[0]), job["steps"].index(handoff) + 1)
                 if filename != "bazel-oci.yml":
                     events = document.get("on", document.get(True))
+                    self.assertIn("workflow_dispatch", events)
                     for event in ("pull_request", "push"):
                         self.assertIn("tools/bazel/ci/cleanup_container_bazel.py", events[event]["paths"])
                 root = Path(temporary)
