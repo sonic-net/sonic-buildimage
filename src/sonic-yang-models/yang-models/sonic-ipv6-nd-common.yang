@@ -1,0 +1,197 @@
+module sonic-ipv6-nd-common {
+    namespace "http://github.com/sonic-net/sonic-ipv6-nd-common";
+    prefix ipv6nd;
+    yang-version 1.1;
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "SONiC IPv6 Neighbor Discovery Router Advertisement attributes shared by
+         the INTERFACE, VLAN_INTERFACE, PORTCHANNEL_INTERFACE and
+         VLAN_SUB_INTERFACE tables and their *_ND_PREFIX tables.";
+
+    revision 2026-12-02 {
+        description
+            "Initial revision.";
+    }
+
+    grouping ipv6-nd-ra-interface {
+        description
+            "Per-interface IPv6 ND Router Advertisement attributes.";
+
+        leaf nd_reachable_time {
+            description "IPv6 Neighbor Discovery Router Advertisement reachable time in milliseconds";
+            type uint32 {
+                range "1..3600000" {
+                    error-message "Invalid IPv6 RA reachable time, valid range is 1..3600000 ms.";
+                }
+            }
+        }
+
+        leaf nd_managed_config_flag {
+            description "IPv6 Router Advertisement Managed Address Configuration flag (M-bit)";
+            type boolean;
+        }
+
+        leaf nd_other_config_flag {
+            description "IPv6 Router Advertisement Other Configuration flag (O-bit)";
+            type boolean;
+        }
+
+        leaf nd_ra_interval {
+            description "IPv6 Router Advertisement interval in seconds";
+            type uint32 {
+                range "1..1800" {
+                    error-message "Invalid IPv6 RA interval, valid range is 1..1800 seconds.";
+                }
+            }
+            must "not(../nd_ra_interval_msec)" {
+                error-message "nd_ra_interval and nd_ra_interval_msec are mutually exclusive; configure only one.";
+            }
+        }
+
+        leaf nd_ra_interval_msec {
+            description "IPv6 Router Advertisement interval in milliseconds";
+            type uint32 {
+                range "70..1800000" {
+                    error-message "Invalid IPv6 RA interval, valid range is 70..1800000 ms.";
+                }
+            }
+            must "not(../nd_ra_interval)" {
+                error-message "nd_ra_interval and nd_ra_interval_msec are mutually exclusive; configure only one.";
+            }
+        }
+
+        leaf nd_ra_lifetime {
+            description "IPv6 Router Advertisement router lifetime in seconds (0 stands for a non-default gw)";
+            type uint32 {
+                range "0..9000" {
+                    error-message "Invalid IPv6 RA lifetime, valid range is 0..9000 seconds.";
+                }
+            }
+            must "current() = 0 or
+                (../nd_ra_interval and current() >= ../nd_ra_interval) or
+                (../nd_ra_interval_msec and current() >= (../nd_ra_interval_msec div 1000)) or
+                (not(../nd_ra_interval) and not(../nd_ra_interval_msec) and current() >= 600)" {
+                error-message "nd_ra_lifetime must be 0 or >= the effective RA interval (nd_ra_interval, nd_ra_interval_msec converted to seconds, or the FRR default of 600 seconds when neither is configured).";
+            }
+        }
+
+        leaf nd_ra_hop_limit {
+            description "IPv6 Router Advertisement current hop limit";
+            type uint8 {
+                range "0..255" {
+                    error-message "Invalid IPv6 RA hop limit, valid range is 0..255.";
+                }
+            }
+        }
+
+        leaf nd_ra_retrans_interval {
+            description "IPv6 Router Advertisement neighbor solicitation retransmit interval in milliseconds";
+            type uint32 {
+                range "0..4294967295" {
+                    error-message "Invalid IPv6 RA retransmit interval, valid range is 0..4294967295 ms.";
+                }
+            }
+        }
+
+        leaf nd_router_preference {
+            description "IPv6 Router Advertisement default router preference";
+            type enumeration {
+                enum high;
+                enum medium;
+                enum low;
+            }
+        }
+
+        leaf nd_mtu {
+            description "IPv6 Router Advertisement MTU option";
+            type uint32 {
+                range "1..65535" {
+                    error-message "Invalid IPv6 RA MTU, valid range is 1..65535.";
+                }
+            }
+        }
+
+        leaf nd_adv_interval_option {
+            description "Include the Advertisement Interval option in IPv6 Router Advertisements";
+            type boolean;
+        }
+
+        leaf nd_ra_fast_retrans {
+            description "Enable fast retransmit of IPv6 Router Advertisements (enabled by default in FRR)";
+            type boolean;
+        }
+
+        leaf nd_suppress_ra {
+            description "When set to true, IPv6 Router Advertisement neighbor discovery messages are not transmitted on this interface";
+            type boolean;
+            default true;
+        }
+    }
+
+    grouping ipv6-nd-ra-prefix {
+        description
+            "Per-prefix IPv6 ND Router Advertisement attributes.";
+
+        leaf nd_prefix_no_advertise {
+            description "Do not advertise this IPv6 prefix in Router Advertisements";
+            must "not(../nd_prefix_valid_lifetime or ../nd_prefix_preferred_lifetime or
+                ../nd_prefix_router_address = 'true' or ../nd_prefix_off_link = 'true' or
+                ../disable_autoconfiguration = 'true') or current() = 'false'" {
+                error-message "nd_prefix_no_advertise cannot be combined with valid/preferred lifetime or router-address/off-link/no-autoconfig flags.";
+            }
+            type boolean;
+        }
+
+        leaf nd_prefix_valid_lifetime {
+            description "Valid lifetime in seconds for this IPv6 prefix in Router Advertisements";
+            must "not(../nd_prefix_no_advertise = 'true')" {
+                error-message "nd_prefix_valid_lifetime cannot be combined with nd_prefix_no_advertise.";
+            }
+            type uint32;
+        }
+
+        leaf nd_prefix_preferred_lifetime {
+            description "Preferred lifetime in seconds for this IPv6 prefix in Router Advertisements";
+            must "not(../nd_prefix_no_advertise = 'true')" {
+                error-message "nd_prefix_preferred_lifetime cannot be combined with nd_prefix_no_advertise.";
+            }
+            must "../nd_prefix_valid_lifetime" {
+                error-message "nd_prefix_valid_lifetime must be configured when nd_prefix_preferred_lifetime is set.";
+            }
+            must "not(../nd_prefix_valid_lifetime) or current() <= ../nd_prefix_valid_lifetime" {
+                error-message "nd_prefix_preferred_lifetime must not exceed nd_prefix_valid_lifetime.";
+            }
+            type uint32;
+        }
+
+        leaf nd_prefix_router_address {
+            description "Set the Router Address flag on this IPv6 prefix in Router Advertisements";
+            must "not(../nd_prefix_no_advertise = 'true')" {
+                error-message "nd_prefix_router_address cannot be combined with nd_prefix_no_advertise.";
+            }
+            type boolean;
+        }
+
+        leaf nd_prefix_off_link {
+            description "Do not use this IPv6 prefix for onlink determination";
+            must "not(../nd_prefix_no_advertise = 'true')" {
+                error-message "nd_prefix_off_link cannot be combined with nd_prefix_no_advertise.";
+            }
+            type boolean;
+        }
+
+        leaf disable_autoconfiguration {
+            description "Do not use this IPv6 prefix for autoconfiguration";
+            must "not(../nd_prefix_no_advertise = 'true')" {
+                error-message "disable_autoconfiguration cannot be combined with nd_prefix_no_advertise.";
+            }
+            type boolean;
+        }
+    }
+}

@@ -30,6 +30,10 @@ module sonic-route-map {
         prefix loopback;
     }
 
+    import sonic-vlan-sub-interface {
+        prefix vlan-sub-interface;
+    }
+
     organization
         "SONiC";
 
@@ -66,9 +70,12 @@ module sonic-route-map {
             type leafref {
                 path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
             }
+            type leafref {
+                path "/vlan-sub-interface:sonic-vlan-sub-interface/vlan-sub-interface:VLAN_SUB_INTERFACE/vlan-sub-interface:VLAN_SUB_INTERFACE_LIST/vlan-sub-interface:name";
+            }
         }
         description
-            "A port, port channel, loopback or VLAN; it must exist in its table.";
+            "A port, port channel, loopback, VLAN or VLAN sub-interface; it must exist in its table.";
     }
 
     typedef bgp-origin-attr-type {
@@ -223,6 +230,9 @@ module sonic-route-map {
                         type leafref {
                             path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
                         }
+                        type leafref {
+                            path "/vlan-sub-interface:sonic-vlan-sub-interface/vlan-sub-interface:VLAN_SUB_INTERFACE/vlan-sub-interface:VLAN_SUB_INTERFACE_LIST/vlan-sub-interface:name";
+                        }
                     }
                     ordered-by user;
                     description
@@ -274,6 +284,18 @@ module sonic-route-map {
                     }
                     description "Match based on BGP AS-PATH";
                 }
+
+                leaf match_evpn_route_type {
+                    type enumeration {
+                        enum macip;
+                        enum multicast;
+                        enum prefix;
+                        enum ead;
+                        enum es;
+                    }
+                    description "Match EVPN route type (macip, multicast, prefix, ead, es).";
+                }
+
                 leaf call_route_map {
                     type leafref {
                         path "../../../ROUTE_MAP_SET/ROUTE_MAP_SET_LIST/name";
@@ -347,6 +369,44 @@ module sonic-route-map {
                     description "Set community string";
                 }
 
+                leaf description {
+                    type string {
+                        length "1..255";
+                    }
+                    description
+                        "Human-readable description for the route-map statement.
+                         This field is used to document the purpose of the routing
+                         policy statement.";
+                }
+
+                leaf next_statement {
+                    type uint16 {
+                        range "1..65535";
+                    }
+                    description
+                        "Continue policy evaluation at a specific statement number.
+                         Used for implementing 'continue <seq>' behavior in route-maps.";
+                }
+
+                leaf on_match_next {
+                    type boolean;
+                    description
+                        "When true, continue to the next statement when the policy statement matches.
+                         This is the default behavior.";
+                }
+
+                leaf on_match_goto_statement {
+                    type uint16 {
+                        range "1..65535";
+                    }
+                    must "not(../on_match_next) or ../on_match_next = 'false'" {
+                        error-message "on_match_goto_statement cannot be used when on_match_next is true";
+                    }
+                    description
+                        "Statement number to jump to when the policy statement matches.
+                         Cannot be used together with on_match_next=true.";
+                }
+
                 leaf set_community_ref {
                     type leafref {
                         path "/rpolsets:sonic-routing-policy-sets/rpolsets:COMMUNITY_SET/rpolsets:COMMUNITY_SET_LIST/rpolsets:name";
@@ -371,6 +431,21 @@ module sonic-route-map {
                     type uint32;
                     description
                         "Value of the tag set member";
+                }
+
+                leaf set_evpn_rmac {
+                    type enumeration {
+                        enum local;
+                    }
+                    description "Set EVPN router-MAC to local system MAC.";
+                }
+
+                leaf set_next_hop_unchanged {
+                    type boolean;
+                    description
+                        "When true, preserve the existing BGP next-hop for IPv4 routes
+                         matched by this route-map. This maps to the IPv4 next-hop
+                         unchanged action and does not preserve IPv6 next-hops.";
                 }
             }
         }

@@ -519,5 +519,451 @@
                 ]
             }
         }
+    },
+    "INTERFACE_SEND_REDIRECTS_VALID": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "send_redirects": true
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_VALID_IPV6_RA_CONFIG": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "nd_reachable_time": 3600000,
+                        "nd_managed_config_flag": true,
+                        "nd_other_config_flag": false,
+                        "nd_ra_interval": 600,
+                        "nd_ra_lifetime": 1800,
+                        "nd_ra_hop_limit": 64,
+                        "nd_ra_retrans_interval": 1000,
+                        "nd_router_preference": "high",
+                        "nd_mtu": 1500,
+                        "nd_adv_interval_option": true,
+                        "nd_ra_fast_retrans": false
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_VALID_IPV6_RA_PREFIX_CONFIG": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8"
+                    }
+                ]
+            },
+            "sonic-interface:INTERFACE_ND_PREFIX": {
+                "INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "ip-prefix": "2001:db8::1/64",
+                        "nd_prefix_no_advertise": true
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_VALID_IPV6_RA_PREFIX_KEYS_ONLY": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8"
+                    }
+                ]
+            },
+            "sonic-interface:INTERFACE_ND_PREFIX": {
+                "INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "ip-prefix": "2001:db8::1/64"
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_ON_IPV4": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8"
+                    }
+                ]
+            },
+            "sonic-interface:INTERFACE_ND_PREFIX": {
+                "INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "ip-prefix": "10.0.0.1/30",
+                        "nd_prefix_no_advertise": true
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_INVALID_IPV6_RA_REACHABLE_TIME": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "nd_reachable_time": 3600001
+                    }
+                ]
+            }
+        },        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_INVALID_IPV6_RA_INTERVAL_RANGE": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "nd_ra_interval": 1801
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_INVALID_IPV6_RA_MTU_RANGE": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "nd_mtu": 65536
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_VALID_IPV6_RA_PREFIX_EXT_CONFIG": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8"
+                    }
+                ]
+            },
+            "sonic-interface:INTERFACE_ND_PREFIX": {
+                "INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "ip-prefix": "fc02:2000::1/64",
+                        "nd_prefix_valid_lifetime": 3600,
+                        "nd_prefix_preferred_lifetime": 1800,
+                        "nd_prefix_router_address": true,
+                        "nd_prefix_off_link": false,
+                        "disable_autoconfiguration": false
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_NO_ADVERTISE_WITH_VALID_LIFETIME": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8"
+                    }
+                ]
+            },
+            "sonic-interface:INTERFACE_ND_PREFIX": {
+                "INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "ip-prefix": "fc02:2000::1/64",
+                        "nd_prefix_no_advertise": true,
+                        "nd_prefix_valid_lifetime": 3600
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_VALID_LIFETIME_WITH_NO_ADVERTISE": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8"
+                    }
+                ]
+            },
+            "sonic-interface:INTERFACE_ND_PREFIX": {
+                "INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "ip-prefix": "fc02:2000::1/64",
+                        "nd_prefix_no_advertise": true,
+                        "nd_prefix_valid_lifetime": 1800
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_PREFERRED_EXCEEDS_VALID": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8"
+                    }
+                ]
+            },
+            "sonic-interface:INTERFACE_ND_PREFIX": {
+                "INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "ip-prefix": "fc02:2000::1/64",
+                        "nd_prefix_valid_lifetime": 1800,
+                        "nd_prefix_preferred_lifetime": 3600
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode":"trunk"
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_INVALID_IPV6_RA_PREFIX_NO_INTERFACE_ENTRY": {
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE_ND_PREFIX": {
+                "INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "ip-prefix": "2001:db8::1/64"
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "fec": "rs",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000,
+                        "mode": "trunk"
+                    }
+                ]
+            }
+        }
     }
 }

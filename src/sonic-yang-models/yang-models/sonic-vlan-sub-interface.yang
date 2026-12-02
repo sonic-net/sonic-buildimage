@@ -26,10 +26,22 @@ module sonic-vlan-sub-interface {
         prefix svnet;
     }
 
+    import sonic-ipv6-nd-common {
+        prefix ipv6nd;
+    }
+
     description "VLAN sub-interface configuration for dot1q encapsulated sub-ports on physical or PortChannel interfaces";
+
+    revision 2026-12-02 {
+        description "Add IPv6 ND Router Advertisement leaves and the VLAN_SUB_INTERFACE_ND_PREFIX table.";
+    }
 
     revision 2026-07-20 {
         description "Add leaf ipv6_use_link_local_only";
+    }
+
+    revision 2026-04-26 {
+        description "Add send_redirects leaf for ICMP redirect control on VLAN sub-interfaces";
     }
 
     revision 2025-03-06 {
@@ -113,6 +125,12 @@ module sonic-vlan-sub-interface {
                         range 1..4094;
                     }
                 }
+                leaf send_redirects {
+                    description "Enable/disable ICMP redirects for this VLAN sub-interface";
+                    type boolean;
+                }
+
+                uses ipv6nd:ipv6-nd-ra-interface;
             }
 
             list VLAN_SUB_INTERFACE_IPPREFIX_LIST {
@@ -134,5 +152,38 @@ module sonic-vlan-sub-interface {
                 }
             }
         }
+
+        container VLAN_SUB_INTERFACE_ND_PREFIX {
+
+            description "Per-prefix IPv6 ND Router Advertisement attributes for VLAN sub-interfaces";
+
+            list VLAN_SUB_INTERFACE_ND_PREFIX_LIST {
+
+                description "Per-prefix IPv6 ND Router Advertisement attributes for a VLAN sub-interface. These prefixes are advertised in RAs independently of interface address assignment.";
+
+                key "name ip-prefix";
+
+                leaf name {
+                    description "Reference to a VLAN sub-interface that must also exist in VLAN_SUB_INTERFACE_LIST";
+                    must "(current() = /vlan-sub-interface:sonic-vlan-sub-interface/vlan-sub-interface:VLAN_SUB_INTERFACE/vlan-sub-interface:VLAN_SUB_INTERFACE_LIST[vlan-sub-interface:name=current()]/vlan-sub-interface:name)"
+                    {
+                        error-message "Must condition not satisfied, the VLAN_SUB_INTERFACE entry for this sub-interface is missing. Add it first, Example: 'Ethernet0.10': {}";
+                    }
+
+                    type leafref {
+                        path "/vlan-sub-interface:sonic-vlan-sub-interface/vlan-sub-interface:VLAN_SUB_INTERFACE/vlan-sub-interface:VLAN_SUB_INTERFACE_LIST/vlan-sub-interface:name";
+                    }
+                }
+
+                leaf ip-prefix {
+                    description "IPv6 address prefix to advertise in Router Advertisements";
+                    type stypes:sonic-ip6-prefix;
+                }
+
+                uses ipv6nd:ipv6-nd-ra-prefix;
+            }
+            /* end of VLAN_SUB_INTERFACE_ND_PREFIX_LIST */
+        }
+        /* end of VLAN_SUB_INTERFACE_ND_PREFIX container */
     }
 }

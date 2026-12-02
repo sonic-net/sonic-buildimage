@@ -212,5 +212,18 @@
     },
     "STATIC_ROUTE_TEST_IFNAME_INTERNAL_PORTS": {
         "desc": "Accept backplane, inband and recirculation port names in ifname on a VRF-qualified static route"
+    },
+    "STATIC_ROUTE_TEST_WITH_BFD": {
+        "desc": "Configure static route with BFD enabled."
+    },
+    "STATIC_ROUTE_TEST_BFD_PER_NEXTHOP": {
+        "desc": "Accept one bfd value per nexthop on a VRF-qualified static route"
+    },
+    "STATIC_ROUTE_TEST_BFD_SINGLE_VALUE_ECMP": {
+        "desc": "Accept a single bfd value for every nexthop on a VRF-qualified static route"
+    },
+    "STATIC_ROUTE_TEST_BFD_COUNT_INVALID": {
+        "desc": "Reject a bfd list longer than the nexthop list on a VRF-qualified static route",
+        "eStr": ["bfd must have one value, or one comma-separated entry per nexthop"]
     }
 }

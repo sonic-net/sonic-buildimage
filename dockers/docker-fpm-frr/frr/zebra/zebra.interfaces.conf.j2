@@ -8,6 +8,16 @@ exit
 !
 {%   endfor %}
 {%  endif %}
+{%  if VRF is defined and not (DEVICE_METADATA is defined and 'localhost' in DEVICE_METADATA and DEVICE_METADATA['localhost'].get('frr_mgmt_framework_config') == 'true' and DEVICE_METADATA['localhost'].get('docker_routing_config_mode') == 'unified') %}
+{%   for vrf_name, vrf_val in VRF.items() %}
+{%     if vrf_name != 'default' and 'vni' in vrf_val and vrf_val['vni']|string != '0' %}
+vrf {{ vrf_name }}
+ vni {{ vrf_val['vni'] }}
+exit-vrf
+!
+{%     endif %}
+{%   endfor %}
+{%  endif %}
 {% endblock vrf %}
 !
 {% block interfaces %}
@@ -21,15 +31,162 @@ ip nht resolve-via-default
 ! Disable ipv6 nht through default route
 no ipv6 nht resolve-via-default
 ! Enable link-detect (default disabled)
+{# TYPE_3_MAC_BASED segments are programmed by frrcfgd at startup. #}
+{% macro evpn_es_frr_config(intf_name) %}
+{% set es = EVPN_ETHERNET_SEGMENT[intf_name] %}
+{% if es['type'] == 'TYPE_0_OPERATOR_CONFIGURED' %}
+ evpn mh es-id {{ es['esi'] }}
+{% if es['df_pref'] %}
+ evpn mh es-df-pref {{ es['df_pref'] }}
+{% endif %}
+{% endif %}
+{% endmacro %}
 {% for (name, prefix) in INTERFACE|pfx_filter %}
 interface {{ name }}
+{% if name in EVPN_ETHERNET_SEGMENT %}
+{{ evpn_es_frr_config(name) -}}
+{% endif %}
 link-detect
 !
 {% endfor %}
+{% macro render_nd_scalars(attrs) %}
+{% if attrs.get('nd_reachable_time') is not none %}
+ ipv6 nd reachable-time {{ attrs.get('nd_reachable_time') }}
+{% endif %}
+{% if attrs.get('nd_managed_config_flag', 'false') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd managed-config-flag
+{% endif %}
+{% if attrs.get('nd_other_config_flag', 'false') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd other-config-flag
+{% endif %}
+{% if attrs.get('nd_ra_interval_msec') is not none %}
+ ipv6 nd ra-interval msec {{ attrs.get('nd_ra_interval_msec') }}
+{% elif attrs.get('nd_ra_interval') is not none %}
+ ipv6 nd ra-interval {{ attrs.get('nd_ra_interval') }}
+{% endif %}
+{% if attrs.get('nd_ra_lifetime') is not none %}
+ ipv6 nd ra-lifetime {{ attrs.get('nd_ra_lifetime') }}
+{% endif %}
+{% if attrs.get('nd_ra_hop_limit') is not none %}
+ ipv6 nd ra-hop-limit {{ attrs.get('nd_ra_hop_limit') }}
+{% endif %}
+{% if attrs.get('nd_ra_retrans_interval') is not none %}
+ ipv6 nd ra-retrans-interval {{ attrs.get('nd_ra_retrans_interval') }}
+{% endif %}
+{% if attrs.get('nd_router_preference') is not none %}
+ ipv6 nd router-preference {{ attrs.get('nd_router_preference') }}
+{% endif %}
+{% if attrs.get('nd_mtu') is not none %}
+ ipv6 nd mtu {{ attrs.get('nd_mtu') }}
+{% endif %}
+{% if attrs.get('nd_adv_interval_option', 'false') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd adv-interval-option
+{% endif %}
+{% if attrs.get('nd_ra_fast_retrans', 'true') | lower in ['false', 'off', 'disabled', '0'] %}
+ no ipv6 nd ra-fast-retrans
+{% endif %}
+{% endmacro %}
+{% macro has_nd_scalars(attrs) %}{{ (attrs.get('nd_reachable_time') is not none) or (attrs.get('nd_managed_config_flag') is not none) or (attrs.get('nd_other_config_flag') is not none) or (attrs.get('nd_ra_interval') is not none) or (attrs.get('nd_ra_interval_msec') is not none) or (attrs.get('nd_ra_lifetime') is not none) or (attrs.get('nd_ra_hop_limit') is not none) or (attrs.get('nd_ra_retrans_interval') is not none) or (attrs.get('nd_router_preference') is not none) or (attrs.get('nd_mtu') is not none) or (attrs.get('nd_adv_interval_option') is not none) or (attrs.get('nd_ra_fast_retrans') is not none) }}{% endmacro %}
+{% macro render_nd_prefix(pattrs, ip_prefix) %}
+{% if ':' in ip_prefix %}
+{% set addr = ip_prefix.split('|')[0] %}
+{% set net_addr = (addr | ip_network) ~ '/' ~ (addr | prefixlen) %}
+{% if pattrs.get('nd_prefix_no_advertise', 'false') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd prefix {{ net_addr }} no-advertise
+{% else %}
+ ipv6 nd prefix {{ net_addr }}{% if pattrs.get('nd_prefix_valid_lifetime') is not none %} {{ pattrs.get('nd_prefix_valid_lifetime') }} {{ pattrs.get('nd_prefix_preferred_lifetime', pattrs.get('nd_prefix_valid_lifetime')) }}{% endif %}{% if pattrs.get('nd_prefix_router_address', 'false') | lower in ['true', 'on', 'enabled', '1'] %} router-address{% endif %}{% if pattrs.get('nd_prefix_off_link', 'false') | lower in ['true', 'on', 'enabled', '1'] %} off-link{% endif %}{% if pattrs.get('disable_autoconfiguration', 'false') | lower in ['true', 'on', 'enabled', '1'] %} no-autoconfig{% endif %}
+
+{% endif %}
+{% endif %}
+{% endmacro %}
+{% macro render_suppress_ra(attrs) %}
+{% if attrs.get('nd_suppress_ra', 'true') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd suppress-ra
+{% else %}
+ no ipv6 nd suppress-ra
+{% endif %}
+{% endmacro %}
+{% for name in INTERFACE %}
+{% if name is string %}
+{% set intf_attrs = INTERFACE[name] %}
+{% set ns = namespace(prefix_lines='') %}
+{% if INTERFACE_ND_PREFIX is defined %}
+{% for pkey in INTERFACE_ND_PREFIX %}
+{% if pkey is not string and pkey[0] == name %}
+{% set ns.prefix_lines = ns.prefix_lines ~ render_nd_prefix(INTERFACE_ND_PREFIX[pkey], pkey[1]) %}
+{% elif pkey is string and '|' in pkey and pkey.split('|')[0] == name %}
+{% set ns.prefix_lines = ns.prefix_lines ~ render_nd_prefix(INTERFACE_ND_PREFIX[pkey], pkey.split('|', 1)[1]) %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if (has_nd_scalars(intf_attrs) | trim == 'True') or (ns.prefix_lines | trim != '') or (intf_attrs.get('nd_suppress_ra') is not none) %}
+interface {{ name }}
+{{ render_suppress_ra(intf_attrs) }}{{ render_nd_scalars(intf_attrs) }}{{ ns.prefix_lines }}!
+{% endif %}
+{% endif %}
+{% endfor %}
 {% for pc in PORTCHANNEL %}
 interface {{ pc }}
+{% if pc in EVPN_ETHERNET_SEGMENT %}
+{{ evpn_es_frr_config(pc) -}}
+{% endif %}
 link-detect
+{% set pc_attrs = PORTCHANNEL_INTERFACE[pc] if (PORTCHANNEL_INTERFACE is defined and pc in PORTCHANNEL_INTERFACE) else {} %}
+{% set ns = namespace(prefix_lines='') %}
+{% if PORTCHANNEL_INTERFACE_ND_PREFIX is defined %}
+{% for pkey in PORTCHANNEL_INTERFACE_ND_PREFIX %}
+{% if pkey is not string and pkey[0] == pc %}
+{% set ns.prefix_lines = ns.prefix_lines ~ render_nd_prefix(PORTCHANNEL_INTERFACE_ND_PREFIX[pkey], pkey[1]) %}
+{% elif pkey is string and '|' in pkey and pkey.split('|')[0] == pc %}
+{% set ns.prefix_lines = ns.prefix_lines ~ render_nd_prefix(PORTCHANNEL_INTERFACE_ND_PREFIX[pkey], pkey.split('|', 1)[1]) %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if (has_nd_scalars(pc_attrs) | trim == 'True') or (ns.prefix_lines | trim != '') or (pc_attrs.get('nd_suppress_ra') is not none) %}
+{{ render_suppress_ra(pc_attrs) }}{{ render_nd_scalars(pc_attrs) }}{{ ns.prefix_lines }}{% endif %}
 !
+{% endfor %}
+{% set ns_sub_names = namespace(names=[]) %}
+{% if VLAN_SUB_INTERFACE is defined %}
+{% for name in VLAN_SUB_INTERFACE %}
+{% if name is string and '|' not in name and name not in ns_sub_names.names %}
+{% set ns_sub_names.names = ns_sub_names.names + [name] %}
+{% elif name is not string and name[0] not in ns_sub_names.names %}
+{% set ns_sub_names.names = ns_sub_names.names + [name[0]] %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if VLAN_SUB_INTERFACE_ND_PREFIX is defined %}
+{% for pkey in VLAN_SUB_INTERFACE_ND_PREFIX %}
+{% set pname = namespace(val='') %}
+{% if pkey is not string %}
+{% set pname.val = pkey[0] %}
+{% elif '|' in pkey %}
+{% set pname.val = pkey.split('|')[0] %}
+{% else %}
+{% set pname.val = pkey %}
+{% endif %}
+{% if pname.val not in ns_sub_names.names %}
+{% set ns_sub_names.names = ns_sub_names.names + [pname.val] %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% for name in ns_sub_names.names %}
+{% set sub_attrs = (VLAN_SUB_INTERFACE[name] if (VLAN_SUB_INTERFACE is defined and name in VLAN_SUB_INTERFACE) else {}) %}
+{% set ns = namespace(prefix_lines='') %}
+{% if VLAN_SUB_INTERFACE_ND_PREFIX is defined %}
+{% for pkey in VLAN_SUB_INTERFACE_ND_PREFIX %}
+{% if pkey is not string and pkey[0] == name %}
+{% set ns.prefix_lines = ns.prefix_lines ~ render_nd_prefix(VLAN_SUB_INTERFACE_ND_PREFIX[pkey], pkey[1]) %}
+{% elif pkey is string and '|' in pkey and pkey.split('|')[0] == name %}
+{% set ns.prefix_lines = ns.prefix_lines ~ render_nd_prefix(VLAN_SUB_INTERFACE_ND_PREFIX[pkey], pkey.split('|', 1)[1]) %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if (has_nd_scalars(sub_attrs) | trim == 'True') or (ns.prefix_lines | trim != '') or (sub_attrs.get('nd_suppress_ra') is not none) %}
+interface {{ name }}
+{{ render_suppress_ra(sub_attrs) }}{{ render_nd_scalars(sub_attrs) }}{{ ns.prefix_lines }}!
+{% endif %}
 {% endfor %}
 {% if (DEVICE_METADATA is defined) and ('localhost' in DEVICE_METADATA) and ('subtype' in DEVICE_METADATA['localhost']) and (DEVICE_METADATA['localhost']['subtype'].lower() == 'dualtor') %}
 ! Disable link-detect on VLAN interfaces for dualtor

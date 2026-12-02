@@ -189,7 +189,10 @@
                     "set_community_ref": "target_comm",
                     "set_ext_community_inline": ["soo:10:20", "rt:100:27"],
                     "set_ext_community_ref": "target_extcomm",
-                    "set_tag": 300
+                    "set_tag": 300,
+                    "match_evpn_route_type": "prefix",
+                    "set_evpn_rmac": "local",
+                    "set_next_hop_unchanged": true
                 }
                 ]
             }
@@ -758,6 +761,121 @@
                             "Vlan4095"
                         ]
                     }
+                ]
+            }
+        }
+    },
+    "ROUTE_MAP_MATCH_INTERFACE_VLAN_SUB_INTF": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "lanes": "65",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.100"
+                    }
+                ]
+            }
+        },
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map_vsi1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "match_interface": "Ethernet8.100"
+                    }
+                ]
+            }
+        }
+    },
+    "ROUTE_MAP_INVALID_MATCH_INTF_VLAN_SUB_INTF": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map_vsi2",
+                        "stmt_name": 2,
+                        "match_interface": "Ethernet8.100"
+                    }
+                ]
+            }
+        }
+    },
+    "ROUTE_MAP_EXTENDED_LEAVES_VALID": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map_ext",
+                        "stmt_name": 10,
+                        "route_operation": "permit",
+                        "description": "extended route-map statement",
+                        "next_statement": 20,
+                        "on_match_next": false,
+                        "on_match_goto_statement": 30
+                    }
+                ]
+            }
+        }
+    },
+    "PREFIX_SET_DESCRIPTION_VALID": {
+        "sonic-routing-policy-sets:sonic-routing-policy-sets": {
+            "sonic-routing-policy-sets:PREFIX_SET": {
+                "PREFIX_SET_LIST": [
+                    {
+                        "name": "prefix1",
+                        "description": "test prefix set"
+                    }
+                ]
+            }
+        }
+    },
+    "ROUTE_MAP_INVALID_MATCH_EVPN_ROUTE_TYPE": {
+        "sonic-route-map:sonic-route-map":{
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                {
+                    "name": "map20",
+                    "stmt_name": 20,
+                    "match_evpn_route_type": "foobar"
+                }
+                ]
+            }
+        }
+    },
+    "ROUTE_MAP_INVALID_SET_EVPN_RMAC": {
+        "sonic-route-map:sonic-route-map":{
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                {
+                    "name": "map21",
+                    "stmt_name": 21,
+                    "set_evpn_rmac": "remote"
+                }
+                ]
+            }
+        }
+    },
+    "ROUTE_MAP_INVALID_SET_NEXT_HOP_UNCHANGED": {
+        "sonic-route-map:sonic-route-map":{
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                {
+                    "name": "map22",
+                    "stmt_name": 22,
+                    "set_next_hop_unchanged": "not_bool"
+                }
                 ]
             }
         }
