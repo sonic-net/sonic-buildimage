@@ -836,7 +836,9 @@
                 "MIRROR_SESSION_LIST": [
                     {
                         "name": "hwsflow1",
-                        "type": "HWSFLOW"
+                        "type": "HWSFLOW",
+                        "src_ip": "10.1.1.1",
+                        "dst_ip": "11.1.1.1"
                     }
                 ]
             },
@@ -869,6 +871,8 @@
                     {
                         "name": "hwsflow1",
                         "type": "HWSFLOW",
+                        "src_ip": "10.1.1.1",
+                        "dst_ip": "11.1.1.1",
                         "sample_rate": "1000"
                     }
                 ]
@@ -903,6 +907,8 @@
                     {
                         "name": "hwsflow1",
                         "type": "HWSFLOW",
+                        "src_ip": "10.1.1.1",
+                        "dst_ip": "11.1.1.1",
                         "sample_rate": "1000"
                     }
                 ]
@@ -926,8 +932,38 @@
                     {
                         "name": "hwsflow1",
                         "type": "HWSFLOW",
+                        "src_ip": "10.1.1.1",
+                        "dst_ip": "11.1.1.1",
                         "sample_rate": "1000",
                         "src_port": "Ethernet0"
+                    }
+                ]
+            }
+        }
+    },
+    "MIRROR_HWSFLOW_MISSING_SRC_IP": {
+        "sonic-mirror-session:sonic-mirror-session": {
+            "MIRROR_SESSION": {
+                "MIRROR_SESSION_LIST": [
+                    {
+                        "name": "hwsflow1",
+                        "type": "HWSFLOW",
+                        "dst_ip": "11.1.1.1",
+                        "sample_rate": "1000"
+                    }
+                ]
+            }
+        }
+    },
+    "MIRROR_HWSFLOW_MISSING_DST_IP": {
+        "sonic-mirror-session:sonic-mirror-session": {
+            "MIRROR_SESSION": {
+                "MIRROR_SESSION_LIST": [
+                    {
+                        "name": "hwsflow1",
+                        "type": "HWSFLOW",
+                        "src_ip": "10.1.1.1",
+                        "sample_rate": "1000"
                     }
                 ]
             }
@@ -940,6 +976,8 @@
                     {
                         "name": "hwsflow1",
                         "type": "HWSFLOW",
+                        "src_ip": "10.1.1.1",
+                        "dst_ip": "11.1.1.1",
                         "sample_rate": "1"
                     }
                 ]
@@ -953,6 +991,8 @@
                     {
                         "name": "hwsflow1",
                         "type": "HWSFLOW",
+                        "src_ip": "10.1.1.1",
+                        "dst_ip": "11.1.1.1",
                         "sample_rate": "1000",
                         "truncate_size": "63"
                     }
@@ -967,6 +1007,8 @@
                     {
                         "name": "hwsflow1",
                         "type": "HWSFLOW",
+                        "src_ip": "10.1.1.1",
+                        "dst_ip": "11.1.1.1",
                         "sample_rate": "1000",
                         "udp_dst_port": "0"
                     }

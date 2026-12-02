@@ -123,20 +123,38 @@
     },
     "PORT_MIRROR_SAMPLE_HWSFLOW_MISSING_SESSION_SAMPLE_RATE": {
         "desc": "Reject an HWSFLOW session without its mandatory session-level sample rate.",
-        "eStrKey": "Mandatory"
+        "eStr": [
+            "An HWSFLOW session must configure src_ip, dst_ip and sample_rate."
+        ]
     },
     "PORT_MIRROR_SAMPLE_HWSFLOW_BINDING_SAMPLE_RATE_REJECTED": {
         "desc": "Reject a binding-level sample rate when the referenced HWSFLOW session owns the policy.",
-        "eStrKey": "When"
+        "eStr": [
+            "A binding to an HWSFLOW session must not configure sample_rate or truncate_size."
+        ]
     },
     "PORT_MIRROR_SAMPLE_HWSFLOW_BINDING_TRUNCATE_SIZE_REJECTED": {
         "desc": "Reject a binding-level truncate size when the referenced HWSFLOW session owns the policy.",
-        "eStrKey": "When"
+        "eStr": [
+            "A binding to an HWSFLOW session must not configure sample_rate or truncate_size."
+        ]
     },
     "MIRROR_HWSFLOW_SRC_PORT_REJECTED": {
         "desc": "Reject src_port on an HWSFLOW session.",
         "eStr": [
             "An HWSFLOW session must not configure src_port."
+        ]
+    },
+    "MIRROR_HWSFLOW_MISSING_SRC_IP": {
+        "desc": "Reject an HWSFLOW session without src_ip.",
+        "eStr": [
+            "An HWSFLOW session must configure src_ip, dst_ip and sample_rate."
+        ]
+    },
+    "MIRROR_HWSFLOW_MISSING_DST_IP": {
+        "desc": "Reject an HWSFLOW session without dst_ip.",
+        "eStr": [
+            "An HWSFLOW session must configure src_ip, dst_ip and sample_rate."
         ]
     },
     "MIRROR_HWSFLOW_INVALID_SAMPLE_RATE": {
@@ -175,7 +193,9 @@
     },
     "MIRROR_HWSFLOW_DIRECTION_REJECTED": {
         "desc": "Reject direction on an HWSFLOW session.",
-        "eStrKey": "When"
+        "eStr": [
+            "An HWSFLOW session must not configure direction."
+        ]
     },
     "PORT_MIRROR_SAMPLE_INVALID_SAMPLE_RATE_ONE": {
         "desc": "Reject a sampled binding with sample_rate=1.",
@@ -229,7 +249,9 @@
     },
     "PORT_MIRROR_SAMPLE_MISSING_SAMPLE_RATE": {
         "desc": "Reject a sampled binding without mandatory sample_rate.",
-        "eStrKey": "Mandatory"
+        "eStr": [
+            "A binding to an ERSPAN session must configure sample_rate."
+        ]
     },
     "PORT_MIRROR_SAMPLE_MISSING_MIRROR_SESSION": {
         "desc": "Reject a sampled binding without mandatory mirror_session.",
