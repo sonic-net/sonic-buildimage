@@ -45,7 +45,7 @@ def test_write(tmp_path, monkeypatch):
     monkeypatch.setattr(
         bgpcfgd.frr.tempfile,
         "mkstemp",
-        lambda prefix, dir: original_mkstemp(prefix=prefix, dir=str(tmp_path))
+        lambda dir: original_mkstemp(dir=str(tmp_path))
     )
 
     def run_command(cmd):
@@ -73,7 +73,7 @@ def test_write_cleanup_error(
     monkeypatch.setattr(
         bgpcfgd.frr.tempfile,
         "mkstemp",
-        lambda prefix, dir: original_mkstemp(prefix=prefix, dir=str(tmp_path))
+        lambda dir: original_mkstemp(dir=str(tmp_path))
     )
     bgpcfgd.frr.run_command = lambda cmd: (ret_code, "some output", "some error")
 
@@ -96,7 +96,7 @@ def test_write_fail(tmp_path, monkeypatch):
     monkeypatch.setattr(
         bgpcfgd.frr.tempfile,
         "mkstemp",
-        lambda prefix, dir: original_mkstemp(prefix=prefix, dir=str(tmp_path))
+        lambda dir: original_mkstemp(dir=str(tmp_path))
     )
 
     def run_command(cmd):
@@ -109,7 +109,6 @@ def test_write_fail(tmp_path, monkeypatch):
     assert not res, "Expect False return value"
     failed_config_files = list(tmp_path.iterdir())
     assert len(failed_config_files) == 1
-    assert failed_config_files[0].name.startswith("bgpcfgd_failed_config.")
     assert failed_config_files[0].read_text() == "config context\n"
 
     res = f.write("new config context")

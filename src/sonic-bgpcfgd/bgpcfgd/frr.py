@@ -7,9 +7,6 @@ from bgpcfgd.log import log_err, log_info, log_warn, log_crit
 from .utils import run_command
 
 
-FAILED_CONFIG_PREFIX = 'bgpcfgd_failed_config.'
-
-
 class FRR(object):
     """Proxy object with FRR"""
     def __init__(self, daemons):
@@ -66,7 +63,7 @@ class FRR(object):
 
     @staticmethod
     def write(config_text):
-        fd, tmp_filename = tempfile.mkstemp(prefix=FAILED_CONFIG_PREFIX, dir='/tmp')
+        fd, tmp_filename = tempfile.mkstemp(dir='/tmp')
         retain_failed_config = False
         try:
             os.close(fd)
