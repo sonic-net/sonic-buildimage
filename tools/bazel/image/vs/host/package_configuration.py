@@ -458,6 +458,15 @@ def debconf(img, out, spec, ca_enabled, report):
 # misc small effects
 
 def misc(img, out, answers, report):
+    # tzdata.postinst selects the host timezone from the same debconf answers.
+    # SONiC containers bind-mount this file from the host at startup.
+    if "tzdata/Areas" in answers:
+        area = answers["tzdata/Areas"]
+        zone = answers["tzdata/Zones/" + area]
+        zoneinfo = "/usr/share/zoneinfo/" + area + "/" + zone
+        if not img.exists(zoneinfo):
+            raise ValueError("configured timezone is missing from tzdata: " + zoneinfo)
+        out.link("/etc/localtime", zoneinfo)
     # Source initramfs-tools-core postinst creates this before Make appends VS modules.
     if img.exists("/var/lib/dpkg/info/initramfs-tools-core.postinst") and not img.exists("/etc/initramfs-tools/modules"):
         modules = img.read("/usr/share/initramfs-tools/modules")
