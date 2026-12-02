@@ -1,0 +1,16 @@
+{
+  "bookworm": {
+    "package": "perl-modules-5.36",
+    "version": "5.36.0-7+deb12u4",
+    "perl_version": "5.36.0",
+    "url": "https://security.debian.org/debian-security/pool/updates/main/p/perl/perl-modules-5.36_5.36.0-7+deb12u4_all.deb",
+    "sha256": "3ed38ffa8320e9bf7597cefa01b6a6ace4a08ccc77cdfd15ef7d8b711dea7166"
+  },
+  "trixie": {
+    "package": "perl-modules-5.40",
+    "version": "5.40.1-6+deb13u1",
+    "perl_version": "5.40.1",
+    "url": "https://deb.debian.org/debian/pool/main/p/perl/perl-modules-5.40_5.40.1-6+deb13u1_all.deb",
+    "sha256": "4c46cdd8f3135aa1c95f07e817f8e5d9be590687441ac1c27e3a8c49400f35ce"
+  }
+}

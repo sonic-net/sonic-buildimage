@@ -1,0 +1,80 @@
+From: SONiC Development Team
+Subject: [PATCH] Archive::Tar: bound entry reads and fail closed on oversized entries
+
+Backport the per-entry read limit from Archive::Tar 3.10, retaining the
+distribution Perl ABI and module package. Unlike upstream's next LOOP,
+return immediately: the rejected entry's body has not been consumed and
+must not be interpreted as another header. Validate the caller's policy
+before reading any archive data.
+
+Upstream: https://github.com/jib/archive-tar-new/commit/f9af01426038e29d9578825a0cd3626946ab08c7
+Related: https://github.com/jib/archive-tar-new/issues/47
+CVE: CVE-2026-9538
+
+--- a/Archive/Tar.pm
++++ b/Archive/Tar.pm
+@@ -37,6 +37,7 @@
+ $CHMOD                  = 1;
+ $SAME_PERMISSIONS       = $> == 0 ? 1 : 0;
+ $DO_NOT_USE_PREFIX      = 0;
++our $MAX_FILE_SIZE      = 1024 * 1024 * 1024;
+ $INSECURE_EXTRACT_MODE  = 0;
+ $ZERO_PAD_NUMBERS       = 0;
+ $RESOLVE_SYMLINK        = $ENV{'PERL5_AT_RESOLVE_SYMLINK'} || 'speed';
+@@ -128,7 +129,7 @@
+ 
+     if (@_) {
+         unless ( $obj->read( @_ ) ) {
+-            $obj->_error(qq[No data could be read from file]);
++            $obj->_error(qq[No data could be read from file]) unless $obj->error;
+             return;
+         }
+     }
+@@ -342,6 +343,12 @@
+ sub _read_tar {
+     my $self    = shift;
+     my $handle  = shift or return;
++    unless( defined $MAX_FILE_SIZE && !ref($MAX_FILE_SIZE)
++            && $MAX_FILE_SIZE =~ /\A[0-9]+\z/ ) {
++        $self->_error( qq[Invalid MAX_FILE_SIZE: expected a non-negative integer] );
++        return;
++    }
++
+     my $opts    = shift || {};
+ 
+     my $count   = $opts->{limit}    || 0;
+@@ -443,6 +450,12 @@
+             }
+ 
+             my $block = BLOCK_SIZE->( $entry->size );
++
++            if( $MAX_FILE_SIZE && $block > $MAX_FILE_SIZE ) {
++                $self->_error( qq[Archive entry ']. $entry->full_path .
++                    qq[' exceeds MAX_FILE_SIZE ($MAX_FILE_SIZE bytes)] );
++                return;
++            }
+ 
+             $data = $entry->get_content_by_ref;
+ 
+@@ -2046,6 +2059,21 @@
+ 
+ =head1 GLOBAL VARIABLES
+ 
++=head2 $Archive::Tar::MAX_FILE_SIZE
++
++Maximum padded entry size accepted while reading, in bytes. The default is
++1 GiB (1073741824 bytes). Entry data is padded to 512-byte tar blocks; this
++padding counts towards the limit. The limit also applies to filtered
++entries, metadata entries whose contents are read, and compressed input.
++
++Use a non-negative integer. Zero explicitly disables the limit for trusted
++input only. Invalid limits fail before archive data is read.
++
++An oversized entry terminates the current read, reports an error through
++C<error>, and is not read or extracted. No later entries are processed.
++Files already extracted, or returned by an iterator, are not rolled back.
++This is a per-entry bound, not an aggregate archive or process memory limit.
++
+ =head2 $Archive::Tar::FOLLOW_SYMLINK
+ 
+ Set this variable to C<1> to make C<Archive::Tar> effectively make a

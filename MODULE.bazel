@@ -348,6 +348,12 @@ apt_inputs(
     lock = "@sonic_build_infra//apt:apt.lock.json",
 )
 
+perl_backport_input = use_repo_rule("//src/perl:inputs.bzl", "perl_backport_input")
+perl_backport_input(
+    name = "perl_backport_input",
+    manifest = "//src/perl:packages.json",
+)
+
 # Redis server and tools have the same package closure as the shared management test set.
 use_repo(apt, "mgmt_test_deps")
 

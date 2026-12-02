@@ -1,0 +1,11 @@
+ifneq ($(PERL_MODULES),)
+SPATH := $($(PERL_MODULES)_SRC_PATH)
+DEP_FILES := $(SONIC_COMMON_FILES_LIST) $(SONIC_COMMON_BASE_FILES_LIST)
+DEP_FILES += rules/perl.mk rules/perl.dep $(shell git ls-files $(SPATH))
+DEP_FILES += $(wildcard files/build/versions-public/dockers/docker-base-$(BLDENV)/versions-deb-$(BLDENV)*)
+DEP_FILES += $(wildcard files/build/versions-public/host-image/versions-deb-$(BLDENV)*)
+
+$(PERL_MODULES)_CACHE_MODE := GIT_CONTENT_SHA
+$(PERL_MODULES)_DEP_FLAGS := $(SONIC_COMMON_FLAGS_LIST)
+$(PERL_MODULES)_DEP_FILES := $(DEP_FILES)
+endif

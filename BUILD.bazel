@@ -25,6 +25,7 @@ exports_files(
 # Compare the Make-published archives with the exact OCI outputs in the
 # full-image check, after Make has completed both image targets.
 exports_files([
+    "MODULE.bazel",
     "target/docker-orchagent.gz",
     "target/docker-orchagent-dbg.gz",
     "target/docker-syncd-vs.gz",

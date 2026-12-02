@@ -6,6 +6,7 @@ Python distributions are provided separately by //tools/bazel/image/vs/python.
 """
 
 HOST_SOURCE_PAYLOADS = {
+    "perl-modules-5.40": "//src/perl:perl_modules",
     "initramfs-tools-core": "//src/initramfs-tools:initramfs-tools-core.runtime",
     "initramfs-tools": "//src/initramfs-tools:initramfs-tools.runtime",
     "socat": "@socat//:socat_pkg",
@@ -47,6 +48,7 @@ HOST_SOURCE_PAYLOADS = {
 
 # Original DEB controls are already exported by these prebuilt/source adapters.
 HOST_DIRECT_CONTROLS = {
+    "//src/perl:perl_modules.control_tar": "perl-modules-5.40",
     "//src/radius/pam:libpam-radius-auth.control": "libpam-radius-auth",
     "@pam-tacplus//:libtac2.control": "libtac2",
     "@pam-tacplus//:libpam-tacplus.control": "libpam-tacplus",

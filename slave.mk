@@ -1817,6 +1817,7 @@ SONIC_INSTALLER_IMAGE_DEBS = $(INITRAMFS_TOOLS) \
         $(SONIC_HOST_SERVICES_RS) \
         $(SONIC_HOST_SERVICES_DATA) \
         $(SOCAT) \
+        $(PERL_MODULES) \
         $(BASH) \
         $(BASH_TACPLUS) \
         $(AUDISP_TACPLUS) \
@@ -1952,7 +1953,7 @@ $(addprefix $(TARGET_PATH)/, $(SONIC_INSTALLERS)) : $(TARGET_PATH)/% : \
 	$(foreach kv,$(SONIC_INSTALLER_EXTRA_EXPORTS),export $(kv);)
 	export kube_docker_proxy="$(KUBE_DOCKER_PROXY)"
 	export enable_pfcwd_on_start="$(ENABLE_PFCWD_ON_START)"
-	export installer_debs="$(addprefix $(IMAGE_DISTRO_DEBS_PATH)/,$($*_INSTALLS) $(FIPS_BASEIMAGE_INSTALLERS) $(SOCAT))"
+	export installer_debs="$(addprefix $(IMAGE_DISTRO_DEBS_PATH)/,$($*_INSTALLS) $(FIPS_BASEIMAGE_INSTALLERS) $(SOCAT) $(PERL_MODULES))"
 	export installer_python_debs="$(addprefix $(IMAGE_DISTRO_DEBS_PATH)/,$(FIPS_BASEIMAGE_PYTHON_INSTALLERS))"
 	# Build the per-platform mapping in Bash, not in the bash -c argument.
 	# Keep it in memory: never save the expanded installer recipe or environment.
