@@ -10,9 +10,12 @@ load(":ldcache.bzl", "host_ldcache")
 load(":maintainer_services.bzl", "host_maintainer_services")
 load("@sonic_build_infra//python:wheel_layer.bzl", "wheel_layer")
 load(":accounts.bzl", "host_accounts")
+load(":container_files.bzl", "container_host_file_archives")
 load(":package_configuration.bzl", "host_package_configuration")
 
 package(default_visibility = ["//visibility:public"])
+
+container_host_file_archives()
 
 exports_files(["locale.bzl", "accounts.bzl", "configuration.bzl", "profile.bzl", "ldcache.bzl", "package_configuration.bzl", "maintainer_services.bzl", "python_cleanup.bzl", "debconf_answers.json"])
 
