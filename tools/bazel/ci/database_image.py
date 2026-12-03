@@ -147,8 +147,8 @@ def verify_database_packages(status, source_packages):
 
 def verify_redis_permissions(files):
     """Preserve Debian postinst ownership and setgid bits in the installed image."""
-    for path, uid, gid, mode in (("etc/redis", 100, 101, 0o2770), ("etc/redis/redis.conf", 100, 101, 0o640),
-                                ("var/lib/redis", 100, 101, 0o750), ("var/log/redis", 100, 4, 0o2750)):
+    for path, uid, gid, mode in (("etc/redis", 400, 400, 0o2770), ("etc/redis/redis.conf", 400, 400, 0o640),
+                                ("var/lib/redis", 400, 400, 0o750), ("var/log/redis", 400, 4, 0o2750)):
         check.require(tuple(files.get(path, {}).get(k) for k in ("uid", "gid", "mode")) == (uid, gid, mode),
                       "Redis installation permissions differ: " + path)
 

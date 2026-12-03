@@ -146,7 +146,7 @@ def main():
                 ["/usr/bin/python3", "-c",
                  "import os,sys; assert os.path.samefile(sys.argv[1], sys.argv[2]); print(os.readlink(sys.argv[1]))",
                  "/proc/" + str(server.info("server")["process_id"]) + "/exe", "/usr/bin/redis-server"],
-                user=100, group=101, extra_groups=[], capture_output=True, text=True, timeout=15)
+                user=400, group=400, extra_groups=[], capture_output=True, text=True, timeout=15)
             require(identity.returncode == 0, "Redis is not the installed process: " + identity.stderr)
             for name, instance in published["INSTANCES"].items():
                 client = redis.Redis(unix_socket_path=instance["unix_socket_path"], socket_timeout=1, decode_responses=True)
@@ -160,7 +160,8 @@ def main():
                     time.sleep(0.1)
                 info = client.info("server")
                 status = Path("/proc/" + str(info["process_id"]) + "/status").read_text()
-                require("Uid:\t100\t100\t100\t100" in status, "Redis is not running as its configured user")
+                require("Uid:\t400\t400\t400\t400" in status, "Redis is not running as its configured user")
+                require("Gid:\t400\t400\t400\t400" in status, "Redis is not running with its configured group")
             # Common's database-specific CLI follows redis-py's boolean PING
             # format; its separate no-database PING operation prints PONG.
             ping = command(["/usr/bin/sonic-db-cli", "CONFIG_DB", "PING"]).strip()
