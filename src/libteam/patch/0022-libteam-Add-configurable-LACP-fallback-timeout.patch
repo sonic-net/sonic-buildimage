@@ -9,8 +9,8 @@ fires.
 
 Signed-off-by: Yash Pandit <ypandit@cisco.com>
 ---
- teamd/teamd_runner_lacp.c | 124 ++++++++++++++++++++++++++++++++++++--
- 1 file changed, 120 insertions(+), 4 deletions(-)
+ teamd/teamd_runner_lacp.c | 125 ++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 121 insertions(+), 4 deletions(-)
 
 diff --git a/teamd/teamd_runner_lacp.c b/teamd/teamd_runner_lacp.c
 index 42ea2aa..7fd3a40 100644
@@ -116,7 +116,7 @@ index 42ea2aa..7fd3a40 100644
  		break;
  	case PORT_STATE_DISABLED:
  		memset(&lacp_port->partner, 0, sizeof(lacp_port->partner));
-@@ -1731,6 +1780,47 @@ static int lacp_callback_timeout(struct teamd_context *ctx, int events,
+@@ -1731,6 +1780,48 @@ static int lacp_callback_timeout(struct teamd_context *ctx, int events,
  	return err;
  }
  
@@ -127,6 +127,7 @@ index 42ea2aa..7fd3a40 100644
 +	struct lacp_port *old_elected;
 +	int err;
 +
++	/* Port left DEFAULTED before this one-shot fired; ignore it. */
 +	if (lacp_port->state != PORT_STATE_DEFAULTED)
 +		return 0;
 +
@@ -164,7 +165,7 @@ index 42ea2aa..7fd3a40 100644
  static int lacp_callback_retry_count_timeout(struct teamd_context *ctx, int events,
  				 void *priv)
  {
-@@ -1877,11 +1967,19 @@ static int lacp_port_added(struct teamd_context *ctx,
+@@ -1877,11 +1968,19 @@ static int lacp_port_added(struct teamd_context *ctx,
  		goto periodic_callback_del;
  	}
  
@@ -185,7 +186,7 @@ index 42ea2aa..7fd3a40 100644
  	}
  
  	/* Newly added ports are disabled */
-@@ -1889,12 +1987,12 @@ static int lacp_port_added(struct teamd_context *ctx,
+@@ -1889,12 +1988,12 @@ static int lacp_port_added(struct teamd_context *ctx,
  	if (err) {
  		teamd_log_err("%s: Failed to disable port.", tdport->ifname);
  		if (!TEAMD_ENOENT(err))
@@ -200,7 +201,7 @@ index 42ea2aa..7fd3a40 100644
  
  	lacp_port_actor_init(lacp_port);
  	lacp_port_link_update(lacp_port);
-@@ -1902,6 +2000,8 @@ static int lacp_port_added(struct teamd_context *ctx,
+@@ -1902,6 +2001,8 @@ static int lacp_port_added(struct teamd_context *ctx,
  	teamd_loop_callback_enable(ctx, LACP_SOCKET_CB_NAME, lacp_port);
  	return 0;
  
@@ -209,7 +210,7 @@ index 42ea2aa..7fd3a40 100644
  timeout_callback_del:
  	teamd_loop_callback_del(ctx, LACP_TIMEOUT_CB_NAME, lacp_port);
  periodic_callback_del:
-@@ -1928,6 +2028,7 @@ static void lacp_port_removed(struct teamd_context *ctx,
+@@ -1928,6 +2029,7 @@ static void lacp_port_removed(struct teamd_context *ctx,
  		   which sends EXPIRED LACP PDU update */
  		lacp_port_set_state(lacp_port, PORT_STATE_DISABLED);
  	}
@@ -217,7 +218,7 @@ index 42ea2aa..7fd3a40 100644
  	teamd_loop_callback_del(ctx, LACP_TIMEOUT_CB_NAME, lacp_port);
  	teamd_loop_callback_del(ctx, LACP_PERIODIC_CB_NAME, lacp_port);
  	teamd_loop_callback_del(ctx, LACP_SOCKET_CB_NAME, lacp_port);
-@@ -2188,6 +2289,16 @@ static int lacp_state_fallback_get(struct teamd_context *ctx,
+@@ -2188,6 +2290,16 @@ static int lacp_state_fallback_get(struct teamd_context *ctx,
  	return 0;
  }
  
@@ -234,7 +235,7 @@ index 42ea2aa..7fd3a40 100644
  static int lacp_state_select_policy_get(struct teamd_context *ctx,
  					struct team_state_gsc *gsc,
  					void *priv)
-@@ -2379,6 +2490,11 @@ static const struct teamd_state_val lacp_state_vals[] = {
+@@ -2379,6 +2491,11 @@ static const struct teamd_state_val lacp_state_vals[] = {
  		.type = TEAMD_STATE_ITEM_TYPE_BOOL,
  		.getter = lacp_state_fallback_get,
  	},
