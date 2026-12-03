@@ -539,12 +539,6 @@ start() {
         fi
         {%- endif %}
         REDIS_AUTH_MNT=(-v /run/redis-auth:/run/redis-auth:ro --env REDIS_AUTH_REQUIRED=1)
-        {%- if docker_container_name == "snmp" %}
-        # The SNMP pre-start hook writes chassis serial metadata from the host.
-        if [ "$EUID" -ne 0 ]; then
-            SONIC_DB_CLI="sudo -n $SONIC_DB_CLI"
-        fi
-        {%- endif %}
     fi
 
     {%- if sonic_asic_platform == "broadcom" %}

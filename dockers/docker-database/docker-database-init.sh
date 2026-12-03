@@ -50,31 +50,34 @@ mkdir -p /etc/supervisor/conf.d/
 
 db_cfg_file="/var/run/redis/sonic-db/database_config.json"
 db_cfg_file_tmp="$db_cfg_file.tmp"
+local_db_cfg_file="$REDIS_DIR/sonic-db/database_config.json"
+database_override="/etc/sonic/database_config$NAMESPACE_ID.json"
 redis_auth_required=${REDIS_AUTH_REQUIRED:-0}
+config_output=""
 if [[ "$redis_auth_required" == "1" ]]; then
     db_cfg_file_tmp=$(mktemp "${db_cfg_file}.XXXXXX") || exit 1
     trap 'rm -f -- "$db_cfg_file_tmp"' EXIT
     config_output="$db_cfg_file_tmp"
-else
-    config_output="$REDIS_DIR/sonic-db/database_config.json.new"
 fi
 
-if [ -f /etc/sonic/database_config$NAMESPACE_ID.json ]; then
-    cp "/etc/sonic/database_config$NAMESPACE_ID.json" "$config_output" || exit 1
+if [ -f "$database_override" ]; then
+    config_output=${config_output:-"$local_db_cfg_file.new"}
+    cp "$database_override" "$config_output" || [[ "$redis_auth_required" != "1" ]] || exit 1
 else
+    config_output=${config_output:-"$local_db_cfg_file.tmp"}
     database_template=database_config.json.j2
     if [ -f /etc/sonic/enable_multidb ]; then
         database_template=multi_database_config.json.j2
     fi
     HOST_IP=$host_ip REDIS_PORT=$redis_port DATABASE_TYPE=$DATABASE_TYPE BMP_DB_PORT=$BMP_DB_PORT \
-        include_system_eventd=$INCLUDE_SYSTEM_EVENTD jinjanate "/usr/share/sonic/templates/$database_template" > "$config_output" || exit 1
+        include_system_eventd=$INCLUDE_SYSTEM_EVENTD jinjanate "/usr/share/sonic/templates/$database_template" > "$config_output" \
+        || [[ "$redis_auth_required" != "1" ]] || exit 1
 fi
 
 # Legacy chassis startup still needs its original map. Publish the enforced
 # map only after validating it and rendering the corresponding server config.
 if [[ "$redis_auth_required" != "1" ]]; then
-    mv "$config_output" "$REDIS_DIR/sonic-db/database_config.json" || exit 1
-    cp "$db_cfg_file" "$db_cfg_file_tmp" || exit 1
+    mv "$config_output" "$local_db_cfg_file"
 fi
 
 # on VoQ system, we only publish redis_chassis instance and CHASSIS_APP_DB when
@@ -94,6 +97,10 @@ chassisdb_config="/usr/share/sonic/platform/chassisdb.conf"
 chassisdb_address_file="/etc/sonic/chassisdb_address"
 # source the chassisdb_address_file, if the file exists
 [ -f $chassisdb_address_file ] && source $chassisdb_address_file
+
+if [[ "$redis_auth_required" != "1" ]]; then
+    cp "$db_cfg_file" "$db_cfg_file_tmp"
+fi
 
 if [[ $DATABASE_TYPE == "chassisdb" ]]; then
     [[ "$redis_auth_required" != "1" ]] || exit 1
@@ -178,7 +185,7 @@ if [[ "$start_chassis_db" != "1" ]] && [[ -z "$chassis_db_address" ]]; then
      if [[ "$redis_auth_required" == "1" ]]; then
          chmod 0644 "$db_cfg_file_tmp" || exit 1
      fi
-     mv "$db_cfg_file_tmp" "$db_cfg_file" || exit 1
+     mv "$db_cfg_file_tmp" "$db_cfg_file" || [[ "$redis_auth_required" != "1" ]] || exit 1
 else
      update_chassisdb_config -j $db_cfg_file -p $chassis_db_port
 fi

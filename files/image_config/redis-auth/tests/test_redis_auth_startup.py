@@ -379,7 +379,6 @@ class StartupTest(unittest.TestCase):
             self.assertIn('redis-auth-delivery-missing', rendered)
             mode_option = '--check' if name == 'database' else '--mode'
             self.assertIn(f'redis_auth_startup.py {mode_option}', rendered)
-            self.assertEqual('SONIC_DB_CLI=\"sudo -n $SONIC_DB_CLI\"' in rendered, name == 'snmp')
             self.assertIn('\"${REDIS_AUTH_MNT[@]}\"', rendered)
             self.assertNotIn('redis_socket_mode', rendered)
 
