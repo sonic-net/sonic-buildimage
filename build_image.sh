@@ -160,10 +160,17 @@ generate_device_list()
         fi;
     done
 
-    # Add kvm to the list
-    if [ "$TARGET_MACHINE" = "alpinevs" ] ; then
-      echo "x86_64-kvm_x86_64-r0" >> "$platforms_asic";
-    fi
+    # VS and VPP share a KVM platform whose platform_asic marker is generated
+    # while packaging device data. A cached package or a Bazel TAR leaves
+    # the checkout marker absent or set to the previous virtual target.
+    case "$TARGET_MACHINE" in
+        vs|vpp|alpinevs)
+            local kvm_platform=x86_64-kvm_x86_64-r0
+            if ! grep -Fxq "$kvm_platform" "$platforms_asic"; then
+                echo "$kvm_platform" >> "$platforms_asic"
+            fi
+            ;;
+    esac
 }
 
 if [ "$IMAGE_TYPE" = "onie" ]; then
