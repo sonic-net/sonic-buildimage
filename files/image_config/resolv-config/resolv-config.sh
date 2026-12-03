@@ -107,7 +107,10 @@ start()
         # Restore dynamic configuration if it exists
         mv "${WD}"/${DYNAMIC_CONFIG_FILE_TEMPLATE} "${CONFIG_DIR}" 2>/dev/null || true
 
-        # Keep DHCP nameservers and render configured search/options separately.
+        # Keep DHCP nameservers and render configured search, domain, and
+        # options separately. Domain is written as the search suffix only
+        # when search is unset. The administrator's resolvconf base file
+        # is left as it is.
         if [[ ${has_dns_options} == true ]]; then
             sonic-cfggen -d -t "${TEMPLATE},${OPTIONS_CONFIG_FILE}"
         else

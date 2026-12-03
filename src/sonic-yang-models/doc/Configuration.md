@@ -3586,7 +3586,7 @@ The DNS_NAMESERVER table introduces static DNS nameservers configuration.
 }
 ```
 
-DNS configuration options can also be set when nameservers are defined:
+DNS configuration options can also be set with or without static nameservers. The ConfigDB row key is `GLOBAL`. `search` and `domain` both supply the resolv.conf search suffix, and `resolv.conf` can carry only one of them. When `search` is set, that list is written and `domain` is ignored. `domain` is written only when `search` is absent. Nameserver rows may include an optional one-based `sequence` so the resolver order is preserved.
 ```json
 {
     "DNS_OPTIONS": {
@@ -3595,6 +3595,17 @@ DNS configuration options can also be set when nameservers are defined:
             "ndots": 0,
             "timeout": 1,
             "attempts": 2
+        }
+    }
+}
+```
+
+`domain` without a search list:
+```json
+{
+    "DNS_OPTIONS": {
+        "GLOBAL": {
+            "domain": "example.com"
         }
     }
 }

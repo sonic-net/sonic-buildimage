@@ -16,6 +16,10 @@ module sonic-dns {
 
     description "Domain Name System (DNS) resolver configuration YANG module for SONiC OS.";
 
+    revision 2026-11-17 {
+        description "Add the DNS domain leaf. It is the resolv.conf search suffix when the search list is not set.";
+    }
+
     revision 2026-11-05 {
         description "Preserve DNS server sequence and allow options without static nameservers.";
     }
@@ -52,11 +56,18 @@ module sonic-dns {
         } /* end of container DNS_NAMESERVER */
 
         container DNS_OPTIONS {
-            description "DNS resolver options can remain configured without a static nameserver.";
+            description "DNS resolver options can remain configured without a static nameserver. When search is set, that list is written to resolv.conf and the domain leaf is not.";
 
             container GLOBAL {
+                description "Singleton DNS resolver options row. The ConfigDB key is DNS_OPTIONS|GLOBAL.";
+
+                leaf domain {
+                    description "Specifies the domain name used to form fully qualified name for unqualified hostnames";
+                    type inet:domain-name;
+                }
+
                 leaf-list search {
-                    description "Configure the DNS search suffix list";
+                    description "DNS search suffix list. When set, this list is written to resolv.conf and the domain leaf is not.";
                     type inet:host;
                 }
 
