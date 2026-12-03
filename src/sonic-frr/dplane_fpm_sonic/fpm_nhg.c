@@ -159,6 +159,8 @@ struct fpm_nhg_leaf_key {
 	uint8_t encap_behavior;
 	uint8_t nseg;
 	struct in6_addr segs[SRV6_MAX_SIDS];
+	/* Encap source is emitted with the SRv6 leaf, so it is identity. */
+	struct in6_addr seg6_src;
 };
 
 static void fpm_nhg_leaf_key_fill(struct fpm_nhg_leaf_key *k,
@@ -204,6 +206,20 @@ static void fpm_nhg_leaf_key_fill(struct fpm_nhg_leaf_key *k,
 				      SRV6_MAX_SIDS);
 			memcpy(k->segs, nh->nh_srv6->seg6_segs->seg,
 			       k->nseg * sizeof(struct in6_addr));
+		}
+		/*
+		 * The wire object carries the global encap source whenever
+		 * nh_srv6 is emitted, so two otherwise equal leaves built
+		 * across a source change must not dedupe: the peer keeps one
+		 * immutable NHG per id and would ignore the second content.
+		 */
+		if (nh->nh_srv6->seg6_segs ||
+		    nh->nh_srv6->seg6local_action !=
+			    ZEBRA_SEG6_LOCAL_ACTION_UNSPEC) {
+			struct zebra_srv6 *srv6 = zebra_srv6_get_default();
+
+			if (srv6)
+				k->seg6_src = srv6->encap_src_addr;
 		}
 	}
 }

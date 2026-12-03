@@ -23,8 +23,8 @@ DEFINE_MGROUP(ZEBRA, "zebra (unit test stub)");
 unsigned long zebra_debug_fpm;
 
 /*
- * fpm_nhg.c reads encap_src_addr when it encodes an SRv6 nexthop; the tests
- * carry no SRv6 nexthops, and the zeroed context is the truthful answer.
+ * fpm_nhg.c reads encap_src_addr when it encodes an SRv6 nexthop. SRv6
+ * tests set it explicitly; every other test sees the zeroed default.
  */
 static struct zebra_srv6 srv6_stub;
 

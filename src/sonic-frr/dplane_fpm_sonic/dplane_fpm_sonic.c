@@ -287,6 +287,7 @@ struct fpm_nl_ctx {
 	struct event *t_nhgwalk;
 	struct event *t_ribreset;
 	struct event *t_ribwalk;
+	struct event *t_srv6reset;
 	struct event *t_rmacreset;
 	struct event *t_rmacwalk;
 	struct event *t_pinwalk;	/* MAC pin replay, see fpm_pin_replay() */
@@ -847,6 +848,7 @@ static void fpm_reconnect(struct fpm_nl_ctx *fnc)
 	event_cancel_async(zrouter.master, &fnc->t_nhgwalk, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_ribreset, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_ribwalk, NULL);
+	event_cancel_async(zrouter.master, &fnc->t_srv6reset, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_rmacreset, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_rmacwalk, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_pinwalk, NULL);
@@ -2259,11 +2261,19 @@ static void fpm_srv6_route_reset(struct event *t)
 			if (re == NULL)
 				continue;
 
-			nexthop = re->nhe->nhg.nexthop;
-			if (nexthop && nexthop->nh_srv6 &&
-					!sid_zero((const struct seg6_seg_stack *)nexthop->nh_srv6->seg6_segs))
-				/* Unset FPM installation flag so it gets installed again. */
-				UNSET_FLAG(dest->flags, RIB_DEST_UPDATE_FPM);
+			ALL_NEXTHOPS_PTR(&re->nhe->nhg, nexthop) {
+				if (nexthop->nh_srv6 &&
+				    nexthop->nh_srv6->seg6_segs &&
+				    nexthop->nh_srv6->seg6_segs->num_segs &&
+				    !sid_zero(nexthop->nh_srv6->seg6_segs)) {
+					/* Unset FPM installation flag so it
+					 * gets installed again.
+					 */
+					UNSET_FLAG(dest->flags,
+						   RIB_DEST_UPDATE_FPM);
+					break;
+				}
+			}
 		}
 	}
 
@@ -4373,7 +4383,21 @@ static int fpm_nl_enqueue(struct fpm_nl_ctx *fnc, struct zebra_dplane_ctx *ctx)
 	case DPLANE_OP_TC_FILTER_ADD:
 	case DPLANE_OP_TC_FILTER_DELETE:
 	case DPLANE_OP_TC_FILTER_UPDATE:
+		break;
+
 	case DPLANE_OP_SRV6_ENCAP_SRCADDR_SET:
+		/*
+		 * SRv6 NHGs embed the global encap source and the peer keeps
+		 * one immutable object per id. Replay the SRv6 routes so they
+		 * are rebuilt with the new address: the source is part of the
+		 * leaf identity, so this yields new ids instead of duplicate
+		 * adds the peer would ignore.
+		 */
+		if (fnc->use_nhg_fib && fnc->socket != -1)
+			event_add_event(zrouter.master, fpm_srv6_route_reset,
+					fnc, 0, &fnc->t_srv6reset);
+		break;
+
 	case DPLANE_OP_NONE:
 	case DPLANE_OP_STARTUP_STAGE:
 	case DPLANE_OP_VLAN_INSTALL:
@@ -5199,6 +5223,7 @@ static int fpm_nl_finish_early(struct fpm_nl_ctx *fnc)
 	event_cancel(&fnc->t_nhgwalk);
 	event_cancel(&fnc->t_ribreset);
 	event_cancel(&fnc->t_ribwalk);
+	event_cancel(&fnc->t_srv6reset);
 	event_cancel(&fnc->t_rmacreset);
 	event_cancel(&fnc->t_rmacwalk);
 	event_cancel(&fnc->t_pinwalk);

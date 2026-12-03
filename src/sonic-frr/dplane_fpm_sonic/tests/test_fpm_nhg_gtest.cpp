@@ -32,14 +32,17 @@
 #include <stdio.h>
 #include <string.h>
 #include <syslog.h>
+#include <arpa/inet.h>
 
 #include "lib/zebra.h"
 #include "lib/memory.h"
 #include "lib/prefix.h"
 #include "lib/nexthop.h"
+#include "lib/srv6.h"
 #include "lib/zlog.h"
 
 #include "zebra/fpm_nhg.h"
+#include "zebra/zebra_srv6.h"
 
 #include <linux/nexthop.h>
 #include <linux/rtnetlink.h>
@@ -53,7 +56,15 @@ static struct fpm_nhg_tables t;
 class NhgTables : public testing::Test {
 protected:
 	void SetUp() override { fpm_nhg_tables_init(&t); }
-	void TearDown() override { fpm_nhg_tables_fini(&t); }
+	void TearDown() override
+	{
+		struct zebra_srv6 *srv6 = zebra_srv6_get_default();
+
+		if (srv6)
+			memset(&srv6->encap_src_addr, 0,
+			       sizeof(srv6->encap_src_addr));
+		fpm_nhg_tables_fini(&t);
+	}
 };
 
 /* -------------------------------------------------------------------------
@@ -72,6 +83,25 @@ static struct nexthop *leaf_nh4(const char *gate, ifindex_t ifindex)
 	nh->ifindex = ifindex;
 	nh->weight = 1;
 	nh->vrf_id = 0;
+	return nh;
+}
+
+/* An SRv6 encap leaf: the nexthop carries a one-SID segment list. */
+static struct nexthop *leaf_nh6_srv6(const char *gate, ifindex_t ifindex,
+				     const char *sid)
+{
+	struct nexthop *nh = nexthop_new();
+	struct prefix g, s;
+
+	if (str2prefix(gate, &g) != 1 || str2prefix(sid, &s) != 1)
+		abort();
+	nh->type = NEXTHOP_TYPE_IPV6_IFINDEX;
+	nh->gate.ipv6 = g.u.prefix6;
+	nh->ifindex = ifindex;
+	nh->weight = 1;
+	nh->vrf_id = 0;
+	nexthop_add_srv6_seg6(nh, &s.u.prefix6, 1,
+			      SRV6_HEADEND_BEHAVIOR_H_ENCAPS);
 	return nh;
 }
 
@@ -720,4 +750,36 @@ TEST_F(NhgTables, rib_id_shared_by_distinct_objects)
 	fpm_nhg_del_queue_free(&delq);
 	chain_free(ra);
 	chain_free(rb);
+}
+
+/* The encap source reaches the wire as seg6_src, so it must be part of the
+ * SRv6 leaf identity: a source change has to derive a new object, otherwise
+ * the peer would keep the first immutable content for that id.
+ */
+TEST_F(NhgTables, leaf_hash_tracks_encap_src)
+{
+	struct fpm_nhg_staging newq = {};
+	struct nexthop *nh =
+		leaf_nh6_srv6("2001:db8::1/128", 7, "2001:db8:100::1/128");
+	struct zebra_srv6 *srv6 = zebra_srv6_get_default();
+	struct fpm_dplane_nhg *a, *b;
+	uint64_t ha, hb;
+
+	ASSERT_NE(srv6, nullptr);
+	ASSERT_EQ(inet_pton(AF_INET6, "2001:db8::1", &srv6->encap_src_addr), 1);
+	ha = fpm_nhg_hash_leaf(nh);
+	a = fpm_nhg_build(&t, nh, &newq);
+	ASSERT_NE(a, nullptr);
+	fpm_nhg_staging_free(&newq);
+
+	ASSERT_EQ(inet_pton(AF_INET6, "2001:db8::2", &srv6->encap_src_addr), 1);
+	hb = fpm_nhg_hash_leaf(nh);
+	b = fpm_nhg_build(&t, nh, &newq);
+	ASSERT_NE(b, nullptr);
+	EXPECT_NE(ha, hb);
+	EXPECT_NE(a, b) << "a changed encap source must derive a new object";
+	fpm_nhg_staging_free(&newq);
+
+	memset(&srv6->encap_src_addr, 0, sizeof(srv6->encap_src_addr));
+	chain_free(nh);
 }
