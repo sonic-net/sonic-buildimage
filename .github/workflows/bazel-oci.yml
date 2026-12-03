@@ -171,7 +171,7 @@ jobs:
       - name: Retain DHCP relay images and reviewed build evidence
         id: bazel_upload_dhcp_relay_public
         if: always() && steps.dhcp_relay_public.outcome == 'success'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dhcp-relay-image-amd64
           path: artifacts/dhcp-relay/public/
@@ -217,7 +217,7 @@ jobs:
             --expected-revision "$TESTED_REVISION" --event-name "$GITHUB_EVENT_NAME" \
             --head-sha "$EVENT_HEAD_SHA" --event-base-sha "$EVENT_BASE_SHA" \
             --github-output "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dhcp-relay-image-amd64
           path: artifacts/dhcp-relay
@@ -226,7 +226,7 @@ jobs:
           CI_HEAD_SHA: ${{ steps.checkout_identity.outputs.head_sha }}
           CI_BASE_SHA: ${{ steps.checkout_identity.outputs.base_sha }}
         run: GITHUB_SHA="$TESTED_REVISION" python3 -B tools/bazel/ci/dhcp_relay_loaded.py --artifacts artifacts/dhcp-relay
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: runner_cleanup_upload_0
         if: always()
         with:
@@ -319,7 +319,7 @@ jobs:
         id: bazel_cleanup_register
         uses: ./.github/actions/bazel-post-job-cleanup
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-version: 1.29.0
           bazelisk-cache: true
@@ -410,7 +410,7 @@ jobs:
 
       - name: Download wheels used by VS
         if: steps.wheel_inputs.outcome == 'success'
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ env.VS_WHEELS_ARTIFACT_ID }}
           path: ${{ steps.wheel_inputs.outputs.directory }}
@@ -670,7 +670,7 @@ jobs:
       - name: Upload package test results
         id: bazel_upload_packages
         if: always() && steps.packages.outcome == 'success'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: container-packages-${{ matrix.architecture }}
           path: |
@@ -814,7 +814,7 @@ jobs:
       - name: Prepare pinned source submodules
         run: bash tools/bazel/ci/prepare_image_submodules.sh
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-version: 1.29.0
           bazelisk-cache: true
@@ -894,7 +894,7 @@ jobs:
       - name: Retain repository graph failure receipt
         id: runner_cleanup_upload_0
         if: always() && steps.repository_graph_failure.outcome == 'success' && steps.repository_graph_failure.outputs.present == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: repository-graph-failure-amd64
           path: artifacts/repository-inputs/module-graph-failure.json
@@ -926,7 +926,7 @@ jobs:
 
       - name: Upload the source downloads for the VS job
         id: runner_cleanup_upload_1
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bazel-repository-inputs
           path: |
@@ -958,7 +958,7 @@ jobs:
       - name: Preserve P4 source inputs and verification receipt
         id: p4_sources_upload
         if: always() && (steps.p4_sources_fetch.outcome == 'success' || steps.p4_sources_fetch.outcome == 'failure')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: p4-source-inputs-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/p4-source-inputs/
@@ -1065,7 +1065,7 @@ jobs:
           submodules: recursive
 
       - name: Download verified source archives
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bazel-repository-inputs
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/repository-inputs
@@ -1129,7 +1129,7 @@ jobs:
         run: '[[ "$P4_SOURCES_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]'
 
       - name: Download the pinned P4 source inputs
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.checks.outputs.p4_sources_artifact_id }}
           merge-multiple: true
@@ -1229,7 +1229,7 @@ jobs:
         id: host_base_download
         if: steps.host_base_source.outputs.read_artifact_id != ''
         continue-on-error: true
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.host_base_source.outputs.read_run_id }}
@@ -1256,7 +1256,7 @@ jobs:
         id: configured_host_download
         if: steps.configured_host_source.outputs.read_artifact_id != ''
         continue-on-error: true
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.configured_host_source.outputs.read_run_id }}
@@ -1286,7 +1286,7 @@ jobs:
         if: steps.kernel_index_source.outputs.artifact_id != ''
         continue-on-error: true
         timeout-minutes: 2
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.kernel_index_source.outputs.run_id }}
@@ -1330,7 +1330,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.native_build.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 2
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-kernel-cache-index-amd64-v1
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/kernel-cache-output/index.json
@@ -1357,7 +1357,7 @@ jobs:
 
       - name: Retain the VS host base for subsequent commits
         if: steps.host_base_publish.outputs.ready == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.host_base_source.outputs.write_name }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/host-base-transfer/publish
@@ -1382,7 +1382,7 @@ jobs:
 
       - name: Retain the configured VS host from master
         if: steps.configured_host_publish.outputs.ready == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sonic-vs-configured-host-v1-master
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/host-base-transfer/configured/publish
@@ -1417,7 +1417,7 @@ jobs:
         id: vs_image_timings_upload
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sonic-vs-bazel-timings-amd64
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/image-timings/
@@ -1459,7 +1459,7 @@ jobs:
 
       - name: Publish kernel packages for validation
         id: vs_kernel_upload
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-kernel-inputs-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/kernel-amd64/
@@ -1469,7 +1469,7 @@ jobs:
 
       - name: Publish Python packages for validation
         id: vs_python_packages_upload
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-python-packages-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/python-packages/
@@ -1487,7 +1487,7 @@ jobs:
       - name: Publish VS component eventd
         id: component_eventd
         if: contains(fromJSON(steps.bundles.outputs.components), 'eventd')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-eventd-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/eventd/
@@ -1498,7 +1498,7 @@ jobs:
       - name: Publish VS component supervisor_rust
         id: component_supervisor_rust
         if: contains(fromJSON(steps.bundles.outputs.components), 'supervisor_rust')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-supervisor_rust-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/supervisor_rust/
@@ -1509,7 +1509,7 @@ jobs:
       - name: Publish VS component frr_native
         id: component_frr_native
         if: contains(fromJSON(steps.bundles.outputs.components), 'frr_native')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-frr_native-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/frr_native/
@@ -1520,7 +1520,7 @@ jobs:
       - name: Publish VS component libteam
         id: component_libteam
         if: contains(fromJSON(steps.bundles.outputs.components), 'libteam')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-libteam-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/libteam/
@@ -1531,7 +1531,7 @@ jobs:
       - name: Publish VS component sysmgr
         id: component_sysmgr
         if: contains(fromJSON(steps.bundles.outputs.components), 'sysmgr')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-sysmgr-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/sysmgr/
@@ -1542,7 +1542,7 @@ jobs:
       - name: Publish VS component swss
         id: component_swss
         if: contains(fromJSON(steps.bundles.outputs.components), 'swss')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-swss-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/swss/
@@ -1553,7 +1553,7 @@ jobs:
       - name: Publish VS component hsflowd
         id: component_hsflowd
         if: contains(fromJSON(steps.bundles.outputs.components), 'hsflowd')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-hsflowd-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/hsflowd/
@@ -1564,7 +1564,7 @@ jobs:
       - name: Publish VS component sflowtool
         id: component_sflowtool
         if: contains(fromJSON(steps.bundles.outputs.components), 'sflowtool')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-sflowtool-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/sflowtool/
@@ -1575,7 +1575,7 @@ jobs:
       - name: Publish VS component libpsample
         id: component_libpsample
         if: contains(fromJSON(steps.bundles.outputs.components), 'libpsample')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-libpsample-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/libpsample/
@@ -1586,7 +1586,7 @@ jobs:
       - name: Publish VS component nnpy
         id: component_nnpy
         if: contains(fromJSON(steps.bundles.outputs.components), 'nnpy')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-nnpy-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/nnpy/
@@ -1597,7 +1597,7 @@ jobs:
       - name: Publish VS component otel
         id: component_otel
         if: contains(fromJSON(steps.bundles.outputs.components), 'otel')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-otel-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/otel/
@@ -1608,7 +1608,7 @@ jobs:
       - name: Publish VS component fib
         id: component_fib
         if: contains(fromJSON(steps.bundles.outputs.components), 'fib')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vs-component-fib-${{ github.run_id }}-${{ github.run_attempt }}
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/components/fib/
@@ -1626,7 +1626,7 @@ jobs:
 
       - name: Publish the installer and matching container archives
         id: vs_installer_upload
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sonic-vs-slave-amd64
           path: |
@@ -1645,7 +1645,7 @@ jobs:
       - name: Preserve build receipts
         id: vs_receipts_upload
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sonic-vs-slave-evidence-amd64
           path: |
@@ -1659,7 +1659,7 @@ jobs:
 
       - name: Publish docker-base-trixie for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-base-trixie')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-base-trixie
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-base-trixie/
@@ -1669,7 +1669,7 @@ jobs:
 
       - name: Publish docker-config-engine-trixie for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-config-engine-trixie')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-config-engine-trixie
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-config-engine-trixie/
@@ -1679,7 +1679,7 @@ jobs:
 
       - name: Publish docker-dash-engine for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-dash-engine')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-dash-engine
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-dash-engine/
@@ -1689,7 +1689,7 @@ jobs:
 
       - name: Publish docker-dash-ha for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-dash-ha')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-dash-ha
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-dash-ha/
@@ -1699,7 +1699,7 @@ jobs:
 
       - name: Publish docker-database for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-database')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-database
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-database/
@@ -1709,7 +1709,7 @@ jobs:
 
       - name: Publish docker-dhcp-relay for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-dhcp-relay')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-dhcp-relay
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-dhcp-relay/
@@ -1719,7 +1719,7 @@ jobs:
 
       - name: Publish docker-eventd for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-eventd')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-eventd
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-eventd/
@@ -1729,7 +1729,7 @@ jobs:
 
       - name: Publish docker-fpm-frr for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-fpm-frr')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-fpm-frr
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-fpm-frr/
@@ -1739,7 +1739,7 @@ jobs:
 
       - name: Publish docker-gbsyncd-vs for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-gbsyncd-vs')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-gbsyncd-vs
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-gbsyncd-vs/
@@ -1749,7 +1749,7 @@ jobs:
 
       - name: Publish docker-lldp for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-lldp')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-lldp
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-lldp/
@@ -1759,7 +1759,7 @@ jobs:
 
       - name: Publish docker-macsec for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-macsec')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-macsec
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-macsec/
@@ -1769,7 +1769,7 @@ jobs:
 
       - name: Publish docker-mux for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-mux')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-mux
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-mux/
@@ -1779,7 +1779,7 @@ jobs:
 
       - name: Publish docker-nat for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-nat')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-nat
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-nat/
@@ -1789,7 +1789,7 @@ jobs:
 
       - name: Publish docker-gnmi-sidecar for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-gnmi-sidecar')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-gnmi-sidecar
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-gnmi-sidecar/
@@ -1799,7 +1799,7 @@ jobs:
 
       - name: Publish docker-restapi-sidecar for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-restapi-sidecar')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-restapi-sidecar
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-restapi-sidecar/
@@ -1809,7 +1809,7 @@ jobs:
 
       - name: Publish docker-gnmi-watchdog for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-gnmi-watchdog')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-gnmi-watchdog
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-gnmi-watchdog/
@@ -1819,7 +1819,7 @@ jobs:
 
       - name: Publish docker-bmp-watchdog for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-bmp-watchdog')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-bmp-watchdog
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-bmp-watchdog/
@@ -1829,7 +1829,7 @@ jobs:
 
       - name: Publish docker-orchagent for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-orchagent')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-orchagent
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-orchagent/
@@ -1839,7 +1839,7 @@ jobs:
 
       - name: Publish docker-platform-monitor for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-platform-monitor')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-platform-monitor
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-platform-monitor/
@@ -1849,7 +1849,7 @@ jobs:
 
       - name: Publish docker-router-advertiser for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-router-advertiser')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-router-advertiser
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-router-advertiser/
@@ -1859,7 +1859,7 @@ jobs:
 
       - name: Publish docker-sflow for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-sflow')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-sflow
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-sflow/
@@ -1869,7 +1869,7 @@ jobs:
 
       - name: Publish docker-snmp for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-snmp')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-snmp
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-snmp/
@@ -1879,7 +1879,7 @@ jobs:
 
       - name: Publish docker-sonic-bmp for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-sonic-bmp')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-sonic-bmp
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-sonic-bmp/
@@ -1889,7 +1889,7 @@ jobs:
 
       - name: Publish docker-sonic-gnmi for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-sonic-gnmi')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-sonic-gnmi
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-sonic-gnmi/
@@ -1899,7 +1899,7 @@ jobs:
 
       - name: Publish docker-sonic-mgmt-framework for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-sonic-mgmt-framework')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-sonic-mgmt-framework
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-sonic-mgmt-framework/
@@ -1909,7 +1909,7 @@ jobs:
 
       - name: Publish docker-sonic-otel for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-sonic-otel')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-sonic-otel
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-sonic-otel/
@@ -1919,7 +1919,7 @@ jobs:
 
       - name: Publish docker-sonic-p4rt for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-sonic-p4rt')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-sonic-p4rt
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-sonic-p4rt/
@@ -1929,7 +1929,7 @@ jobs:
 
       - name: Publish docker-swss-layer-trixie for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-swss-layer-trixie')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-swss-layer-trixie
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-swss-layer-trixie/
@@ -1939,7 +1939,7 @@ jobs:
 
       - name: Publish docker-syncd-vs for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-syncd-vs')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-syncd-vs
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-syncd-vs/
@@ -1949,7 +1949,7 @@ jobs:
 
       - name: Publish docker-sysmgr for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-sysmgr')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-sysmgr
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-sysmgr/
@@ -1959,7 +1959,7 @@ jobs:
 
       - name: Publish docker-teamd for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-teamd')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.bundles.outputs.prefix }}-docker-teamd
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-teamd/
@@ -2067,7 +2067,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.vs_container.outputs.installer_artifact_id }}
           merge-multiple: true
@@ -2122,7 +2122,7 @@ jobs:
           directory=$(mktemp -d "$RUNNER_TEMP/vs-container.XXXXXXXX")
           printf 'directory=%s\n' "$directory" >> "$GITHUB_OUTPUT"
       - name: Download the selected VS container
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.vs_container.outputs.artifact_prefix }}-${{ matrix.image }}
           path: ${{ steps.bundle.outputs.directory }}
@@ -2141,7 +2141,7 @@ jobs:
             --revision "$GITHUB_SHA" --debug-layer "$DEBUG_LAYER" --build-version "$BUILD_VERSION"
 
       - name: Retain the container validation result
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: validated-${{ matrix.image }}-${{ github.run_attempt }}
           path: |
