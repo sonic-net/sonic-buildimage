@@ -44,7 +44,7 @@ a = parser.parse_args()
 kernel, spec, identity = [json.loads(Path(path).read_text()) for path in (a.kernel, a.containers, a.identity)]
 version = Path(a.version).read_text().strip(); release = kernel['kernel_release']
 selected = {name: value for name, value in spec['containers'].items() if value['installed']}
-assert len(selected) == 28, 'first acceptance profile is the mainline default 28-container VS build'
+assert len(selected) == 29, 'first acceptance profile is the mainline default 29-container VS build'
 image_repositories = dict(reference.split('=', 1) for reference in a.image_reference)
 # Independently reviewed original Make selection: one-image.mk:8-12 uses
 # installed debug archives with runtime fallback; docker-dash-engine.mk keeps
@@ -170,4 +170,4 @@ with Path(a.image).open('rb') as source:
             docker = payload.open('dockerfs.tar.gz') if 'dockerfs.tar.gz' in payload.namelist() else outer.extractfile('installer/dockerfs.tar.gz')
             with gzip.GzipFile(fileobj=docker) as installed, Path(a.docker).open('rb') as expected:
                 assert digest(installed) == digest(expected)
-print(a.variant + ' VS AMD64 Trixie FIPS DASH installer: 28 containers, source identities, kernel/crash artifacts and nested formats passed')
+print(a.variant + ' VS AMD64 Trixie FIPS DASH installer: 29 containers, source identities, kernel/crash artifacts and nested formats passed')

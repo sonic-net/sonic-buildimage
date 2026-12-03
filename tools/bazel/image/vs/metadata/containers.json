@@ -1478,6 +1478,67 @@
       "installed": true,
       "default_feature_owner": "",
       "default_feature_state_enabled": ""
+    },
+    "docker-sonic-redfish": {
+      "manifest": {
+        "version": "1.0.0",
+        "package": {
+          "version": "1.0.0",
+          "depends": [],
+          "name": "redfish"
+        },
+        "service": {
+          "name": "redfish",
+          "requires": [
+            "database.service"
+          ],
+          "after": [
+            "database.service"
+          ],
+          "before": [],
+          "dependent-of": [
+            "sonic.target"
+          ],
+          "asic-service": false,
+          "host-service": true,
+          "warm-shutdown": {
+            "before": [],
+            "after": []
+          },
+          "fast-shutdown": {
+            "before": [],
+            "after": []
+          },
+          "delayed": false,
+          "check_up_status": false,
+          "start-timeout": 0
+        },
+        "container": {
+          "privileged": false,
+          "volumes": [
+            "/etc/sonic:/etc/sonic:ro",
+            "/host/machine.conf:/host/machine.conf:ro",
+            "/var/lib/bmcweb:/var/lib/bmcweb:rw",
+            "/var/run/redis:/var/run/redis:rw",
+            "/var/run/dbus:/var/run/dbus:rw"
+          ],
+          "tmpfs": [],
+          "mount-points": [],
+          "environment": []
+        },
+        "cli": {
+          "auto-restart": "enabled",
+          "high-mem-alert": "disabled",
+          "set-owner": "local",
+          "fallback": false,
+          "state": "disabled"
+        }
+      },
+      "run_options": "-t -v /etc/sonic:/etc/sonic:ro -v /host/machine.conf:/host/machine.conf:ro -v /var/lib/bmcweb:/var/lib/bmcweb:rw -v /var/run/redis:/var/run/redis:rw -v /var/run/dbus:/var/run/dbus:rw",
+      "local_package": true,
+      "installed": true,
+      "default_feature_owner": "local",
+      "default_feature_state_enabled": ""
     }
   }
 }

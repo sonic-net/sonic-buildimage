@@ -1,0 +1,30 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//tools/bazel/oci:apt_layer.bzl", "apt_subset_lock")
+
+package(default_visibility = ["//dockers/docker-sonic-redfish:__pkg__"])
+
+apt_subset_lock(
+    name = "jsoncpp_lock_view",
+    selection = "@redfish_jsoncpp_apt_inputs//:apt_manifest.json",
+    dependency_set = "redfish_jsoncpp_debian",
+    out = "jsoncpp.apt.lock.json",
+)
+
+apt_subset_lock(
+    name = "dbus_lock_view",
+    selection = "@redfish_dbus_apt_inputs//:apt_manifest.json",
+    dependency_set = "redfish_dbus_debian",
+    out = "dbus.apt.lock.json",
+)
+
+apt_subset_lock(
+    name = "boost_lock_view",
+    selection = "@redfish_boost_apt_inputs//:apt_manifest.json",
+    dependency_set = "redfish_boost_debian",
+    out = "boost.apt.lock.json",
+)
+
+py_binary(
+    name = "merge_apt_selections",
+    srcs = ["merge_apt_selections.py"],
+)
