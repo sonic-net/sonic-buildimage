@@ -32,6 +32,7 @@ ENTRYPOINTS = {
     "docker-sflow": SUPERVISORD, "docker-snmp": "/usr/bin/docker-snmp-init.sh",
     "docker-sonic-bmp": SUPERVISORD, "docker-sonic-gnmi": SUPERVISORD,
     "docker-sonic-mgmt-framework": SUPERVISORD, "docker-sonic-otel": SUPERVISORD,
+    "docker-sonic-redfish": SUPERVISORD,
     "docker-sonic-p4rt": SUPERVISORD, "docker-swss-layer-trixie": SUPERVISORD,
     "docker-syncd-vs": SUPERVISORD, "docker-sysmgr": SUPERVISORD,
     "docker-teamd": "/usr/bin/docker-teamd-init.sh",

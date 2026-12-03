@@ -24,9 +24,10 @@ TEAM = "docker-teamd"
 FRR = "docker-fpm-frr"
 NAT = "docker-nat"
 BMP = "docker-sonic-bmp"
+REDFISH = "docker-sonic-redfish"
 SUPERVISED = {"docker-gnmi-sidecar", "docker-restapi-sidecar", "docker-gnmi-watchdog", "docker-bmp-watchdog"}
 WATCHDOGS = {"docker-gnmi-watchdog": "gnmi_watchdog", "docker-bmp-watchdog": "bmp_watchdog"}
-STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON, HFT} | SUPERVISED
+STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON, HFT, REDFISH} | SUPERVISED
 
 
 def extra_standalone_targets(image, debug_selected):
@@ -66,6 +67,8 @@ def extra_standalone_targets(image, debug_selected):
         if debug_selected:
             targets.update({"syncd-debug.packages.json": package + "debug_package_metadata",
                             "syncd-debug.status": package + "debug_installed_packages"})
+    if image == REDFISH:
+        targets["source-runtime.tar"] = "//dockers/docker-sonic-redfish:redfish_runtime_payload"
     if image == HFT:
         package = "//dockers/docker-hft:"
         targets.update({"service.files.tar": package + "service_files",
@@ -328,6 +331,24 @@ def standalone(image, directory, bundle, report):
                 elif image == NAT:
                     script = (ROOT / "dockers/docker-nat/verify-installed.sh").read_text()
                     run(tag, "/bin/sh", ["-s", "--", name], stdin=script)
+                elif image == REDFISH:
+                    inventory = vs_container_validation.read_oci(directory, variant)
+                    verify_parent(directory, bundle, variant, inventory, [])
+                    require({"usr/bin/bmcweb", "usr/bin/sonic-dbus-bridge"} <= summary["native"].keys(),
+                            "Redfish image lacks its source-built services")
+                    run(tag, "/bin/sh", ["-ec", """
+                        for program in bmcweb sonic-dbus-bridge inotifywait; do
+                            test -x "/usr/bin/$program"
+                            libraries=$(ldd "/usr/bin/$program")
+                            case "$libraries" in *"not found"*) echo "$libraries" >&2; exit 1 ;; esac
+                        done
+                        for script in /usr/bin/bmcweb-start.sh /usr/bin/stage-credentials.sh; do
+                            test -x "$script"
+                            bash -n "$script"
+                        done
+                        grep -Fx 'program:bmcweb' /etc/supervisor/critical_processes
+                        grep -Fx 'program:sonic-dbus-bridge' /etc/supervisor/critical_processes
+                    """])
                 elif image == BMP:
                     run(tag, "/bin/sh", ["-ec", bmp_loaded.PROBE_SCRIPT],
                         options=["--env", "PYTHONDONTWRITEBYTECODE=1"])
