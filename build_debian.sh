@@ -55,8 +55,8 @@ run_organization_build_hook()
 CONFIGURED_ARCH=$([ -f .arch ] && cat .arch || echo amd64)
 
 ## docker engine version (with platform)
-DOCKER_VERSION=5:28.5.2-1~debian.13~$IMAGE_DISTRO
-CONTAINERD_IO_VERSION=1.7.28-2~debian.13~$IMAGE_DISTRO
+DOCKER_VERSION=5:29.10.1-1~debian.13~$IMAGE_DISTRO
+CONTAINERD_IO_VERSION=2.4.2-4~debian.13~$IMAGE_DISTRO
 LINUX_KERNEL_VERSION=6.12.94+deb13
 
 ## Working directory to prepare the file system
@@ -472,7 +472,6 @@ sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y in
     dmidecode               \
     jq                      \
     auditd                  \
-    linux-perf              \
     util-linux-extra        \
     resolvconf              \
     lsof                    \
@@ -845,6 +844,10 @@ then
     sudo mkdir -p $FILESYSTEM_ROOT/src
     sudo cp $DEBUG_SRC_ARCHIVE_FILE $FILESYSTEM_ROOT/src/
     sudo mkdir -p $FILESYSTEM_ROOT/debug
+
+    ## perf profiles the running kernel and processes. Nothing in the image
+    ## runs it, so it ships on the debug image only
+    sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install linux-perf
 
 fi
 
