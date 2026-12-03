@@ -94,17 +94,15 @@ jobs:
       if [ "${{ parameters.platform_arch }}" == "armhf" ]; then
         SBOM_OPTIONS=""
       fi
-      ENABLE_DOCKER_BASE_PULL=y $SBOM_OPTIONS make configure PLATFORM=${{ parameters.platform }} PLATFORM_ARCH=${{ parameters.platform_arch }}
+      ENABLE_DOCKER_BASE_PULL=y make $SBOM_OPTIONS configure PLATFORM=${{ parameters.platform }} PLATFORM_ARCH=${{ parameters.platform_arch }}
       trap "sudo rm -rf fsroot" EXIT
 
       if [ ${{ parameters.platform }} == vs ]; then
-        if [ ${{ parameters.dbg_image }} == true ]; then
-          make USERNAME=admin $CACHE_OPTIONS $SBOM_OPTIONS ENABLE_SOURCE_ARCHIVE=y SONIC_BUILD_JOBS=$(nproc) INSTALL_DEBUG_TOOLS=y target/sonic-vs.img.gz && \
-            mv target/sonic-vs.img.gz target/sonic-vs-dbg.img.gz
-        fi
-
-        make USERNAME=admin $CACHE_OPTIONS $SBOM_OPTIONS ENABLE_SOURCE_ARCHIVE=y SONIC_BUILD_JOBS=$(nproc) target/docker-sonic-vs.gz target/sonic-vs.img.gz target/docker-ptf.gz
+        make USERNAME=admin $CACHE_OPTIONS $SBOM_OPTIONS ENABLE_SOURCE_ARCHIVE=y SONIC_BUILD_JOBS=$(nproc) target/docker-sonic-vs.gz target/docker-ptf.gz
         make USERNAME=admin $CACHE_OPTIONS $SBOM_OPTIONS ENABLE_SOURCE_ARCHIVE=y SONIC_BUILD_JOBS=$(nproc) target/docker-ptf-sai.gz
+        disk_options=()
+        if [[ '${{ parameters.dbg_image }}' == [Tt]rue ]]; then disk_options+=(--debug); fi
+        env $SBOM_OPTIONS ENABLE_SOURCE_ARCHIVE=y tools/bazel/ci/build_vs_disk.sh "${disk_options[@]}"
       elif [ ${{ parameters.platform }} == alpinevs ]; then
         make USERNAME=admin SONIC_BUILD_JOB=2 $CACHE_OPTIONS $SBOM_OPTIONS ENABLE_SOURCE_ARCHIVE=y target/sonic-alpinevs.img.gz
       else

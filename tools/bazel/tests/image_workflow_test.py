@@ -1,5 +1,6 @@
 """Run the real image-verification workflow shell against recording commands."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,67 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class VerificationWorkflowTest(unittest.TestCase):
+    def test_public_mirror_copies_the_producer_zip_only_after_verification(self):
+        """Exercise the hosted publisher without making a release or opening the disk ZIP."""
+        jobs = yaml.safe_load((ROOT / ".github/workflows/bazel-image-rules.yml").read_text())["jobs"]
+        job = jobs["publish-t0-disk"]
+        self.assertEqual(job["runs-on"], "ubuntu-24.04")
+        self.assertEqual(job["permissions"], {"actions": "read", "contents": "write"})
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.t0_disk", job["if"])
+        self.assertIn("github.ref == format('refs/tags/bazel-t0-{0}', github.sha)", job["if"])
+        step, = job["steps"]
+        self.assertNotIn("uses", step)
+        repository = "securely1g/sonic-buildimage"
+        sha = "a" * 40
+        data = b"unchanged Actions ZIP bytes"
+        digest = hashlib.sha256(data).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            fake_gh = work / "gh"
+            fake_gh.write_text(textwrap.dedent("""\
+                #!/usr/bin/env bash
+                set -eu
+                case "$1 $2" in
+                  "api "*"/actions/artifacts/47") cat metadata ;;
+                  "api "*"/actions/artifacts/47/zip") cat original.zip ;;
+                  "api "*"/commits/bazel-t0-$GITHUB_SHA") echo "$TAG_SHA" ;;
+                  "release create") printf '%s\\n' "$@" > published ;;
+                  *) exit 1 ;;
+                esac
+                """))
+            fake_gh.chmod(0o755)
+            env = dict(os.environ, PATH=f"{work}:{os.environ['PATH']}", GITHUB_SHA=sha, TAG_SHA=sha,
+                       GITHUB_REF=f"refs/tags/bazel-t0-{sha}", GITHUB_REPOSITORY=repository,
+                       GITHUB_RUN_ID="13", GITHUB_RUN_ATTEMPT="2", GITHUB_REPOSITORY_ID="5",
+                       GITHUB_SERVER_URL="https://github.com", ARTIFACT_ID="47", UPLOAD_DIGEST=digest)
+            (work / "metadata").write_text(json.dumps({"name": "sonic-vs-t0-amd64", "expired": False,
+                "digest": "sha256:" + digest, "id": 47, "workflow_run": {"id": 13, "repository_id": 5, "head_sha": sha}}))
+            def publish(**overrides):
+                return subprocess.run(["bash", "-c", step["run"]], cwd=work, env=dict(env, **overrides),
+                                      capture_output=True, text=True)
+            (work / "original.zip").write_bytes(data + b"corrupt")
+            self.assertNotEqual(publish().returncode, 0)
+            (work / "original.zip").write_bytes(data)
+            self.assertNotEqual(publish(UPLOAD_DIGEST="b" * 64).returncode, 0)
+            self.assertNotEqual(publish(TAG_SHA="c" * 40).returncode, 0)
+            self.assertFalse((work / "published").exists())
+            result = publish()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((work / "sonic-vs-t0-amd64.zip").read_bytes(), data)
+            self.assertEqual(json.loads((work / "producer.json").read_text()), {
+                "repository": repository, "revision": sha, "run_id": 13, "run_attempt": 2, "artifact_id": 47})
+            args = (work / "published").read_text().splitlines()
+            self.assertEqual(args[:5], ["release", "create", f"bazel-t0-{sha}", "sonic-vs-t0-amd64.zip", "producer.json"])
+            for flag in ("--verify-tag", "--prerelease", "--latest=false"):
+                self.assertIn(flag, args)
+
+    def test_native_vs_installer_requires_manual_dispatch(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/bazel-image-rules.yml").read_text())
+        self.assertEqual(
+            workflow["jobs"]["native-vs-installer"]["if"],
+            "github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'",
+        )
+
     def test_container_matrix_uses_only_artifacts_from_the_current_installer(self):
         """Every selected image gets its own runner and downloads the archive for that matrix row."""
         jobs = yaml.safe_load((ROOT / ".github/workflows/bazel-oci.yml").read_text())["jobs"]

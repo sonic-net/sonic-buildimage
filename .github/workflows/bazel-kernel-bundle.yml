@@ -1,6 +1,9 @@
 name: Bazel kernel DEBs
 
 on:
+  pull_request:
+  push:
+    branches: [master]
   workflow_call:
     inputs:
       vs_artifact_id:
@@ -18,7 +21,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: bazel-kernel-bundle-${{ inputs.vs_artifact_id && 'vs' || 'standalone' }}-${{ github.run_attempt == '1' && github.event.pull_request.number || format('run-{0}', github.run_id) }}
+  # An older installer can finish later and publish a different kernel artifact for the same PR.
+  group: bazel-kernel-bundle-${{ inputs.vs_artifact_id && format('vs-{0}', inputs.vs_artifact_id) || 'standalone' }}-${{ github.run_attempt == '1' && github.event.pull_request.number || format('run-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:

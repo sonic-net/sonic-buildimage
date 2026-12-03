@@ -7,6 +7,9 @@ parameters:
 - name: 'buildOptions'
   type: string
   default: 'SONIC_CONFIG_BUILD_JOBS=1'
+- name: collectMakeVsVersions
+  type: boolean
+  default: false
 - name: 'preSteps'
   type: stepList
   default: []
@@ -118,7 +121,7 @@ jobs:
             dbg_image: yes
 
     buildSteps:
-      - template: .azure-pipelines/template-skipvstest.yml@buildimage
+      - template: template-skipvstest.yml
       - template: .azure-pipelines/template-daemon.yml@buildimage
       - bash: |
           set -ex
@@ -141,10 +144,6 @@ jobs:
           if [ $(GROUP_NAME) == pensando ]; then
             make $BUILD_OPTIONS target/sonic-pensando.tar
           elif [ $(GROUP_NAME) == vs ]; then
-            if [ $(dbg_image) == yes ]; then
-              make $BUILD_OPTIONS INSTALL_DEBUG_TOOLS=y target/sonic-vs.img.gz
-              mv target/sonic-vs.img.gz target/sonic-vs-dbg.img.gz
-            fi
             if [ $(asan_image) == yes ]; then
               make $BUILD_OPTIONS ENABLE_ASAN=y target/docker-sonic-vs.gz
               mv target/docker-sonic-vs.gz target/docker-sonic-vs-asan.gz
@@ -157,21 +156,16 @@ jobs:
                     target/debs/bookworm/syncd-vs_*.deb \
                     target/debs/bookworm/syncd-vs-dbgsym_*.deb
             fi
-            if [ "$(K8S_MASTER_CHANGED)" == 'YES' ]; then
-              make $BUILD_OPTIONS INCLUDE_KUBERNETES_MASTER=y target/sonic-vs.img.gz
-              gzip -d target/sonic-vs.img.gz
-              SONIC_RUN_CMDS="qemu-img convert target/sonic-vs.img -O vhdx -o subformat=dynamic target/sonic-vs.vhdx" make $BUILD_OPTIONS sonic-slave-run
-              gzip target/sonic-vs.vhdx
-              mv target/sonic-vs.vhdx.gz target/sonic-vs-k8s.vhdx.gz
-              rm target/sonic-vs.img
+            make $BUILD_OPTIONS target/docker-sonic-vs.gz target/docker-ptf.gz
+            if [[ '${{ parameters.collectMakeVsVersions }}' == [Tt]rue ]]; then
+              # The snapshot-update job collects package versions through Make hooks.
+              make $BUILD_OPTIONS target/sonic-vs.bin
             fi
-            make $BUILD_OPTIONS target/docker-sonic-vs.gz target/sonic-vs.img.gz
-            make $BUILD_OPTIONS target/docker-ptf.gz
-            if [ $(Build.Reason) != 'PullRequest' ];then
-              gzip -kd target/sonic-vs.img.gz
-              SONIC_RUN_CMDS="qemu-img convert target/sonic-vs.img -O vhdx -o subformat=dynamic target/sonic-vs.vhdx" make $BUILD_OPTIONS sonic-slave-run
-              rm target/sonic-vs.img
-            fi
+            disk_options=()
+            if [[ $(dbg_image) == yes ]]; then disk_options+=(--debug); fi
+            if [[ "${K8S_MASTER_CHANGED:-NO}" == YES ]]; then disk_options+=(--kubernetes); fi
+            if [[ "$(Build.Reason)" != PullRequest ]]; then disk_options+=(--vhdx); fi
+            env $BUILD_OPTIONS tools/bazel/ci/build_vs_disk.sh "${disk_options[@]}"
           elif [ $(GROUP_NAME) == vpp ]; then
             if [ $(dbg_image) == yes ]; then
               make $BUILD_OPTIONS INSTALL_DEBUG_TOOLS=y target/sonic-vpp.img.gz

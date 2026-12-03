@@ -74,9 +74,16 @@ class SetupBazelCacheTest(unittest.TestCase):
                         self.assertEqual(job["runs-on"], ["self-hosted", "linux",
                                          "${{ matrix.architecture == 'amd64' && 'bazel-x64' || 'bazel-arm64' }}"])
                         continue
-                    if (path.name, name) in {
-                            ("bazel-sysmgr.yml", "native"),
-                            ("bazel-image-rules.yml", "native-vs-installer")}:
+                    if (path.name, name) == ("bazel-image-rules.yml", "native-vs-installer"):
+                        runners = re.fullmatch(
+                            r"\$\{\{ fromJSON\(inputs\.t0_disk && '([^']+)' \|\| '([^']+)'\) \}\}",
+                            job["runs-on"],
+                        )
+                        self.assertIsNotNone(runners)
+                        self.assertEqual(json.loads(runners[1]), ["self-hosted", "linux", "bazel-x64", "vs"])
+                        self.assertEqual(json.loads(runners[2]), ["self-hosted", "linux", "bazel-x64"])
+                        continue
+                    if (path.name, name) == ("bazel-sysmgr.yml", "native"):
                         self.assertEqual(job["runs-on"], ["self-hosted", "linux", "bazel-x64"])
                         continue
                     self.assertEqual(job["runs-on"], "${{ matrix.runner }}")
@@ -127,8 +134,7 @@ class SetupBazelCacheTest(unittest.TestCase):
         events = document.get("on", document.get(True))
         self.assertIn("workflow_dispatch", events)
         for event in ("pull_request", "push"):
-            if event in events:
-                self.assertIn(HELPER, events[event]["paths"])
+            self.assertIn(HELPER, events[event]["paths"])
         with tempfile.TemporaryDirectory(prefix="sysmgr cache ") as temporary:
             root = Path(temporary)
             env = self.prepare(root, "build --disk_cache=/disk\ncommon --repository_cache=/repo\n")
@@ -186,8 +192,7 @@ Path(os.environ['RECORD']).write_text(json.dumps(sys.argv[1:]))
                     events = document.get("on", document.get(True))
                     self.assertIn("workflow_dispatch", events)
                     for event in ("pull_request", "push"):
-                        if event in events:
-                            self.assertIn("tools/bazel/ci/cleanup_container_bazel.py", events[event]["paths"])
+                        self.assertIn("tools/bazel/ci/cleanup_container_bazel.py", events[event]["paths"])
                 root = Path(temporary)
                 env = self.prepare(root, "build --disk_cache=/disk\ncommon --repository_cache=/repo\n")
                 subprocess.run(["bash", "-euc", handoff["run"]], cwd=root, env=env, check=True)

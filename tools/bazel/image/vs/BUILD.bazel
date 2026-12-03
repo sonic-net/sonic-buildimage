@@ -1,7 +1,10 @@
-load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
-load(":containers.bzl", "VS_DEBUG_IMAGES", "VS_IMAGES")
+load(":containers.bzl", "VS_IMAGE_SETS")
+load("//tools/bazel/image/vs/host:container_files.bzl", "selected_container_host_files")
 load(":defs.bzl", "sonic_vs_image")
+load(":kvm.bzl", "vs_installer_media", "vs_kvm_disk")
+load(":vhdx.bzl", "vs_vhdx")
 load("//tools/bazel/image/vs/host:apt_profile.bzl", "APT_PACKAGES")
 load(":sources.bzl", "FIPS_HOST_CONTROLS", "FIPS_HOST_PAYLOADS", "HOST_DIRECT_CONTROLS", "HOST_PYTHON_RUNTIME", "HOST_SOURCE_METADATA", "HOST_SOURCE_PAYLOADS")
 load(":dpkg_state.bzl", "host_dpkg_unpacked")
@@ -46,16 +49,49 @@ py_binary(name = "kdump_tool", srcs = ["kdump.py"], main = "kdump.py", deps = ["
 py_binary(name = "platforms_tool", srcs = ["platforms.py"], main = "platforms.py")
 vs_platforms_asic(name = "platforms_asic", markers = ["//device:platform_asic_files"], generated = {"//src/sonic-device-data:vs_platform_asic": "x86_64-kvm_x86_64-r0"}, machine = "vs")
 
+bool_flag(name = "enable_fips", build_setting_default = False)
+config_setting(name = "fips_enabled", flag_values = {":enable_fips": "true"})
+
 string_flag(name = "variant", build_setting_default = "runtime", values = ["runtime", "debug"])
 config_setting(name = "debug", flag_values = {":variant": "debug"})
+bool_flag(name = "include_kubernetes_master", build_setting_default = False)
+config_setting(name = "kubernetes_master", flag_values = {":include_kubernetes_master": "true"})
+bool_flag(name = "include_dhcp_server", build_setting_default = False)
+config_setting(name = "dhcp_server", flag_values = {":include_dhcp_server": "true"})
+config_setting(name = "debug_dhcp_server", flag_values = {":variant": "debug", ":include_dhcp_server": "true"})
+
 _IMAGE_REFERENCE_ARGS = select({
-    ":debug": ["--image-reference=" + repository + "=" + label.rsplit(":", 1)[-1] for repository, label in VS_DEBUG_IMAGES.items()],
-    "//conditions:default": ["--image-reference=" + repository + "=" + repository for repository in VS_IMAGES],
+    condition: ["--image-reference=" + repository + "=" + label.rsplit(":", 1)[-1] for repository, label in images.items()]
+    for condition, images in VS_IMAGE_SETS.items()
 })
+filegroup(
+    name = "container_host_files",
+    srcs = select({
+        condition: selected_container_host_files(images)
+        for condition, images in VS_IMAGE_SETS.items()
+    }),
+)
+
+py_test(
+    name = "container_host_files_test",
+    srcs = ["container_host_files_test.py"],
+    data = [
+        ":container_host_files",
+        "//rules:container_image_rules",
+        "//tools/bazel/image/vs/host:container_file_sources",
+    ],
+    args = [
+        "--archives", "$(rootpaths :container_host_files)",
+        "--rules", "$(rootpaths //rules:container_image_rules)",
+        "--sources", "$(rootpaths //tools/bazel/image/vs/host:container_file_sources)",
+    ] + _IMAGE_REFERENCE_ARGS,
+)
+
 write_file(name = "machine_conf", out = "machine.conf", content = ["machine=vs", "platform=x86_64-vs-r0"])
 
-# This declared JSON records this authorized local acceptance run. Supply an
-# updated explicit identity input for another build; it is not a release default.
+# Local builds use a reproducible identity. CI supplies the run's JSON label.
+label_flag(name = "build_identity", build_setting_default = ":local_build_identity.json")
+
 sonic_vs_image(
     name = "sonic-vs.bin",
     apt_packages = APT_PACKAGES,
@@ -66,20 +102,56 @@ sonic_vs_image(
     fips_controls = FIPS_HOST_CONTROLS,
     python_runtime = HOST_PYTHON_RUNTIME,
     images = select({
-        ":debug": {label: label.rsplit(":", 1)[-1] + ":{version}," + label.rsplit(":", 1)[-1] + ":latest" for repository, label in VS_DEBUG_IMAGES.items()},
-        "//conditions:default": {label: repository + ":{version}," + repository + ":latest" for repository, label in VS_IMAGES.items()},
+        condition: {label: label.rsplit(":", 1)[-1] + ":{version}," + label.rsplit(":", 1)[-1] + ":latest" for label in images.values()}
+        for condition, images in VS_IMAGE_SETS.items()
     }),
     local_images = select({
-        ":debug": {label: repository for repository, label in VS_DEBUG_IMAGES.items()},
-        "//conditions:default": {label: repository for repository, label in VS_IMAGES.items()},
+        condition: {label: repository for repository, label in images.items()}
+        for condition, images in VS_IMAGE_SETS.items()
     }),
     debug = select({":debug": True, "//conditions:default": False}),
     image_version = "//tools/bazel/image/vs/metadata:image_version",
-    build_identity = ":local_build_identity.json",
-    build_values = {"username": "admin", "sonic_os_version": "13", "python_site_packages": "/usr/local/lib/python3.13/dist-packages", "CHANGE_DEFAULT_PASSWORD": "n", "lastchg_day": "20777"},
+    build_identity = ":build_identity",
+    build_values = {"username": "admin", "sonic_os_version": "13", "python_site_packages": "/usr/local/lib/python3.13/dist-packages", "CHANGE_DEFAULT_PASSWORD": "n"},
     platform_archive = ":platform_archive",
     platforms_asic = ":platforms_asic",
 )
+
+# Materialize the exact OCI layouts and version selected for the installer.
+filegroup(name = "disk_scan_inputs", srcs = [":docker_store"], output_group = "scan_inputs")
+
+# All VM topologies install identical OS bytes. The recovery ISO identifies
+# the platform to the installer and populates the persistent ONIE partition.
+label_flag(name = "kvm_login_config", build_setting_default = "//rules:config")
+config_setting(name = "amd64_guest", constraint_values = ["@platforms//cpu:x86_64"])
+py_binary(
+    name = "build_kvm",
+    srcs = ["build_kvm.py"],
+    deps = ["//:vs_install_console", "@vs_runtime_pip//pexpect"],
+)
+vs_installer_media(name = "installer_media", installer = ":sonic-vs.bin")
+[
+    vs_kvm_disk(
+        name = filename,
+        media = ":installer_media",
+        recovery = recovery,
+        platform = platform,
+        asics = asics,
+        uefi = uefi,
+        target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+    )
+    for filename, recovery, platform, asics, uefi in [
+        ("sonic-vs.img.gz", "@vs_onie_recovery//file", "x86_64-kvm_x86_64-r0", 1, False),
+        ("sonic-vs.img-uefi.img.gz", "@vs_onie_recovery//file", "x86_64-kvm_x86_64-r0", 1, True),
+        ("sonic-4asic-vs.img.gz", "@vs_onie_recovery_4asic//file", "x86_64-kvm_x86_64_4_asic-r0", 4, False),
+        ("sonic-6asic-vs.img.gz", "@vs_onie_recovery_6asic//file", "x86_64-kvm_x86_64_6_asic-r0", 6, False),
+    ]
+]
+filegroup(name = "uefi_vars", srcs = [":sonic-vs.img-uefi.img.gz"], output_group = "nvram")
+
+py_binary(name = "convert_vhdx", srcs = ["convert_vhdx.py"])
+vs_vhdx(name = "sonic-vs.vhdx", disk = ":sonic-vs.img.gz")
+vs_vhdx(name = "sonic-vs-k8s.vhdx.gz", disk = ":sonic-vs.img.gz", kubernetes_master = True)
 
 py_test(
     name = "sonic_vs_test",
@@ -88,8 +160,8 @@ py_test(
     main = "product_test.py",
     size = "large",
     timeout = "long",
-    data = [":sonic-vs.bin", ":squashfs", ":docker_store", "//tools/bazel/image/kernel:metadata", "//tools/bazel/image/vs/metadata:containers.json", ":local_build_identity.json", ":expected_host_packages.json", "//src/sonic-fips:host-packages.json", "//tools/bazel/image/vs/metadata:image_version", "@sonic_build_infra//tools/build_tools:unsquashfs", "//tools/bazel/image/vs/host:localedef"],
-    args = ["--image=$(rootpath :sonic-vs.bin)", "--squashfs=$(rootpath :squashfs)", "--docker=$(rootpath :docker_store)", "--kernel=$(rootpath //tools/bazel/image/kernel:metadata)", "--containers=$(rootpath //tools/bazel/image/vs/metadata:containers.json)", "--identity=$(rootpath :local_build_identity.json)", "--expected-host=$(rootpath :expected_host_packages.json)", "--fips=$(rootpath //src/sonic-fips:host-packages.json)", "--version=$(rootpath //tools/bazel/image/vs/metadata:image_version)", "--unsquashfs=$(rootpath @sonic_build_infra//tools/build_tools:unsquashfs)", "--localedef=$(rootpath //tools/bazel/image/vs/host:localedef)"] + select({":debug": ["--variant=debug"], "//conditions:default": ["--variant=runtime"]}) + _IMAGE_REFERENCE_ARGS,
+    data = [":container_host_files", "@sonic_swss//swssconfig:sample/netbouncer.json"] + ["//files/image_config:hft/hft.env", "//files/scripts:hft.sh", ":sonic-vs.bin", ":squashfs", ":docker_store", "//tools/bazel/image/kernel:metadata", "//tools/bazel/image/vs/metadata:containers.json", ":build_identity", ":expected_host_packages.json", "//src/sonic-fips:host-packages.json", "//tools/bazel/image/vs/metadata:image_version", "@sonic_build_infra//tools/build_tools:unsquashfs", "//tools/bazel/image/vs/host:localedef"],
+    args = ["--container-host-files", "$(rootpaths :container_host_files)", "--asic-config=$(rootpath @sonic_swss//swssconfig:sample/netbouncer.json)"] + ["--hft-settings=$(rootpath //files/image_config:hft/hft.env)", "--hft-service-script=$(rootpath //files/scripts:hft.sh)", "--image=$(rootpath :sonic-vs.bin)", "--squashfs=$(rootpath :squashfs)", "--docker=$(rootpath :docker_store)", "--kernel=$(rootpath //tools/bazel/image/kernel:metadata)", "--containers=$(rootpath //tools/bazel/image/vs/metadata:containers.json)", "--identity=$(rootpath :build_identity)", "--expected-host=$(rootpath :expected_host_packages.json)", "--fips=$(rootpath //src/sonic-fips:host-packages.json)", "--version=$(rootpath //tools/bazel/image/vs/metadata:image_version)", "--unsquashfs=$(rootpath @sonic_build_infra//tools/build_tools:unsquashfs)", "--localedef=$(rootpath //tools/bazel/image/vs/host:localedef)"] + select({":debug": ["--variant=debug"], "//conditions:default": ["--variant=runtime"]}) + select({":fips_enabled": ["--enable-fips"], "//conditions:default": []}) + select({":dhcp_server": ["--include-dhcp-server"], "//conditions:default": []}) + select({":kubernetes_master": ["--kubernetes-master"], "//conditions:default": []}) + _IMAGE_REFERENCE_ARGS,
 )
 
 py_test(

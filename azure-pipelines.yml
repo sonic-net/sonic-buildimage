@@ -35,6 +35,12 @@ resources:
     name: sonic-net/sonic-buildimage
     endpoint: sonic-net
     ref: master
+  # This pilot ref advances to the tested merge commit after GitHub publishes its disk.
+  - repository: publishedT0Disk
+    type: github
+    name: securely1g/sonic-buildimage
+    endpoint: sonic-net
+    ref: refs/heads/bazel-t0-31303-published
 
 parameters:
 - name: TIMEOUT_IN_MINUTES_PR_TEST
@@ -45,6 +51,11 @@ parameters:
   type: boolean
   default: true
 
+- name: BAZEL_VS_T0
+  displayName: Test a GitHub-built single-ASIC VS disk
+  type: boolean
+  default: false
+
 variables:
 - template: .azure-pipelines/azure-pipelines-repd-build-variables.yml@buildimage
 - template: .azure-pipelines/template-variables.yml@buildimage
@@ -52,6 +63,19 @@ variables:
   value: rcache
 - name: ENABLE_FIPS
   value: y
+- name: bazelVsT0Repository
+  # Draft pilot. Azure validates this upstream PR at its synthetic merge commit.
+  ${{ if and(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/pull/31303/merge')) }}:
+    value: securely1g/sonic-buildimage
+  ${{ elseif parameters.BAZEL_VS_T0 }}:
+    value: sonic-net/sonic-buildimage
+  ${{ else }}:
+    value: none
+- name: bazelVsT0DiskReady
+  ${{ if eq(variables.bazelVsT0Repository, 'securely1g/sonic-buildimage') }}:
+    value: $[ and(ne(resources.repositories.publishedT0Disk.version, ''), eq(resources.repositories.publishedT0Disk.version, variables['Build.SourceVersion'])) ]
+  ${{ else }}:
+    value: 'true'
 - name: BUILD_BRANCH
   ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
     value: $(System.PullRequest.TargetBranch)
@@ -59,6 +83,10 @@ variables:
     value: $(Build.SourceBranchName)
 
 stages:
+- template: .azure-pipelines/bazel-vs-t0.yml
+  parameters:
+    producerRepository: $(bazelVsT0Repository)
+
 # Tier 1 - per-PR dpkg cache-key completeness gate. Static analysis (no build)
 # over rules/*.mk, rules/*.dep, slave.mk and Makefile.cache. In --base (diff)
 # mode the audit fails (P0, exit 1) on any completeness gap THIS PR introduces,
@@ -70,7 +98,7 @@ stages:
 - stage: CacheKeyLint
   displayName: 'dpkg cache-key completeness (PR gate)'
   dependsOn: []
-  condition: eq(variables['Build.Reason'], 'PullRequest')
+  condition: and(eq(variables['Build.Reason'], 'PullRequest'), ne(variables['bazelVsT0Repository'], 'securely1g/sonic-buildimage'))
   pool:
     vmImage: 'ubuntu-22.04'
   jobs:
@@ -99,13 +127,14 @@ stages:
 - stage: BuildVS
   pool: sonicso1ES-amd64
   dependsOn: []
+  condition: and(succeeded(), eq(variables['bazelVsT0Repository'], 'none'))
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) BUILD_MULTIASIC_KVM=y INCLUDE_DHCP_SERVER=y ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: vs
-        timeoutInMinutes: 1200  # Allow a cold Make build and its artifact upload to finish.
+        timeoutInMinutes: 1200  # Allow a cold VS build and its artifact upload to finish.
         variables:
           asan_image: yes
   - template: .azure-pipelines/azure-pipelines-build.yml
@@ -123,6 +152,7 @@ stages:
 - stage: Build
   pool: sonicso1ES-amd64
   dependsOn: []
+  condition: and(succeeded(), eq(variables['bazelVsT0Repository'], 'none'))
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:

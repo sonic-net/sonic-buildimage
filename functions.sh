@@ -51,11 +51,12 @@ docker_try_rmi() {
 }
 
 sonic_get_version() {
+    local dirty=""
     local describe=$(git describe --tags 2>/dev/null)
     local latest_tag=$(git describe --tags --abbrev=0 2>/dev/null)
     local branch_name=$(git rev-parse --abbrev-ref HEAD)
     if [ -n "$(git status --untracked-files=no -s --ignore-submodules)" ]; then
-        local dirty="-dirty-$BUILD_TIMESTAMP"
+        dirty="-dirty-${BUILD_TIMESTAMP:-$(date -u +%Y%m%d.%H%M%S)}"
     fi
     BUILD_NUMBER=${BUILD_NUMBER:-0}
     ## Check if we are on tagged commit

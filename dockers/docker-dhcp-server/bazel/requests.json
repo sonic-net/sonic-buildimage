@@ -1,0 +1,17 @@
+{
+  "dependency_sets": {
+    "dhcp_server_runtime_debian": {
+      "include_transitive": true,
+      "packages": [
+        "kea-dhcp4-server:amd64",
+        "tcpdump:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    }
+  },
+  "version": 1
+}

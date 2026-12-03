@@ -14,6 +14,8 @@ load("//tools/bazel/oci:sonic_docker_archive.bzl", "sonic_docker_archive")
 
 package(default_visibility = ["//visibility:public"])
 
+exports_files(glob(["base_image_files/*"]), visibility = ["//tools/bazel/image/vs/host:__pkg__"])
+
 # Compatibility for callers of the previous per-image command-line flag.
 alias(
     name = "image_version",
@@ -50,7 +52,7 @@ exports_files(_SCRIPTS + _TEMPLATES + [
 filegroup(
     name = "config_engine_test_data",
     testonly = True,
-    srcs = _TEMPLATES,
+    srcs = _TEMPLATES + ["zsocket.sh"],
     visibility = ["//dockers:__pkg__"],
 )
 

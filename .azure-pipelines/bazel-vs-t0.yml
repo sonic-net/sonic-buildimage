@@ -1,0 +1,61 @@
+# Import the disk under the artifact name that ElasticTest fetches by Azure build ID.
+parameters:
+- name: producerRepository
+  type: string
+
+stages:
+- stage: ImportBazelVS
+  displayName: Import the boot-tested VS disk
+  dependsOn: []
+  condition: and(succeeded(), ne(variables['bazelVsT0Repository'], 'none'), eq(variables['bazelVsT0DiskReady'], 'true'))
+  jobs:
+  - job: import_vs
+    pool:
+      vmImage: ubuntu-24.04
+    timeoutInMinutes: 220
+    steps:
+    - checkout: self
+      fetchDepth: 1
+    - bash: |
+        set -euo pipefail
+        python3 tools/bazel/ci/import_vs_disk.py \
+          --repository "$PRODUCER_REPOSITORY" --revision "$BUILD_SOURCEVERSION" \
+          --output "$BUILD_ARTIFACTSTAGINGDIRECTORY/target"
+      displayName: Download the GitHub disk and verify its revision and checksum
+      env:
+        PRODUCER_REPOSITORY: ${{ parameters.producerRepository }}
+    - publish: $(Build.ArtifactStagingDirectory)
+      artifact: sonic-buildimage.vs
+      displayName: Publish the verified disk to this Azure build
+
+- stage: TestBazelVST0
+  displayName: Test the imported VS disk on T0
+  dependsOn: ImportBazelVS
+  condition: and(succeeded(), eq(dependencies.ImportBazelVS.result, 'Succeeded'))
+  variables:
+  - group: SONiC-Elastictest
+  - name: sonicMgmtCommit
+    value: $[ resources.repositories['sonic-mgmt'].version ]
+  jobs:
+  - job: t0_elastictest
+    displayName: Single-ASIC T0 BGP and static-route forwarding
+    pool: sonic-ubuntu-1c-2
+    timeoutInMinutes: 480
+    steps:
+    - checkout: sonic-mgmt
+      clean: true
+      fetchDepth: 1
+    - template: .azure-pipelines/run-test-elastictest-template.yml@sonic-mgmt
+      parameters:
+        TOPOLOGY: t0
+        NUM_ASIC: 1
+        MIN_WORKER: '1'
+        MAX_WORKER: '1'
+        TEST_PLAN_NUM: '1'
+        KVM_BUILD_ID: $(Build.BuildId)
+        KVM_IMAGE_BUILD_PIPELINE_ID: $(System.DefinitionId)
+        MGMT_BRANCH: master
+        MGMT_COMMIT_HASH: $(sonicMgmtCommit)
+        SCRIPTS: bgp/test_bgp_fact.py,route/test_static_route.py::test_static_route
+        STOP_ON_FAILURE: 'True'
+        EXPECTED_RESULT: SUCCESS

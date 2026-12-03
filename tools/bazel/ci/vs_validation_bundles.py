@@ -50,8 +50,8 @@ PARENT_IMAGES = {
     "docker-sonic-mgmt-framework": CONFIG, "docker-sonic-otel": CONFIG, P4RT: CONFIG,
     "docker-syncd-vs": CONFIG, "docker-sysmgr": CONFIG,
     "docker-gnmi-sidecar": CONFIG, "docker-restapi-sidecar": CONFIG,
-    "docker-gnmi-watchdog": CONFIG, "docker-bmp-watchdog": CONFIG,
-    "docker-dash-ha": SWSS, "docker-fpm-frr": SWSS, "docker-macsec": SWSS,
+    "docker-gnmi-watchdog": "docker-sonic-gnmi", "docker-bmp-watchdog": CONFIG,
+    "docker-dash-ha": SWSS, "docker-fpm-frr": SWSS, "docker-hft": SWSS, "docker-macsec": SWSS,
     "docker-sflow": SWSS, "docker-teamd": SWSS,
 }
 FULL_PARENT_INVENTORY = PARENT_IMAGES.keys() - {CONFIG, PMON, "docker-syncd-vs"}
@@ -74,6 +74,12 @@ def family(archive):
     return archive.removesuffix(".gz").removesuffix("-dbg")
 
 
+def validation_parents(archives):
+    if "docker-gnmi-watchdog.gz" in archives:
+        return (*PARENTS, PARENT_IMAGES["docker-gnmi-watchdog"])
+    return PARENTS
+
+
 def validation_targets(archives, registered_debug, debug_enabled, validation_only_debug=()):
     from tools.bazel.ci import vs_probe_policy
 
@@ -83,7 +89,7 @@ def validation_targets(archives, registered_debug, debug_enabled, validation_onl
         if debug_enabled and runtime in archives:
             require(name.endswith("-dbg.gz"), "Expected a validation-only debug companion: " + name)
             members[name] = archives[runtime].removesuffix(".gz") + "-dbg.gz"
-    for parent in PARENTS:
+    for parent in validation_parents(archives):
         name = parent + ".gz"
         members.setdefault(name, f"//dockers/{parent}:{name}")
     families = {}
@@ -263,8 +269,9 @@ def stage_probe_fixtures(image, artifacts, bundle):
     if image in STANDALONE_IMAGES:
         for name in ("base.source.tar", "config-engine.source.tar", "syncd.source.tar", "source-runtime.tar"):
             artifacts.pop(name, None)
-    if image in SUPERVISED:
-        for name in ("service.files.tar", "watchdog.source.tar", "all-debug.tar"):
+    if image in SUPERVISED or image == "docker-hft":
+        for name in ("service.files.tar", "watchdog.source.tar", "all-debug.tar", "hft.debug-tools.tar",
+                     "hft.debug-accounts.tar"):
             artifacts.pop(name, None)
     elif image not in STANDALONE_IMAGES and image != "docker-sonic-p4rt":
         for name in ("config-engine-source.tar", "config-engine.source.tar"):
@@ -407,7 +414,8 @@ def write_bundles(args, families, paths, build_settings, *, native_archives=()):
         staged = Path(work) / "containers"
         staged.mkdir()
         prefixes, references, account_layers = {}, {}, {}
-        for image in [name for name in PARENTS if name in families] + sorted(families.keys() - set(PARENTS)):
+        parents = validation_parents(args.archive)
+        for image in [name for name in parents if name in families] + sorted(families.keys() - set(parents)):
             entry = families[image]
             bundle = staged / image
             bundle.mkdir()
@@ -422,7 +430,7 @@ def write_bundles(args, families, paths, build_settings, *, native_archives=()):
             for variant in sorted(entry["members"], key=lambda name: name == "debug"):
                 archive, label, layout_label = entry["members"][variant]
                 layout_path = paths[layout_label]
-                parent = image in PARENTS and variant == "runtime"
+                parent = image in parents and variant == "runtime"
                 inventory, manifest, config, common_files = write_inventory(
                     layout_path, variant, bundle, prefixes, account_layers=account_layers,
                     retain=parent, static_i386=static_i386)
@@ -468,7 +476,7 @@ def write_bundles(args, families, paths, build_settings, *, native_archives=()):
             "debug_enabled": args.validation_debug == "y",
             "installer_archives": sorted(args.archive),
             "components": sorted(vs_component_artifacts.selected(families)),
-            "auxiliary_parents": list(PARENTS),
+            "auxiliary_parents": list(parents),
             "registered_debug": sorted(set(args.registered_debug)),
             "validation_only_debug": sorted(set(args.validation_only_debug)),
         }, sort_keys=True) + "\n")
@@ -483,7 +491,8 @@ def matrix(directory, debug_layer):
     # Use Make's selected archive list, including expected companion variants.
     # Losing a bundle or manifest member on disk must not shrink the job matrix.
     selection = json.loads((directory / "selection.json").read_bytes())
-    expected = {family(name) for name in selection["installer_archives"]} | set(PARENTS)
+    installer = selection["installer_archives"]
+    expected = {family(name) for name in installer} | set(validation_parents(installer))
     require(selection["debug_enabled"] == (debug_layer == "y"), "Make and workflow debug settings differ")
     require({p.name for p in directory.iterdir() if p.is_dir() and p.name != "components"} == expected,
             "validation bundle list differs from the VS build")

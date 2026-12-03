@@ -1,3 +1,5 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
 # Expose Make-generated inputs to Bazel.
 #
 # Make prepares service manifests under target/ before Bazel assembles the
@@ -14,6 +16,7 @@
 exports_files(
     glob(
         [
+            "target/bazel-inputs/vs-build-identity.json",
             "target/bazel-manifests/*/manifest.json",
             "target/bazel-manifests/*/components.labels",
             "target/bazel-manifests/*/image.env",
@@ -46,3 +49,15 @@ exports_files([
     "installer/efi_sbatlevel.py",
     "platform/vs/dash-engine.service",
 ])
+
+# Run the same ONIE menu selections and SONiC login checks on the serial
+# console for both the Make and Bazel disk producers.
+py_library(
+    name = "vs_install_console",
+    srcs = ["install_sonic.py", "check_install.py"],
+    deps = ["@vs_runtime_pip//pexpect"],
+    visibility = [
+        "//tools/bazel/image/vs:__pkg__",
+        "//tools/bazel/tests:__pkg__",
+    ],
+)

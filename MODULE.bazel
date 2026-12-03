@@ -30,8 +30,8 @@ use_repo(watchdog_crates, "bmp_watchdog_crates", "gnmi_watchdog_crates")
 include("//src/sonic-frr:deps.MODULE.bazel")
 
 # Cache Go module ZIPs by reviewed archive digests.
-bazel_dep(name = "gazelle", version = "0.54.0.sonic.1", repo_name = "bazel_gazelle")
-bazel_dep(name = "rules_go", version = "0.65.0.sonic.1", repo_name = "io_bazel_rules_go")
+bazel_dep(name = "gazelle", version = "0.54.0.sonic.2", repo_name = "bazel_gazelle")
+bazel_dep(name = "rules_go", version = "0.65.0.sonic.3", repo_name = "io_bazel_rules_go")
 go_deps = use_extension("@bazel_gazelle//:extensions.bzl", "go_deps")
 go_deps.zip_lock(file = "//tools/bazel/go:go.zip.sums.json")
 use_repo(go_deps, go_zip_lock_plan = "bazel_gazelle_go_repository_config")
@@ -43,32 +43,33 @@ bazel_dep(name = "googletest", version = "1.16.0")
 bazel_dep(name = "patchelf", version = "0.18.0.bcr.1")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "redis-dump-load", version = "1.1.sonic.2", repo_name = "redis_dump_load")
-bazel_dep(name = "sonic-linux-kernel", version = "0.0.6-966f3fa27cb8298fd6875fe7b538c9ecb392284f", repo_name = "sonic_linux_kernel")
+bazel_dep(name = "sonic-linux-kernel", version = "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f", repo_name = "sonic_linux_kernel")
 
 # PI, BMv2, P4C and DASH export their native Bazel outputs as installation TARs.
-bazel_dep(name = "p4lang-pi", version = "0.1.3.sonic.7", repo_name = "p4lang_pi")
-bazel_dep(name = "p4lang-bmv2", version = "1.15.0.sonic.6", repo_name = "p4lang_bmv2")
-bazel_dep(name = "p4c", version = "1.2.4.2.sonic.7")
+bazel_dep(name = "p4lang-pi", version = "0.1.3.sonic.8", repo_name = "p4lang_pi")
+bazel_dep(name = "p4lang-bmv2", version = "1.15.0.sonic.7", repo_name = "p4lang_bmv2")
+bazel_dep(name = "p4c", version = "1.2.4.2.sonic.8")
 
 single_version_override(
     module_name = "p4c",
-    version = "1.2.4.2.sonic.7",
+    version = "1.2.4.2.sonic.8",
 )
 bazel_dep(name = "sonic-dash", version = "0.0.1-d5c003dd7774c2b43f275c0233acc73a0ea28d2f", repo_name = "sonic_dash")
 
 # Use the source-owned Python binding metadata required by sonic-yang-mgmt.
-bazel_dep(name = "libyang-python", version = "3.1.0.sonic.6", repo_name = "libyang_python")
+bazel_dep(name = "libyang-python", version = "3.1.0.sonic.7", repo_name = "libyang_python")
 bazel_dep(name = "rules_cc", version = "0.2.22")
 bazel_dep(name = "rules_pkg", version = "1.1.0")
-bazel_dep(name = "net-snmp", version = "5.9.3.sonic.1", repo_name = "net_snmp")
+bazel_dep(name = "net-snmp", version = "5.9.3.sonic.2", repo_name = "net_snmp")
 
 # Share APT lock metadata across dependency sets.
-bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.26")
+bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.27")
+single_version_override(module_name = "rules_distroless", version = "0.9.4.sonic.27")
 # Preserve system and quote headers in the P4/DASH Make builds.
-bazel_dep(name = "rules_foreign_cc", version = "0.16.0.sonic.1")
+bazel_dep(name = "rules_foreign_cc", version = "0.16.0.sonic.2")
 bazel_dep(name = "rules_gzip", version = "1.0.0")
 bazel_dep(name = "rules_oci", version = "2.2.6")
-bazel_dep(name = "rules_python", version = "1.9.0.sonic.1")
+bazel_dep(name = "rules_python", version = "1.9.0.sonic.2")
 bazel_dep(name = "rules_rs", version = "0.1.0")
 bazel_dep(name = "rules_shell", version = "0.8.0")
 bazel_dep(name = "tar.bzl", version = "0.10.5.sonic.2")
@@ -81,7 +82,7 @@ register_toolchains("@sonic_build_infra//tools/gzip:toolchain")
 # submodules selected by the rest of the Make image build.
 bazel_dep(
     name = "sonic-build-infra",
-    version = "0.0.45-77ef625a4ddafc8cdc15f3cc6aee31eabac8a5de",
+    version = "0.0.46-be56281eb6c0a868f663ca0167e12c95d014e108",
     repo_name = "sonic_build_infra",
 )
 single_version_override(
@@ -89,7 +90,7 @@ single_version_override(
     patches = ["//tools/bazel/registry:elf-runtime-cache-links.patch"],
     patch_strip = 1,
 )
-bazel_dep(name = "grub", version = "2.12.sonic.1")
+bazel_dep(name = "grub", version = "2.12.sonic.2")
 bazel_dep(name = "sonic-dash-api", repo_name = "sonic_dash_api")
 local_path_override(module_name = "sonic-dash-api", path = "src/sonic-dash-api")
 bazel_dep(name = "sonic-sairedis", repo_name = "sonic_sairedis")
@@ -105,10 +106,10 @@ bazel_dep(name = "sonic-snmpagent", repo_name = "sonic_snmpagent")
 local_path_override(module_name = "sonic-snmpagent", path = "src/sonic-snmpagent")
 bazel_dep(name = "sonic-swss-common", repo_name = "sonic_swss_common")
 local_path_override(module_name = "sonic-swss-common", path = "src/sonic-swss-common")
-bazel_dep(name = "hsflowd", version = "2.1.26.sonic.1")
-bazel_dep(name = "sflowtool", version = "6.11.0.sonic.3")
-bazel_dep(name = "libpsample", version = "1.1.0.sonic.2")
-bazel_dep(name = "scapy", version = "2.6.1.sonic.2")
+bazel_dep(name = "hsflowd", version = "2.1.26.sonic.2")
+bazel_dep(name = "sflowtool", version = "6.11.0.sonic.4")
+bazel_dep(name = "libpsample", version = "1.1.0.sonic.3")
+bazel_dep(name = "scapy", version = "2.6.1.sonic.3")
 bazel_dep(
     name = "sonic-yang-mgmt",
     version = "1.0.0-9ab452d22773c41783092ae3bd6c206d6c257c8d",
@@ -116,7 +117,7 @@ bazel_dep(
 )
 bazel_dep(
     name = "sonic-yang-models",
-    version = "1.0.1-b0a9362a7a1b4b5e1b7188c019d256f7c8aaff9f",
+    version = "1.0.1-dd732f9512a84966487951250adae8e3e5c9943e",
     repo_name = "sonic_yang_models",
 )
 
@@ -135,7 +136,14 @@ local_path_override(
 # repair selected when another module requests the unpatched stable release.
 single_version_override(
     module_name = "rules_go",
-    version = "0.65.0.sonic.1",
+    version = "0.65.0.sonic.3",
+    registry = "https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main",
+)
+
+single_version_override(
+    module_name = "gazelle",
+    version = "0.54.0.sonic.2",
+    registry = "https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main",
 )
 
 single_version_override(
@@ -150,7 +158,9 @@ single_version_override(
 
 single_version_override(
     module_name = "libnl3",
-    version = "3.7.0.sonic.8",
+    version = "3.7.0.sonic.11",
+    patches = ["//tools/bazel/image/vs/debug:libnl3-debug-sources.patch"],
+    patch_strip = 1,
 )
 
 single_version_override(
@@ -360,14 +370,14 @@ use_repo(pip, "database_pip")
 
 bazel_dep(name = "socat", version = "1.8.0.3.sonic.1")
 bazel_dep(name = "iproute2", version = "6.15.0.sonic.9")
-bazel_dep(name = "libnl3", version = "3.7.0.sonic.8")
+bazel_dep(name = "libnl3", version = "3.7.0.sonic.11")
 # Preserve the versions selected by the published SWSS dependency graph.
 bazel_dep(name = "libteam", version = "1.31.0.sonic.3")
 bazel_dep(name = "libyang", version = "3.12.2.sonic.10")
 
 single_version_override(
     module_name = "sonic-rust-deps",
-    version = "0.0.5-4064a814e8530300a7acbad4a9aff0621e2fb98e",
+    version = "0.0.6-d48d0ed89b439339c42fd6ff4c86087bba399f89",
 )
 
 bazel_dep(name = "sonic-fips", version = "1.11.0-2ed0920f2fea7940f4b2b7f5c37e51e225eb1ea6", repo_name = "sonic_fips")
@@ -504,7 +514,7 @@ local_path_override(
     path = "src/sonic-sysmgr",
 )
 
-bazel_dep(name = "protobuf-legacy", version = "3.21.12.sonic.2", repo_name = "sonic_protobuf")
+bazel_dep(name = "protobuf-legacy", version = "3.21.12.sonic.4", repo_name = "sonic_protobuf")
 
 use_repo(apt, "sysmgr_debian", "sysmgr_debug_debian", "sysmgr_test_debian")
 
@@ -530,8 +540,8 @@ bazel_dep(name = "sonic-gnmi", repo_name = "sonic_gnmi")
 local_path_override(module_name = "sonic-gnmi", path = "src/sonic-gnmi")
 bazel_dep(name = "sonic-mgmt-common", repo_name = "sonic_mgmt_common")
 local_path_override(module_name = "sonic-mgmt-common", path = "src/sonic-mgmt-common")
-bazel_dep(name = "openconfig_goyang", version = "0.0.0.sonic.1-20200309174518-a00bece872fc", repo_name = "com_github_openconfig_goyang")
-bazel_dep(name = "openconfig_ygot", version = "0.7.1.sonic.1", repo_name = "com_github_openconfig_ygot")
+bazel_dep(name = "openconfig_goyang", version = "0.0.0.sonic.2-20200309174518-a00bece872fc", repo_name = "com_github_openconfig_goyang")
+bazel_dep(name = "openconfig_ygot", version = "0.7.1.sonic.2", repo_name = "com_github_openconfig_ygot")
 
 go_sdk = use_extension("@io_bazel_rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.download(version = "1.26.7")
@@ -644,6 +654,7 @@ apt_inputs(
 
 # Pinned comparison tool; no image or package build is scheduled by this include.
 include("//tools/bazel/equivalence_checker:equivalence.MODULE.bazel")
+include("//src/sonic-build-hooks:deps.MODULE.bazel")
 
 # Resolve the deployed image's Python versions from the Make SNMP version list.
 # The smbus source distribution compiles its bundled i2c library and extension.
@@ -717,9 +728,27 @@ http_archive(
     build_file = "//tools/bazel/image/tar_split_json:upstream.BUILD.bazel",
 )
 
-bazel_dep(name = "otelcol-contrib", version = "0.144.0.sonic.1", repo_name = "otelcol_contrib")
+bazel_dep(name = "otelcol-contrib", version = "0.165.0.sonic.1", repo_name = "otelcol_contrib")
 
 otel_runtime_deps = use_extension("@otelcol_contrib//bazel:collector_deps.bzl", "go_deps")
+# Apply the release's Avro replacement from its locked Go module. OBI uses
+# upstream's generated BPF objects, which the ordinary Go module ZIP omits.
+otel_runtime_deps.zip_lock(file = "@otelcol_contrib//bazel:collector-go-zip-lock.json")
+otel_runtime_deps.from_file(go_mod = "@otelcol_contrib//distributions/otelcol-contrib:go.mod")
+otel_runtime_deps.archive_override(
+    path = "go.opentelemetry.io/obi",
+    patches = ["@otelcol_contrib//bazel:0003-obi-replacement-metadata.patch"],
+    patch_strip = 1,
+    sha256 = "d3cbec602e3ab7b357d2f4a57b29e502365f9098808418e8b4d96dec8fa9281f",
+    strip_prefix = "obi-v0.15.2-source-generated",
+    urls = ["https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/releases/download/v0.15.2/obi-v0.15.2-source-generated.tar.gz"],
+)
+
+otel_runtime_deps.module_override(
+    path = "github.com/hamba/avro/v2",
+    patches = ["@otelcol_contrib//bazel:0004-avro-replacement-metadata.patch"],
+    patch_strip = 1,
+)
 otel_runtime_deps.gazelle_default_attributes(
     build_file_generation = "clean",
     directives = ["gazelle:proto disable_global"],
@@ -739,7 +768,7 @@ otel_golden_deps.gazelle_default_attributes(
 use_repo(apt, "otel_debian")
 
 # Native nnpy is source-built for the BMv2 clients installed by its owner.
-bazel_dep(name = "nnpy", version = "1.4.2.sonic.1")
+bazel_dep(name = "nnpy", version = "1.4.2.sonic.2")
 
 use_repo(apt, "dash_engine_debian", "dash_engine_debug_debian", "nnpy_deps")
 use_repo(pip, "nnpy_tools")
@@ -760,7 +789,7 @@ source_modules(
 )
 
 # DHCP relay consumes native owner TARs and the shared locked runtime inputs.
-bazel_dep(name = "isc-dhcp", version = "4.4.3.sonic.1", repo_name = "isc_dhcp")
+bazel_dep(name = "isc-dhcp", version = "4.4.3.sonic.2", repo_name = "isc_dhcp")
 bazel_dep(name = "sonic-dhcpmon", repo_name = "sonic_dhcpmon")
 local_path_override(module_name = "sonic-dhcpmon", path = "src/dhcpmon")
 bazel_dep(name = "sonic-dhcp-relay", repo_name = "sonic_dhcp_relay")
@@ -770,6 +799,19 @@ use_repo(apt, "dhcp_relay_runtime_debian", "dhcp_relay_test_debian")
 apt_inputs(
     name = "dhcp_relay_apt_inputs",
     lock = "@sonic_build_infra//apt:apt.lock.json",
+)
+
+# Kea is absent from the shared lock. Resolve its collection at the same
+# signed Debian snapshots and import it independently of the image-wide lock.
+dhcp_server_apt = use_extension("//dockers/docker-dhcp-server/bazel:debian.bzl", "apt")
+dhcp_server_apt.import_lock(
+    lock = "//dockers/docker-dhcp-server/bazel:apt.lock.json",
+    dependency_sets = ["dhcp_server_runtime_debian"],
+)
+use_repo(dhcp_server_apt, "dhcp_server_runtime_debian")
+apt_inputs(
+    name = "dhcp_server_apt_inputs",
+    lock = "//dockers/docker-dhcp-server/bazel:apt.lock.json",
 )
 
 pip.parse(
@@ -796,7 +838,7 @@ use_repo(pip, "dhcp_relay_cli_test_pip")
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 http_file(
     name = "dhcp_relay_host_services_test_fixture",
-    urls = ["https://raw.githubusercontent.com/securely1g/sonic-host-services/b9cbca03cd08313438b742f3eff87a9416e70d14/tests/common/mock_configdb.py"],
+    urls = ["https://raw.githubusercontent.com/sonic-net/sonic-host-services/b9cbca03cd08313438b742f3eff87a9416e70d14/tests/common/mock_configdb.py"],
     sha256 = "08b4b525ead991783fd49c270c10a94aa7e07cfab0c3effb93940767aad38cd8",
     downloaded_file_path = "mock_configdb.py",
 )
@@ -813,7 +855,7 @@ apt_inputs(
 
 # Platform Daemons supplies the PMON service wheels. lm-sensors supplies the
 # native payloads and package metadata used by the installer and debug image.
-bazel_dep(name = "lm-sensors", version = "3.6.0.sonic.3", repo_name = "lm_sensors")
+bazel_dep(name = "lm-sensors", version = "3.6.0.sonic.4", repo_name = "lm_sensors")
 bazel_dep(name = "sonic-platform-daemons", repo_name = "sonic_platform_daemons")
 local_path_override(module_name = "sonic-platform-daemons", path = "src/sonic-platform-daemons")
 use_repo(apt, "pmon_runtime_debian")
@@ -879,20 +921,52 @@ local_path_override(module_name = "sonic-host-services", path = "src/sonic-host-
 
 # Native VS assembler inputs.
 use_repo(apt, "image_tools", "initramfs_runtime")
-bazel_dep(name = "bash", version = "5.2.37.sonic.1", repo_name = "sonic_bash")
-bazel_dep(name = "sedutil", version = "1.15.sonic.1", repo_name = "sedutil")
-bazel_dep(name = "libnss-tacplus", version = "1.0.4.sonic.1", repo_name = "libnss_tacplus")
-bazel_dep(name = "audisp-tacplus", version = "1.0.2.sonic.1", repo_name = "audisp_tacplus")
-bazel_dep(name = "ifupdown2", version = "3.0.0.sonic.1", repo_name = "ifupdown2")
-bazel_dep(name = "monit", version = "5.34.3.sonic.1", repo_name = "monit")
-bazel_dep(name = "makedumpfile", version = "1.7.7.sonic.1", repo_name = "makedumpfile")
-bazel_dep(name = "kdump-tools", version = "1.10.7.sonic.1", repo_name = "kdump_tools")
-bazel_dep(name = "pycairo", version = "1.26.1.sonic.1")
-bazel_dep(name = "blkinfo", version = "0.2.0.sonic.1", repo_name = "blkinfo")
-bazel_dep(name = "bitarray", version = "2.8.1.sonic.2", repo_name = "bitarray")
-bazel_dep(name = "rasdaemon", version = "0.6.8.sonic.1", repo_name = "rasdaemon")
-bazel_dep(name = "ipaddr", version = "2.2.0.sonic.1", repo_name = "ipaddr")
-bazel_dep(name = "www-authenticate", version = "0.9.2.sonic.1", repo_name = "www_authenticate")
+
+bazel_dep(name = "rules_qemu", version = "0.3.0")
+vs_qemu = use_extension("@rules_qemu//qemu/extension:qemu.bzl", "qemu")
+vs_qemu.system_toolchain(
+    system_target = "x86_64-softmmu",
+    target_settings = ["//tools/bazel/image/vs:amd64_guest"],
+)
+use_repo(vs_qemu, "qemu_system_toolchains", "qemu_user_toolchains")
+register_toolchains("@qemu_system_toolchains//:all")
+
+# The same recovery media as platform/vs/onie.mk, pinned per virtual platform.
+http_file(
+    name = "vs_onie_recovery",
+    sha256 = "23d2d1240ac0c3b82eabcb73032201d93b34c85a196b819ee02d2e1853974b9c",
+    urls = ["https://packages.trafficmanager.net/public/onie/efi/onie-recovery-x86_64-kvm_x86_64-r0.iso"],
+    downloaded_file_path = "onie-recovery-x86_64-kvm_x86_64-r0.iso",
+)
+
+http_file(
+    name = "vs_onie_recovery_4asic",
+    sha256 = "51c711d6fd8b0d88ba33d250ba9671e88093b704c21aa573a51b8e68c96cd2aa",
+    urls = ["https://packages.trafficmanager.net/public/onie/onie-recovery-x86_64-kvm_x86_64_4_asic-r0.iso"],
+    downloaded_file_path = "onie-recovery-x86_64-kvm_x86_64_4_asic-r0.iso",
+)
+
+http_file(
+    name = "vs_onie_recovery_6asic",
+    sha256 = "c48d32f791c71746be62822204fdea83c4d3fd31c0be6c1a5d05970bed5faf9b",
+    urls = ["https://packages.trafficmanager.net/public/onie/onie-recovery-x86_64-kvm_x86_64_6_asic-r0.iso"],
+    downloaded_file_path = "onie-recovery-x86_64-kvm_x86_64_6_asic-r0.iso",
+)
+
+bazel_dep(name = "bash", version = "5.2.37.sonic.4", repo_name = "sonic_bash")
+bazel_dep(name = "sedutil", version = "1.15.sonic.3", repo_name = "sedutil")
+bazel_dep(name = "libnss-tacplus", version = "1.0.4.sonic.3", repo_name = "libnss_tacplus")
+bazel_dep(name = "audisp-tacplus", version = "1.0.2.sonic.3", repo_name = "audisp_tacplus")
+bazel_dep(name = "ifupdown2", version = "3.0.0.sonic.3", repo_name = "ifupdown2")
+bazel_dep(name = "monit", version = "5.34.3.sonic.3", repo_name = "monit")
+bazel_dep(name = "makedumpfile", version = "1.7.7.sonic.2", repo_name = "makedumpfile")
+bazel_dep(name = "kdump-tools", version = "1.10.7.sonic.2", repo_name = "kdump_tools")
+bazel_dep(name = "pycairo", version = "1.26.1.sonic.2")
+bazel_dep(name = "blkinfo", version = "0.2.0.sonic.2", repo_name = "blkinfo")
+bazel_dep(name = "bitarray", version = "2.8.1.sonic.3", repo_name = "bitarray")
+bazel_dep(name = "rasdaemon", version = "0.6.8.sonic.2", repo_name = "rasdaemon")
+bazel_dep(name = "ipaddr", version = "2.2.0.sonic.2", repo_name = "ipaddr")
+bazel_dep(name = "www-authenticate", version = "0.9.2.sonic.2", repo_name = "www_authenticate")
 
 http_archive(
     name = "initramfs_tools_src",
@@ -920,3 +994,156 @@ use_repo(pip, "vs_runtime_pip")
 
 # Utilities owns its data package; the image supplies the declared CLI environment.
 register_toolchains("//tools/bazel/image/vs/utilities_data:toolchain")
+
+# Kubernetes master uses the same third-party releases as build_debian.sh
+# and sonic_debian_extension.j2. Pull the AMD64 manifest for each fixed tag.
+oci.pull(
+    name = "vs_k8s_kube_apiserver",
+    image = "registry.k8s.io/kube-apiserver",
+    digest = "sha256:9f4702dce0366b3aad03baaa2990de1bd24b74f0022c8497134e52b9712ada50",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_kube_apiserver")
+
+oci.pull(
+    name = "vs_k8s_kube_controller_manager",
+    image = "registry.k8s.io/kube-controller-manager",
+    digest = "sha256:bd065aba644694ea9cbbe02c03a7d09b6c354502ad80b69f7e94ba1b33d9d3d8",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_kube_controller_manager")
+
+oci.pull(
+    name = "vs_k8s_kube_scheduler",
+    image = "registry.k8s.io/kube-scheduler",
+    digest = "sha256:6b49fb1a068fdc45a4e540a3244281380bba28d6a26ce24573668850fdb3e7bf",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_kube_scheduler")
+
+oci.pull(
+    name = "vs_k8s_kube_proxy",
+    image = "registry.k8s.io/kube-proxy",
+    digest = "sha256:132b7fc61d18b3ec4a35348f6c915b429f4757d92196e2ea8cd937aea3db41df",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_kube_proxy")
+
+oci.pull(
+    name = "vs_k8s_pause",
+    image = "registry.k8s.io/pause",
+    digest = "sha256:369201a612f7b2b585a8e6ca99f77a36bcdbd032463d815388a96800b63ef2c8",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_pause")
+
+oci.pull(
+    name = "vs_k8s_coredns",
+    image = "registry.k8s.io/coredns/coredns",
+    digest = "sha256:10683d82b024a58cc248c468c2632f9d1b260500f7cd9bb8e73f751048d7d6d4",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_coredns")
+
+oci.pull(
+    name = "vs_k8s_etcd",
+    image = "registry.k8s.io/etcd",
+    digest = "sha256:de6a50021feadfde321d44cf1934a806595e59d9cc77d68f0ce85cef8d1ab2ed",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_etcd")
+
+oci.pull(
+    name = "vs_k8s_ui_metrics_scraper",
+    image = "docker.io/kubernetesui/metrics-scraper",
+    digest = "sha256:43227e8286fd379ee0415a5e2156a9439c4056807e3caa38e1dd413b0644807a",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_ui_metrics_scraper")
+
+oci.pull(
+    name = "vs_k8s_ui_dashboard",
+    image = "docker.io/kubernetesui/dashboard",
+    digest = "sha256:ca93706ef4e400542202d620b8094a7e4e568ca9b1869c71b053cdf8b5dc3029",
+    reproducible = True,
+)
+use_repo(oci, "vs_k8s_ui_dashboard")
+
+http_file(
+    name = "vs_k8s_cri_tools_deb",
+    downloaded_file_path = "cri-tools_1.26.0-00_amd64.deb",
+    sha256 = "5ba786e8853986c7f9f51fe850086083e5cf3c3d34f3fc09aaadd63fa0b578df",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/cri-tools_1.26.0-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/cri-tools_1.26.0-00_amd64.deb",
+    ],
+)
+
+http_file(
+    name = "vs_k8s_kubeadm_deb",
+    downloaded_file_path = "kubeadm_1.22.2-00_amd64.deb",
+    sha256 = "040a3f855c24e7fd1b773a07081d578612c9e32dcf3e534b6f056602660c0c8c",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/kubeadm_1.22.2-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/kubeadm_1.22.2-00_amd64.deb",
+    ],
+)
+
+http_file(
+    name = "vs_k8s_kubectl_deb",
+    downloaded_file_path = "kubectl_1.22.2-00_amd64.deb",
+    sha256 = "9ef92050f0f5924a89dbdd8a62ea447828b1163f2d99b37f1f4b5435092959af",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/kubectl_1.22.2-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/kubectl_1.22.2-00_amd64.deb",
+    ],
+)
+
+http_file(
+    name = "vs_k8s_kubelet_deb",
+    downloaded_file_path = "kubelet_1.22.2-00_amd64.deb",
+    sha256 = "9beb7eb761639af99129b6a1a0fb83d909106140a5b445cbe6737a48fbb5d7f5",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/kubelet_1.22.2-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/kubelet_1.22.2-00_amd64.deb",
+    ],
+)
+
+http_file(
+    name = "vs_k8s_kubernetes_cni_deb",
+    downloaded_file_path = "kubernetes-cni_0.8.7-00_amd64.deb",
+    sha256 = "ca2303ea0eecadf379c65bad855f9ad7c95c16502c0e7b3d50edcb53403c500f",
+    urls = [
+        "https://packages.trafficmanager.net/public/kubernetes/kubernetes-cni_0.8.7-00_amd64.deb",
+        "https://sonicstoragepublic.azureedge.net/public/kubernetes/kubernetes-cni_0.8.7-00_amd64.deb",
+    ],
+)
+
+# Mirantis did not publish a Debian Trixie package for v0.3.10. Its
+# Bookworm AMD64 binary has the same version and requires glibc >= 2.34.
+http_file(
+    name = "vs_k8s_cri_dockerd_deb",
+    downloaded_file_path = "cri-dockerd.deb",
+    sha256 = "595bfbf71a46b85b445c3b01c9fa04bd71c658882ccd95d0b50ba530cabb4f16",
+    urls = ["https://github.com/Mirantis/cri-dockerd/releases/download/v0.3.10/cri-dockerd_0.3.10.3-0.debian-bookworm_amd64.deb"],
+)
+
+k8s_apt = use_extension("//tools/bazel/image/vs/kubernetes:debian.bzl", "apt")
+k8s_apt.import_lock(
+    lock = "//tools/bazel/image/vs/kubernetes:apt.lock.json",
+    dependency_sets = ["vs_kubernetes_master_debian"],
+)
+use_repo(k8s_apt, "vs_kubernetes_master_debian")
+apt_inputs(
+    name = "vs_k8s_apt_inputs",
+    lock = "//tools/bazel/image/vs/kubernetes:apt.lock.json",
+)
+
+pip.parse(
+    hub_name = "vs_k8s_master_pip",
+    python_version = "3.13",
+    requirements_lock = "//tools/bazel/image/vs/kubernetes/python:requirements_lock.txt",
+)
+use_repo(pip, "vs_k8s_master_pip")
+
+include("//tools/bazel/image/vs/debug:debug.MODULE.bazel")

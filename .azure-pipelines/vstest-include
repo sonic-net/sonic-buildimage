@@ -1,3 +1,5 @@
 ^platform/vs
 ^platform/vpp
 ^.azure-pipelines/run-test-template.yml
+^\.azure-pipelines/azure-pipelines-build\.yml$
+^\.azure-pipelines/build-template\.yml$

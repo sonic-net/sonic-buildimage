@@ -16,6 +16,8 @@ load("//tools/bazel/oci:source_contract.bzl", "source_contract")
 
 package(default_visibility = ["//visibility:public"])
 
+exports_files(glob(["base_image_files/*"]), visibility = ["//tools/bazel/image/vs/host:__pkg__"])
+
 exports_files(glob([
     "*.j2",
     "*.conf",

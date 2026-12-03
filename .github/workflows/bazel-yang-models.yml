@@ -1,6 +1,43 @@
 name: Bazel YANG models
 
 on:
+  pull_request:
+    paths:
+      - tools/bazel/ci/resources.py
+      - '.github/actions/bazel-post-job-cleanup/**'
+      - 'tools/bazel/ci/cleanup_container_bazel.py'
+      - 'tools/bazel/tests/container_bazel_cleanup_test.py'
+      - 'MODULE.bazel'
+      - '.bazelrc'
+      - 'tools/bazel/common.bazelrc'
+      - 'tools/bazel/go/**'
+      - 'tools/bazel/ci/bazel_commands.py'
+      - 'tools/bazel/ci/libteam_draft_bazel.sh'
+      - 'tools/bazel/ci/prepare_image_submodules.sh'
+      - 'tools/bazel/ci/preserve_setup_bazel_cache.py'
+      - 'tools/bazel/ci/source_mirrors.py'
+      - 'tools/bazel/debian_mirrors.cfg'
+      - 'src/sonic-yang-models/**'
+      - '.github/workflows/bazel-yang-models.yml'
+  push:
+    branches: [master]
+    paths:
+      - tools/bazel/ci/resources.py
+      - '.github/actions/bazel-post-job-cleanup/**'
+      - 'tools/bazel/ci/cleanup_container_bazel.py'
+      - 'tools/bazel/tests/container_bazel_cleanup_test.py'
+      - 'MODULE.bazel'
+      - '.bazelrc'
+      - 'tools/bazel/common.bazelrc'
+      - 'tools/bazel/go/**'
+      - 'tools/bazel/ci/bazel_commands.py'
+      - 'tools/bazel/ci/libteam_draft_bazel.sh'
+      - 'tools/bazel/ci/prepare_image_submodules.sh'
+      - 'tools/bazel/ci/preserve_setup_bazel_cache.py'
+      - 'tools/bazel/ci/source_mirrors.py'
+      - 'tools/bazel/debian_mirrors.cfg'
+      - 'src/sonic-yang-models/**'
+      - '.github/workflows/bazel-yang-models.yml'
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -119,7 +156,7 @@ jobs:
           test "$(uname -m)" = '${{ matrix.machine }}'
           test ! -e MODULE.bazel.lock
           git check-ignore MODULE.bazel.lock
-          registry=https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/main
+          registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main
           options=(--registry="$registry" --registry=https://bcr.bazel.build --lockfile_mode=update)
           mkdir -p artifacts
           # The standalone module and image root use the same maintained registry.

@@ -1,8 +1,64 @@
 name: Image assembly rule contracts
 
 on:
+  pull_request:
+    paths:
+      - .github/actions/bazel-post-job-cleanup/**
+      - tools/bazel/ci/cleanup_container_bazel.py
+      - tools/bazel/tests/migrated_job_cleanup_test.py
+      - src/sonic-device-data/**
+      - scripts/install_device_data.py
+      - rules/sonic-device-data.mk
+      - tools/bazel/tests/device_data_install_test.py
+      - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/import_vs_disk.py
+      - tools/bazel/tests/import_vs_disk_test.py
+      - tools/bazel/ci/resources.py
+      - tools/bazel/image/**
+      - tools/bazel/build_container_batch.py
+      - tools/bazel/common.bazelrc
+      - tools/bazel/ci/source_mirrors.py
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/tests/integration/container_batch.py
+      - tools/bazel/tests/integration/boot_bundle_cache.py
+      - tools/bazel/tests/integration/vs_kvm_disk_test.py
+      - check_install.py
+      - install_sonic.py
+      - tools/bazel/image-assembly-design.md
+      - MODULE.bazel
+      - .github/workflows/bazel-image-rules.yml
+  push:
+    branches: [master]
+    paths:
+      - .github/actions/bazel-post-job-cleanup/**
+      - tools/bazel/ci/cleanup_container_bazel.py
+      - tools/bazel/tests/migrated_job_cleanup_test.py
+      - src/sonic-device-data/**
+      - scripts/install_device_data.py
+      - rules/sonic-device-data.mk
+      - tools/bazel/tests/device_data_install_test.py
+      - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/import_vs_disk.py
+      - tools/bazel/tests/import_vs_disk_test.py
+      - tools/bazel/ci/resources.py
+      - tools/bazel/image/**
+      - tools/bazel/build_container_batch.py
+      - tools/bazel/common.bazelrc
+      - tools/bazel/ci/source_mirrors.py
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/tests/integration/container_batch.py
+      - tools/bazel/tests/integration/boot_bundle_cache.py
+      - tools/bazel/tests/integration/vs_kvm_disk_test.py
+      - check_install.py
+      - install_sonic.py
+      - MODULE.bazel
+      - .github/workflows/bazel-image-rules.yml
   workflow_dispatch:
     inputs:
+      t0_disk:
+        description: Publish the boot-checked Azure runtime disk for a T0 testbed
+        type: boolean
+        default: false
       device_data_cache:
         description: Measure the AMD64 VS device-data TAR on a fresh K3s runner
         type: choice
@@ -58,6 +114,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify the Azure disk import contract
+        if: matrix.architecture == 'amd64'
+        run: python3 -B tools/bazel/tests/import_vs_disk_test.py
       - name: Check out Bazel module submodules
         run: bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
       - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
@@ -87,7 +146,7 @@ jobs:
           test ! -e MODULE.bazel.lock
           disk_targets=()
           if [ '${{ matrix.architecture }}' = amd64 ]; then
-            disk_targets=(//tools/bazel/image/action_test:disk_action_test)
+            disk_targets=(//tools/bazel/image/action_test:disk_action_test //tools/bazel/tests:vs_kvm_disk_test)
           fi
           bazel test //tools/bazel/image:assembly_formats_test \
             //tools/bazel/image:boot_image_bundle_test \
@@ -152,12 +211,15 @@ jobs:
 
   native-vs-installer:
     name: Native Bazel VS installer (AMD64)
-    if: >-
-      (github.event_name != 'workflow_dispatch' || inputs.device_data_cache == 'off') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, bazel-x64]
+    outputs:
+      artifact_id: ${{ steps.runner_cleanup_upload_0.outputs.artifact-id }}
+      artifact_digest: ${{ steps.runner_cleanup_upload_0.outputs.artifact-digest }}
+    # Run this installer on explicit dispatch. The regular VS build runs in the SONiC slave.
+    if: github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'
+    # The optional disk boots QEMU on the same worker class as the full VS producer.
+    runs-on: ${{ fromJSON(inputs.t0_disk && '["self-hosted","linux","bazel-x64","vs"]' || '["self-hosted","linux","bazel-x64"]') }}
     # The first native build took 79 minutes; allow time for checks and cleanup.
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.t0_disk && 360 || 120 }}
     container:
       image: debian:trixie-20260918@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c
       # Use the existing native Sysmgr worker settings for nested Linux sandboxes.
@@ -200,6 +262,21 @@ jobs:
           mkdir -p artifacts/native-vs
           python3 -B tools/bazel/ci/source_mirrors.py --output "$RUNNER_TEMP/native-vs-mirrors.cfg"
           printf 'common --downloader_config=%s\n' "$RUNNER_TEMP/native-vs-mirrors.cfg" >> .bazelrc.user
+      - name: Select the Azure T0 installer configuration
+        if: inputs.t0_disk
+        env:
+          BUILD_NUMBER: ${{ github.run_id }}
+        run: |
+          # The host owns the mounted checkout. Git runs as root in this job container.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          python3 tools/bazel/ci/vs_build_identity.py target/bazel-inputs/vs-build-identity.json
+          . ./functions.sh
+          version=$(sonic_get_version)
+          printf '%s\n' \
+            'build --//tools/bazel/image/vs:enable_fips=true' \
+            'build --//tools/bazel/image/vs:include_dhcp_server=true' \
+            'build --//tools/bazel/image/vs:build_identity=//:target/bazel-inputs/vs-build-identity.json' \
+            "build --//tools/bazel/oci:image_version=$version" >> .bazelrc.user
       - name: Build the complete VS AMD64 Trixie FIPS DASH runtime installer
         run: |
           bazel build --remote_upload_local_results=true --config=syncd-dash \
@@ -210,7 +287,25 @@ jobs:
           # Release the previous command graph within the worker JVM heap budget.
           bazel shutdown
           bazel test --remote_upload_local_results=true --config=syncd-dash \
+            //tools/bazel/image/vs:container_host_files_test \
             //tools/bazel/image/vs:sonic_vs_test
+      - name: Install and boot the T0 disk
+        id: t0_disk
+        if: inputs.t0_disk
+        run: |
+          # Drop the installer test graph before analyzing the full disk graph.
+          bazel shutdown
+          bazel build --config=syncd-dash //tools/bazel/image/vs:sonic-vs.img.gz
+          mkdir -p artifacts/t0
+          cp --reflink=auto bazel-bin/tools/bazel/image/vs/sonic-vs.img.gz artifacts/t0/
+          git rev-parse HEAD > artifacts/t0/revision.txt
+          (cd artifacts/t0 && sha256sum sonic-vs.img.gz > SHA256SUMS)
+      - name: Retain the verified installer for reproducing a disk failure
+        if: failure() && steps.t0_disk.outcome == 'failure'
+        run: |
+          sha256sum -c artifacts/native-vs/sonic-vs.bin.sha256
+          cp --reflink=auto bazel-bin/tools/bazel/image/vs/sonic-vs.bin artifacts/native-vs/
+          stat -c 'ONIE installer size: %s bytes' artifacts/native-vs/sonic-vs.bin
       - name: Verify debug selection without producing a second installer
         run: |
           # Release the previous command graph within the worker JVM heap budget.
@@ -222,10 +317,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: native-vs-installer-amd64
+          name: ${{ inputs.t0_disk && 'sonic-vs-t0-amd64' || 'native-vs-installer-amd64' }}
+          compression-level: 0
           path: |
+            artifacts/t0/
             artifacts/native-vs/*.json
             artifacts/native-vs/*.sha256
+            artifacts/native-vs/sonic-vs.bin
             bazel-testlogs/tools/bazel/image/vs/sonic_vs_test/test.xml
             bazel-testlogs/tools/bazel/image/vs/sonic_vs_test/test.log
           if-no-files-found: warn
@@ -237,3 +335,47 @@ jobs:
           BAZEL_CLEANUP_JOB_STATUS: ${{ job.status }}
           BAZEL_CLEANUP_UPLOAD_STEPS: '["runner_cleanup_upload_0"]'
         run: python3 -B -m tools.bazel.ci.cleanup_container_bazel --migrated-job --mark-artifacts
+
+  publish-t0-disk:
+    name: Publish the verified T0 disk for Azure
+    needs: [contracts, native-vs-installer]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.t0_disk &&
+      (github.repository == 'securely1g/sonic-buildimage' || github.repository == 'sonic-net/sonic-buildimage') &&
+      github.ref == format('refs/tags/bazel-t0-{0}', github.sha)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # Keep the write token on a hosted runner. It only copies opaque bytes.
+      - name: Publish the original Actions ZIP and producer receipt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.native-vs-installer.outputs.artifact_id }}
+          UPLOAD_DIGEST: ${{ needs.native-vs-installer.outputs.artifact_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/tags/bazel-t0-$GITHUB_SHA" && "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          tag="bazel-t0-$GITHUB_SHA"
+          api="repos/$GITHUB_REPOSITORY"
+          archive=sonic-vs-t0-amd64.zip
+          digest=${UPLOAD_DIGEST#sha256:}
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          gh api "$api/actions/artifacts/$ARTIFACT_ID" | jq -e --arg digest "sha256:$digest" '
+            .name == "sonic-vs-t0-amd64" and .expired == false and .digest == $digest and
+            .id == (env.ARTIFACT_ID | tonumber) and .workflow_run.id == (env.GITHUB_RUN_ID | tonumber) and
+            .workflow_run.repository_id == (env.GITHUB_REPOSITORY_ID | tonumber) and
+            .workflow_run.head_sha == env.GITHUB_SHA'
+          gh api "$api/actions/artifacts/$ARTIFACT_ID/zip" > "$archive"
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum --check
+          jq -n '{repository: env.GITHUB_REPOSITORY, revision: env.GITHUB_SHA,
+            run_id: (env.GITHUB_RUN_ID | tonumber), run_attempt: (env.GITHUB_RUN_ATTEMPT | tonumber),
+            artifact_id: (env.ARTIFACT_ID | tonumber)}' > producer.json
+          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          # gh stages both assets in a draft and publishes only after both uploads succeed.
+          gh release create "$tag" "$archive" producer.json --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Single-ASIC T0 disk for $GITHUB_SHA" --notes "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
