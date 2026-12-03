@@ -149,6 +149,13 @@
 		    "trap_group": "queue2_group1",
 		    "trap_ids": "sample_packet"
 	    },
+{% if DEVICE_METADATA is defined and DEVICE_METADATA['localhost'] is defined and DEVICE_METADATA['localhost']['platform'] is defined and DEVICE_METADATA['localhost']['platform'] == 'x86_64-nvidia_sn6600_ld-r0' %}
+           "bfd": {
+                   "trap_ids": "bfd,bfdv6",
+                   "trap_group": "queue4_group1",
+                   "always_enabled": "true"
+           },
+{% endif %}
 	    "neighbor_miss": {
 		    "trap_ids": "neighbor_miss",
 		    "trap_group": "queue1_group3",
