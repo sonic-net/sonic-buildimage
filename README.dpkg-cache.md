@@ -122,7 +122,23 @@ The separate `Azure.sonic-buildimage.cache-equivalence` pipeline builds two
 uncached trees (A/B) and one cache-reading tree (C), then compares their artifacts
 using an A/B non-determinism baseline. Its default weekly run covers all eight
 platform legs. For an initial manual validation, select `vsOnly: true`; this
-runs only the VS build leg and the independent whole-tree audit.
+runs the VS A/B/C jobs, comparison, and independent whole-tree audit.
+
+A, B, and C run in separate, sequential stages with a 24-hour budget per build
+and clean workspaces. This avoids spending one shared job timeout on three
+image builds, without increasing concurrent demand on the shared agent pools.
+Package concurrency retains the build system's CPU/memory-based default; inner
+Make concurrency is limited to four. A four-CPU worker therefore builds one
+package at a time rather than risking memory exhaustion with parallel packages.
+
+Completed jobs transfer only comparison inputs (debs/udebs, wheels, Docker
+archives, and installers), preserving their target-relative paths. Compilation
+workspaces are not copied. The comparison job downloads artifacts from the
+current run and verifies every transferred file's SHA256, source revision,
+platform/architecture, generated slave inputs, and immutable slave image IDs.
+Input drift fails validation instead of being misclassified as cache drift.
+The actual executed revision matters: `files/build/versions` points to
+`versions-public`, so updated merge-branch version locks can change slave tags.
 
 Cache preflight uses the existing privileged NFS validator, matching the rootful
 Docker daemon's host-path lookup rather than requiring the non-root agent to
@@ -149,7 +165,8 @@ enable dpkg artifact caching in A/B.
 A C build with no recorded cache restores fails rather than claiming equivalence.
 Missing comparison reports mean validation did not complete, not that the cache
 passed. Each leg publishes build logs, resource diagnostics, cache-hit evidence,
-and report availability under `cache-equivalence-diagnostics-<namespace>`.
+under `cache-equivalence-diagnostics-<A|B|C>-<namespace>`. Comparison manifests
+and report availability use `cache-equivalence-diagnostics-compare-<namespace>`.
 Baseline and comparison reports are published only when generated; the
 whole-tree audit runs once in its own job.
 

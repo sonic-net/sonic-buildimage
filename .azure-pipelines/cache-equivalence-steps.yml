@@ -1,11 +1,8 @@
-# Shared steps for one cache-equivalence matrix leg. Consumed by each per-pool
-# job in azure-pipelines-cache-equivalence.yml. All per-platform values arrive as
-# runtime matrix variables:
-#   buildPlatform -> make PLATFORM= (not the runtime device PLATFORM environment)
-#   arch        -> make PLATFORM_ARCH= (amd64 / arm64 / armhf)
-#   cacheNs     -> dpkg cache namespace under /nfs/dpkg_cache/ (official GROUP_NAME,
-#                  e.g. marvell-prestera-arm64) and the unique artifact suffix
-#   buildTarget -> installer make target compared (e.g. target/sonic-broadcom.bin)
+parameters:
+- name: tree
+  type: string
+  values: [A, B, C]
+
 steps:
 - checkout: self
   submodules: recursive
@@ -36,75 +33,46 @@ steps:
     sudo -n modprobe overlay
   displayName: 'Prepare build environment and check cache access'
 
-# --- Tree A: fresh, from scratch (NO cache) ---
 - script: |
     set -euo pipefail
+    diagnostics="$(Build.ArtifactStagingDirectory)/diagnostics"
+    test "$(git rev-parse HEAD)" = "$(Build.SourceVersion)"
     make configure PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
-    make SONIC_DPKG_CACHE_METHOD=none \
-         SONIC_BUILD_VARS="SONIC_CONFIG_MAKE_JOBS=$(cacheEquivalenceMakeJobs)" \
-         $(buildTarget)
-    test -s "$(buildTarget)"
-    mkdir -p "$(Build.ArtifactStagingDirectory)/treeA"
-    cp -r target "$(Build.ArtifactStagingDirectory)/treeA/"
-  displayName: 'Build A (from scratch, no cache)'
-
-# --- Tree B: a SECOND fresh, from-scratch build (NO cache) ---
-# Used to compute the non-determinism baseline for THIS run (A vs B).
-- script: |
-    set -euo pipefail
-    make clean
-    make configure PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
-    make SONIC_DPKG_CACHE_METHOD=none \
-         SONIC_BUILD_VARS="SONIC_CONFIG_MAKE_JOBS=$(cacheEquivalenceMakeJobs)" \
-         $(buildTarget)
-    test -s "$(buildTarget)"
-    mkdir -p "$(Build.ArtifactStagingDirectory)/treeB"
-    cp -r target "$(Build.ArtifactStagingDirectory)/treeB/"
-  displayName: 'Build B (from scratch, no cache — baseline pair)'
-
-# --- Tree C: same targets, WITH cache (rcache) ---
-- script: |
-    set -euo pipefail
-    make clean
-    make configure PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
-    make SONIC_DPKG_CACHE_METHOD=rcache \
+    # Record the effective generated inputs, not tags computed on a topic ref.
+    for distro in bookworm trixie; do
+      slave="sonic-slave-$distro"
+      mkdir -p "$diagnostics/$slave"
+      image=$(make -s -f Makefile.work BLDENV="$distro" showtag \
+        | grep -E '^sonic-slave-[[:alnum:]-]+:[[:xdigit:]]{11}$' | tail -n 1)
+      printf '%s\n' "$image"
+      docker image inspect --format '{{.Id}}' "$image" \
+        > "$diagnostics/$slave/image-id.txt"
+      cp "$slave/Dockerfile" "$slave"/sources.list.* "$diagnostics/$slave/"
+      cp -r "$slave/buildinfo/versions" "$diagnostics/$slave/"
+    done
+    make SONIC_DPKG_CACHE_METHOD="$CACHE_METHOD" \
          SONIC_DPKG_CACHE_SOURCE=/nfs/dpkg_cache/$(cacheNs) \
-         SONIC_BUILD_VARS="SONIC_CONFIG_MAKE_JOBS=$(cacheEquivalenceMakeJobs)" $(buildTarget)
+         SONIC_BUILD_VARS="SONIC_CONFIG_MAKE_JOBS=$(cacheEquivalenceMakeJobs)" \
+         $(buildTarget)
     test -s "$(buildTarget)"
-    if ! grep -R -F --include='*.log' '[ CACHE::LOADED ]' target \
-        > "$(Build.ArtifactStagingDirectory)/diagnostics/cache-hits.txt"; then
-      echo "##vso[task.logissue type=error]Build C restored no cached packages; cache equivalence was not exercised."
-      exit 1
+    if [[ "$CACHE_METHOD" == rcache ]]; then
+      if ! grep -R -F --include='*.log' '[ CACHE::LOADED ]' target \
+          > "$diagnostics/cache-hits.txt"; then
+        echo "##vso[task.logissue type=error]Build C restored no cached packages; cache equivalence was not exercised."
+        exit 1
+      fi
     fi
-    mkdir -p "$(Build.ArtifactStagingDirectory)/treeC"
-    cp -r target "$(Build.ArtifactStagingDirectory)/treeC/"
-  displayName: 'Build C (rcache)'
-
-# --- Compute the non-determinism baseline for THIS run: fresh A vs fresh B ---
-# Any SEMANTIC diff between two from-scratch builds is inherent build
-# non-determinism (timestamps, ar/tar ordering, gzip metadata, ...), NOT a
-# cache bug. Regenerated every run, so it never goes stale.
-- script: |
-    set -e
-    chmod +x scripts/verify_cache_equivalence.sh
-    ./scripts/verify_cache_equivalence.sh \
-      --dir-a "$(Build.ArtifactStagingDirectory)/treeA/target" \
-      --dir-b "$(Build.ArtifactStagingDirectory)/treeB/target" \
-      --level 1,2,3,5 \
-      --generate-baseline \
-      --json --output-dir "$(Build.ArtifactStagingDirectory)/baseline"
-  displayName: 'Generate non-determinism baseline (fresh A vs fresh B)'
-
-# --- Compare A vs C (fails on SEMANTIC diff not explained by baseline) ---
-- script: |
-    set -e
-    ./scripts/verify_cache_equivalence.sh \
-      --dir-a "$(Build.ArtifactStagingDirectory)/treeA/target" \
-      --dir-b "$(Build.ArtifactStagingDirectory)/treeC/target" \
-      --level 1,2,3,5 \
-      --baseline "$(Build.ArtifactStagingDirectory)/baseline/equivalence-report.json" \
-      --json --output-dir "$(Build.ArtifactStagingDirectory)/report"
-  displayName: 'Verify cache equivalence (A vs C, this-run baseline)'
+    python3 .azure-pipelines/cache_equivalence_artifacts.py pack \
+      --target target --output "$(Build.ArtifactStagingDirectory)/tree${{ parameters.tree }}" \
+      --diagnostics "$diagnostics" --installer "$(buildTarget)" \
+      --source "$(Build.SourceVersion)" --platform "$(buildPlatform)" --arch "$(arch)"
+    echo "##vso[task.setvariable variable=treeReady]true"
+  env:
+    ${{ if eq(parameters.tree, 'C') }}:
+      CACHE_METHOD: rcache
+    ${{ else }}:
+      CACHE_METHOD: none
+  displayName: 'Build ${{ parameters.tree }} and stage comparison inputs'
 
 - script: |
     set +e
@@ -126,28 +94,15 @@ steps:
     if [[ -d target ]]; then
       find target -type f -name '*.log' -exec cp --parents -t "$diagnostics" {} +
     fi
-    for report in baseline report; do
-      if [[ -s "$(Build.ArtifactStagingDirectory)/$report/equivalence-report.json" ]]; then
-        echo "##vso[task.setvariable variable=${report}Ready]true"
-        echo "$report: generated"
-      else
-        echo "$report: not generated (equivalence incomplete)"
-      fi
-    done | tee "$diagnostics/status.txt"
-  displayName: 'Collect build diagnostics and report availability'
+  displayName: 'Collect build diagnostics'
   condition: always()
 
-- publish: $(Build.ArtifactStagingDirectory)/baseline
-  artifact: cache-equivalence-baseline-$(cacheNs)
-  displayName: 'Publish this-run non-determinism baseline'
-  condition: and(always(), eq(variables['baselineReady'], 'true'))
-
-- publish: $(Build.ArtifactStagingDirectory)/report
-  artifact: cache-equivalence-report-$(cacheNs)
-  displayName: 'Publish comparison report'
-  condition: and(always(), eq(variables['reportReady'], 'true'))
+- publish: $(Build.ArtifactStagingDirectory)/tree${{ parameters.tree }}
+  artifact: cache-equivalence-tree${{ parameters.tree }}-$(cacheNs)
+  displayName: 'Publish completed build ${{ parameters.tree }}'
+  condition: and(succeeded(), eq(variables['treeReady'], 'true'))
 
 - publish: $(Build.ArtifactStagingDirectory)/diagnostics
-  artifact: cache-equivalence-diagnostics-$(cacheNs)
+  artifact: cache-equivalence-diagnostics-${{ parameters.tree }}-$(cacheNs)
   displayName: 'Publish build diagnostics'
   condition: always()

@@ -1,6 +1,9 @@
+import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -15,9 +18,27 @@ PIPELINE = yaml.safe_load(
 STEPS = yaml.safe_load(
     (ROOT / ".azure-pipelines/cache-equivalence-steps.yml").read_text()
 )["steps"]
+JOBS = yaml.safe_load(
+    (ROOT / ".azure-pipelines/cache-equivalence-jobs.yml").read_text()
+)["jobs"]
+COMPARE = yaml.safe_load(
+    (ROOT / ".azure-pipelines/cache-equivalence-compare-steps.yml").read_text()
+)["steps"]
+SPEC = importlib.util.spec_from_file_location(
+    "cache_equivalence_artifacts",
+    ROOT / ".azure-pipelines/cache_equivalence_artifacts.py",
+)
+ARTIFACTS = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ARTIFACTS)
 
 
 def script_named(prefix, steps=STEPS):
+    if prefix in ("Build A", "Build B", "Build C"):
+        tree = prefix[-1]
+        method = "rcache" if tree == "C" else "none"
+        return f"export CACHE_METHOD={method}\n" + script_named("Build ${{").replace(
+            "${{ parameters.tree }}", tree
+        )
     return next(
         step["script"] for step in steps
         if step.get("displayName", "").startswith(prefix)
@@ -35,7 +56,7 @@ class CacheEquivalenceTests(unittest.TestCase):
         self.cache.mkdir(parents=True)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        matrix = PIPELINE["stages"][0]["jobs"][0]["strategy"]["matrix"]["vs"]
+        matrix = JOBS[0]["strategy"]["matrix"]["vs"]
         self.env = dict(
             os.environ,
             PATH=f"{self.bin}:{os.environ['PATH']}",
@@ -65,6 +86,16 @@ if "configure" in args and os.environ.get("EXPECTED_MIRROR_SNAPSHOT"):
         sys.exit("prepared slave image unavailable for this mirror profile")
 if "configure" in args and os.environ.get("FAIL_CONFIGURE"):
     sys.exit(1)
+if "configure" in args:
+    for distro in ("bookworm", "trixie"):
+        slave = Path("sonic-slave-" + distro)
+        (slave / "buildinfo/versions").mkdir(parents=True, exist_ok=True)
+        (slave / "buildinfo/versions/versions-deb").write_text("package==1")
+        (slave / "Dockerfile").write_text("FROM matching-base")
+        (slave / "sources.list.amd64").write_text("pinned mirror")
+if "showtag" in args:
+    distro = next(arg.split("=")[1] for arg in args if arg.startswith("BLDENV="))
+    print("sonic-slave-" + distro + ":123456789ab")
 if "clean" in args:
     for path in (Path("target/build.log"), Path("target/sonic-vs.img.gz")):
         path.unlink(missing_ok=True)
@@ -77,7 +108,11 @@ if "target/sonic-vs.img.gz" in args:
     message = "[ CACHE::LOADED ] package.tgz\\n" if hit else "building\\n"
     Path("target/build.log").write_text(message)
 """)
-        self.install_command("docker", "#!/bin/bash\nexit 0\n")
+        self.install_command(
+            "docker", "#!/bin/bash\n"
+            "if [[ $1 == image ]]; then echo sha256:immutable; fi\n",
+        )
+        self.install_command("git", "#!/bin/bash\necho source\n")
         self.install_command("sudo", """#!/usr/bin/python3
 import os
 import subprocess
@@ -102,6 +137,9 @@ else:
         helper = Path("tools/ci/runner/nfs_package_cache.sh")
         (self.root / helper).parent.mkdir(parents=True)
         (self.root / helper).write_text((ROOT / helper).read_text())
+        artifact_helper = Path(".azure-pipelines/cache_equivalence_artifacts.py")
+        (self.root / artifact_helper).parent.mkdir()
+        (self.root / artifact_helper).write_text((ROOT / artifact_helper).read_text())
 
     def install_command(self, name, content):
         path = self.bin / name
@@ -116,6 +154,8 @@ else:
             "$(cacheNs)": "vs",
             "$(buildTarget)": "target/sonic-vs.img.gz",
             "$(cacheEquivalenceMakeJobs)": "4",
+            "$(Build.SourceVersion)": "source",
+            "$(Pipeline.Workspace)": str(self.root),
             "/nfs/dpkg_cache": str(self.cache.parent),
         }
         for macro, value in replacements.items():
@@ -139,6 +179,7 @@ else:
                 (self.staging / f"tree{tree}/target/sonic-vs.img.gz").read_text(),
                 tree,
             )
+            shutil.rmtree(self.root / "target")
         calls = [
             json.loads(line)
             for line in (self.root / "make.jsonl").read_text().splitlines()
@@ -191,6 +232,7 @@ else:
             self.assertEqual(
                 result.returncode, 0, result.stdout + result.stderr
             )
+            shutil.rmtree(self.root / "target")
         calls = [
             json.loads(line)
             for line in (self.root / "make.jsonl").read_text().splitlines()
@@ -234,6 +276,7 @@ else:
         self.assertFalse((self.staging / "treeA").exists())
 
     def test_missing_installer_is_not_accepted(self):
+        self.prepare()
         result = self.run_script(script_named("Build A"), MISSING_INSTALLER="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.staging / "treeA").exists())
@@ -256,9 +299,8 @@ else:
             (self.staging / "diagnostics/target/build.log").read_text(),
             "original failure",
         )
-        self.assertIn("equivalence incomplete", result.stdout)
         self.assertNotIn("task.setvariable", result.stdout)
-        for step in STEPS:
+        for step in COMPARE:
             if step.get("artifact", "").startswith(
                 ("cache-equivalence-baseline-", "cache-equivalence-report-")
             ):
@@ -269,10 +311,45 @@ else:
         report = self.staging / "report"
         report.mkdir()
         (report / "equivalence-report.json").write_text('{"status": "FAIL"}')
-        result = self.run_script(script_named("Collect build diagnostics"))
+        result = self.run_script(script_named("Check report availability", COMPARE))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("variable=reportReady]true", result.stdout)
         self.assertNotIn("variable=baselineReady", result.stdout)
+
+    def test_build_stages_have_independent_budgets_and_sequential_pool_demand(self):
+        stages = {stage["stage"]: stage for stage in PIPELINE["stages"]}
+        self.assertEqual(stages["BuildA"]["dependsOn"], [])
+        self.assertEqual(stages["BuildB"]["dependsOn"], "BuildA")
+        self.assertEqual(stages["BuildC"]["dependsOn"], "BuildB")
+        self.assertEqual(
+            stages["Compare"]["dependsOn"], ["BuildA", "BuildB", "BuildC"]
+        )
+        for tree in ("A", "B", "C"):
+            template = stages[f"Build{tree}"]["jobs"][0]
+            self.assertEqual(template["parameters"]["tree"], tree)
+        for job in JOBS:
+            self.assertGreaterEqual(job["timeoutInMinutes"], 1440)
+            self.assertEqual(job["workspace"]["clean"], "all")
+        downloads = [step for step in COMPARE if "download" in step]
+        self.assertEqual(len(downloads), 3)
+        self.assertTrue(all(step["download"] == "current" for step in downloads))
+
+    def test_split_builds_transfer_and_run_actual_comparator(self):
+        self.prepare()
+        (self.root / "scripts").symlink_to(ROOT / "scripts", target_is_directory=True)
+        for tree in ("A", "B", "C"):
+            result = self.run_script(script_named(f"Build {tree}"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            shutil.rmtree(self.root / "target")
+            (self.staging / f"tree{tree}").rename(
+                self.root / f"cache-equivalence-tree{tree}-vs"
+            )
+        for prefix in ("Verify transferred", "Generate non-determinism", "Verify cache"):
+            result = self.run_script(script_named(prefix, COMPARE))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for output in ("baseline", "report"):
+            report = self.staging / output / "equivalence-report.json"
+            self.assertTrue(report.stat().st_size)
 
     def test_audit_runs_once_and_preserves_partial_failure_evidence(self):
         jobs = PIPELINE["stages"][0]["jobs"]
@@ -315,6 +392,161 @@ else:
                     self.assertFalse(
                         (output / "audit_dep_completeness.json").exists()
                     )
+
+
+class ArtifactTransferTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.target = self.root / "target"
+        self.target.mkdir()
+        self.installer = self.target / "sonic-vs.img.gz"
+        self.installer.write_bytes(b"installer")
+        for relative in (
+            "debs/bookworm/package.deb", "debs/trixie/package.udeb",
+            "python-wheels/bookworm/package.whl", "docker-router.gz",
+            "trixie/docker-router.gz", "docker/subdir/image.gz",
+            "debs/work/intermediate.o", "fsroot/bin/work", "build.log",
+        ):
+            path = self.target / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"artifact")
+        self.diagnostics = self.root / "diagnostics"
+        for distro in ("bookworm", "trixie"):
+            directory = self.diagnostics / f"sonic-slave-{distro}"
+            directory.mkdir(parents=True)
+            (directory / "image-id.txt").write_text("sha256:identity")
+            (directory / "Dockerfile").write_text("FROM matching-base")
+        (self.diagnostics / "cache-hits.txt").write_text("[ CACHE::LOADED ] package")
+        self.trees = [self.root / tree for tree in ("A", "B", "C")]
+        self.args = argparse.Namespace(
+            target=self.target, installer=self.installer, diagnostics=self.diagnostics,
+            source="source", platform="vs", arch="amd64", trees=self.trees,
+        )
+        for tree in self.trees:
+            self.args.output = tree
+            ARTIFACTS.pack(self.args)
+
+    def test_only_comparator_inputs_are_transferred_with_relative_paths(self):
+        files = {
+            str(path.relative_to(self.trees[0] / "target"))
+            for path in (self.trees[0] / "target").rglob("*") if path.is_file()
+        }
+        self.assertEqual(files, {
+            "sonic-vs.img.gz", "debs/bookworm/package.deb",
+            "debs/trixie/package.udeb", "python-wheels/bookworm/package.whl",
+            "docker-router.gz", "trixie/docker-router.gz", "docker/subdir/image.gz",
+        })
+        ARTIFACTS.verify(self.args)
+
+    def test_missing_or_corrupt_transferred_output_is_rejected(self):
+        (self.trees[1] / "target/sonic-vs.img.gz").unlink()
+        with self.assertRaisesRegex(ValueError, "incomplete or corrupt"):
+            ARTIFACTS.verify(self.args)
+
+    def test_different_source_or_slave_inputs_are_rejected(self):
+        manifest_path = self.trees[1] / "manifest.json"
+        original = json.loads(manifest_path.read_text())
+        for field in ("source", "image_id", "inputs"):
+            manifest = json.loads(json.dumps(original))
+            if field == "source":
+                manifest["provenance"]["source"] = "different-source"
+            else:
+                manifest["provenance"]["slaves"]["bookworm"][field] = "different"
+            manifest_path.write_text(json.dumps(manifest))
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                ARTIFACTS.verify(self.args)
+
+    def test_cached_tree_without_hit_evidence_is_rejected(self):
+        path = self.trees[2] / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["cache_hits"] = False
+        path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "no cache-hit"):
+            ARTIFACTS.verify(self.args)
+
+
+class VersionCacheCollectorTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        utils = self.root / "src/sonic-build-hooks/scripts/utils.sh"
+        utils.parent.mkdir(parents=True)
+        utils.touch()
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        docker = self.bin / "docker"
+        docker.write_text("""#!/usr/bin/python3
+import json
+import os
+from pathlib import Path
+import sys
+args = sys.argv[1:]
+with open("docker.jsonl", "a") as stream:
+    stream.write(json.dumps(args) + "\\n")
+if args[:2] == ["container", "inspect"]:
+    sys.exit(1)
+if args[0] == "run":
+    sys.exit(int(os.environ.get("CACHE_STATUS", "1")))
+if args[0] == "build":
+    sys.exit(int(os.environ.get("BUILD_STATUS", "0")))
+if args[0] == "cp" and args[2].endswith(":/cache.tgz"):
+    sys.exit(int(os.environ.get("COPY_STATUS", "0")))
+""")
+        docker.chmod(0o700)
+        j2 = self.bin / "j2"
+        j2.write_text("#!/bin/bash\necho 'FROM image AS final'\n")
+        j2.chmod(0o700)
+
+    def collect(self, **env):
+        return subprocess.run(
+            ["bash", str(ROOT / "scripts/collect_docker_version_files.sh"),
+             "sonic-slave-bookworm", "target", "sonic-slave-bookworm:123",
+             ".", "Dockerfile"],
+            cwd=self.root, env=dict(
+                os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", **env
+            ),
+            capture_output=True, text=True, timeout=10,
+        )
+
+    def calls(self):
+        return [
+            json.loads(line)
+            for line in (self.root / "docker.jsonl").read_text().splitlines()
+        ]
+
+    def test_published_slave_without_cache_still_collects_versions_and_logs(self):
+        result = self.collect(CACHE_STATUS="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls()
+        self.assertFalse(any(call[0] == "build" for call in calls))
+        copied = [call[2] for call in calls if call[0] == "cp"]
+        for path in ("os-release", "pre-versions", "post-versions", "log"):
+            self.assertTrue(any(source.endswith("/" + path) for source in copied))
+        self.assertNotIn("cache.base64", result.stderr)
+        self.assertEqual(calls[-1][:2], ["container", "rm"])
+
+    def test_image_cache_is_exported_before_cleanup(self):
+        result = self.collect(CACHE_STATUS="0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls()
+        export = next(i for i, call in enumerate(calls)
+                      if call[0] == "cp" and call[2].endswith(":/cache.tgz"))
+        cleanup = next(i for i, call in enumerate(calls) if call[0] == "build")
+        self.assertLess(export, cleanup)
+        self.assertIn("final", calls[cleanup])
+
+    def test_unexpected_probe_copy_or_cleanup_failure_is_not_ignored(self):
+        for env in (
+            {"CACHE_STATUS": "125"},
+            {"CACHE_STATUS": "0", "COPY_STATUS": "1"},
+            {"CACHE_STATUS": "0", "BUILD_STATUS": "1"},
+        ):
+            with self.subTest(env=env):
+                result = self.collect(**env)
+                self.assertNotEqual(result.returncode, 0)
 
 
 class PrebuiltSlaveTests(unittest.TestCase):

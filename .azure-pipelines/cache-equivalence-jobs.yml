@@ -1,0 +1,108 @@
+parameters:
+- name: vsOnly
+  type: boolean
+  default: false
+- name: tree
+  type: string
+  values: [A, B, C, compare]
+
+jobs:
+  # --- amd64 platforms -------------------------------------------------------
+  - job: equivalence_amd64
+    displayName: 'Cache equivalence (amd64)'
+    pool: sonicso1ES-amd64
+    timeoutInMinutes: 1440
+    cancelTimeoutInMinutes: 10
+    workspace:
+      clean: all
+    strategy:
+      maxParallel: 3
+      matrix:
+        vs:
+          buildPlatform: vs
+          arch: amd64
+          cacheNs: vs
+          buildTarget: target/sonic-vs.img.gz
+        ${{ if not(parameters.vsOnly) }}:
+          broadcom:
+            buildPlatform: broadcom
+            arch: amd64
+            cacheNs: broadcom
+            buildTarget: target/sonic-broadcom.bin
+          mellanox:
+            buildPlatform: mellanox
+            arch: amd64
+            cacheNs: mellanox
+            buildTarget: target/sonic-mellanox.bin
+          vpp:
+            buildPlatform: vpp
+            arch: amd64
+            cacheNs: vpp
+            buildTarget: target/sonic-vpp.img.gz
+          alpinevs:
+            buildPlatform: alpinevs
+            arch: amd64
+            cacheNs: alpinevs
+            buildTarget: target/sonic-alpinevs.img.gz
+    steps:
+    - ${{ if eq(parameters.tree, 'compare') }}:
+      - template: cache-equivalence-compare-steps.yml
+    - ${{ else }}:
+      - template: cache-equivalence-steps.yml
+        parameters:
+          tree: ${{ parameters.tree }}
+
+  # --- arm64 platforms -------------------------------------------------------
+  - job: equivalence_arm64
+    displayName: 'Cache equivalence (arm64)'
+    condition: and(succeeded(), ${{ not(parameters.vsOnly) }})
+    pool: sonicso1ES-arm64
+    timeoutInMinutes: 1440
+    cancelTimeoutInMinutes: 10
+    workspace:
+      clean: all
+    strategy:
+      maxParallel: 2
+      matrix:
+        marvell-prestera-arm64:
+          buildPlatform: marvell-prestera
+          arch: arm64
+          cacheNs: marvell-prestera-arm64
+          buildTarget: target/sonic-marvell-prestera-arm64.bin
+        nvidia-bluefield:
+          buildPlatform: nvidia-bluefield
+          arch: arm64
+          cacheNs: nvidia-bluefield
+          buildTarget: target/sonic-nvidia-bluefield.bin
+    steps:
+    - ${{ if eq(parameters.tree, 'compare') }}:
+      - template: cache-equivalence-compare-steps.yml
+    - ${{ else }}:
+      - template: cache-equivalence-steps.yml
+        parameters:
+          tree: ${{ parameters.tree }}
+
+  # --- armhf platforms -------------------------------------------------------
+  - job: equivalence_armhf
+    displayName: 'Cache equivalence (armhf)'
+    condition: and(succeeded(), ${{ not(parameters.vsOnly) }})
+    pool: sonicso1ES-armhf
+    timeoutInMinutes: 1440
+    cancelTimeoutInMinutes: 10
+    workspace:
+      clean: all
+    strategy:
+      maxParallel: 1
+      matrix:
+        marvell-prestera-armhf:
+          buildPlatform: marvell-prestera
+          arch: armhf
+          cacheNs: marvell-prestera-armhf
+          buildTarget: target/sonic-marvell-prestera-armhf.bin
+    steps:
+    - ${{ if eq(parameters.tree, 'compare') }}:
+      - template: cache-equivalence-compare-steps.yml
+    - ${{ else }}:
+      - template: cache-equivalence-steps.yml
+        parameters:
+          tree: ${{ parameters.tree }}
