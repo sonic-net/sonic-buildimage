@@ -49,7 +49,8 @@ a = parser.parse_args()
 kernel, spec, identity = [json.loads(Path(path).read_text()) for path in (a.kernel, a.containers, a.identity)]
 version = Path(a.version).read_text().strip(); release = kernel['kernel_release']
 selected = {name: value for name, value in spec['containers'].items() if value['installed']}
-assert len(selected) == 29 and 'docker-hft' in selected, 'default VS must include all 29 Make images'
+# Native VS also includes Redfish, which Make normally ships only for Aspeed.
+assert len(selected) == 30 and {'docker-hft', 'docker-sonic-redfish'} <= selected.keys(), 'incomplete native VS profile'
 if a.include_dhcp_server:
     selected['docker-dhcp-server'] = spec['containers']['docker-dhcp-server']
 image_repositories = dict(reference.split('=', 1) for reference in a.image_reference)
@@ -58,7 +59,7 @@ image_repositories = dict(reference.split('=', 1) for reference in a.image_refer
 # its debug companion outside the installer family.
 expected_repositories = {name: name + ('-dbg' if a.variant == 'debug' else '') for name in selected}
 expected_repositories['docker-dash-engine'] = 'docker-dash-engine'
-assert image_repositories == expected_repositories, 'selected OCI repositories differ from the original Make product profile'
+assert image_repositories == expected_repositories, 'selected OCI repositories differ from the native VS product profile'
 with tarfile.open(a.docker) as store:
     repositories = json.load(store.extractfile('image/overlay2/repositories.json'))['Repositories']
     master_tags = {
@@ -309,4 +310,4 @@ with Path(a.image).open('rb') as source:
             docker = payload.open('dockerfs.tar.gz') if 'dockerfs.tar.gz' in payload.namelist() else outer.extractfile('installer/dockerfs.tar.gz')
             with gzip.GzipFile(fileobj=docker) as installed, Path(a.docker).open('rb') as expected:
                 assert digest(installed) == digest(expected)
-print(a.variant + ' VS AMD64 Trixie FIPS DASH installer: 29 containers, source identities, kernel/crash artifacts and nested formats passed')
+print(f'{a.variant} VS AMD64 Trixie FIPS DASH installer: {len(selected)} containers, source identities, kernel/crash artifacts and nested formats passed')
