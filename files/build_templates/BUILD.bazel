@@ -63,6 +63,5 @@ exports_files(
         "sysmgr.service.j2",
         "tacacs-config.service",
         "tacacs-config.timer",
-        "telemetry.service.j2"
     ],
 )

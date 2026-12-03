@@ -104,6 +104,7 @@
   * [RADIUS](#radius)
   * [Static DNS](#static-dns)
   * [ASIC_SENSORS](#asic_sensors)
+  * [GEARBOX_SENSORS](#gearbox_sensors)
   * [SRv6](#srv6)
   * [DPU](#dpu-configuration)
   * [REMOTE_DPU](#remote_dpu-configuration)
@@ -437,6 +438,20 @@ packets. Valid values are integers from 0 to 63. For direct rewriting with a
 custom ACL table, include `DSCP_ACTION` in the table type's `ACTIONS` list.
 `PACKET_ACTION` is optional for these rules. Direct rewriting requires SWSS
 support and ASIC/SAI `SET_DSCP` capability at the selected ingress or egress stage.
+
+***ACL traffic-class action***
+
+An ACL rule can specify `"TC_ACTION": "5"` to set the internal traffic class
+on matching packets. Valid values are integers from 0 to 15, using the same
+traffic-class type as the QoS maps; usable classes and stage support depend
+on the ASIC/SAI. Include `TC_ACTION` in the
+custom table type's `ACTIONS` list. It can be used alone or with `DSCP_ACTION`
+and optional `PACKET_ACTION`, and requires SWSS support and SAI `SET_TC` capability.
+DSCP rewriting does not itself reclassify traffic: to follow the rewritten
+DSCP's queue mapping, explicitly set `TC_ACTION` to that DSCP's traffic class
+from the ingress port's effective `DSCP_TO_TC_MAP`. The egress port's
+`TC_TO_QUEUE_MAP` determines the queue. Update the rule's `TC_ACTION` if that
+DSCP-to-TC mapping changes.
 
 ### BGP BBR
 
@@ -1312,14 +1327,6 @@ The **DHCP_SERVER_IPV4** key names a VLAN, which must exist in `VLAN`, or the mi
 **DHCP_SERVER_IPV4_MATCH** defines named, exact-match conditions on a single field of an
 incoming DHCPv4 packet. A condition is referenced by name from **DHCP_SERVER_IPV4_BINDING**;
 defining one on its own has no effect.
-
-**Note:** This change adds the schema for **DHCP_SERVER_IPV4_MATCH** and
-**DHCP_SERVER_IPV4_BINDING** only. The `mode` leaf of **DHCP_SERVER_IPV4** does not accept
-`MATCH` yet, and the DHCP server runtime does not read these two tables yet, so entries
-configured here are validated against the schema but do not affect address assignment. The
-address-selection and Kea-generation behavior described in the rest of this section takes
-effect once `MATCH` mode and the corresponding `dhcpservd` support are added in a follow-up
-change.
 
 | Field | Description |
 | ----- | ----------- |
@@ -3730,6 +3737,23 @@ The ASIC_SENSORS table introduces the asic sensors polling configuration when th
             "interval": "10"
         },
         "ASIC_SENSORS_POLLER_STATUS": {
+            "admin_status": "enable"
+        }
+    }
+}
+```
+
+### GEARBOX_SENSORS
+
+The GEARBOX_SENSORS table introduces the gearbox sensors polling configuration when they are available on the platform.
+
+```json
+{
+    "GEARBOX_SENSORS": {
+        "GEARBOX_SENSORS_POLLER_INTERVAL": {
+            "interval": "60"
+        },
+        "GEARBOX_SENSORS_POLLER_STATUS": {
             "admin_status": "enable"
         }
     }
