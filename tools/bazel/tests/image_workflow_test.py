@@ -20,6 +20,13 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class VerificationWorkflowTest(unittest.TestCase):
+    def test_native_vs_installer_requires_manual_dispatch(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/bazel-image-rules.yml").read_text())
+        self.assertEqual(
+            workflow["jobs"]["native-vs-installer"]["if"],
+            "github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'",
+        )
+
     def test_container_matrix_uses_only_artifacts_from_the_current_installer(self):
         """Every selected image gets its own runner and downloads the archive for that matrix row."""
         jobs = yaml.safe_load((ROOT / ".github/workflows/bazel-oci.yml").read_text())["jobs"]
