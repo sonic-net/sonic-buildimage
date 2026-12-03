@@ -668,3 +668,56 @@ TEST_F(NhgTables, rib_id_accounting)
 	chain_free(rb);
 	chain_free(rd);
 }
+
+/* One zebra id referenced by two different dplane objects at the same time.
+ * The old object's route going away must not erase the id's live mapping to
+ * the new object.
+ */
+TEST_F(NhgTables, rib_id_shared_by_distinct_objects)
+{
+	struct fpm_nhg_staging newq = {};
+	struct fpm_nhg_del_queue delq = {};
+	struct nexthop *ra = leaf_nh4("192.168.1.1/32", 5);
+	struct nexthop *rb = leaf_nh4("192.168.1.2/32", 6);
+	struct fpm_dplane_nhg *topa, *topb;
+	struct fpm_nhg_route_key ka, kb;
+
+	topa = fpm_nhg_build(&t, ra, &newq);
+	ASSERT_NE(topa, nullptr);
+	route_key(&ka, "172.16.10.0/24");
+	fpm_nhg_route_commit(&t, &ka, topa, 1000, &delq, &newq);
+	fpm_nhg_staging_free(&newq);
+	ASSERT_EQ(topa, fpm_nhg_lookup_rib_id(&t, 1000));
+
+	/* A second route uses the same zebra id but resolves to a different
+	 * object. Both mappings stay live, each with its own route count.
+	 */
+	topb = fpm_nhg_build(&t, rb, &newq);
+	ASSERT_NE(topb, nullptr);
+	EXPECT_NE(topa, topb);
+	route_key(&kb, "172.16.11.0/24");
+	fpm_nhg_route_commit(&t, &kb, topb, 1000, &delq, &newq);
+	fpm_nhg_staging_free(&newq);
+	EXPECT_EQ(topa, fpm_nhg_lookup_rib_id(&t, 1000))
+		<< "the first live mapping stays visible";
+
+	/* The old object's route goes away; the id must not vanish with it. */
+	fpm_nhg_route_forget(&t, &ka, &delq);
+	EXPECT_EQ(topb, fpm_nhg_lookup_rib_id(&t, 1000))
+		<< "a live route must keep its rib-id mapping";
+
+	/* A no-op re-commit must not add another reference or move the id. */
+	topb = fpm_nhg_build(&t, rb, &newq);
+	ASSERT_EQ(topb, fpm_nhg_lookup_rib_id(&t, 1000));
+	fpm_nhg_route_commit(&t, &kb, topb, 1000, &delq, &newq);
+	fpm_nhg_staging_free(&newq);
+	EXPECT_EQ(topb, fpm_nhg_lookup_rib_id(&t, 1000));
+
+	fpm_nhg_route_forget(&t, &kb, &delq);
+	EXPECT_EQ(nullptr, fpm_nhg_lookup_rib_id(&t, 1000));
+	EXPECT_EQ(t.obj_created, t.obj_deleted);
+
+	fpm_nhg_del_queue_free(&delq);
+	chain_free(ra);
+	chain_free(rb);
+}

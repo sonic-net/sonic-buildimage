@@ -370,17 +370,51 @@ static bool fpm_nhg_route_key_cmp(const void *data1, const void *data2)
 }
 
 /*
- * by_rib_id: zebra NHG id -> object. Like route_map, entries are their own
- * small allocation holding a borrowed object pointer — the index takes no
- * refcount, and every entry is released before its object is freed
- * (fpm_nhg_rib_ids_purge()).
+ * by_rib_id: zebra NHG id -> live (object, route count) mappings. Like
+ * route_map, entries are their own small allocation holding borrowed object
+ * pointers — the index takes no refcount, and each object's mapping is
+ * removed before that object is freed (fpm_nhg_rib_ids_purge()).
+ *
+ * A zebra id can be referenced by more than one dplane object at the same
+ * time: re-pointing a route, or rebuilding objects while the old generation
+ * is still in use, keeps both alive. Each object therefore gets its own
+ * route count, and the id disappears only when its last mapping is gone.
  */
-struct fpm_nhg_rib_entry {
-	uint32_t rib_id;
+struct fpm_nhg_rib_mapping {
 	struct fpm_dplane_nhg *obj;
 	/* Routes currently mapping this rib id onto obj. */
-	uint32_t refcount;
+	uint32_t count;
 };
+
+struct fpm_nhg_rib_entry {
+	uint32_t rib_id;
+	struct fpm_nhg_rib_mapping *maps;
+	uint16_t n_maps, maps_cap;
+};
+
+static struct fpm_nhg_rib_mapping *
+fpm_nhg_rib_find(struct fpm_nhg_rib_entry *e, const struct fpm_dplane_nhg *obj)
+{
+	uint16_t i;
+
+	for (i = 0; i < e->n_maps; i++)
+		if (e->maps[i].obj == obj)
+			return &e->maps[i];
+	return NULL;
+}
+
+static void fpm_nhg_rib_add(struct fpm_nhg_rib_entry *e,
+			    struct fpm_dplane_nhg *obj)
+{
+	if (e->n_maps == e->maps_cap) {
+		e->maps_cap = e->maps_cap ? e->maps_cap * 2 : 4;
+		e->maps = XREALLOC(MTYPE_FPM_NHG, e->maps,
+				   e->maps_cap * sizeof(*e->maps));
+	}
+	e->maps[e->n_maps].obj = obj;
+	e->maps[e->n_maps].count = 1;
+	e->n_maps++;
+}
 
 static unsigned int fpm_nhg_rib_id_key(const void *data)
 {
@@ -810,30 +844,45 @@ static void fpm_nhg_obj_free(void *data)
 
 static void fpm_nhg_rib_entry_free(void *data)
 {
+	struct fpm_nhg_rib_entry *e = data;
+
+	XFREE(MTYPE_FPM_NHG, e->maps);
 	XFREE(MTYPE_FPM_NHG, data);
 }
 
 /*
- * Drop the by_rib_id entries this object still owns, before it is freed.
+ * Drop this object's mappings from by_rib_id before it is freed.
  *
- * An id in obj's list does not imply the index still points here: a later
- * object may have claimed that id (see fpm_nhg_record_rib_id()). Releasing
- * such an entry would erase a live mapping, so each candidate is checked
- * against the object first.
+ * An id in obj's list does not imply the entry maps here: the id may also
+ * be referenced by other objects. Only this object's mapping is removed;
+ * the entry survives for as long as any other object still maps the id.
  */
 static void fpm_nhg_rib_ids_purge(struct fpm_nhg_tables *t,
 				  struct fpm_dplane_nhg *obj)
 {
 	struct fpm_nhg_rib_entry ref, *e;
-	uint16_t i;
+	struct fpm_nhg_rib_mapping *m;
+	uint16_t i, idx;
 
 	for (i = 0; i < obj->rib_nhg_id_count; i++) {
 		ref.rib_id = obj->rib_nhg_ids[i];
 		e = hash_lookup(t->by_rib_id, &ref);
-		if (!e || e->obj != obj)
+		if (!e)
 			continue;
-		hash_release(t->by_rib_id, &ref);
-		XFREE(MTYPE_FPM_NHG, e);
+		m = fpm_nhg_rib_find(e, obj);
+		if (!m)
+			continue;
+		if (m->count > 0)
+			FPM_NHG_DEBUG("purge rib nhg %u from dplane NHG %u with %u route(s) still mapped",
+				      ref.rib_id, obj->dplane_id, m->count);
+		idx = (uint16_t)(m - e->maps);
+		memmove(&e->maps[idx], &e->maps[idx + 1],
+			(e->n_maps - idx - 1) * sizeof(*e->maps));
+		e->n_maps--;
+		if (e->n_maps == 0) {
+			hash_release(t->by_rib_id, &ref);
+			fpm_nhg_rib_entry_free(e);
+		}
 	}
 }
 
@@ -1821,11 +1870,13 @@ void fpm_nhg_route_forget(struct fpm_nhg_tables *t,
 /*
  * zebra (rib) NHG id <-> object mapping. Every id seen referencing an object
  * is remembered on the object and indexed in by_rib_id, so the relation can be
- * walked in both directions: object -> ids for `show fpm nhg-fib`, id -> object
- * for a reverse lookup. Id 0 means "no zebra NHG" and is never recorded.
+ * walked in both directions: object -> ids for `show fpm nhg-fib`, id -> live
+ * mappings for a reverse lookup. Id 0 means "no zebra NHG" and is never
+ * recorded.
  *
- * Dedupe makes this many-to-one: several zebra NHG ids commonly share one
- * dplane object.
+ * Dedupe makes the object side many-to-one: several zebra NHG ids commonly
+ * share one dplane object. The id side can also be one-to-many while routes
+ * re-point or objects are rebuilt, hence the per-object route counts.
  */
 static void *fpm_nhg_rib_entry_alloc(void *arg)
 {
@@ -1841,6 +1892,7 @@ static void fpm_nhg_record_rib_id(struct fpm_nhg_tables *t,
 				  struct fpm_dplane_nhg *obj, uint32_t rib_id)
 {
 	struct fpm_nhg_rib_entry ref = { .rib_id = rib_id }, *e;
+	struct fpm_nhg_rib_mapping *m;
 	bool known = false;
 	uint16_t i;
 
@@ -1877,57 +1929,61 @@ static void fpm_nhg_record_rib_id(struct fpm_nhg_tables *t,
 	}
 
 	/*
-	 * Steal the entry only when it has no live references: re-pointing a
-	 * referenced entry would drop its routes from the accounting, and the
-	 * reverse lookup would then forget a zebra NHG id that routes still
-	 * map. A live entry keeps its current owner until the owner's last
-	 * route releases it. This route's id still lands on its own object's
-	 * list above, so the object view keeps showing it.
+	 * One zebra id may be referenced by several dplane objects at once.
+	 * Count this route against its own object instead of picking a
+	 * single owner: re-pointing a live id must not hide the routes that
+	 * still map the old object, and the old object's last release must
+	 * not erase the mappings of the others.
 	 */
 	e = hash_get(t->by_rib_id, &ref, fpm_nhg_rib_entry_alloc);
-	if (e->obj != obj) {
-		if (e->refcount > 0) {
-			FPM_NHG_DEBUG("rib nhg %u keeps owner dplane NHG %u (%u live ref(s)), not re-pointed to dplane NHG %u",
-				      rib_id, e->obj->dplane_id, e->refcount,
-				      obj->dplane_id);
-			return;
-		}
-		if (e->obj)
-			FPM_NHG_DEBUG("rib nhg %u re-pointed: dplane NHG %u -> dplane NHG %u",
-				      rib_id, e->obj->dplane_id, obj->dplane_id);
-		e->obj = obj;
+	m = fpm_nhg_rib_find(e, obj);
+	if (m) {
+		m->count++;
+		FPM_NHG_DEBUG("rib nhg %u counted again on dplane NHG %u (%u route(s), %u object(s))",
+			      rib_id, obj->dplane_id, m->count, e->n_maps);
+	} else {
+		fpm_nhg_rib_add(e, obj);
+		FPM_NHG_DEBUG("rib nhg %u mapped to dplane NHG %u (%u object(s))",
+			      rib_id, obj->dplane_id, e->n_maps);
 	}
-	e->refcount++;
 }
 
 /*
  * Undo one fpm_nhg_record_rib_id(): the route that established this
- * (rib id -> obj) mapping is gone or has re-pointed. On the last release the
- * index entry goes away and the id is dropped from the object's own list, so
- * `show fpm nhg-fib` never reports a zebra NHG that no longer refers here.
+ * (rib id -> obj) mapping is gone or has re-pointed. A zero count drops this
+ * object's mapping; the entry itself goes away only once no object maps the
+ * id any more. The id is also dropped from the object's own list.
  */
 static void fpm_nhg_release_rib_id(struct fpm_nhg_tables *t,
 				   struct fpm_dplane_nhg *obj, uint32_t rib_id)
 {
 	struct fpm_nhg_rib_entry ref = { .rib_id = rib_id }, *e;
-	uint16_t i;
+	struct fpm_nhg_rib_mapping *m;
+	uint16_t i, idx;
 
 	if (rib_id == 0 || obj == NULL)
 		return;
 
 	e = hash_lookup(t->by_rib_id, &ref);
-	if (e && e->obj == obj) {
-		if (e->refcount > 0)
-			e->refcount--;
-		if (e->refcount == 0) {
-			hash_release(t->by_rib_id, &ref);
-			XFREE(MTYPE_FPM_NHG, e);
+	if (e) {
+		m = fpm_nhg_rib_find(e, obj);
+		if (!m) {
+			FPM_NHG_DEBUG("release rib nhg %u: dplane NHG %u has no mapping",
+				      rib_id, obj->dplane_id);
 		} else {
-			/* still referenced by another route: keep the id */
-			return;
+			if (m->count > 0)
+				m->count--;
+			if (m->count == 0) {
+				idx = (uint16_t)(m - e->maps);
+				memmove(&e->maps[idx], &e->maps[idx + 1],
+					(e->n_maps - idx - 1) * sizeof(*e->maps));
+				e->n_maps--;
+			}
+			if (e->n_maps == 0) {
+				hash_release(t->by_rib_id, &ref);
+				fpm_nhg_rib_entry_free(e);
+			}
 		}
-	} else if (e) {
-		/* another object owns the mapping now; only drop our own list */
 	}
 
 	for (i = 0; i < obj->rib_nhg_id_count; i++) {
@@ -1954,7 +2010,7 @@ struct fpm_dplane_nhg *fpm_nhg_lookup_rib_id(struct fpm_nhg_tables *t,
 	if (rib_id == 0)
 		return NULL;
 	e = hash_lookup(t->by_rib_id, &ref);
-	return e ? e->obj : NULL;
+	return (e && e->n_maps) ? e->maps[0].obj : NULL;
 }
 
 /*
@@ -3009,9 +3065,9 @@ DEFUN(fpm_show_nhg_fib, fpm_show_nhg_fib_cmd,
 			const struct fpm_dplane_nhg *obj;
 
 			/*
-			 * by-rib-id resolves through the reverse index: a zebra
-			 * NHG id maps to the one dplane object its routes
-			 * currently reference.
+			 * by-rib-id resolves through the reverse index: a
+			 * zebra NHG id may be mapped by several objects
+			 * while routes re-point; show the first live one.
 			 */
 			if (rib_filter)
 				obj = fpm_nhg_lookup_rib_id(show_tables,
