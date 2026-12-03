@@ -1475,6 +1475,7 @@ class WorkflowComparisonTest(GitFixtureTest):
     def test_event_selection_including_branch_retargeting(self):
         workflow = yaml.load(self.workflow, Loader=yaml.BaseLoader)
         trigger = workflow["on"]["pull_request"]
+        self.assertEqual(trigger["branches"], workflow["on"]["push"]["branches"])
         activities = trigger.get("types", ["opened", "synchronize", "reopened"])
         self.assertEqual(
             "github.base_ref == 'master'",
@@ -1535,20 +1536,25 @@ class WorkflowComparisonTest(GitFixtureTest):
         })
         base = self.commit(files, old_base)
         merge = self.commit(dict(files, **changes), base, head)
-        self.run_git("update-ref", "refs/heads/candidate", merge)
+        self.checkout_candidate(merge, depth)
+        return old_base, base, head, merge
+
+    def checkout_candidate(self, commit, depth=2):
+        self.run_git("update-ref", "refs/heads/candidate", commit)
         checkout = self.repo / "checkout"
         self.run_git(
             "clone", "--quiet", "--no-local", "--depth", str(depth),
             "--branch", "candidate", self.repo.as_uri(), str(checkout),
         )
         self.repo = checkout
-        return old_base, base, head, merge
 
     def run_step(self, job, name, **env):
+        step_env = {"GITHUB_EVENT_NAME": "pull_request",
+                    "GITHUB_REPOSITORY": "sonic-net/sonic-buildimage", **env}
         return subprocess.run(
             [self.bash, "--noprofile", "--norc", "-c",
              self.step_script(job, name)],
-            cwd=self.repo, env=dict(os.environ, **env),
+            cwd=self.repo, env=dict(os.environ, **step_env),
             capture_output=True, text=True, check=False,
         )
 
@@ -1627,6 +1633,35 @@ class WorkflowComparisonTest(GitFixtureTest):
             result, values = self.resolve(job, head, merge)
             self.assertNotEqual(0, result.returncode)
             self.assertFalse(values)
+
+    def test_push_checks_changes_since_before_sha(self):
+        protected = "src/sonic-config-engine/minigraph.py"
+        before = self.commit({protected: "original parser"})
+        intermediate = self.commit({protected: "changed parser"}, before)
+        head = self.commit({protected: "changed parser", "README.md": "docs"}, intermediate)
+        self.checkout_candidate(head)
+        with self.assertRaises(guard.AnalysisError):
+            guard.git(self.repo, "cat-file", "-e", before)
+
+        for base, expected in ((before, 1), (intermediate, 0)):
+            with self.subTest(base=base):
+                result = self.run_step(
+                    "check-file", "Check protected files", GITHUB_EVENT_NAME="push",
+                    BASE_SHA=base, HEAD_SHA=head, BASE_BRANCH="master", GUIDE_URL="",
+                )
+                self.assertEqual(expected, result.returncode, result.stderr)
+                if expected:
+                    self.assertIn(protected, result.stdout)
+
+    def test_new_branch_push_checks_protected_file_additions(self):
+        protected = "files/build_templates/init_cfg.json.j2"
+        head = self.commit({protected: "{}"})
+        result = self.run_step(
+            "check-file", "Check protected files", GITHUB_EVENT_NAME="push",
+            BASE_SHA="0" * 40, HEAD_SHA=head, BASE_BRANCH="202605", GUIDE_URL="",
+        )
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn(protected, result.stdout)
 
 
 if __name__ == "__main__":

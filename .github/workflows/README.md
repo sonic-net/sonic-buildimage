@@ -308,9 +308,8 @@ must:
 4. Verify both an allowed PR and a deliberately blocked PR, and account for
    direct-push controls, bypass permissions, and any merge queue.
 
-This patch does not change repository settings. The workflow is a PR check,
-not a post-push audit; a red job alone does not guarantee that merging is
-blocked.
+This patch leaves repository settings in place. Administrators configure
+whether the `minigraph-freeze` PR check is required for merging.
 
 </details>
 
@@ -318,6 +317,8 @@ blocked.
 
 **Existing protection:** The `check-file` job remains separate. It retains
 protection of `init_cfg.json.j2` and, on release branches, `minigraph.py`.
+On pushes to master or release branches, `check-file` compares the new tip
+with the event's `before` SHA and checks both files.
 This minigraph rollout proposes requiring only `minigraph-freeze` on master;
 it does not decide image-default ownership or introduce mandatory enforcement
 of `check-file`.

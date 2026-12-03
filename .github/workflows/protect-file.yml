@@ -1,6 +1,10 @@
 name: Protect certain files to avoid further changes
 
 on:
+  push:
+    branches:
+      - 'master'
+      - '202[2-9][0-9][0-9]'
   pull_request:
     types: [opened, synchronize, reopened, edited]
     branches:
@@ -16,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
@@ -58,16 +62,18 @@ jobs:
         run: python3 scripts/check_minigraph_freeze.py --base "$BASE_SHA" --head "$HEAD_SHA"
 
   check-file:
+    if: ${{ github.event.deleted != true }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
-          persist-credentials: false
+          persist-credentials: ${{ github.event_name == 'push' }}
 
       - name: Resolve pull request comparison
+        if: ${{ github.event_name == 'pull_request' }}
         id: comparison
         env:
           MERGE_SHA: ${{ github.sha }}
@@ -91,32 +97,69 @@ jobs:
 
       - name: Check protected files
         env:
-          BASE_SHA: ${{ steps.comparison.outputs.base }}
-          HEAD_SHA: ${{ steps.comparison.outputs.head }}
-          BASE_BRANCH: ${{ github.base_ref }}
+          BASE_SHA: ${{ steps.comparison.outputs.base || github.event.before }}
+          HEAD_SHA: ${{ steps.comparison.outputs.head || github.sha }}
+          BASE_BRANCH: ${{ github.base_ref || github.ref_name }}
           GUIDE_URL: ${{ github.server_url }}/${{ github.event.pull_request.head.repo.full_name }}/blob/${{ github.event.pull_request.head.sha }}/.github/workflows/README.md#protected-configuration-files
         shell: bash
         run: |
           set -euo pipefail
+          for commit in "$BASE_SHA" "$HEAD_SHA"; do
+              if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+                  echo "::error::Missing or invalid comparison commit."
+                  exit 2
+              fi
+          done
+
+          git cat-file -e "${HEAD_SHA}^{commit}"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$BASE_SHA" == 0000000000000000000000000000000000000000 ]]; then
+              # A newly created branch has no previous tree.
+              BASE_SHA=$(git hash-object -w -t tree --stdin < /dev/null)
+          else
+              if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+                  # A multi-commit or force push can put the previous tip outside the checkout.
+                  git fetch --no-tags --depth=1 origin "$BASE_SHA"
+              fi
+              git cat-file -e "${BASE_SHA}^{commit}"
+          fi
+
           protected_files=(
               'files/build_templates/init_cfg.json.j2'
           )
-          if [[ "${BASE_BRANCH:?Missing pull request base branch}" != "master" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push || "${BASE_BRANCH:?Missing target branch}" != master ]]; then
               protected_files+=('src/sonic-config-engine/minigraph.py')
           fi
-          # Compare the verified merge with its own base, not an older event base.
+          # Use the verified merge parent for PRs and the previous tip for pushes.
           changed_files=$(git diff --no-renames --name-only \
               "${BASE_SHA:?Missing pull request base SHA}" \
               "${HEAD_SHA:?Missing pull request merge SHA}" \
               -- "${protected_files[@]}")
 
           if [[ -n "$changed_files" ]]; then
+              # The fork can import upstream's exact files when syncing master.
+              if [[ "$GITHUB_REPOSITORY" == securely1g/sonic-buildimage && "$BASE_BRANCH" == master ]]; then
+                  git fetch --no-tags --depth=1 https://github.com/sonic-net/sonic-buildimage.git refs/heads/master
+                  upstream=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+                  while IFS= read -r path; do
+                      expected=$(git ls-tree "$upstream" -- "$path")
+                      actual=$(git ls-tree "$HEAD_SHA" -- "$path")
+                      if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+                          echo "Error: $path differs from sonic-net/sonic-buildimage master."
+                          exit 1
+                      fi
+                  done <<< "$changed_files"
+                  echo "Protected files match sonic-net/sonic-buildimage at $upstream."
+                  exit 0
+              fi
+
               while IFS= read -r protected_file; do
-                  printf '::error file=%s::This file is covered by the existing image-default or release freeze.\n' "$protected_file"
+                  printf '::error file=%s::This file is covered by the protected-file policy.\n' "$protected_file"
               done <<< "$changed_files"
               echo "Remove the protected-file change or discuss a necessary compatibility or retirement exception with the maintainers."
               echo "This legacy policy is separate from the master minigraph-retirement gate."
-              echo "Guide: ${GUIDE_URL:?Missing contributor guide URL}"
+              if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+                  echo "Guide: ${GUIDE_URL:?Missing contributor guide URL}"
+              fi
               exit 1
           fi
           echo "No changes detected in protected files"
