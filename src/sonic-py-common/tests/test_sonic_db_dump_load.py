@@ -129,6 +129,29 @@ def test_unix_load_requires_an_explicit_socket_endpoint(endpoint, dbname):
     load.assert_not_called()
 
 
+@pytest.mark.parametrize('policy_socket', ['/run/redis/state.sock', '/run/redis/other.sock', None],
+                         ids=['protected', 'other-socket', 'legacy'])
+def test_unix_load_only_accepts_password_for_legacy_endpoint(endpoint, policy_socket, capsys):
+    _, pool = endpoint
+    argv = ['sonic-db-load', '-t', 'unix_socket', '-n', 'CONFIG_DB', '-w', 'legacy-password']
+    policies = [{'unix_socket': policy_socket}] if policy_socket else []
+    with patch.object(sys, 'argv', argv), \
+            patch('sonic_py_common.redis_auth.local_policies', return_value=policies), \
+            patch('redisdl.load') as load:
+        if policy_socket == '/run/redis/state.sock':
+            with pytest.raises(SystemExit) as error:
+                sonic_db_dump_load()
+            assert error.value.code == 2
+            assert '--password is only supported for legacy Unix restores' in capsys.readouterr().err
+            pool.assert_not_called()
+            load.assert_not_called()
+        else:
+            sonic_db_dump_load()
+            pool.assert_called_once_with(unix_socket_path='/run/redis/state.sock', db=6,
+                                         encoding='utf-8', password='legacy-password', authenticate=True)
+            load.assert_called_once()
+
+
 def test_tcp_load_keeps_its_endpoint_without_native_auth(endpoint):
     _, pool = endpoint
     with patch.object(sys, 'argv', ['sonic-db-load', '-n', 'CHASSIS_STATE_DB']), \

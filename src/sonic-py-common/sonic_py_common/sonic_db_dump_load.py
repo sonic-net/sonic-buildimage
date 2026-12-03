@@ -69,6 +69,12 @@ def sonic_db_dump_load():
         if options.conntype == 'unix_socket' and not unix_socket_path:
             raise ValueError('Unix restore requires --dbname with a configured Unix socket')
 
+        if unix_socket_path and options.password is not None:
+            from sonic_py_common.redis_auth import local_policies
+
+            if any(policy['unix_socket'] == unix_socket_path for policy in local_policies()):
+                parser.error('--password is only supported for legacy Unix restores without a writer policy')
+
         stream = open(args[0], 'rb') if args else sys.stdin
         try:
             if unix_socket_path is None:
