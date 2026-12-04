@@ -1,0 +1,107 @@
+# ElasticTest resolves both image groups from this Azure build ID.
+stages:
+- stage: SelectVSProducer
+  displayName: Check the fork's opt-in for this PR merge
+  dependsOn: []
+  condition: >-
+    and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'),
+        eq(variables['Build.Repository.Name'], 'sonic-net/sonic-buildimage'),
+        eq(variables['System.PullRequest.IsFork'], 'True'),
+        in(variables['System.PullRequest.TargetBranch'], 'master', 'refs/heads/master'))
+  jobs:
+  - job: select
+    pool:
+      vmImage: ubuntu-24.04
+    timeoutInMinutes: 10
+    steps:
+    - checkout: self
+      fetchDepth: 1
+      persistCredentials: false
+    - bash: |
+        set -euo pipefail
+        repository=$(python3 tools/bazel/ci/select_vs_disk_producer.py \
+          --pull-request "$SYSTEM_PULLREQUEST_PULLREQUESTNUMBER" --revision "$BUILD_SOURCEVERSION" --wait-seconds 180)
+        case "$repository" in
+          none|securely1g/sonic-buildimage) ;;
+          *) exit 1 ;;
+        esac
+        echo "##vso[task.setvariable variable=repository;isOutput=true]$repository"
+      name: route
+      displayName: Verify the upstream PR and its producer tag
+
+- stage: ImportBazelVS
+  displayName: Import the verified VS and VPP images
+  dependsOn: SelectVSProducer
+  condition: >-
+    and(not(canceled()),
+        or(and(eq(dependencies.SelectVSProducer.result, 'Skipped'), ne(variables['explicitVsProducer'], 'none')),
+           and(eq(dependencies.SelectVSProducer.result, 'Succeeded'),
+               eq(dependencies.SelectVSProducer.outputs['select.route.repository'], 'securely1g/sonic-buildimage'))))
+  variables:
+    diskProducerRepository: $[ coalesce(stageDependencies.SelectVSProducer.select.outputs['route.repository'], variables['explicitVsProducer']) ]
+  jobs:
+  # The VPP build alone can run for 15 hours. Wait once on the existing small
+  # pool before allocating the two hosted agents that stage the large files.
+  - job: wait_for_github
+    displayName: Wait for this revision's GitHub image build
+    pool: sonic-ubuntu-1c
+    timeoutInMinutes: 1440
+    steps:
+    - checkout: self
+      fetchDepth: 1
+    - bash: |
+        set -euo pipefail
+        pr_args=()
+        if [[ "$BUILD_REASON" == PullRequest && "$BUILD_REPOSITORY_NAME" == "$PRODUCER_REPOSITORY" ]]; then
+          pr_args+=(--pull-request "${SYSTEM_PULLREQUEST_PULLREQUESTNUMBER:?}")
+        fi
+        python3 tools/bazel/ci/import_vs_disk.py "${pr_args[@]}" \
+          --repository "$PRODUCER_REPOSITORY" --revision "$BUILD_SOURCEVERSION" --wait-minutes 1410 --wait-only
+      env:
+        PRODUCER_REPOSITORY: $(diskProducerRepository)
+      displayName: Verify the producer and its release receipt
+
+  - job: import_images
+    dependsOn: wait_for_github
+    strategy:
+      matrix:
+        vs:
+          imageGroup: vs
+        vpp:
+          imageGroup: vpp
+    pool:
+      vmImage: ubuntu-24.04
+    timeoutInMinutes: 360
+    steps:
+    - checkout: self
+      fetchDepth: 2
+    - bash: |
+        set -euo pipefail
+        # The normal BuildVS job publishes ptf-<PR> for a changed packet-test image.
+        # This import job has no registry credentials; do not run those tests on latest.
+        ptf_inputs=(.azure-pipelines/docker-ptf.yml dockers/docker-ptf
+                    'platform/vs/docker-ptf.*' 'platform/vs/libsaithrift-dev.*'
+                    'rules/ptf*' 'rules/p4lang.*' src/ptf src/ptf-py3 src/p4lang
+                    src/scapy src/sonic-sairedis src/sonic-frr/frr src/sonic-swss-common)
+        if ! git diff --quiet "${BUILD_SOURCEVERSION}^1" "$BUILD_SOURCEVERSION" -- "${ptf_inputs[@]}"; then
+          echo '##vso[task.logissue type=error]Cannot verify unchanged PTF inputs. A changed PTF needs its PR-specific registry image before running ElasticTest.'
+          exit 1
+        fi
+      condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'), eq(variables['imageGroup'], 'vs'))
+      displayName: Verify the PR can use the published PTF image
+    - bash: |
+        set -euo pipefail
+        pr_args=()
+        if [[ "$BUILD_REASON" == PullRequest && "$BUILD_REPOSITORY_NAME" == "$PRODUCER_REPOSITORY" ]]; then
+          pr_args+=(--pull-request "${SYSTEM_PULLREQUEST_PULLREQUESTNUMBER:?}")
+        fi
+        python3 tools/bazel/ci/import_vs_disk.py "${pr_args[@]}" \
+          --repository "$PRODUCER_REPOSITORY" --revision "$BUILD_SOURCEVERSION" \
+          --group "$IMAGE_GROUP" --wait-minutes 90 --output "$BUILD_ARTIFACTSTAGINGDIRECTORY/target"
+      displayName: Verify and stage the GitHub artifacts
+      env:
+        PRODUCER_REPOSITORY: $(diskProducerRepository)
+        IMAGE_GROUP: $(imageGroup)
+    - publish: $(Build.ArtifactStagingDirectory)
+      artifact: sonic-buildimage.$(imageGroup)
+      displayName: Publish $(imageGroup) test artifacts
