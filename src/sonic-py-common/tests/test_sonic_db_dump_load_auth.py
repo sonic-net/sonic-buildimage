@@ -36,7 +36,7 @@ def protected_redis(monkeypatch):
         (policy_root / 'local-system/writer.secret').chmod(0o400)
         (policy_root / 'local.json').write_text(json.dumps({
             'username': 'sonic-trusted-writer', 'unix_socket': socket,
-            'tcp_host': '127.0.0.1', 'tcp_port': 0}))
+            'tcp_host': '127.0.0.1', 'tcp_port': 0, 'server_uid': os.geteuid()}))
         acl = root / 'users.acl'
         acl.write_text('user default on nopass ~* &* -@all +@read +@transaction +select +ping +info\n'
                        'user sonic-trusted-writer on >' + password + ' ~* &* +@all\n')
@@ -73,6 +73,19 @@ def protected_redis(monkeypatch):
             (policy_root / 'local-system/writer.secret').unlink()
             (policy_root / 'local-system').rmdir()
             policy_root.rmdir()
+
+
+def test_explicit_password_is_rejected_for_protected_unix_restore(protected_redis, capsys):
+    _, _, writer = protected_redis
+    writer.set('existing', 'kept')
+    argv = ['sonic-db-load', '-t', 'unix_socket', '-n', 'CONFIG_DB', '-w', 'legacy-password']
+    with patch.object(sys, 'argv', argv), \
+            patch.object(sys, 'stdin', io.StringIO('{"existing":{"type":"string","value":"changed"}}')), \
+            pytest.raises(SystemExit) as error:
+        sonic_db_dump_load()
+    assert error.value.code == 2
+    assert '--password is only supported for legacy Unix restores' in capsys.readouterr().err
+    assert writer.get('existing') == b'kept'
 
 
 @pytest.mark.parametrize('restore_flags', [[], ['-A']], ids=['ttl', 'expireat'])

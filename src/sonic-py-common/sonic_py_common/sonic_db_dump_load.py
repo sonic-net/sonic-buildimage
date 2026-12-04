@@ -1,5 +1,28 @@
 ## ref: https://github.com/p/redis-dump-load/blob/7bbdb1eaea0a51ed4758d3ce6ca01d497a4e7429/redisdl.py
 
+import json
+from pathlib import Path
+
+
+_REDIS_WRITER_POLICY = Path('/run/redis-auth/local.json')
+
+
+def _uses_writer_policy(unix_socket_path):
+    # Check whether the legacy password option applies to this socket.
+    # The native pool validates the policy and authenticates on connect.
+    try:
+        with _REDIS_WRITER_POLICY.open('rb') as policy:
+            contents = policy.read(4097)
+    except FileNotFoundError:
+        return False
+    if len(contents) > 4096:
+        raise ValueError('Redis writer policy exceeds the size limit')
+    entries = json.loads(contents)
+    if isinstance(entries, dict):
+        entries = [entries]
+    return any(entry['unix_socket'] == unix_socket_path for entry in entries)
+
+
 def sonic_db_dump_load():
     import optparse
     import os.path
@@ -69,11 +92,8 @@ def sonic_db_dump_load():
         if options.conntype == 'unix_socket' and not unix_socket_path:
             raise ValueError('Unix restore requires --dbname with a configured Unix socket')
 
-        if unix_socket_path and options.password is not None:
-            from sonic_py_common.redis_auth import local_policies
-
-            if any(policy['unix_socket'] == unix_socket_path for policy in local_policies()):
-                parser.error('--password is only supported for legacy Unix restores without a writer policy')
+        if unix_socket_path and options.password is not None and _uses_writer_policy(unix_socket_path):
+            parser.error('--password is only supported for legacy Unix restores without a writer policy')
 
         stream = open(args[0], 'rb') if args else sys.stdin
         try:

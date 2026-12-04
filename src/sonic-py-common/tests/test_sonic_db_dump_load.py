@@ -1,4 +1,5 @@
 import io
+import json
 import sys
 from sonic_py_common.sonic_db_dump_load import sonic_db_dump_load
 from swsscommon.swsscommon import SonicDBKey
@@ -131,12 +132,18 @@ def test_unix_load_requires_an_explicit_socket_endpoint(endpoint, dbname):
 
 @pytest.mark.parametrize('policy_socket', ['/run/redis/state.sock', '/run/redis/other.sock', None],
                          ids=['protected', 'other-socket', 'legacy'])
-def test_unix_load_only_accepts_password_for_legacy_endpoint(endpoint, policy_socket, capsys):
+def test_unix_load_only_accepts_password_for_legacy_endpoint(endpoint, policy_socket, capsys, tmp_path):
     _, pool = endpoint
     argv = ['sonic-db-load', '-t', 'unix_socket', '-n', 'CONFIG_DB', '-w', 'legacy-password']
-    policies = [{'unix_socket': policy_socket}] if policy_socket else []
+    path = tmp_path / 'local.json'
+    if policy_socket:
+        policy = {
+            'unix_socket': policy_socket, 'username': 'sonic-trusted-writer',
+            'tcp_host': '127.0.0.1', 'tcp_port': 0, 'server_uid': 400,
+        }
+        path.write_text(json.dumps(policy if policy_socket == '/run/redis/state.sock' else [policy]))
     with patch.object(sys, 'argv', argv), \
-            patch('sonic_py_common.redis_auth.local_policies', return_value=policies), \
+            patch('sonic_py_common.sonic_db_dump_load._REDIS_WRITER_POLICY', path), \
             patch('redisdl.load') as load:
         if policy_socket == '/run/redis/state.sock':
             with pytest.raises(SystemExit) as error:
