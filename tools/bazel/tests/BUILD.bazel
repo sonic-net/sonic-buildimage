@@ -577,9 +577,11 @@ py_test(
     args = [
         "--component-setup=$(rootpath //src/sonic-py-common:setup.py)",
         "--redis-server=$(rootpath :py_common_redis_runtime)/bin/redis-server",
+        "--redis-wheel=$(rootpath :redis_dump_load_test_wheel)",
     ],
     data = [
         ":py_common_redis_runtime",
+        ":redis_dump_load_test_wheel",
         "//src/sonic-py-common:setup.py",
         "//src/sonic-py-common:test_sources",
     ],
@@ -590,6 +592,7 @@ py_test(
         "//src/sonic-py-common:sonic_py_common",
         requirement("grpcio"),
         requirement("grpcio-tools"),
+        requirement("ijson"),
         requirement("mock"),
         requirement("packaging"),
         requirement("protobuf"),
