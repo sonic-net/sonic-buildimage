@@ -185,10 +185,15 @@ static uint16_t msg_type(const struct fpm_frame *f)
 static uint32_t msg_nha_id(const struct fpm_frame *f)
 {
 	const struct nlmsghdr *n = (const struct nlmsghdr *)f->buf;
+	int len = (int)n->nlmsg_len - NLMSG_LENGTH(sizeof(struct nhmsg));
 	const struct rtattr *a = (const struct rtattr *)(
-		(const char *)n + NLMSG_ALIGN(sizeof(struct nhmsg)));
+		(const char *)n + NLMSG_LENGTH(sizeof(struct nhmsg)));
 
-	return *(const uint32_t *)RTA_DATA(a);
+	for (; RTA_OK(a, len); a = RTA_NEXT(a, len))
+		if (a->rta_type == NHA_ID)
+			return *(const uint32_t *)RTA_DATA(a);
+
+	abort();
 }
 
 /* -------------------------------------------------------------------------
