@@ -2,7 +2,8 @@ From: Ashutosh Agrawal <ashu@cisco.com>
 Subject: [PATCH] Build host services with the selected swss-common crate
 
 Use the Rust wrapper from the selected image source alongside its installed
-native SDK and runtime, as the DASH build already does.
+native SDK and runtime. Update the lockfile to match the local crate so the
+Debian package can build with Cargo's --locked option.
 
 diff --git a/Cargo.toml b/Cargo.toml
 --- a/Cargo.toml
@@ -10,9 +11,20 @@ diff --git a/Cargo.toml b/Cargo.toml
 @@ -23,7 +23,7 @@
  [workspace.dependencies]
  # System info and SONiC database
- sysinfo = "0.35.0"
+ sysinfo = "0.40.3"
 -swss-common = { git = "https://github.com/sonic-net/sonic-swss-common", branch = "master" }
 +swss-common = { path = "../sonic-swss-common/crates/swss-common" }
 
  # Regex and pattern matching
- regex = "1.10"
+ regex = "1.13.1"
+diff --git a/Cargo.lock b/Cargo.lock
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -635,7 +635,6 @@
+ [[package]]
+ name = "swss-common"
+ version = "0.1.0"
+-source = "git+https://github.com/sonic-net/sonic-swss-common?branch=master#4b86a770d3ad8a091b2a59aa3b981f938f1298d3"
+ dependencies = [
+  "bindgen",
+  "getset",
