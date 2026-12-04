@@ -11,6 +11,8 @@ on:
       - rules/sonic-device-data.mk
       - tools/bazel/tests/device_data_install_test.py
       - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/import_vs_disk.py
+      - tools/bazel/tests/import_vs_disk_test.py
       - tools/bazel/ci/resources.py
       - tools/bazel/image/**
       - tools/bazel/build_container_batch.py
@@ -36,6 +38,8 @@ on:
       - rules/sonic-device-data.mk
       - tools/bazel/tests/device_data_install_test.py
       - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/import_vs_disk.py
+      - tools/bazel/tests/import_vs_disk_test.py
       - tools/bazel/ci/resources.py
       - tools/bazel/image/**
       - tools/bazel/build_container_batch.py
@@ -106,6 +110,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify the Azure disk import contract
+        if: matrix.architecture == 'amd64'
+        run: python3 -B tools/bazel/tests/import_vs_disk_test.py
       - name: Check out Bazel module submodules
         run: bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
       - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
@@ -271,6 +278,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-vs-installer-amd64
+          compression-level: 0
           path: |
             artifacts/native-vs/*.json
             artifacts/native-vs/*.sha256
