@@ -6,7 +6,9 @@ filegroup(
         "**/*.j2",
         "**/*.json",
         "**/*.ini",
-    ]),
+    ]) + [
+        "arista/x86_64-arista_7060xe7_64prs_mv3_l/Arista-7060XE7-64PRS-P128X2/th6-a7060xe7-64prs.config.bcm",
+    ],
     visibility = ["//tools/bazel/tests:__pkg__"],
 )
 
