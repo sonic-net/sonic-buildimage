@@ -212,5 +212,85 @@
                 ]
             }
         }
+    },
+    "LLDP_CUSTOM_TLV_TEST": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "vendor-serial",
+                        "type": "127",
+                        "oui": "00:90:69",
+                        "oui_subtype": "1",
+                        "value": "435530323133353130363530"
+                    }
+                ]
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_NO_VALUE": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "no-value",
+                        "oui": "00:11:22",
+                        "oui_subtype": "2"
+                    }
+                ]
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_OUI": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "bad-oui",
+                        "oui": "00:90",
+                        "oui_subtype": "1"
+                    }
+                ]
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_VALUE": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "bad-value",
+                        "oui": "00:90:69",
+                        "oui_subtype": "1",
+                        "value": "abc"
+                    }
+                ]
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_MISSING_OUI": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "no-oui",
+                        "oui_subtype": "1"
+                    }
+                ]
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_SUBTYPE": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "bad-subtype",
+                        "oui": "00:90:69",
+                        "oui_subtype": "256"
+                    }
+                ]
+            }
+        }
     }
 }
