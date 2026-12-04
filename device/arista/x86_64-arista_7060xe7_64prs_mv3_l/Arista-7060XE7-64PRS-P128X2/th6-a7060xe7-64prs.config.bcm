@@ -2370,7 +2370,9 @@ device:
             :
                 MIN_GUARANTEE_CELLS: 0
                 SHARED_LIMITS: 1
-                DYNAMIC_SHARED_LIMITS: 0
+                DYNAMIC_SHARED_LIMITS: 1
+                SHARED_LIMIT_CELLS_STATIC: 0
+                SHARED_LIMIT_DYNAMIC: ALPHA_1
                 DYNAMIC_GROUP: MID_PRI_GROUP
                 RESUME_OFFSET_CELLS: 1
                 COLOR_SPECIFIC_LIMITS: 0
@@ -2402,7 +2404,9 @@ device:
             :
                 MIN_GUARANTEE_CELLS: 0
                 SHARED_LIMITS: 1
-                DYNAMIC_SHARED_LIMITS: 0
+                DYNAMIC_SHARED_LIMITS: 1
+                SHARED_LIMIT_CELLS_STATIC: 0
+                SHARED_LIMIT_DYNAMIC: ALPHA_1
                 DYNAMIC_GROUP: MID_PRI_GROUP
                 RESUME_OFFSET_CELLS: 1
                 COLOR_SPECIFIC_LIMITS: 0
