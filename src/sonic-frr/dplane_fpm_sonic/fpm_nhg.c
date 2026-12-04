@@ -1299,6 +1299,16 @@ fpm_nhg_build_group(struct fpm_nhg_tables *t, const struct nexthop *chain,
  * exclusively through the L-B recursion (never ALL_NEXTHOPS, which
  * would flatten the tree).
  *
+ * Eligibility follows what the data plane can install:
+ *  - plain leaf: NEXTHOP_IS_ACTIVE (ACTIVE and not DUPLICATE);
+ *  - plain recursive member: its resolved children are filtered the same
+ *    way. The parent's ACTIVE is not required: zebra flattens resolution,
+ *    and the legacy encoders filter at the final nexthop;
+ *  - SRv6 received member: ACTIVE is deliberately ignored. The tunnel's
+ *    underlay is resolved by the SDK and an inactive recursive parent is
+ *    still a valid received object (HLD SRv6 example). DUPLICATE is not
+ *    ignored: two copies of the same tunnel nexthop are not installed.
+ *
  * A member flagged RECURSIVE but with no ->resolved chain is skipped
  * entirely: it is an unresolved recursive nexthop, i.e. nothing that can
  * be installed. Treating it as an L-C leaf would publish its (unresolved)
@@ -1343,7 +1353,12 @@ static int fpm_nhg_collect_children(struct fpm_nhg_tables *t,
 			 * not: a recursive SRv6 nexthop still resolved through
 			 * one, and the resolved-via view records it, so it is
 			 * handed to the leaf.
+			 *
+			 * ACTIVE is deliberately not checked (the tunnel's
+			 * underlay is the SDK's job); DUPLICATE is.
 			 */
+			if (CHECK_FLAG(nh->flags, NEXTHOP_FLAG_DUPLICATE))
+				continue;
 			memset(&rp, 0, sizeof(rp));
 			rvia = 0;
 			if (CHECK_FLAG(nh->flags, NEXTHOP_FLAG_RECURSIVE) &&
@@ -1362,6 +1377,12 @@ static int fpm_nhg_collect_children(struct fpm_nhg_tables *t,
 		} else if (CHECK_FLAG(nh->flags, NEXTHOP_FLAG_RECURSIVE)) {
 			if (!nh->resolved)
 				continue; /* unresolved: not installable */
+			/*
+			 * The parent's ACTIVE is not required here: zebra
+			 * flattens resolution and the legacy encoders filter
+			 * the final, resolved nexthops. The recursive call
+			 * applies that same eligibility to every child.
+			 */
 			fpm_nhg_resolved_prefix(nh, &rp);
 			staged = newq->count;
 			child = fpm_nhg_build_group(t, nh->resolved,
@@ -1383,6 +1404,10 @@ static int fpm_nhg_collect_children(struct fpm_nhg_tables *t,
 			*any_recursive = true;
 		} else {
 			const struct nh_res_info *info;
+
+			/* Plain leaf: only members the data plane can install. */
+			if (!NEXTHOP_IS_ACTIVE(nh->flags))
+				continue;
 
 			/*
 			 * A leaf resolves too: zebra stamps the connected

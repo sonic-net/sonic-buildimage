@@ -83,6 +83,7 @@ static struct nexthop *leaf_nh4(const char *gate, ifindex_t ifindex)
 	nh->ifindex = ifindex;
 	nh->weight = 1;
 	nh->vrf_id = 0;
+	SET_FLAG(nh->flags, NEXTHOP_FLAG_ACTIVE);
 	return nh;
 }
 
@@ -100,6 +101,7 @@ static struct nexthop *leaf_nh6_srv6(const char *gate, ifindex_t ifindex,
 	nh->ifindex = ifindex;
 	nh->weight = 1;
 	nh->vrf_id = 0;
+	SET_FLAG(nh->flags, NEXTHOP_FLAG_ACTIVE);
 	nexthop_add_srv6_seg6(nh, &s.u.prefix6, 1,
 			      SRV6_HEADEND_BEHAVIOR_H_ENCAPS);
 	return nh;
@@ -137,6 +139,7 @@ static struct nexthop *recursive_nh4(const char *gate, const char *res_prefix,
 	nh->weight = weight;
 	nh->vrf_id = 0;
 	SET_FLAG(nh->flags, NEXTHOP_FLAG_RECURSIVE);
+	SET_FLAG(nh->flags, NEXTHOP_FLAG_ACTIVE);
 	nh->resolved = resolved;
 	nexthop_set_res_info(nh, res_id, &rp);
 	return nh;
@@ -781,5 +784,96 @@ TEST_F(NhgTables, leaf_hash_tracks_encap_src)
 	fpm_nhg_staging_free(&newq);
 
 	memset(&srv6->encap_src_addr, 0, sizeof(srv6->encap_src_addr));
+	chain_free(nh);
+}
+
+/* Plain members the data plane cannot install are filtered before they
+ * enter the object graph, so they cannot reach the wire or the peer.
+ */
+TEST_F(NhgTables, inactive_members_are_filtered)
+{
+	struct fpm_nhg_staging newq = {};
+	struct nexthop *c = leaf_nh4("192.168.2.1/32", 11);
+	struct nexthop *inactive = leaf_nh4("192.168.2.2/32", 12);
+	struct fpm_dplane_nhg *top;
+	uint64_t want;
+
+	UNSET_FLAG(inactive->flags, NEXTHOP_FLAG_ACTIVE);
+	chain_append(&c, inactive);
+
+	want = fpm_nhg_hash_leaf(c);
+	top = fpm_nhg_build(&t, c, &newq);
+	ASSERT_NE(top, nullptr);
+	EXPECT_EQ(FPM_NHG_L_C, top->level);
+	EXPECT_EQ(want, top->hash);
+	fpm_nhg_staging_free(&newq);
+
+	/* No eligible member left: there is nothing to install. */
+	UNSET_FLAG(c->flags, NEXTHOP_FLAG_ACTIVE);
+	top = fpm_nhg_build(&t, c, &newq);
+	EXPECT_EQ(nullptr, top);
+	fpm_nhg_staging_free(&newq);
+
+	chain_free(c);
+}
+
+/* A member that duplicates another active one must not be installed twice. */
+TEST_F(NhgTables, duplicate_members_are_filtered)
+{
+	struct fpm_nhg_staging newq = {};
+	struct nexthop *first = leaf_nh4("192.168.3.1/32", 21);
+	struct nexthop *dup = leaf_nh4("192.168.3.1/32", 21);
+	struct fpm_dplane_nhg *top;
+	uint64_t want;
+
+	SET_FLAG(dup->flags, NEXTHOP_FLAG_DUPLICATE);
+	chain_append(&first, dup);
+
+	want = fpm_nhg_hash_leaf(first);
+	top = fpm_nhg_build(&t, first, &newq);
+	ASSERT_NE(top, nullptr);
+	EXPECT_EQ(FPM_NHG_L_C, top->level);
+	EXPECT_EQ(want, top->hash);
+	fpm_nhg_staging_free(&newq);
+
+	chain_free(first);
+}
+
+/* A recursive member's eligibility lives on its resolved children. */
+TEST_F(NhgTables, inactive_resolution_is_filtered)
+{
+	struct fpm_nhg_staging newq = {};
+	struct nexthop *leaf = leaf_nh4("192.168.4.1/32", 31);
+	struct nexthop *rec = recursive_nh4("10.0.4.1/32", "10.0.4.0/24",
+					    1004, 1, leaf);
+
+	UNSET_FLAG(leaf->flags, NEXTHOP_FLAG_ACTIVE);
+	EXPECT_EQ(nullptr, fpm_nhg_build(&t, rec, &newq));
+	fpm_nhg_staging_free(&newq);
+
+	chain_free(rec);
+}
+
+/* SRv6 received NHGs keep an inactive recursive parent (the tunnel's
+ * underlay is the SDK's job) but still drop a duplicate tunnel nexthop.
+ */
+TEST_F(NhgTables, srv6_received_inactive_kept_duplicate_filtered)
+{
+	struct fpm_nhg_staging newq = {};
+	struct nexthop *nh =
+		leaf_nh6_srv6("2001:db8::1/128", 7, "2001:db8:100::1/128");
+	struct fpm_dplane_nhg *top;
+
+	UNSET_FLAG(nh->flags, NEXTHOP_FLAG_ACTIVE);
+	top = fpm_nhg_build(&t, nh, &newq);
+	ASSERT_NE(top, nullptr);
+	EXPECT_EQ(FPM_NHG_L_C, top->level);
+	EXPECT_NE(0u, top->nhg_flags & FPM_NHG_FLAG_RECEIVED);
+	fpm_nhg_staging_free(&newq);
+
+	SET_FLAG(nh->flags, NEXTHOP_FLAG_DUPLICATE);
+	EXPECT_EQ(nullptr, fpm_nhg_build(&t, nh, &newq));
+	fpm_nhg_staging_free(&newq);
+
 	chain_free(nh);
 }
