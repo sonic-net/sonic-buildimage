@@ -26,6 +26,10 @@ For legacy package/Make builds, `src/sonic-p4rt/Makefile` runs Bazel 8.5.1
   mirrored source-download policy checks.
 - If `BAZEL_CACHE` (default `/bazel`) exists, `Makefile` reuses
   `$(BAZEL_CACHE)/cache` and `$(BAZEL_CACHE)/disk_cache`.
+- `rules/p4rt.dep` honors `SONIC_DPKG_CACHE_METHOD_OVERRIDE`, like the kernel
+  headers and p4lang. A build with `SONIC_DPKG_CACHE_METHOD=wcache` and
+  `SONIC_DPKG_CACHE_METHOD_OVERRIDE=rcache` restores both DEBs from the DPKG
+  cache when their cache key matches, instead of running Bazel again.
 
 For example, the VS DEB workflow builds both
 `target/debs/trixie/sonic-p4rt_0.0.1_amd64.deb` and
