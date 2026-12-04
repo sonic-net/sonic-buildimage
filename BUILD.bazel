@@ -50,6 +50,10 @@ exports_files([
     "platform/vs/dash-engine.service",
 ])
 
+# The disk assemblers consume the completed ONIE installer for their platform.
+exports_files(["target/sonic-vs.bin"], visibility = ["//tools/bazel/image/vs:__pkg__"])
+exports_files(["target/sonic-vpp.bin"], visibility = ["//tools/bazel/image/vpp:__pkg__"])
+
 # Run the same ONIE menu selections and SONiC login checks on the serial
 # console for both the Make and Bazel disk producers.
 py_library(

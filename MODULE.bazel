@@ -939,6 +939,17 @@ http_file(
     downloaded_file_path = "onie-recovery-x86_64-kvm_x86_64-r0.iso",
 )
 
+# The VPP platform uses the BIOS recovery ISO from its pinned rules/onie.mk.
+http_file(
+    name = "vpp_onie_recovery",
+    sha256 = "c88597f5ce8c7abc2d442721f173c19633e808d6f12b9ae9ac35dd9b5e72ee8a",
+    urls = [
+        "https://packages.trafficmanager.net/public/onie/onie-recovery-x86_64-kvm_x86_64-r0.iso",
+        "https://sonicstoragepublic.azureedge.net/public/onie/onie-recovery-x86_64-kvm_x86_64-r0.iso",
+    ],
+    downloaded_file_path = "onie-recovery-x86_64-kvm_x86_64-r0.iso",
+)
+
 http_file(
     name = "vs_onie_recovery_4asic",
     sha256 = "51c711d6fd8b0d88ba33d250ba9671e88093b704c21aa573a51b8e68c96cd2aa",
