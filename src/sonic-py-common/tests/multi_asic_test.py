@@ -46,6 +46,16 @@ def test_mod_entry_uses_selected_transport_for_existence_check_and_write(use_tcp
     assert connect.call_args_list == calls
 
 
+def test_get_port_table_forwards_transport():
+    with mock.patch.object(multi_asic, 'get_namespace_list', return_value=['asic0']), \
+            mock.patch.object(multi_asic, 'connect_config_db_for_ns') as connect:
+        ports = {'Ethernet0': {'admin_status': 'down'}}
+        connect.return_value.get_table.return_value = ports
+        assert multi_asic.get_port_table(use_tcp=False) == ports
+    connect.assert_called_once_with('asic0', use_tcp=False)
+    connect.return_value.get_table.assert_called_once_with('PORT')
+
+
 class TestMultiAsic:
     def test_get_container_name_from_asic_id(self):
         assert multi_asic.get_container_name_from_asic_id('database', 0) == 'database0'
