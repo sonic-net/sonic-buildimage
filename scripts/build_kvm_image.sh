@@ -41,23 +41,24 @@ create_disk()
 
 prepare_installer_disk()
 (
-    local tmpdir installer_bytes installer_mib filesystem_mib
+    local installer_bytes installer_mib disk_mib tmpdir
+    installer_bytes=$(stat -L -c '%s' -- "$INSTALLER")
+    installer_mib=$(( (installer_bytes + 1048575) / 1048576 ))
+    # Allow room for ext2 metadata and reserved blocks.
+    disk_mib=$(( installer_mib + (installer_mib + 4) / 5 + 128 ))
+    if (( disk_mib < 6144 )); then
+        disk_mib=6144
+    fi
+    echo "Installer: ${installer_mib} MiB; installer disk: ${disk_mib} MiB"
     tmpdir=$(mktemp -d)
     trap 'rm -rf -- "$tmpdir"' EXIT
     # Match the ext2 root directory instead of mktemp's private mode.
     chmod 0755 "$tmpdir"
     cp --reflink=auto -- "$INSTALLER" "$tmpdir/onie-installer.bin"
 
-    installer_bytes=$(stat -c %s -- "$INSTALLER")
-    installer_mib=$(( (installer_bytes + 1048575) / 1048576 ))
-    # Allow room for ext2 metadata even when the installer exceeds 6 GiB.
-    filesystem_mib=$(( installer_mib + installer_mib / 32 + 128 ))
-    if (( filesystem_mib < 6144 )); then
-        filesystem_mib=6144
-    fi
-    fallocate -l "${filesystem_mib}M" "$INSTALLER_DISK"
+    fallocate -l "${disk_mib}M" "$INSTALLER_DISK"
     # Populate directly so this step does not require a host loop device.
-    mkfs.ext2 -m 0 -d "$tmpdir" "$INSTALLER_DISK"
+    mkfs.ext2 -d "$tmpdir" "$INSTALLER_DISK"
 )
 
 wait_kvm_ready()

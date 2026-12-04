@@ -698,49 +698,52 @@ def get_sonic_version_file():
 # Get hardware information
 def get_platform_info(config_db=None, use_tcp=True):
     """
-    This function is used to get the HW info helper function
+    Get hardware information. Cache complete results for the default host lookup.
     """
     global hw_info_dict
 
-    if hw_info_dict:
+    use_host_cache = config_db is None
+    if use_host_cache and hw_info_dict:
         return hw_info_dict
 
     from .multi_asic import get_asic_presence_list
 
     version_info = get_sonic_version_info()
 
-    open_connector = config_db is None
-    if open_connector:
-        hw_info_dict['platform'] = get_platform(config_db=None)
-        hw_info_dict['hwsku'] = hwsku_info
+    hw_info = {}
+    if use_host_cache:
+        hw_info['platform'] = get_platform(config_db=None)
+        hw_info['hwsku'] = hwsku_info
     else:
-        hw_info_dict['platform'] = get_platform()
-        hw_info_dict['hwsku'] = get_hwsku()
+        hw_info['platform'] = get_platform()
+        hw_info['hwsku'] = get_hwsku()
     if version_info:
-        hw_info_dict['asic_type'] = version_info.get('asic_type')
+        hw_info['asic_type'] = version_info.get('asic_type')
     try:
-        hw_info_dict['asic_count'] = len(get_asic_presence_list())
+        hw_info['asic_count'] = len(get_asic_presence_list())
     except:
-        hw_info_dict['asic_count'] = 'N/A'
+        hw_info['asic_count'] = 'N/A'
 
     try:
         # TODO: enforce caller to provide config_db explicitly and remove its default value
-        if open_connector:
+        if use_host_cache:
             config_db = ConfigDBConnector(use_unix_socket_path=not use_tcp)
             config_db.connect()
 
         metadata = config_db.get_table('DEVICE_METADATA')["localhost"]
-        if open_connector:
-            if not hw_info_dict['platform']:
-                hw_info_dict['platform'] = metadata.get('platform')
-            hw_info_dict['hwsku'] = metadata.get('hwsku')
+        if use_host_cache:
+            if not hw_info['platform']:
+                hw_info['platform'] = metadata.get('platform')
+            hw_info['hwsku'] = metadata.get('hwsku')
         switch_type = metadata.get('switch_type')
         if switch_type:
-            hw_info_dict['switch_type'] = switch_type
+            hw_info['switch_type'] = switch_type
+        if use_host_cache and hw_info['platform'] and hw_info['hwsku']:
+            hw_info_dict = hw_info
     except Exception:
         pass
 
-    return hw_info_dict
+    return hw_info
 
 
 def get_chassis_info(use_tcp=True):

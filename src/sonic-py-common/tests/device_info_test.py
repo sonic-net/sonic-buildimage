@@ -294,10 +294,53 @@ class TestDeviceInfo(object):
         assert info["platform"] == host_platform
         assert info["hwsku"] == "host-sku"
         assert info["switch_type"] == "voq"
-        assert device_info.hw_info_dict["hwsku"] == "host-sku"
+        assert not device_info.hw_info_dict
         assert device_info.get_hwsku() == "host-sku"
         asic_db.connect.assert_not_called()
         asic_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize("read_host_first", [False, True])
+    def test_platform_info_keeps_supplied_connector_out_of_host_cache(self, monkeypatch, read_host_first):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", "test-sku")
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        monkeypatch.setattr(device_info, "get_hwsku", mock.Mock(return_value="test-sku"))
+        host_db = mock.Mock()
+        host_db.get_table.return_value = {"localhost": {"switch_type": "npu", "hwsku": "test-sku"}}
+        supplied_db = mock.Mock()
+        supplied_db.get_table.return_value = {"localhost": {"switch_type": "voq"}}
+        monkeypatch.setattr(device_info, "ConfigDBConnector", mock.Mock(return_value=host_db))
+
+        if read_host_first:
+            assert device_info.get_platform_info()["switch_type"] == "npu"
+        assert device_info.get_platform_info(config_db=supplied_db)["switch_type"] == "voq"
+        assert device_info.get_platform_info()["switch_type"] == "npu"
+        supplied_db.connect.assert_not_called()
+        supplied_db.get_table.assert_called_once_with("DEVICE_METADATA")
+        host_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    def test_platform_info_retries_failed_host_lookup(self, monkeypatch):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", "test-sku")
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        monkeypatch.setattr(device_info, "get_hwsku", mock.Mock(return_value="test-sku"))
+        host_db = mock.Mock()
+        host_db.connect.side_effect = [ConnectionError("CONFIG_DB unavailable"), None]
+        host_db.get_table.return_value = {"localhost": {"switch_type": "npu", "hwsku": "test-sku"}}
+        connector = mock.Mock(return_value=host_db)
+        monkeypatch.setattr(device_info, "ConfigDBConnector", connector)
+
+        partial_info = device_info.get_platform_info()
+        assert partial_info["hwsku"] == "test-sku"
+        assert "switch_type" not in partial_info
+        assert not device_info.hw_info_dict
+
+        info = device_info.get_platform_info()
+        assert info["switch_type"] == "npu"
+        assert device_info.get_platform_info() is info
+        assert connector.call_count == 2
+        assert host_db.connect.call_count == 2
+        host_db.get_table.assert_called_once_with("DEVICE_METADATA")
 
     @mock.patch("os.path.isfile")
     @mock.patch("{}.open".format(BUILTINS))
