@@ -32,5 +32,28 @@
         "desc": "LLDP test port table with invalid mode",
         "eStrKey" : "InvalidValue",
         "eStr": ["mode"]
+    },
+    "LLDP_CUSTOM_TLV_TEST": {
+        "desc": "LLDP custom TLV table"
+    },
+    "LLDP_CUSTOM_TLV_TEST_NO_VALUE": {
+        "desc": "LLDP custom TLV without the optional value"
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_OUI": {
+        "desc": "LLDP custom TLV with an OUI that is not three hex bytes",
+        "eStr": ["Invalid OUI"]
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_VALUE": {
+        "desc": "LLDP custom TLV with a value that is not contiguous hex bytes",
+        "eStr": ["Invalid TLV value"]
+    },
+    "LLDP_CUSTOM_TLV_TEST_MISSING_OUI": {
+        "desc": "LLDP custom TLV without the mandatory oui",
+        "eStrKey": "Mandatory"
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_SUBTYPE": {
+        "desc": "LLDP custom TLV with oui_subtype out of range",
+        "eStrKey": "Bounds",
+        "eStr": ["oui_subtype"]
     }
 }

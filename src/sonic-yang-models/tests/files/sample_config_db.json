@@ -2169,6 +2169,14 @@
                 "system_description": "sonic-system"
             }
         },
+        "LLDP_CUSTOM_TLV": {
+            "vendor-serial": {
+                "type": "127",
+                "oui": "00:90:69",
+                "oui_subtype": "1",
+                "value": "435530323133353130363530"
+            }
+        },
         "LLDP_PORT": {
             "Ethernet0": {
                 "mode": "TRANSMIT",

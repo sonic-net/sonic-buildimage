@@ -32,6 +32,12 @@ module sonic-lldp {
     description
         "SONiC LLDP yang model";
 
+    revision 2026-12-01 {
+        description
+            "Add LLDP_CUSTOM_TLV table for globally advertised
+            organizationally specific TLVs.";
+    }
+
     revision 2021-07-08 {
         description
             "Initial revision.";
@@ -140,6 +146,61 @@ module sonic-lldp {
                 }
 
                 uses lldp_mode_config;
+            }
+        }
+
+        container LLDP_CUSTOM_TLV {
+            description
+                "Globally advertised organizationally specific (type 127)
+                LLDP TLVs. Applied with 'lldpcli configure lldp custom-tlv'.";
+
+            list LLDP_CUSTOM_TLV_LIST {
+                key "name";
+
+                leaf name {
+                    type string {
+                        length "1..64";
+                    }
+                    description
+                        "Administrative name of the custom TLV. It is not sent
+                        on the wire.";
+                }
+
+                leaf type {
+                    type uint8;
+                    default 127;
+                    description
+                        "LLDP TLV type. lldpd advertises custom TLVs as
+                        organizationally specific TLVs (127).";
+                }
+
+                leaf oui {
+                    type string {
+                        pattern '[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){2}' {
+                            error-message "Invalid OUI, expected three colon separated hex bytes (for example 00:90:69).";
+                        }
+                    }
+                    mandatory true;
+                    description
+                        "Three byte OUI as colon separated hex bytes.";
+                }
+
+                leaf oui_subtype {
+                    type uint8;
+                    mandatory true;
+                    description
+                        "Organizationally defined subtype (0..255).";
+                }
+
+                leaf value {
+                    type string {
+                        pattern '([0-9a-fA-F]{2})+' {
+                            error-message "Invalid TLV value, expected contiguous hex bytes.";
+                        }
+                    }
+                    description
+                        "Optional TLV information string as contiguous hex bytes.";
+                }
             }
         }
 

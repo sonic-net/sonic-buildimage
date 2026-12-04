@@ -46,6 +46,48 @@ LLDP_DEFAULT_SUPP_SYS_CAP_TLV = False
 # Rendered lldpd config; carries the SONiC default 'configure system description'.
 LLDPD_CONF_PATH = "/etc/lldpd.conf"
 
+# Globally advertised organizationally specific TLVs (sonic-lldp.yang).
+CFG_LLDP_CUSTOM_TLV_TABLE_NAME = "LLDP_CUSTOM_TLV"
+
+
+def hex_bytes_for_lldpcli(value):
+    """Convert hex digits (optional ':', ',', '-' or space separators) to the
+    comma separated byte list used by lldpcli, e.g. '0090 69' -> '00,90,69'.
+    Returns None when the value is empty, odd length or not hex.
+    """
+    if not value:
+        return None
+    cleaned = "".join(ch for ch in value if ch not in ":,- \t")
+    if len(cleaned) < 2 or len(cleaned) % 2:
+        return None
+    try:
+        bytes.fromhex(cleaned)
+    except ValueError:
+        return None
+    return ",".join(cleaned[i:i + 2] for i in range(0, len(cleaned), 2))
+
+
+def build_custom_tlv_cli_commands(entries):
+    """Build the lldpcli commands that replace the advertised custom TLVs.
+
+    entries is a list of LLDP_CUSTOM_TLV field maps. The first command clears
+    the TLVs lldpd currently advertises; entries without a valid OUI or subtype
+    are skipped.
+    """
+    commands = [["lldpcli", "unconfigure", "lldp", "custom-tlv"]]
+    for fields in entries:
+        oui = hex_bytes_for_lldpcli(fields.get("oui", ""))
+        subtype = fields.get("oui_subtype", "")
+        if not oui or subtype == "":
+            continue
+        cmd = ["lldpcli", "configure", "lldp", "custom-tlv", "add",
+               "oui", oui, "subtype", str(subtype)]
+        info = hex_bytes_for_lldpcli(fields.get("value", ""))
+        if info:
+            cmd.extend(["oui-info", info])
+        commands.append(cmd)
+    return commands
+
 
 class LldpManager(daemon_base.DaemonBase):
     """
@@ -90,6 +132,7 @@ class LldpManager(daemon_base.DaemonBase):
         self.device_table = swsscommon.Table(self.config_db, swsscommon.CFG_DEVICE_METADATA_TABLE_NAME)
         self.port_table = swsscommon.Table(self.config_db, swsscommon.CFG_PORT_TABLE_NAME)
         self.lldp_port_table = swsscommon.Table(self.config_db, swsscommon.CFG_LLDP_PORT_TABLE_NAME)
+        self.lldp_custom_tlv_table = swsscommon.Table(self.config_db, CFG_LLDP_CUSTOM_TLV_TABLE_NAME)
         self.mgmt_table = swsscommon.Table(self.config_db, swsscommon.CFG_MGMT_INTERFACE_TABLE_NAME)
         self.app_port_table = swsscommon.Table(self.appl_db, swsscommon.APP_PORT_TABLE_NAME)
         self.state_port_table = swsscommon.Table(self.state_db, swsscommon.STATE_PORT_TABLE_NAME)
@@ -431,6 +474,22 @@ class LldpManager(daemon_base.DaemonBase):
         if rc != 0:
             self.log_warning("Command failed '{}': {}".format(cmd, stderr))
 
+    def apply_custom_tlv_config(self):
+        """
+        Replace the custom TLVs advertised by lldpd with the LLDP_CUSTOM_TLV
+        entries of CONFIG_DB.
+        """
+        entries = []
+        for name in sorted(self.lldp_custom_tlv_table.getKeys()):
+            status, fvp = self.lldp_custom_tlv_table.get(name)
+            if status and fvp:
+                entries.append(dict(fvp))
+        for cmd in build_custom_tlv_cli_commands(entries):
+            self.log_info("LLDP_CUSTOM_TLV applying: {}".format(cmd))
+            rc, stderr = run_cmd(self, cmd)
+            if rc != 0:
+                self.log_warning("Command failed '{}': {}".format(cmd, stderr))
+
     def lldp_process_lldp_global_event(self, key, op, fvp):
         """
         Handle CONFIG_DB LLDP|GLOBAL updates. The leaves that map onto lldpcli
@@ -558,6 +617,12 @@ class LldpManager(daemon_base.DaemonBase):
             self.config_db, swsscommon.CFG_LLDP_TABLE_NAME)
         sel.addSelectable(sst_lldp_global_confdb)
 
+        # Subscribe to custom TLV table (LLDP_CUSTOM_TLV) in the Config DB. The
+        # entries present at boot are delivered as initial SET events.
+        sst_lldp_custom_tlv_confdb = swsscommon.SubscriberStateTable(
+            self.config_db, CFG_LLDP_CUSTOM_TLV_TABLE_NAME)
+        sel.addSelectable(sst_lldp_custom_tlv_confdb)
+
         # Refresh Management Address TLV when the override interface's IP changes.
         sst_intf_confdb = {}
         for name in self.intf_tables:
@@ -587,6 +652,10 @@ class LldpManager(daemon_base.DaemonBase):
                 elif selectableObj.getFd() == sst_lldp_global_confdb.getFd():
                     (key, op, fvp) = sst_lldp_global_confdb.pop()
                     self.lldp_process_lldp_global_event(key, op, fvp)
+                elif selectableObj.getFd() == sst_lldp_custom_tlv_confdb.getFd():
+                    # Entries are re-read from CONFIG_DB, so the event content is not needed.
+                    sst_lldp_custom_tlv_confdb.pop()
+                    self.apply_custom_tlv_config()
                 elif selectableObj.getFd() in sst_intf_confdb:
                     (key, op, fvp) = sst_intf_confdb[selectableObj.getFd()].pop()
                     self.lldp_process_intf_ip_event(key, op)
