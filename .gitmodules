@@ -1,7 +1,6 @@
 [submodule "sonic-swss-common"]
 	path = src/sonic-swss-common
-	url = https://github.com/ashutosh-agrawal/sonic-swss-common.git
-	branch = redis-vs-auth-integration-20261202
+	url = https://github.com/sonic-net/sonic-swss-common
 [submodule "sonic-linux-kernel"]
 	path = src/sonic-linux-kernel
 	url = https://github.com/sonic-net/sonic-linux-kernel
@@ -21,8 +20,7 @@
 	url = https://github.com/p4lang/p4-hlir
 [submodule "sonic-dbsyncd"]
 	path = src/sonic-dbsyncd
-	url = https://github.com/ashutosh-agrawal/sonic-dbsyncd.git
-	branch = redis-vs-auth-integration-20261114
+	url = https://github.com/sonic-net/sonic-dbsyncd
 [submodule "src/sonic-py-swsssdk"]
 	path = src/sonic-py-swsssdk
 	url = https://github.com/sonic-net/sonic-py-swsssdk.git
@@ -74,8 +72,7 @@
 	branch = redis-vs-auth-integration-20261114
 [submodule "src/sonic-ztp"]
 	path = src/sonic-ztp
-	url = https://github.com/ashutosh-agrawal/sonic-ztp.git
-	branch = redis-vs-auth-integration-20261114
+	url = https://github.com/sonic-net/sonic-ztp
 [submodule "src/sonic-restapi"]
 	path = src/sonic-restapi
 	url = https://github.com/ashutosh-agrawal/sonic-restapi.git
@@ -86,8 +83,7 @@
 	branch = redis-vs-auth-integration-20261114
 [submodule "src/wpasupplicant/sonic-wpa-supplicant"]
 	path = src/wpasupplicant/sonic-wpa-supplicant
-	url = https://github.com/ashutosh-agrawal/sonic-wpa-supplicant.git
-	branch = redis-vs-auth-integration-20261114
+	url = https://github.com/sonic-net/sonic-wpa-supplicant.git
 [submodule "platform/broadcom/saibcm-modules-dnx"]
 	path = platform/broadcom/saibcm-modules-dnx
 	url = https://github.com/sonic-net/saibcm-modules.git
@@ -102,7 +98,7 @@
 [submodule "src/sonic-p4rt/sonic-pins"]
 	path = src/sonic-p4rt/sonic-pins
 	url = https://github.com/ashutosh-agrawal/sonic-pins.git
-	branch = redis-vs-auth-integration-20261114
+	branch = redis-sflow-local-database-commands
 [submodule "src/ptf-py3"]
 	path = src/ptf-py3
 	url = https://github.com/p4lang/ptf.git
@@ -120,8 +116,7 @@
 	branch = redis-vs-auth-integration-20261114
 [submodule "src/sonic-bmp"]
 	path = src/sonic-bmp
-	url = https://github.com/ashutosh-agrawal/sonic-bmp.git
-	branch = redis-vs-auth-integration-20261114
+	url = https://github.com/sonic-net/sonic-bmp.git
 [submodule "src/sonic-genl-packet"]
 	path = src/sonic-genl-packet
 	url = https://github.com/sonic-net/sonic-genl-packet
@@ -144,8 +139,7 @@
 	url = https://github.com/Marvell-switching/sonic-platform-marvell.git
 [submodule "platform/vpp"]
 	path = platform/vpp
-	url = https://github.com/ashutosh-agrawal/sonic-platform-vpp.git
-	branch = redis-vs-auth-integration-20261114
+	url = https://github.com/sonic-net/sonic-platform-vpp.git
 [submodule "platform/marvell-prestera/mrvl-prestera"]
 	path = platform/marvell-prestera/mrvl-prestera
 	url = https://github.com/Marvell-switching/mrvl-prestera.git
