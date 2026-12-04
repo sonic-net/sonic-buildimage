@@ -34,8 +34,7 @@ if sys.version_info.major == 3:
 else:
     # Python 2-only dependencies
     dependencies += [
-        # Jinja2 v3.0.0+ dropped support for Python 2.7 and causes setuptools to
-        # malfunction on stretch slave docker.
+        # Jinja2 v3.0.0+ dropped support for Python 2.7.
         'future',
         'Jinja2<3.0.0',
         'pyangbind==0.6.0',
@@ -51,7 +50,8 @@ py_modules = [
     'openconfig_acl',
     'portconfig',
     'smartswitch_config',
-    'asic_sensors_config'
+    'asic_sensors_config',
+    'gearbox_sensors_config'
 ]
 if os.path.isfile(os.path.join(os.path.dirname(__file__), 'minigraph_custom.py')):
     py_modules.append('minigraph_custom')
