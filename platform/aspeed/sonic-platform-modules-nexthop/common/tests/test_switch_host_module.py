@@ -176,6 +176,7 @@ class FakeGpio:
         self.get_rc = 0
         self.get_stdout = "1\n"
         self.raise_on_run = None
+        self.chips_accessible = True
 
     def run(self, cmd, **kwargs):
         self.calls.append(cmd)
@@ -197,6 +198,8 @@ def gpio(monkeypatch):
     fake = FakeGpio()
     monkeypatch.setattr(shm.subprocess, "run", fake.run)
     monkeypatch.setattr(shm.time, "sleep", lambda s: None)
+    monkeypatch.setattr(shm.glob, "glob", lambda pattern: ["/dev/gpiochip0", "/dev/gpiochip1"])
+    monkeypatch.setattr(shm.os, "access", lambda path, mode: fake.chips_accessible)
     return fake
 
 
@@ -310,3 +313,10 @@ def test_oper_status_fault_when_gpioget_fails(gpio):
 def test_oper_status_fault_on_unparseable_output(gpio):
     gpio.get_stdout = "active\n"
     assert shm.SwitchHostModule().get_oper_status() == "Fault"
+
+
+def test_oper_status_unknown_not_fault_without_gpio_access(gpio):
+    # Lets show fall back to STATE_DB instead of reporting a hardware fault
+    gpio.chips_accessible = False
+    assert shm.SwitchHostModule().get_oper_status() is None
+    assert gpio.calls == []

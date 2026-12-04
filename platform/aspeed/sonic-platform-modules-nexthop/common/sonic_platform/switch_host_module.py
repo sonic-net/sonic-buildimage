@@ -5,6 +5,8 @@ This module provides an abstraction for the BMC's interaction with the
 switch host CPU, including power management operations.
 """
 
+import glob
+import os
 import subprocess
 import json
 import sys
@@ -192,8 +194,12 @@ class SwitchHostModule(ModuleBase):
         This reflects the level the BMC last drove, not a measurement of CPU power.
 
         Returns:
-            str: One of MODULE_STATUS_ONLINE, MODULE_STATUS_OFFLINE, MODULE_STATUS_FAULT
+            str: One of MODULE_STATUS_ONLINE, MODULE_STATUS_OFFLINE, MODULE_STATUS_FAULT,
+            or None if the caller has no access to the GPIO chips
         """
+        # gpioget reports an inaccessible chip as a missing line
+        if not all(os.access(chip, os.R_OK | os.W_OK) for chip in glob.glob("/dev/gpiochip*")):
+            return None
         level = self._read_power_enable()
 
         if level == -1:
