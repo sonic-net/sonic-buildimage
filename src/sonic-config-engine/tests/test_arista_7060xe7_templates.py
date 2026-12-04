@@ -4,6 +4,7 @@ from pathlib import Path
 
 import jinja2
 import pytest
+import yaml
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -12,6 +13,60 @@ SKU = ROOT / (
     "Arista-7060XE7-64PRS-P128X2"
 )
 SKUS = [SKU]
+
+
+@pytest.mark.parametrize("port_alias", ["port_list_mgmt", "port_list_lb"])
+def test_arista_7060xe7_special_port_queue_buffers(port_alias):
+    class SDKLoader(yaml.SafeLoader):
+        def compose_document(self):
+            # SDK YAML keeps anchors across document boundaries.
+            self.get_event()
+            node = self.compose_node(None, None)
+            self.get_event()
+            return node
+
+    def fields(node):
+        return {key.value: value for key, value in node.value}
+
+    def port_ids(node):
+        result = set()
+        for item in node.value:
+            if isinstance(item, yaml.SequenceNode):
+                first, last = (int(value.value) for value in item.value)
+                result.update(range(first, last + 1))
+            else:
+                result.add(int(item.value))
+        return result
+
+    config = SKU / "th6-a7060xe7-64prs.config.bcm"
+    documents = list(yaml.compose_all(config.read_text(), Loader=SDKLoader))
+    aliases = next(fields(fields(doc)["alias"]) for doc in documents
+                   if "alias" in fields(doc))
+    ports = port_ids(aliases[port_alias])
+    queues = {(port, queue): {} for port in ports for queue in range(8)}
+    for document in documents:
+        root = fields(document)
+        if "device" not in root:
+            continue
+        for device, table_node in root["device"].value:
+            if device.value not in ("0", "*"):
+                continue
+            tables = fields(table_node)
+            if "TM_THD_UC_Q" not in tables:
+                continue
+            for selector, values in tables["TM_THD_UC_Q"].value:
+                selector = fields(selector)
+                selected_ports = ports & port_ids(selector["PORT_ID"])
+                selected_queues = port_ids(selector["TM_UC_Q_ID"])
+                values = {key: value.value for key, value in fields(values).items()}
+                for port in selected_ports:
+                    for queue in selected_queues:
+                        queues[port, queue].update(values)
+    for key, limits in queues.items():
+        assert limits["MIN_GUARANTEE_CELLS"] == "0", key
+        assert limits["SHARED_LIMITS"] == "1", key
+        assert limits["DYNAMIC_SHARED_LIMITS"] == "1", key
+        assert limits["SHARED_LIMIT_DYNAMIC"] == "ALPHA_1", key
 
 
 def read_ports(sku):
