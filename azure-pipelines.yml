@@ -102,6 +102,8 @@ stages:
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
+      ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+        COMMIT_ID: HEAD^2  # Build the integration head, the second parent of the PR merge.
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) BUILD_MULTIASIC_KVM=y INCLUDE_DHCP_SERVER=y ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: vs
@@ -110,11 +112,15 @@ stages:
           asan_image: yes
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
+      ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+        COMMIT_ID: HEAD^2  # Build the integration head, the second parent of the PR merge.
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: vpp
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
+      ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+        COMMIT_ID: HEAD^2  # Build the integration head, the second parent of the PR merge.
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=2 ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: alpinevs
@@ -126,6 +132,8 @@ stages:
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
+      ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+        COMMIT_ID: HEAD^2  # Build the integration head, the second parent of the PR merge.
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: broadcom
@@ -265,6 +273,7 @@ stages:
   - template: .azure-pipelines/pr_test_template.yml@sonic-mgmt
     parameters:
       CHECKOUT_SONIC_MGMT: ${{ parameters.CHECKOUT_SONIC_MGMT }}
+      MGMT_COMMIT_HASH: aa7e039d530f0d495d76d7d31e3d593ac8e728c7
       PTF_MODIFIED: $(PTF_MODIFIED)
       PTF_IMAGE_TAG: $(PTF_IMAGE_TAG)
 

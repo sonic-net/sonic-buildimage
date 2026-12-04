@@ -15,6 +15,7 @@ INCLUDE_LINE = 'include(file="/run/sonic-rsyslog/docker0-inputs.conf" mode="opti
 STUBS = {
     'sonic-db-cli': '''\
         #!/bin/bash
+        if [ "$1" = "-s" ]; then shift; fi
         case "$2 $3 $4" in
             "HGET DEVICE_METADATA|localhost platform") echo test-platform ;;
             "keys FEATURE|"*)
@@ -46,7 +47,11 @@ STUBS = {
         #!/bin/bash
         args=()
         for arg in "$@"; do
-            if [ "$arg" = "-d" ]; then args+=(-j "$RSYSLOG_TEST_CONFIG_DB"); else args+=("$arg"); fi
+            case "$arg" in
+                -d) args+=(-j "$RSYSLOG_TEST_CONFIG_DB") ;;
+                --redis-unix-socket) ;; # No Redis connection with the JSON fixture.
+                *) args+=("$arg") ;;
+            esac
         done
         exec %s "$RSYSLOG_TEST_CFGGEN" "${args[@]}"
         ''' % utils.PYTHON_INTERPRETTER,

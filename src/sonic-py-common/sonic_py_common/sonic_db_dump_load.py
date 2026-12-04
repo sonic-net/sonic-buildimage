@@ -5,12 +5,19 @@ def sonic_db_dump_load():
     import os.path
     import re
     import sys
-    from redisdl import dump, load
+    from redisdl import dump, dumps, load
     from swsscommon.swsscommon import SonicDBConfig, SonicDBKey
     from sonic_py_common import multi_asic
 
     DUMP = 1
     LOAD = 2
+
+    def initialize_database_config(options):
+        is_multi_asic = multi_asic.is_multi_asic()
+        if options.dbname and not options.netns and is_multi_asic:
+            options.netns = multi_asic.get_current_namespace() or ''
+        if options.netns or is_multi_asic:
+            SonicDBConfig.initializeGlobalConfig()
 
     def options_to_kwargs(options):
         args = {}
@@ -48,32 +55,55 @@ def sonic_db_dump_load():
         return args
 
     def do_dump(options):
-        if multi_asic.is_multi_asic():
-            SonicDBConfig.initializeGlobalConfig()
+        initialize_database_config(options)
         if options.output:
             output = open(options.output, 'w')
         else:
             output = sys.stdout
 
         kwargs = options_to_kwargs(options)
-        dump(output, **kwargs)
+        if kwargs.get('pretty') and kwargs.get('unix_socket_path'):
+            # redisdl.dump() drops the socket path and key filter in pretty mode.
+            output.write(dumps(**kwargs))
+        else:
+            dump(output, **kwargs)
 
         if options.output:
             output.close()
 
     def do_load(options, args):
-        if multi_asic.is_multi_asic():
-            SonicDBConfig.initializeGlobalConfig()
-        if len(args) > 0:
-            input = open(args[0], 'rb')
-        else:
-            input = sys.stdin
-
+        initialize_database_config(options)
         kwargs = options_to_kwargs(options)
-        load(input, **kwargs)
+        unix_socket_path = kwargs.get('unix_socket_path')
+        if options.conntype == 'unix_socket' and not unix_socket_path:
+            raise ValueError('Unix restore requires --dbname with a configured Unix socket')
 
-        if len(args) > 0:
-            input.close()
+        stream = open(args[0], 'rb') if args else sys.stdin
+        try:
+            if unix_socket_path is None:
+                load(stream, **kwargs)
+                return
+
+            import redisdl
+            from swsscommon.redis import connection_pool
+            pool = connection_pool(
+                unix_socket_path=unix_socket_path, db=kwargs['db'],
+                encoding=options.encoding or 'utf-8', password=options.password,
+                authenticate=True)
+
+            def unix_client(*_args, **_kwargs):
+                return redisdl.RedisWrapper(connection_pool=pool)
+
+            # Both redis-dump-load loaders obtain their connection from this factory.
+            original_client = redisdl.client
+            redisdl.client = unix_client
+            try:
+                load(stream, **kwargs)
+            finally:
+                redisdl.client = original_client
+        finally:
+            if args:
+                stream.close()
 
     script_name = os.path.basename(sys.argv[0])
     if re.search(r'load(?:$|\.)', script_name):

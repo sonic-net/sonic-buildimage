@@ -49,12 +49,18 @@ jobs:
         condition: and(succeeded(), eq(variables.SKIP_CHECKOUT, ''))
         displayName: 'Checkout code'
       - script: |
+          set -e
           if [ -n "${{ parameters.COMMIT_ID }}" ]; then
             if [ -n "${{ parameters.SUBMODULE }}" ]; then
               git submodule update --init --recursive
               cd src/${{ parameters.SUBMODULE }}
             fi
-            git checkout ${{ parameters.COMMIT_ID }}
+            git checkout --detach "${{ parameters.COMMIT_ID }}"
+            if [ -z "${{ parameters.SUBMODULE }}" ]; then
+              git submodule sync --recursive
+              git submodule update --init --recursive
+            fi
+            git log -1 --format='Build source %H'
           else
             echo "No specific commit id provided, checkout to latest commit"
           fi

@@ -50,7 +50,7 @@
   "github.com/pkg/sftp@v1.13.13": "83005cc2156ae435f0ba5b8a4125868467f6f0eab78c53e15b3ab5ee084c7fe5",
   "github.com/planetscale/vtprotobuf@v0.6.1-0.20240409071808-615f978279ca": "19e38fb1b826fb2f9c1d212670d6e5c1119797852f801d97f26722eeffc437b7",
   "github.com/pmezard/go-difflib@v1.0.0": "de04cecc1a4b8d53e4357051026794bcbc54f2e6a260cfac508ce69d5d6457a0",
-  "github.com/redis/go-redis/v9@v9.23.0": "cf664fa3175005751b50bff2e50c799c9b12c2b2f11182b951f24a8986398ac0",
+  "github.com/redis/go-redis/v9@v9.24.0": "5d487051dba033a25d725ec219da8afde57d29cd1f9792c5fbbc280766e3c2ce",
   "github.com/spf13/afero@v1.10.0": "96f549d577731c5f75d5a1b2bf8b937ff4300fab318197776af4f335c0bc0ff6",
   "github.com/spiffe/go-spiffe/v2@v2.8.1": "df34d070c935ee4e5fa9f66ea5d82eaeb28f130be69b87805bf5a4ce6e2763ce",
   "github.com/stretchr/testify@v1.12.1": "6874ed1c4b0b7e9feb27989b16c179b36590020633436ae260cefc5f5565589f",
