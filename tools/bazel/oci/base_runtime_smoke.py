@@ -35,8 +35,8 @@ def main():
     assert pwd.getpwnam("nobody").pw_uid == 65534
     redis = pwd.getpwnam("redis")
     assert (redis.pw_uid, redis.pw_gid, redis.pw_dir, redis.pw_shell) == (
-        100, 101, "/var/lib/redis", "/usr/sbin/nologin")
-    assert grp.getgrnam("redis").gr_gid == 101
+        400, 400, "/var/lib/redis", "/usr/sbin/nologin")
+    assert grp.getgrnam("redis").gr_gid == 400
     for alias, target in {"/bin": "usr/bin", "/sbin": "usr/sbin", "/lib": "usr/lib", "/var/run": "/run"}.items():
         assert os.path.islink(alias) and os.readlink(alias) == target, alias
     assert Path("/var/run/redis/sonic-db/database_config.json").resolve() == Path("/run/redis/sonic-db/database_config.json")
