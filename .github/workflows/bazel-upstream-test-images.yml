@@ -1,0 +1,160 @@
+name: Build the upstream PR's VS and VPP test images
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reconcile:
+    # Only a push or reconciliation on the fork owner's selected branch can dispatch.
+    if: >-
+      github.repository_id == '1159180294' && github.ref_type == 'branch' &&
+      !github.event.deleted && vars.BAZEL_VS_T0_UPSTREAM_BRANCH != '' &&
+      github.ref_name == vars.BAZEL_VS_T0_UPSTREAM_BRANCH
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: upstream-test-images-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      # All decisions use GitHub metadata. The write-capable runner checks out no code.
+      - name: Dispatch the test image producer for the upstream merge
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PILOT_BRANCH: ${{ vars.BAZEL_VS_T0_UPSTREAM_BRANCH }}
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+          import tempfile
+          import time
+          from urllib.parse import quote, urlencode
+
+          fork = "securely1g/sonic-buildimage"
+          upstream = "sonic-net/sonic-buildimage"
+          workflow = ".github/workflows/bazel-oci.yml"
+          branch = os.environ["PILOT_BRANCH"]
+          head = os.environ["GITHUB_SHA"]
+
+          def api(path, *options):
+              return json.loads(subprocess.check_output([
+                  "gh", "api", "-H", "X-GitHub-Api-Version: 2026-03-10", "repos/" + path, *options,
+              ]))
+
+          def current_head():
+              ref = api(f"{fork}/git/ref/heads/{quote(branch, safe='/')}")
+              if ref["object"]["sha"] != head:
+                  print("The fork branch moved; its newer push owns reconciliation")
+                  raise SystemExit(0)
+
+          def ref_object(repository, suffix):
+              matches = api(f"{repository}/git/matching-refs/{suffix}")
+              return next((item["object"] for item in matches if item["ref"] == "refs/" + suffix), {})
+
+          def candidate():
+              current_head()
+              query = urlencode({"state": "open", "base": "master", "head": "securely1g:" + branch, "per_page": 2})
+              pulls = api(f"{upstream}/pulls?{query}")
+              if not pulls:
+                  return None
+              if len(pulls) != 1:
+                  raise ValueError("Expected a single upstream PR")
+              number = pulls[0]["number"]
+              # A PR detail request asks GitHub to recompute its test merge if necessary.
+              pr = api(f"{upstream}/pulls/{number}")
+              if (pr["number"] != number or pr["state"] != "open" or
+                      pr["head"]["repo"]["id"] != 1159180294 or pr["head"]["ref"] != branch or
+                      pr["base"]["repo"]["id"] != 53432472 or pr["base"]["ref"] != "master"):
+                  raise ValueError("Unexpected upstream PR identity")
+              if pr["head"]["sha"] != head or pr["mergeable"] is None:
+                  return None
+              if not pr["mergeable"]:
+                  raise ValueError(f"Upstream PR #{number} has merge conflicts")
+              # GitHub's 2026-03-10 PR response omits merge_commit_sha.
+              merge_ref = ref_object(upstream, f"pull/{number}/merge")
+              if not isinstance(merge_ref, dict) or merge_ref.get("type") != "commit":
+                  return None
+              merge = merge_ref.get("sha")
+              if not isinstance(merge, str) or not re.fullmatch(r"[a-f0-9]{40}", merge):
+                  return None
+              parents = [p["sha"] for p in api(f"{upstream}/git/commits/{merge}")["parents"]]
+              if len(parents) != 2 or parents[1] != head:
+                  return None
+              # GitHub may retain a test merge after master advances. Its first parent
+              # records the actual base tested by Azure, even if PR metadata has moved.
+              base = parents[0]
+              master = api(f"{upstream}/git/ref/heads/master")["object"]["sha"]
+              if base != master:
+                  comparison = api(f"{upstream}/compare/{base}...{master}?per_page=1")
+                  if comparison["status"] not in ("ahead", "identical") or comparison["merge_base_commit"]["sha"] != base:
+                      return None
+              return number, merge, base, head
+
+          def tag_exists(tag, merge):
+              obj = ref_object(fork, "tags/" + tag)
+              if obj and (obj["type"] != "commit" or obj["sha"] != merge):
+                  raise ValueError("Existing producer tag points to a different object")
+              return bool(obj)
+
+          def publish_tag(eligible, tag):
+              number, merge, _, _ = eligible
+              with tempfile.TemporaryDirectory() as directory:
+                  def git(*arguments):
+                      return subprocess.check_output(["git", "-C", directory, *arguments], text=True).strip()
+
+                  git("init", "--bare", "--quiet")
+                  git("remote", "add", "fork", f"https://github.com/{fork}.git")
+                  git("remote", "add", "upstream", f"https://github.com/{upstream}.git")
+                  # Only commits already present in the fork can serve as shallow boundaries
+                  # for the push. The upstream base can have newer commits than fork/master.
+                  git("fetch", "--no-tags", "--filter=blob:none", "--depth=1", "fork",
+                      f"refs/heads/{branch}:refs/heads/pilot", "refs/heads/master:refs/heads/fork-master")
+                  git("fetch", "--no-tags", "--filter=blob:none", "upstream", f"refs/pull/{number}/merge")
+                  if git("rev-parse", "FETCH_HEAD^{commit}") != merge or candidate() != eligible:
+                      return
+                  # A normal push transfers the upstream-only merge and refuses to move an existing tag.
+                  try:
+                      git("-c", "credential.https://github.com.helper=",
+                          "-c", "credential.https://github.com.helper=!gh auth git-credential",
+                          "push", "fork", f"{merge}:refs/tags/{tag}")
+                  except subprocess.CalledProcessError:
+                      if not tag_exists(tag, merge):
+                          raise
+
+          if not branch or os.environ["GITHUB_REF"] != "refs/heads/" + branch:
+              raise SystemExit("The current ref is not the exact opted-in branch")
+          for attempt in range(20):
+              eligible = candidate()
+              if eligible:
+                  number, merge = eligible[:2]
+                  tag = "bazel-t0-" + merge
+                  if not tag_exists(tag, merge):
+                      publish_tag(eligible, tag)
+                  if tag_exists(tag, merge) and candidate() == eligible:
+                      break
+              if attempt != 19:
+                  time.sleep(10)
+          else:
+              raise SystemExit("No current upstream test merge yet; rerun this bridge after opening or updating the PR")
+          search = urlencode({"event": "workflow_dispatch", "branch": tag, "head_sha": merge, "per_page": 1})
+          runs = api(f"{fork}/actions/workflows/bazel-oci.yml/runs?{search}")["workflow_runs"]
+          if runs:
+              run = runs[0]
+              if not (run["event"] == "workflow_dispatch" and run["path"] == workflow and run["head_sha"] == merge
+                      and run["head_branch"] == tag and run["repository"]["id"] == 1159180294
+                      and run["head_repository"]["id"] == 1159180294):
+                  raise ValueError("Unexpected test image producer run")
+              if run["status"] == "completed" and run["conclusion"] != "success":
+                  raise SystemExit(f"Existing test image producer {run['conclusion']}: {run['html_url']}")
+          else:
+              run = api(f"{fork}/actions/workflows/bazel-oci.yml/dispatches", "-f", "ref=" + tag,
+                        "-F", "inputs[t0_disk]=true", "-F", "inputs[skip_vs]=false")
+          print(f"Upstream #{number} merge {merge}: {run['html_url']}")
