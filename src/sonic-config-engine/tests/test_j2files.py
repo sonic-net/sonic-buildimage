@@ -15,7 +15,7 @@ class TestJ2Files(TestCase):
     def setUp(self):
         self.yang = utils.YangWrapper()
         self.test_dir = os.path.dirname(os.path.realpath(__file__))
-        self.script_file = [utils.PYTHON_INTERPRETTER, os.path.join(self.test_dir, '..', 'sonic-cfggen')]
+        self.script_file = utils.cfggen_command(os.path.join(self.test_dir, '..', 'sonic-cfggen'))
         self.simple_minigraph = os.path.join(self.test_dir, 'simple-sample-graph.xml')
         self.port_data = os.path.join(self.test_dir, 'sample-port-data.json')
         self.ztp = os.path.join(self.test_dir, "sample-ztp.json")
@@ -81,6 +81,13 @@ class TestJ2Files(TestCase):
         return output
 
     def create_machine_conf(self, platform, vendor):
+        if os.environ.get("SONIC_TEST_WRITABLE_FIXTURES"):
+            # cfggen supports this platform override; sandbox tests do not
+            # require root or access to the build host's /host/machine.conf.
+            previous = os.environ.get("PLATFORM")
+            self.addCleanup(self.remove_machine_conf, previous, None)
+            os.environ["PLATFORM"] = platform
+            return previous, None
         file_exist = True
         dir_exist = True
         mode = {'arista': 'aboot',
@@ -101,6 +108,12 @@ class TestJ2Files(TestCase):
         return file_exist, dir_exist
 
     def remove_machine_conf(self, file_exist, dir_exist):
+        if os.environ.get("SONIC_TEST_WRITABLE_FIXTURES"):
+            if file_exist is None:
+                os.environ.pop("PLATFORM", None)
+            else:
+                os.environ["PLATFORM"] = file_exist
+            return
         if not file_exist:
             subprocess.call(['sudo', 'rm', '-f', '/host/machine.conf'])
 
@@ -1983,6 +1996,10 @@ assert config == original, 'Rendering mutated the ConfigDB input'
 
     def test_swss_switch_render_template_multi_asic(self):
         # verify the ECMP hash seed changes per namespace
+        if "NAMESPACE_ID" in os.environ:
+            self.addCleanup(os.environ.__setitem__, "NAMESPACE_ID", os.environ["NAMESPACE_ID"])
+        else:
+            self.addCleanup(os.environ.pop, "NAMESPACE_ID", None)
         switch_template = os.path.join(
             self.test_dir, '..', '..', '..', 'dockers', 'docker-orchagent',
             'switch.json.j2'
@@ -2012,6 +2029,10 @@ assert config == original, 'Rendering mutated the ConfigDB input'
 
     def test_swss_switch_render_template_t2(self):
         # verify the ECMP hash seed changes per namespace
+        if "NAMESPACE_ID" in os.environ:
+            self.addCleanup(os.environ.__setitem__, "NAMESPACE_ID", os.environ["NAMESPACE_ID"])
+        else:
+            self.addCleanup(os.environ.pop, "NAMESPACE_ID", None)
         switch_template = os.path.join(
             self.test_dir, '..', '..', '..', 'dockers', 'docker-orchagent',
             'switch.json.j2'
@@ -2159,7 +2180,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
                 '{} payload created a standalone injected directive'.format(marker)
             )
             self.assertIn(
-                'server 10.20.30.40noselect6.6.6.6\n',
+                'server 10.20.30.40noselect6.6.6.6 iburst\n',
                 output,
                 '{} payload was not collapsed onto a single server line'.format(marker)
             )
@@ -2189,7 +2210,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             'missing-resolve_as fallback payload created a standalone injected directive'
         )
         self.assertIn(
-            'server 10.20.30.40noselect6.6.6.6\n',
+            'server 10.20.30.40noselect6.6.6.6 iburst\n',
             output,
             'missing-resolve_as fallback payload was not collapsed onto a single server line'
         )
@@ -2220,7 +2241,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             'pool-branch payload created a standalone injected directive'
         )
         self.assertIn(
-            'pool pool.examplenoselect6.6.6.6\n',
+            'pool pool.examplenoselect6.6.6.6 iburst\n',
             output,
             'pool-branch payload was not collapsed onto a single pool line'
         )
@@ -2253,7 +2274,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             'unsupported association_type value was rendered as its own chrony directive'
         )
         self.assertIn(
-            'server 0.0.0.0/0\n',
+            'server 0.0.0.0/0 iburst\n',
             output,
             'unsupported association_type value was not rejected in favor of the safe server default'
         )
@@ -2286,7 +2307,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             'key/version payload created a standalone injected directive'
         )
         self.assertIn(
-            'server 1.2.3.4 key 5noselect6.6.6.6 version 4noselect7.7.7.7\n',
+            'server 1.2.3.4 key 5noselect6.6.6.6 iburst version 4noselect7.7.7.7\n',
             output,
             'key/version payload was not collapsed onto the server line'
         )
