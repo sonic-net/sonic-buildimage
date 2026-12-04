@@ -445,10 +445,10 @@ start() {
             # Check if DPU_APPL_DB remote database is reachable
             if $SONIC_DB_CLI DPU_APPL_DB PING >/dev/null 2>&1; then
                 debug "Flushing DPU remote databases (DPU_APPL_DB, DPU_STATE_DB, DPU_APPL_STATE_DB, DPU_COUNTERS_DB) ..."
-                $SONIC_DB_CLI --authenticate DPU_APPL_DB FLUSHDB
-                $SONIC_DB_CLI --authenticate DPU_STATE_DB FLUSHDB
-                $SONIC_DB_CLI --authenticate DPU_APPL_STATE_DB FLUSHDB
-                $SONIC_DB_CLI --authenticate DPU_COUNTERS_DB FLUSHDB
+                $SONIC_DB_CLI DPU_APPL_DB FLUSHDB
+                $SONIC_DB_CLI DPU_STATE_DB FLUSHDB
+                $SONIC_DB_CLI DPU_APPL_STATE_DB FLUSHDB
+                $SONIC_DB_CLI DPU_COUNTERS_DB FLUSHDB
             fi
         fi
         clean_up_chassis_db_tables
