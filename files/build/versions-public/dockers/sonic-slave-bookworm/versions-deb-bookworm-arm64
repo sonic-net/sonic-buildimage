@@ -25,8 +25,8 @@ libnanomsg5==1.1.5+dfsg-1.1
 libstdc++6-armhf-cross==12.2.0-14cross1
 libubsan1-armhf-cross==12.2.0-14cross1
 libxslt1-dev==1.1.35-1+deb12u4
-linux-headers-6.1.0-54-arm64==6.1.190-1
-linux-headers-arm64==6.1.190-1
+linux-headers-6.1.0-57-arm64==6.1.192-3
+linux-headers-arm64==6.1.192-3
 mokutil==0.6.0-2
 os-prober==1.81
 shim-helpers-arm64-signed==1+16.1+2~deb12u1
