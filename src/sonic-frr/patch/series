@@ -54,3 +54,7 @@
 0131-SONiC-ONLY-zebra-Copy-the-VxLAN-encap-data-to-a-nexthop-resolved-through-EVPN.patch
 0132-zebra-delete-an-ES-port-s-VLAN-br-port-entry-when-th.patch
 0133-bgpd-withdraw-stale-adj-out-entries-in-subgroup_announce_table.patch
+0134-zebra-unify-EVPN-neigh-MAC-linkage-through-ref-deref.patch
+0135-zebra-don-t-map-a-VNI-less-VLAN-on-a-VLAN-aware-brid.patch
+0136-bgpd-zebra-lib-tools-EVPN-L3-multihoming-without-an-.patch
+0137-tests-add-EVPN-L3MH-no-L2VNI-topotest.patch
