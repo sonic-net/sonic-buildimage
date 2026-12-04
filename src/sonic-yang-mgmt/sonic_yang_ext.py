@@ -663,7 +663,12 @@ class SonicYangExtMixin(SonicYangPathMixin):
                 vValue = list()
                 for v in value:
                     vValue.append(_revYangConvert(v))
-        elif leaf.type().basename() == 'boolean':
+        elif leaf.type().basename() == 'boolean' and isinstance(value, bool):
+            # libyang prints a boolean as a JSON literal (Python bool), while
+            # caller-supplied SONiC YANG JSON (sonic-cfggen -Y, GCU SONICYANG)
+            # carries "true"/"false" strings. Any non-bool value is kept as
+            # written, so that "false" stays "false" and an invalid value is
+            # left for validation to reject instead of turning into "true".
             vValue = 'true' if value else 'false'
         else:
             vValue = _revYangConvert(value)
