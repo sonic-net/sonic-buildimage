@@ -1,4 +1,12 @@
 name: Bazel OCI
+# Actions lists PR runs by head SHA. Record the exact tested merge for Azure before a receipt exists.
+run-name: >-
+  ${{ github.event_name == 'pull_request' && github.repository == 'securely1g/sonic-buildimage' &&
+      github.event.pull_request.head.repo.full_name == github.repository && vars.BAZEL_VS_T0_PR_BRANCH != '' &&
+      github.event.pull_request.head.ref == vars.BAZEL_VS_T0_PR_BRANCH &&
+      format('VS test images for PR {0} merge {1}', github.event.pull_request.number, github.sha) ||
+      github.event_name == 'workflow_dispatch' && inputs.t0_disk &&
+      format('VS and VPP test images for {0}', github.sha) || ' ' }}
 
 on:
   pull_request:
@@ -27,6 +35,10 @@ on:
         description: Run source and packaging tests without building or validating VS containers
         type: boolean
         default: true
+      t0_disk:
+        description: Build the Azure VS and VPP topology test images (requires skip_vs=false)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -765,6 +777,7 @@ jobs:
     name: OCI regression checks (AMD64)
     runs-on: [self-hosted, Linux, X64, ubuntu-x64]
     outputs:
+      azure_test_images: ${{ steps.azure_test_images.outputs.selected }}
       p4_sources_artifact_id: ${{ steps.p4_sources_upload.outputs.artifact-id }}
       source_workflows: ${{ steps.source_workflows.outputs.workflows }}
     # No SWSS/Syncd package compilation: those checks reuse the full Make build.
@@ -804,6 +817,26 @@ jobs:
           test ! -e MODULE.bazel.lock
           test -z "$(git ls-files -- MODULE.bazel.lock)"
           git check-ignore MODULE.bazel.lock
+
+      - &select_azure_test_images
+        name: Select the Azure VS test disks
+        env:
+          DISPATCH_T0: ${{ inputs.t0_disk }}
+          PR_SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          T0_PR_BRANCH: ${{ vars.BAZEL_VS_T0_PR_BRANCH }}
+        run: |
+          selected=0
+          # Git refs are case-sensitive. Match the opted-in source branch exactly.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DISPATCH_T0" == true ]] ||
+             [[ "$GITHUB_EVENT_NAME" == pull_request && "$PR_SOURCE_REPOSITORY" == "$GITHUB_REPOSITORY" &&
+                -n "$T0_PR_BRANCH" && "$GITHUB_HEAD_REF" == "$T0_PR_BRANCH" ]]; then
+            selected=1
+          fi
+          echo "SONIC_VS_T0_DISK=$selected" >> "$GITHUB_ENV"
+
+      - name: Expose the Azure test image selection to the VPP job
+        id: azure_test_images
+        run: echo "selected=$SONIC_VS_T0_DISK" >> "$GITHUB_OUTPUT"
 
       - name: Select component source suites for the tested changes
         id: source_workflows
@@ -1012,6 +1045,16 @@ jobs:
       python_packages_artifact_id: ${{ steps.vs_python_packages_upload.outputs.artifact-id }}
       kernel_artifact_id: ${{ steps.vs_kernel_upload.outputs.artifact-id }}
       installer_artifact_id: ${{ steps.vs_installer_upload.outputs.artifact-id }}
+      csonic_id: ${{ steps.csonic_upload.outputs.artifact-id }}
+      csonic_digest: ${{ steps.csonic_upload.outputs.artifact-digest }}
+      ptf_id: ${{ steps.ptf_upload.outputs.artifact-id }}
+      ptf_digest: ${{ steps.ptf_upload.outputs.artifact-digest }}
+      vs_disk_1_id: ${{ steps.vs_disk_1_upload.outputs.artifact-id }}
+      vs_disk_1_digest: ${{ steps.vs_disk_1_upload.outputs.artifact-digest }}
+      vs_disk_4_id: ${{ steps.vs_disk_4_upload.outputs.artifact-id }}
+      vs_disk_4_digest: ${{ steps.vs_disk_4_upload.outputs.artifact-digest }}
+      vs_disk_6_id: ${{ steps.vs_disk_6_upload.outputs.artifact-id }}
+      vs_disk_6_digest: ${{ steps.vs_disk_6_upload.outputs.artifact-digest }}
       debug_layer: ${{ steps.bundles.outputs.debug_layer }}
     if: >-
       ((github.event_name == 'push' && github.ref == 'refs/heads/master') ||
@@ -1053,7 +1096,7 @@ jobs:
       # Let Bazel choose its job count and CPU/memory scheduling budgets.
       # Debug exports need the space otherwise used by a duplicate local action
       # cache. Keep the output base and shared remote/repository caches available.
-      BAZEL_CONTAINER_ARGS: >-
+      BAZEL_CONTAINER_ARGS: &disk_builder_bazel_args >-
         ${{ inputs.enable_debug_layer && '--disk_cache=' || '' }}
         --repo_contents_cache=/bazel_repo_contents_cache
         --remote_local_fallback
@@ -1073,13 +1116,16 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - *select_azure_test_images
+
       - name: Download verified source archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bazel-repository-inputs
           path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/repository-inputs
 
-      - name: Initialize private Docker configuration
+      - &initialize_slave_docker_config
+        name: Initialize private Docker configuration
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/docker-config-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
         run: |
@@ -1151,7 +1197,8 @@ jobs:
             --directory artifacts/vs/p4-source-inputs/sources \
             --receipt artifacts/vs/p4-source-inputs-verified.json
 
-      - name: Configure persistent caches
+      - &configure_slave_bazel_caches
+        name: Configure persistent caches
         env:
           SONIC_BAZEL_CACHE_SOURCE: ${{ runner.workspace }}/vs-cache/bazel
         run: |
@@ -1174,7 +1221,8 @@ jobs:
           printf 'SONIC_BAZEL_CACHE_SOURCE=%s\nSONIC_DPKG_CACHE_SOURCE=%s\n' \
             "$SONIC_BAZEL_CACHE_SOURCE" "$SONIC_DPKG_CACHE_SOURCE" >> "$GITHUB_ENV"
 
-      - name: Prepare runner-local Bazel repository contents cache
+      - &configure_slave_repo_cache
+        name: Prepare runner-local Bazel repository contents cache
         env:
           VS_RUNNER_WORKSPACE: ${{ runner.workspace }}
           CACHE_SCOPE: ${{ github.event_name == 'push' && 'master' || github.event_name == 'pull_request' && 'review' || 'dispatch' }}
@@ -1190,7 +1238,8 @@ jobs:
           test -w "$cache"
           printf 'SONIC_BAZEL_REPO_CONTENTS_SOURCE=%s\n' "$cache" >> "$GITHUB_ENV"
 
-      - name: Authenticate to the slave image registry
+      - &authenticate_slave_registry
+        name: Authenticate to the slave image registry
         env:
           AZURE_CONFIG_DIR: ${{ runner.temp }}/vs-azure-cli
         run: bash tools/ci/runner/azure_acr_login.sh "${ACR_REGISTRY_NAME:?}"
@@ -1212,7 +1261,8 @@ jobs:
             SONIC_RUN_CMDS='python3 -B tools/bazel/ci/check_kernel_sandbox.py' \
             2>&1 | tee artifacts/vs/kernel-sandbox.log
 
-      - name: Set the VS builder action memory budget
+      - &set_slave_action_ram
+        name: Set the VS builder action memory budget
         run: |
           memory_option=$(python3 -B tools/bazel/ci/resources.py) || exit
           printf 'BAZEL_CONTAINER_ARGS=%s %s\n' "${BAZEL_CONTAINER_ARGS:-}" "$memory_option" >> "$GITHUB_ENV"
@@ -1334,6 +1384,52 @@ jobs:
           test -s target/sonic-vs.bin
           test -s target/sonic-vs.bin.dockers
           test "$(git rev-parse HEAD)" = "$(cat artifacts/vs/build-revision.txt)"
+
+      - name: Install and boot the VS test disks
+        if: env.SONIC_VS_T0_DISK == '1'
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$(cat artifacts/vs/build-revision.txt)"
+          sha256sum target/sonic-vs.bin > artifacts/vs/disk-installer.sha256
+          BAZELISK_HOME="${SONIC_BAZEL_CACHE_SOURCE:?}/bazelisk" python3 -B -m tools.bazel.ci.build_vs_test_disks --try-runner-kvm-group
+          sha256sum --check artifacts/vs/disk-installer.sha256
+
+      - name: Upload the boot-tested VS disk (1 ASIC)
+        id: vs_disk_1_upload
+        if: env.SONIC_VS_T0_DISK == '1'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          # Raw uploads derive their name from the file, but overwrite looks up the name input.
+          name: sonic-vs.img.gz
+          path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs-disks/1asic/sonic-vs.img.gz
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+      - name: Upload the boot-tested VS disk (4 ASICs)
+        id: vs_disk_4_upload
+        if: env.SONIC_VS_T0_DISK == '1'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sonic-4asic-vs.img.gz
+          path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs-disks/4asic/sonic-4asic-vs.img.gz
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+      - name: Upload the boot-tested VS disk (6 ASICs)
+        id: vs_disk_6_upload
+        if: env.SONIC_VS_T0_DISK == '1'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sonic-6asic-vs.img.gz
+          path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs-disks/6asic/sonic-6asic-vs.img.gz
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
 
       - name: Check resolved VS registries and source archives
         run: python3 -B -m tools.bazel.ci.check_registry_sources MODULE.bazel.lock
@@ -1989,7 +2085,36 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-      - name: Remove only this job's build containers
+      - name: Build cSONiC and PTF test images
+        if: env.SONIC_VS_T0_DISK == '1'
+        run: bash tools/bazel/ci/build_azure_test_inputs.sh vs
+
+      - name: Upload the cSONiC test image
+        id: csonic_upload
+        if: env.SONIC_VS_T0_DISK == '1'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: docker-sonic-vs.gz
+          path: vs-${{ github.run_id }}-${{ github.run_attempt }}/target/docker-sonic-vs.gz
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the PTF test image
+        id: ptf_upload
+        if: env.SONIC_VS_T0_DISK == '1'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: docker-ptf.gz
+          path: vs-${{ github.run_id }}-${{ github.run_attempt }}/target/docker-ptf.gz
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+      - &remove_job_builders
+        name: Remove only this job's build containers
         id: vs_container_cleanup
         if: always()
         working-directory: ${{ github.workspace }}
@@ -2009,7 +2134,8 @@ jobs:
             fi
           done <<< "$containers"
 
-      - name: Log out of the slave image registry
+      - &logout_slave_registry
+        name: Log out of the slave image registry
         if: always()
         working-directory: ${{ runner.temp }}
         env:
@@ -2044,6 +2170,105 @@ jobs:
           python3 -B "$checkout/tools/bazel/ci/cleanup_vs_workspace.py" \
             --workspace "$GITHUB_WORKSPACE" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+
+  vpp_test_disk:
+    name: Build the VPP installer and boot its test disk (AMD64)
+    needs: checks
+    if: >-
+      needs.checks.outputs.azure_test_images == '1' &&
+      ((github.event_name == 'workflow_dispatch' && !inputs.skip_vs && !inputs.enable_debug_layer &&
+        (github.repository == 'securely1g/sonic-buildimage' || github.repository == 'sonic-net/sonic-buildimage') &&
+        github.ref == format('refs/tags/bazel-t0-{0}', github.sha)) ||
+       (github.event_name == 'pull_request' && github.repository == 'securely1g/sonic-buildimage' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: [self-hosted, linux, bazel-x64, vs]
+    timeout-minutes: 900
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      vpp_id: ${{ steps.vpp_upload.outputs.artifact-id }}
+      vpp_digest: ${{ steps.vpp_upload.outputs.artifact-digest }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: vpp-${{ github.run_id }}-${{ github.run_attempt }}
+    env:
+      SONIC_CI_CONTAINER_LABEL: io.sonic-buildimage.ci-job=${{ github.repository }}:${{ github.run_id }}:${{ github.run_attempt }}:vpp
+      BAZEL_REMOTE_AUTH: ""
+      SONIC_BAZEL_REMOTE_CACHE: grpc://172.16.0.4:9092
+      SONIC_BAZEL_REMOTE_UPLOAD: "n"
+      BAZEL_CONTAINER_ARGS: *disk_builder_bazel_args
+      ENABLE_DOCKER_BASE_PULL: "y"
+      SONIC_CONFIG_USE_DOCKER_CACHE: "y"
+      REGISTRY_SERVER: sonicdev-microsoft.azurecr.io
+      REGISTRY_PORT: "443"
+      ACR_REGISTRY_NAME: sonicdev
+      AZURE_SUBSCRIPTION_ID: ${{ vars.ACR_SUBSCRIPTION_ID }}
+      SONIC_BUILD_SLAVE_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
+      SONIC_VERSION_CONTROL_COMPONENTS: py2,py3,web,git,docker
+      MIRROR_SNAPSHOT: "y"
+      SONIC_BUILD_JOBS: "1"
+    steps:
+      - name: Checkout the tested revision and pinned VPP platform
+        id: vpp_checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: vpp-${{ github.run_id }}-${{ github.run_attempt }}
+          persist-credentials: false
+          submodules: recursive
+
+      - *initialize_slave_docker_config
+      - *authenticate_slave_registry
+
+      - name: Check the VPP disk builder and its package cache
+        run: |
+          set -euo pipefail
+          python3 -B tools/ci/runner/preflight.py --host-agent --workspace "$PWD" --build-target sonic-vpp.bin
+          if sudo -n test -d /nfs/dpkg_cache/vpp; then
+            cache=/nfs/dpkg_cache/vpp
+            mode=rcache
+            SONIC_DPKG_CACHE_SOURCE="$cache" SONIC_DPKG_CACHE_METHOD="$mode" bash tools/ci/runner/nfs_package_cache.sh
+          else
+            cache="$PWD/target/vpp-cache"
+            mode=none
+            mkdir -p "$cache"
+          fi
+          printf 'SONIC_DPKG_CACHE_SOURCE=%s\nSONIC_DPKG_CACHE_METHOD=%s\n' "$cache" "$mode" >> "$GITHUB_ENV"
+
+      - name: Download the Bazel disk toolchain source archives
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bazel-repository-inputs
+          path: vpp-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/repository-inputs
+
+      - *configure_slave_bazel_caches
+      - *configure_slave_repo_cache
+      - *set_slave_action_ram
+
+      - name: Build the VPP test disk
+        run: bash tools/bazel/ci/build_azure_test_inputs.sh vpp
+
+      - name: Upload the VPP test disk
+        id: vpp_upload
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sonic-vpp.img.gz
+          path: vpp-${{ github.run_id }}-${{ github.run_attempt }}/target/sonic-vpp.img.gz
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+      - *remove_job_builders
+      - *logout_slave_registry
+
+      - name: Remove only this VPP checkout
+        if: always() && steps.vpp_checkout.outcome == 'success' && steps.vs_container_cleanup.outcome == 'success'
+        working-directory: ${{ github.workspace }}
+        run: |
+          python3 -B "vpp-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/tools/bazel/ci/cleanup_vs_workspace.py" \
+            --workspace "$GITHUB_WORKSPACE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --platform vpp
 
   installer_validation:
     name: Validate the published VS installer (AMD64)
@@ -2244,3 +2469,104 @@ jobs:
           test "$ARM64_PACKAGES" = success && test "$AMD64_PACKAGES" = success &&
           test "$KERNEL" = success && test "$FRR_PYTHON" = success &&
           test "$PRODUCER" = success && test "$INSTALLER" = success && test "$VALIDATION" = success
+
+  publish-t0-disk:
+    name: Publish the verified VS test images for Azure
+    needs: [vs_container, vpp_test_disk, archive_acceptance]
+    if: >-
+      !cancelled() && needs.vs_container.result == 'success' && needs.vpp_test_disk.result == 'success' &&
+      needs.archive_acceptance.result == 'success' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.t0_disk && !inputs.enable_debug_layer &&
+        (github.repository == 'securely1g/sonic-buildimage' || github.repository == 'sonic-net/sonic-buildimage') &&
+        github.ref == format('refs/tags/bazel-t0-{0}', github.sha)) ||
+       (github.event_name == 'pull_request' && github.repository == 'securely1g/sonic-buildimage' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        vars.BAZEL_VS_T0_PR_BRANCH != '' && github.event.pull_request.head.ref == vars.BAZEL_VS_T0_PR_BRANCH))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # This hosted job verifies and transports opaque bytes without checking out the PR.
+      - name: Publish the verified Actions artifacts and producer receipt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOADS: |-
+            sonic-vs.img.gz ${{ needs.vs_container.outputs.vs_disk_1_id }} ${{ needs.vs_container.outputs.vs_disk_1_digest }}
+            sonic-4asic-vs.img.gz ${{ needs.vs_container.outputs.vs_disk_4_id }} ${{ needs.vs_container.outputs.vs_disk_4_digest }}
+            sonic-6asic-vs.img.gz ${{ needs.vs_container.outputs.vs_disk_6_id }} ${{ needs.vs_container.outputs.vs_disk_6_digest }}
+            docker-sonic-vs.gz ${{ needs.vs_container.outputs.csonic_id }} ${{ needs.vs_container.outputs.csonic_digest }}
+            docker-ptf.gz ${{ needs.vs_container.outputs.ptf_id }} ${{ needs.vs_container.outputs.ptf_digest }}
+            sonic-vpp.img.gz ${{ needs.vpp_test_disk.outputs.vpp_id }} ${{ needs.vpp_test_disk.outputs.vpp_digest }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ && "$GITHUB_REF" == "refs/pull/$PR_NUMBER/merge" ]]
+            # A tagged dispatch can build the same merge SHA with a different producer receipt.
+            tag="bazel-t0-pr-$PR_NUMBER-$GITHUB_SHA"
+            gh api "$api/commits/$GITHUB_SHA" | jq -e '
+              .sha == env.GITHUB_SHA and [.parents[].sha] == [env.PR_BASE_SHA, env.PR_HEAD_SHA]'
+            run_head="$PR_HEAD_SHA"
+          else
+            tag="bazel-t0-$GITHUB_SHA"
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == "refs/tags/$tag" ]]
+            run_head="$GITHUB_SHA"
+          fi
+
+          # Bind each file to its producing run before creating any release assets.
+          while read -r filename id checksum; do
+            digest=${checksum#sha256:}
+            [[ "$id" =~ ^[1-9][0-9]*$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+            gh api "$api/actions/artifacts/$id" | jq -ce --arg name "$filename" --argjson id "$id" \
+              --arg sha "sha256:$digest" --arg head "$run_head" '
+              select(.id == $id and .name == $name and .digest == $sha and .expired == false and
+                .workflow_run.id == (env.GITHUB_RUN_ID | tonumber) and .workflow_run.head_sha == $head and
+                .workflow_run.repository_id == (env.GITHUB_REPOSITORY_ID | tonumber) and .size_in_bytes > 0)
+              | {name, id, digest, size_in_bytes}'
+          done <<< "$UPLOADS" > uploads.jsonl
+          jq -es 'length == 6 and ([.[].id] | unique | length == 6)' uploads.jsonl
+
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            refs=$(gh api "$api/git/matching-refs/tags/$tag")
+            if ! jq -e --arg ref "refs/tags/$tag" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
+              gh api "$api/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null
+            fi
+          fi
+          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          if existing=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,body); then
+            # A failed upload may leave our own unpublished draft. Never replace a public release.
+            jq -e --arg tag "$tag" --arg url "$run_url" \
+              '.tagName == $tag and .isDraft == true and .body == $url' <<< "$existing"
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --verify-tag \
+              --target "$GITHUB_SHA" --latest=false --title "VS test images for $GITHUB_SHA" --notes "$run_url"
+          fi
+          while IFS=$'\t' read -r filename id digest size; do
+            # The REST route ends in /zip even for a raw upload. Its bytes are the original .gz.
+            if (( size >= 2**31 )); then
+              gh api "$api/actions/artifacts/$id/zip" | split --bytes=1G --numeric-suffixes=0 --suffix-length=4 - "$filename.part-"
+              parts=("$filename".part-*)
+            else
+              gh api "$api/actions/artifacts/$id/zip" > "$filename"
+              parts=("$filename")
+            fi
+            actual=$(cat -- "${parts[@]}" | sha256sum)
+            [[ "${actual%% *}" == "${digest#sha256:}" ]]
+            gh release upload "$tag" "${parts[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            rm -- "${parts[@]}"
+          done < <(jq -r '[.name,.id,.digest,.size_in_bytes]|@tsv' uploads.jsonl)
+          jq -s '{schema: 2,repository:env.GITHUB_REPOSITORY,revision:env.GITHUB_SHA,
+              run_id:(env.GITHUB_RUN_ID|tonumber),run_attempt:(env.GITHUB_RUN_ATTEMPT|tonumber),
+              artifacts:(map({key:.name,value:.id})|from_entries)}
+            + (if env.GITHUB_EVENT_NAME == "pull_request" then {pull_request:(env.PR_NUMBER|tonumber),
+              base_sha:env.PR_BASE_SHA,head_sha:env.PR_HEAD_SHA} else {} end)' uploads.jsonl > producer.json
+          gh release upload "$tag" producer.json --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
