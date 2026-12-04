@@ -1,5 +1,7 @@
 """Install one configured VS ONIE installer onto QEMU disks."""
 
+load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
+
 _QEMU = "@rules_qemu//qemu:exec_toolchain_type"
 _GUEST_MEMORY_MIB = 6144
 _QEMU_OVERHEAD_MIB = 1024
@@ -36,10 +38,20 @@ def _vm_resources(os_name, inputs_size):
 
 def _disk_impl(ctx):
     qemu = ctx.toolchains[_QEMU]
+    probe_kvm = ctx.attr._probe_kvm[BuildSettingInfo].value
     output = ctx.actions.declare_file(ctx.label.name)
     outputs = [output]
     args = ctx.actions.args()
     args.add("disk")
+    if probe_kvm:
+        args.add("--probe-kvm")
+    if ctx.attr._require_docker_bundle[BuildSettingInfo].value:
+        args.add("--require-docker-bundle")
+    expected_frr = ctx.attr._expected_frr_id[BuildSettingInfo].value
+    if expected_frr:
+        args.add("--expected-frr-id", expected_frr)
+    elif ctx.attr.asic_type == "vpp" and probe_kvm:
+        fail("The VPP CI disk requires the FRR config digest from the Make installer's selected archive")
     args.add("--qemu", qemu.qemu_system)
     args.add("--qemu-img", qemu.qemu_img)
     args.add("--qemu-data", qemu.system_data_anchor)
@@ -47,6 +59,8 @@ def _disk_impl(ctx):
     args.add("--recovery", ctx.file.recovery)
     args.add("--platform", ctx.attr.platform)
     args.add("--asics", ctx.attr.asics)
+    if ctx.attr.asic_type:
+        args.add("--asic-type", ctx.attr.asic_type)
     args.add("--guest-memory-mib", _GUEST_MEMORY_MIB)
     args.add("--config", ctx.file._config)
     args.add("--image-config", ctx.file._image_config)
@@ -67,6 +81,9 @@ def _disk_impl(ctx):
         tools = [qemu.qemu_system, qemu.qemu_img, ctx.attr._pigz[DefaultInfo].files_to_run],
         outputs = outputs,
         resource_set = _vm_resources,
+        # The CI entry uses a fresh output base; exclude disk/remote hits too.
+        # Probe the accelerator inside the sandbox that will run both boots.
+        execution_requirements = {"no-cache": "1", "no-remote": "1"} if probe_kvm else {},
         mnemonic = "VsKvmImage",
         progress_message = "Installing and booting %{label} under QEMU",
     )
@@ -79,7 +96,11 @@ vs_kvm_disk = rule(
         "recovery": attr.label(allow_single_file = True, mandatory = True),
         "platform": attr.string(mandatory = True),
         "asics": attr.int(mandatory = True),
+        "asic_type": attr.string(values = ["", "vpp"]),
         "uefi": attr.bool(),
+        "_probe_kvm": attr.label(default = Label(":kvm_probe_acceleration"), providers = [BuildSettingInfo]),
+        "_require_docker_bundle": attr.label(default = Label(":kvm_require_docker_bundle"), providers = [BuildSettingInfo]),
+        "_expected_frr_id": attr.label(default = Label(":kvm_expected_frr_id"), providers = [BuildSettingInfo]),
         "_config": attr.label(default = Label(":kvm_login_config"), allow_single_file = True),
         "_image_config": attr.label(default = Label("//:onie-image.conf"), allow_single_file = True),
         "_builder": attr.label(default = Label(":build_kvm"), executable = True, cfg = "exec"),
