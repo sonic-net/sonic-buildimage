@@ -53,7 +53,12 @@ module sonic-optical-attenuator {
         description
           "List of optical attenuators, keyed by attenuator name";
         leaf name {
-          type string;
+          type string {
+            length "1..32";
+            pattern '[^|]*' {
+              error-message "Attenuator name must not contain '|'";
+            }
+          }
           description
             "User-defined name assigned to identify a specific attenuator
              in the device";
@@ -66,6 +71,7 @@ module sonic-optical-attenuator {
         leaf target-output-power {
           type decimal64 {
             fraction-digits 2;
+            range "-21474836.48..21474836.47";
           }
           units "dBm";
           description
@@ -75,7 +81,7 @@ module sonic-optical-attenuator {
         leaf attenuation {
           type decimal64 {
             fraction-digits 2;
-            range "0..max";
+            range "0..42949672.95";
           }
           units "dB";
           description
@@ -92,6 +98,7 @@ module sonic-optical-attenuator {
         leaf max-output-power {
           type decimal64 {
             fraction-digits 2;
+            range "-21474836.48..21474836.47";
           }
           units "dBm";
           description
@@ -101,6 +108,7 @@ module sonic-optical-attenuator {
         leaf max-output-power-threshold {
           type decimal64 {
             fraction-digits 2;
+            range "-21474836.48..21474836.47";
           }
           units "dB";
           description

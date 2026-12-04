@@ -42,5 +42,84 @@
                 ]
             }
         }
+    },
+
+    "OTN_ATTENUATOR_NAMES_COLLIDING_ON_CONFIG_DB_KEY": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0"
+                    },
+                    {
+                        "name": "VOA0-0|"
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_ATTENUATOR_NAME_32_BYTES": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA00000000000000000000000000000"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_ATTENUATOR_NAME_33_BYTES": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA000000000000000000000000000000"
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_ATTENUATOR_SAI_MAX_VALUES": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "attenuation": "42949672.95",
+                        "target-output-power": "21474836.47"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_ATTENUATOR_ATTENUATION_ABOVE_SAI_MAX": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "attenuation": "42949672.96"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_ATTENUATOR_TARGET_OUTPUT_POWER_ABOVE_SAI_MAX": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "target-output-power": "21474836.48"
+                    }
+                ]
+            }
+        }
     }
 }

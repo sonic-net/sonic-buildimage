@@ -10,5 +10,35 @@
     "OTN_ATTENUATOR_INVALID_MODE": {
         "desc": "Configure OTN_ATTENUATOR with an unknown attenuation-mode",
         "eStrKey": "InvalidValue"
+    },
+
+    "OTN_ATTENUATOR_NAMES_COLLIDING_ON_CONFIG_DB_KEY": {
+        "desc": "Configure OTN_ATTENUATOR with names that map to the same Config DB key",
+        "eStr": [
+            "Attenuator name must not contain '|'"
+        ]
+    },
+
+    "VALID_OTN_ATTENUATOR_NAME_32_BYTES": {
+        "desc": "Load OTN_ATTENUATOR with a 32-byte name"
+    },
+
+    "OTN_ATTENUATOR_NAME_33_BYTES": {
+        "desc": "Configure OTN_ATTENUATOR with a 33-byte name",
+        "eStrKey": "Length"
+    },
+
+    "VALID_OTN_ATTENUATOR_SAI_MAX_VALUES": {
+        "desc": "Load OTN_ATTENUATOR with uint32 and int32 SAI attributes at their maximum"
+    },
+
+    "OTN_ATTENUATOR_ATTENUATION_ABOVE_SAI_MAX": {
+        "desc": "Configure OTN_ATTENUATOR with attenuation one step above the SAI uint32 maximum",
+        "eStrKey": "Range"
+    },
+
+    "OTN_ATTENUATOR_TARGET_OUTPUT_POWER_ABOVE_SAI_MAX": {
+        "desc": "Configure OTN_ATTENUATOR with target-output-power one step above the SAI int32 maximum",
+        "eStrKey": "Range"
     }
 }
