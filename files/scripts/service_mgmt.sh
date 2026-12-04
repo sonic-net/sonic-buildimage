@@ -68,11 +68,10 @@ start() {
     trap handle_interrupted_start TERM
 
     # start service docker
-    local status=0
-    /usr/bin/${SERVICE}.sh start $DEV || status=$?
-    trap - TERM
-    [ "$status" -eq 0 ] || return "$status"
+    /usr/bin/${SERVICE}.sh start $DEV
     debug "Started ${SERVICE}$DEV service..."
+
+    trap - TERM
 }
 
 wait() {

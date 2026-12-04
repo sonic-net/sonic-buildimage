@@ -14,12 +14,13 @@ ROOT = Path(__file__).resolve().parents[3]
 def config_reader(tmp_path):
     if not shutil.which('redis-server') or not shutil.which('redis-cli'):
         pytest.skip('requires Redis fixture binaries')
+    db_id = 44
     socket = tmp_path / 'socket with spaces.sock'
     acl = tmp_path / 'users.acl'
     acl.write_text('user default on nopass ~* -@all +@read +select +ping\n'
                    'user seed on >dpu-fixture-only ~* +@all\n')
     server = subprocess.Popen(['redis-server', '--port', '0', '--unixsocket', str(socket),
-        '--save', '', '--appendonly', 'no', '--aclfile', str(acl)],
+        '--databases', str(db_id + 1), '--save', '', '--appendonly', 'no', '--aclfile', str(acl)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
@@ -31,11 +32,11 @@ def config_reader(tmp_path):
         for key, field, value in [('DPUS|dpu0', 'midplane_interface', 'Ethernet0'),
                                   ('DPUS|dpu1', 'midplane_interface', 'Ethernet4'),
                                   ('DHCP_SERVER_IPV4_PORT|bridge-midplane|Ethernet0', 'ips@', '169.254.1.1')]:
-            subprocess.run(['redis-cli', '-s', str(socket), '--user', 'seed', '-n', '44',
+            subprocess.run(['redis-cli', '-s', str(socket), '--user', 'seed', '-n', str(db_id),
                 'HSET', key, field, value], env=dict(os.environ, REDISCLI_AUTH='dpu-fixture-only'),
                 capture_output=True, check=True)
         metadata = tmp_path / 'database_config.json'
-        metadata.write_text(json.dumps({'DATABASES': {'CONFIG_DB': {'id': 44, 'instance': 'owner'}},
+        metadata.write_text(json.dumps({'DATABASES': {'CONFIG_DB': {'id': db_id, 'instance': 'owner'}},
             'INSTANCES': {'owner': {'port': 0, 'unix_socket_path': str(socket)}}}))
         source = (ROOT / 'files/scripts/sonic-dpu-mgmt-traffic.sh').read_text()
         start = source.index('config_db_read() {')
