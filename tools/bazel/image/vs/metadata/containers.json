@@ -1490,10 +1490,10 @@
         "service": {
           "name": "redfish",
           "requires": [
-            "database.service"
+            "database"
           ],
           "after": [
-            "database.service"
+            "database"
           ],
           "before": [],
           "dependent-of": [
