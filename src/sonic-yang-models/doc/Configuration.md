@@ -438,6 +438,20 @@ custom ACL table, include `DSCP_ACTION` in the table type's `ACTIONS` list.
 `PACKET_ACTION` is optional for these rules. Direct rewriting requires SWSS
 support and ASIC/SAI `SET_DSCP` capability at the selected ingress or egress stage.
 
+***ACL traffic-class action***
+
+An ACL rule can specify `"TC_ACTION": "5"` to set the internal traffic class
+on matching packets. Valid values are integers from 0 to 15, using the same
+traffic-class type as the QoS maps; usable classes and stage support depend
+on the ASIC/SAI. Include `TC_ACTION` in the
+custom table type's `ACTIONS` list. It can be used alone or with `DSCP_ACTION`
+and optional `PACKET_ACTION`, and requires SWSS support and SAI `SET_TC` capability.
+DSCP rewriting does not itself reclassify traffic: to follow the rewritten
+DSCP's queue mapping, explicitly set `TC_ACTION` to that DSCP's traffic class
+from the ingress port's effective `DSCP_TO_TC_MAP`. The egress port's
+`TC_TO_QUEUE_MAP` determines the queue. Update the rule's `TC_ACTION` if that
+DSCP-to-TC mapping changes.
+
 ### BGP BBR
 
 The **BGP_BBR** table contains device-level BBR state.
