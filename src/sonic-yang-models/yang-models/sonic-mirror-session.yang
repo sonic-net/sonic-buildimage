@@ -28,6 +28,12 @@ module sonic-mirror-session {
     description
         "SONiC Mirror session yang model";
 
+    revision 2026-11-24 {
+        description
+            "Add the HWSFLOW session type. It sets sample_rate, truncate_size,
+             udp_src_port and udp_dst_port on MIRROR_SESSION.";
+    }
+
     revision 2026-10-16 {
         description
             "Move sample_rate and truncate_size from MIRROR_SESSION to
@@ -52,6 +58,9 @@ module sonic-mirror-session {
             }
             enum SPAN {
                 description "SPAN session";
+            }
+            enum HWSFLOW {
+                description "Hardware sFlow session";
             }
         }
     }
@@ -90,9 +99,13 @@ module sonic-mirror-session {
                 }
 
                 leaf type {
-                    must "current() = 'ERSPAN' or count(/sms:sonic-mirror-session/sms:PORT_MIRROR_SAMPLE/sms:PORT_MIRROR_SAMPLE_LIST[sms:mirror_session=current()/../sms:name]) = 0" {
-                        error-message "The referenced mirror session must be ERSPAN.";
+                    must "current() = 'ERSPAN' or current() = 'HWSFLOW' or count(/sms:sonic-mirror-session/sms:PORT_MIRROR_SAMPLE/sms:PORT_MIRROR_SAMPLE_LIST[sms:mirror_session=current()/../sms:name]) = 0" {
+                        error-message "The referenced mirror session must be ERSPAN or HWSFLOW.";
                         error-app-tag "sample-mirror-session-type-invalid";
+                    }
+                    must "current() != 'HWSFLOW' or (../src_ip and ../dst_ip and ../sample_rate)" {
+                        error-message "An HWSFLOW session must configure src_ip, dst_ip and sample_rate.";
+                        error-app-tag "hwsflow-required-field-missing";
                     }
                     type session_type;
                     default "ERSPAN";
@@ -101,7 +114,7 @@ module sonic-mirror-session {
                 }
 
                 leaf src_ip {
-                    when "current()/../type = 'ERSPAN'";
+                    when "current()/../type = 'ERSPAN' or current()/../type = 'HWSFLOW'";
                     must "(contains(current(), ':') and contains(../dst_ip, ':')) or (not(contains(current(), ':')) and not(contains(../dst_ip, ':')))" {
                         error-message "src_ip and dst_ip must have the same IP version.";
                     }
@@ -112,7 +125,7 @@ module sonic-mirror-session {
                 }
 
                 leaf dst_ip {
-                    when "current()/../type = 'ERSPAN'";
+                    when "current()/../type = 'ERSPAN' or current()/../type = 'HWSFLOW'";
                     must "(contains(current(), ':') and contains(../src_ip, ':')) or (not(contains(current(), ':')) and not(contains(../src_ip, ':')))" {
                         error-message "src_ip and dst_ip must have the same IP version.";
                     }
@@ -131,13 +144,12 @@ module sonic-mirror-session {
                             error-app-tag gre-type-invalid;
                         }
                     }
-                    default 0x88be;
                     description
                         "ERSPAN outer header GRE type.";
                 }
 
                 leaf dscp {
-                    when "current()/../type = 'ERSPAN'";
+                    when "current()/../type = 'ERSPAN' or current()/../type = 'HWSFLOW'";
                     type uint8 {
                         range "0..63" {
                             error-message "Invalid dscp value";
@@ -149,7 +161,7 @@ module sonic-mirror-session {
                 }
 
                 leaf ttl {
-                    when "current()/../type = 'ERSPAN'";
+                    when "current()/../type = 'ERSPAN' or current()/../type = 'HWSFLOW'";
                     type uint8 {
                         range "0..255" {
                             error-message "Invalid TTL value";
@@ -160,7 +172,39 @@ module sonic-mirror-session {
                         "ERSPAN outer header TTL value. Mirrored frames will be sent with configured TTL value";
                 }
 
+                leaf udp_src_port {
+                    must "current()/../type = 'HWSFLOW'" {
+                        error-message "Only an HWSFLOW session can configure udp_src_port.";
+                        error-app-tag "hwsflow-only-field";
+                    }
+                    type inet:port-number {
+                        range "1..65535" {
+                            error-message "UDP port must be in range 1..65535";
+                        }
+                    }
+                    description
+                        "HWSFLOW outer header UDP source port.";
+                }
+
+                leaf udp_dst_port {
+                    must "current()/../type = 'HWSFLOW'" {
+                        error-message "Only an HWSFLOW session can configure udp_dst_port.";
+                        error-app-tag "hwsflow-only-field";
+                    }
+                    type inet:port-number {
+                        range "1..65535" {
+                            error-message "UDP port must be in range 1..65535";
+                        }
+                    }
+                    description
+                        "HWSFLOW outer header UDP destination port.";
+                }
+
                 leaf queue {
+                    must "current()/../type != 'HWSFLOW'" {
+                        error-message "An HWSFLOW session must not configure queue.";
+                        error-app-tag "hwsflow-queue-invalid";
+                    }
                     type uint8;
                     description
                         "ERSPAN Queue. Mirrored frames will be sent to this queue";
@@ -180,9 +224,45 @@ module sonic-mirror-session {
                         "Destination port configuration for port mirroring(SPAN).";
                 }
 
+                leaf sample_rate {
+                    must "current()/../type = 'HWSFLOW'" {
+                        error-message "Only an HWSFLOW session can configure sample_rate.";
+                        error-app-tag "hwsflow-only-field";
+                    }
+                    type uint32 {
+                        range "2..max" {
+                            error-message "Sample rate must be in range 2..max";
+                            error-app-tag "sample-rate-invalid";
+                        }
+                    }
+                    description
+                        "Sampling probability of 1/N packets for all
+                         PORT_MIRROR_SAMPLE bindings that reference this session.";
+                }
+
+                leaf truncate_size {
+                    must "current()/../type = 'HWSFLOW' or current() = 128" {
+                        error-message "Only an HWSFLOW session can configure truncate_size.";
+                        error-app-tag "hwsflow-only-field";
+                    }
+                    type uint32 {
+                        range "64..9216" {
+                            error-message "Truncate size must be 64..9216";
+                            error-app-tag truncate-size-invalid;
+                        }
+                    }
+                    default 128;
+                    description
+                        "Truncation size in bytes for sampled packets.";
+                }
+
                 leaf src_port {
                     must "count(/sms:sonic-mirror-session/sms:PORT_MIRROR_SAMPLE/sms:PORT_MIRROR_SAMPLE_LIST[sms:mirror_session=current()/../sms:name]) = 0" {
                         error-message "A sampled export session must not configure src_port.";
+                        error-app-tag "sample-mirror-source-conflict";
+                    }
+                    must "current()/../type != 'HWSFLOW'" {
+                        error-message "An HWSFLOW session must not configure src_port.";
                         error-app-tag "sample-mirror-source-conflict";
                     }
                     type string {
@@ -194,6 +274,10 @@ module sonic-mirror-session {
                 }
 
                 leaf direction {
+                    must "current()/../type != 'HWSFLOW' or current() = 'BOTH'" {
+                        error-message "An HWSFLOW session must not configure direction.";
+                        error-app-tag "hwsflow-direction-invalid";
+                    }
                     type session_direction;
                     default "BOTH";
                     description
@@ -205,6 +289,10 @@ module sonic-mirror-session {
                 }
 
                 leaf policer {
+                    must "current()/../type != 'HWSFLOW'" {
+                        error-message "An HWSFLOW session must not configure policer.";
+                        error-app-tag "hwsflow-policer-invalid";
+                    }
                     type leafref {
                         path "/policer:sonic-policer/policer:POLICER/policer:POLICER_LIST/policer:name";
                     }
@@ -215,7 +303,7 @@ module sonic-mirror-session {
         }
 
         container PORT_MIRROR_SAMPLE {
-            description "Sampled ERSPAN source bindings.";
+            description "Sampled ERSPAN and HWSFLOW source bindings.";
 
             list PORT_MIRROR_SAMPLE_LIST {
                 key "port direction";
@@ -257,19 +345,26 @@ module sonic-mirror-session {
                     type leafref {
                         path "/sms:sonic-mirror-session/sms:MIRROR_SESSION/sms:MIRROR_SESSION_LIST/sms:name";
                     }
-                    must "/sms:sonic-mirror-session/sms:MIRROR_SESSION/sms:MIRROR_SESSION_LIST[sms:name=current()]/sms:type = 'ERSPAN'" {
-                        error-message "The referenced mirror session must be ERSPAN.";
+                    must "/sms:sonic-mirror-session/sms:MIRROR_SESSION/sms:MIRROR_SESSION_LIST[sms:name=current()]/sms:type = 'ERSPAN' or /sms:sonic-mirror-session/sms:MIRROR_SESSION/sms:MIRROR_SESSION_LIST[sms:name=current()]/sms:type = 'HWSFLOW'" {
+                        error-message "The referenced mirror session must be ERSPAN or HWSFLOW.";
                         error-app-tag "sample-mirror-session-type-invalid";
                     }
                     must "not(/sms:sonic-mirror-session/sms:MIRROR_SESSION/sms:MIRROR_SESSION_LIST[sms:name=current()]/sms:src_port)" {
                         error-message "A sampled export session must not configure src_port.";
                         error-app-tag "sample-mirror-source-conflict";
                     }
-                    description "ERSPAN export session referenced by this binding.";
+                    must "/sms:sonic-mirror-session/sms:MIRROR_SESSION/sms:MIRROR_SESSION_LIST[sms:name=current()]/sms:type = 'HWSFLOW' or ../sample_rate" {
+                        error-message "A binding to an ERSPAN session must configure sample_rate.";
+                        error-app-tag "sample-rate-missing";
+                    }
+                    must "not(/sms:sonic-mirror-session/sms:MIRROR_SESSION/sms:MIRROR_SESSION_LIST[sms:name=current()]/sms:type = 'HWSFLOW') or (not(../sample_rate) and not(../truncate_size))" {
+                        error-message "A binding to an HWSFLOW session must not configure sample_rate or truncate_size.";
+                        error-app-tag "hwsflow-binding-policy-invalid";
+                    }
+                    description "ERSPAN or HWSFLOW export session referenced by this binding.";
                 }
 
                 leaf sample_rate {
-                    mandatory true;
                     type uint32 {
                         range "2..max" {
                             error-message "Sample rate must be in range 2..max";
