@@ -15,7 +15,10 @@ module sonic-bridge-port-protection {
          the wait-to-restore timer.";
 
     revision 2026-10-07 {
-        description "Initial software protection policy for PortChannels.";
+        description
+            "Initial software protection policy for PortChannels. HARDWARE
+             mode and hardware convergence timer leaves in the bridge-port
+             protection HLD are follow-on model work.";
     }
 
     container sonic-bridge-port-protection {

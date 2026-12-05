@@ -1475,7 +1475,7 @@ Unspecified fields use the model and SWSS defaults. In software mode `AUTO` foll
 }
 ```
 
-FRR owns the backup next-hop group and publishes its binding separately through FPM; no backup group ID is configured in this table. Remove the protection row before deleting the referenced PortChannel.
+FRR owns the backup next-hop group and publishes its binding separately through FPM; no backup group ID is configured in this table. The [bridge-port protection HLD §10.3](https://github.com/sonic-net/SONiC/blob/1754f42ca82dfe133bc6b0fa74b7b028d0565056/doc/vxlan/EVPN/BridgePort_Protection_HLD.md#103-config-db-enhancements) specifies that this same policy row also enables the FRR `evpn mh bridge-port-protection` command through the EVPN-MH configuration renderer, without a second enable field. That renderer is a separate integration dependency; the SOFTWARE YANG model and FPM encoder in this change do not provide it. Remove the protection row before deleting the referenced PortChannel.
 
 ### FDB_SYNC
 
