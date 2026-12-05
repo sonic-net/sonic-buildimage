@@ -83,6 +83,42 @@ include Makefile.cache
                          ['sonic-pins/runtime.cc'])
         return sidecar.with_suffix('.dep.sha').read_text()
 
+    def cache_access(self, *variables):
+        makefile = '''.SECONDEXPANSION:
+SRC_PATH = src
+RULES_PATH = rules
+TARGET_PATH = target
+DEBS_PATH = target/debs/trixie
+CONFIGURED_PLATFORM = undefined
+SONIC_BUILD_QUIETER = 1
+SONIC_P4RT = sonic-p4rt_0.0.1_amd64.deb
+$(SONIC_P4RT)_SRC_PATH = src/sonic-p4rt
+SONIC_MAKE_DEBS = $(SONIC_P4RT)
+include Makefile.cache
+access:
+\t@echo read=$(call CHECK_RCACHE_ENABLED,$(SONIC_P4RT))
+\t@echo write=$(call CHECK_WCACHE_ENABLED,$(SONIC_P4RT))
+'''
+        command = ['make', '--no-print-directory', '-s', '-f', '-',
+                   'SONIC_COMMON_BASE_FILES_LIST=', 'SLAVE_BASE_TAG=fixture',
+                   'SONIC_DPKG_CACHE_DIR=' + str(self.root), *variables, 'access']
+        result = subprocess.run(command, input=makefile, text=True, cwd=self.root,
+                                env=dict(os.environ, PWD=str(self.root)),
+                                capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return dict(field.split('=', 1) for field in result.stdout.split())
+
+    def test_method_override_lets_write_only_builds_restore_the_package(self):
+        for override, read, write in ((None, '', 'enabled'),
+                                      ('rcache', 'enabled', ''),
+                                      ('rwcache', 'enabled', 'enabled')):
+            with self.subTest(override=override):
+                variables = ['SONIC_DPKG_CACHE_METHOD=wcache']
+                if override:
+                    variables.append('SONIC_DPKG_CACHE_METHOD_OVERRIDE=' + override)
+                self.assertEqual(self.cache_access(*variables),
+                                 {'read': read, 'write': write})
+
     def test_deb_cache_tracks_the_source_directory(self):
         before = self.cache_inputs('deb', 'debs')
         self.readme.write_text('Updated P4RT source instructions\n')

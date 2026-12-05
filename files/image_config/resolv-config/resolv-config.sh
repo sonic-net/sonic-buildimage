@@ -52,19 +52,19 @@ start()
 
     redis_failed=false
     has_static_mgmt_ip=false
-    mgmt_ip_cfg=$(redis-dump -d 4 -k "MGMT_INTERFACE|eth0|*" -y) || { mgmt_ip_cfg="{}"; redis_failed=true; }
+    mgmt_ip_cfg=$(sonic-db-dump -t unix_socket -n CONFIG_DB -k "MGMT_INTERFACE|eth0|*") || { mgmt_ip_cfg="{}"; redis_failed=true; }
     if [[ ${mgmt_ip_cfg} != "{}" ]]; then
         has_static_mgmt_ip=true
     fi
 
     has_static_dns=false
-    dns_cfg=$(redis-dump -d 4 -k "DNS_NAMESERVER*" -y) || { dns_cfg="{}"; redis_failed=true; }
+    dns_cfg=$(sonic-db-dump -t unix_socket -n CONFIG_DB -k "DNS_NAMESERVER*") || { dns_cfg="{}"; redis_failed=true; }
     if [[ ${dns_cfg} != "{}" ]]; then
         has_static_dns=true
     fi
 
     has_dns_options=false
-    options_cfg=$(redis-dump -d 4 -k "DNS_OPTIONS*" -y) || { options_cfg="{}"; redis_failed=true; }
+    options_cfg=$(sonic-db-dump -t unix_socket -n CONFIG_DB -k "DNS_OPTIONS*") || { options_cfg="{}"; redis_failed=true; }
     if [[ ${options_cfg} != "{}" ]]; then
         has_dns_options=true
     fi

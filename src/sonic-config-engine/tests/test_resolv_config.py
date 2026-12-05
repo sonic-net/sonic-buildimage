@@ -29,7 +29,7 @@ class ResolverScriptTest(unittest.TestCase):
         self.template = self.path / "resolv.conf.j2"
         self.template.touch()
 
-        self._command("redis-dump", """#!/bin/bash
+        self._command("sonic-db-dump", """#!/bin/bash
 if [[ -n "$TEST_REDIS_FAIL" && "$*" == *"$TEST_REDIS_FAIL"* ]]; then exit 9; fi
 case "$*" in
     *MGMT_INTERFACE*) printf '%s\\n' "$TEST_MGMT" ;;
