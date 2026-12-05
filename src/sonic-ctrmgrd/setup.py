@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup_requirements = ['pytest-runner']
 
-test_requirements = ['pytest>=3']
+test_requirements = ['pytest>=9.0.3']
 
 # read me
 with open('README.rst') as readme_file:
