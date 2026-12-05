@@ -116,7 +116,7 @@ print:
                     'make', '--no-print-directory', '-s', '-f', '-', 'print', *selection],
                     input=makefile, text=True, cwd=ROOT).splitlines()
                 self.assertEqual(output[:3], ['', 'sonic-p4rt_0.0.1_amd64.deb',
-                                              'sonic-p4rt_0.0.1_amd64.deb'])
+                                              'libswsscommon.deb sonic-p4rt_0.0.1_amd64.deb'])
                 self.assertIn('sonic-p4rt-dbgsym_0.0.1_amd64.deb', output[3].split())
                 self.assertEqual(output[4:], ['', ''])
 

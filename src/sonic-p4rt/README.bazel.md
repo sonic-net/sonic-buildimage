@@ -30,6 +30,13 @@ For legacy package/Make builds, `src/sonic-p4rt/Makefile` runs Bazel 8.5.1
   headers and p4lang. A build with `SONIC_DPKG_CACHE_METHOD=wcache` and
   `SONIC_DPKG_CACHE_METHOD_OVERRIDE=rcache` restores both DEBs from the DPKG
   cache when their cache key matches, instead of running Bazel again.
+- `rules/p4rt.mk` lists no native package in `_DEPENDS` or `_RDEPENDS`: Bazel
+  builds P4RT from the registry modules above, and those lists are part of the
+  DPKG cache key. `_AFTER`, which is not part of the key, makes the build wait
+  until libswsscommon-dev is installed. P4RT loads the native libswsscommon at
+  run time, so an image that lists the package has to bring libswsscommon
+  itself, as `rules/docker-p4rt.mk` does. If this recipe ever reads a native
+  package, list that package in `_DEPENDS` so that it becomes part of the key.
 
 For example, the VS DEB workflow builds both
 `target/debs/trixie/sonic-p4rt_0.0.1_amd64.deb` and
