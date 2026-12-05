@@ -179,6 +179,7 @@ yang_files = [
     'sonic-port-qos-map.yang',
     'sonic-port.yang',
     'sonic-portchannel.yang',
+    'sonic-protocol-route-map.yang',
     'sonic-queue.yang',
     'sonic-restapi.yang',
     'sonic-route-common.yang',
