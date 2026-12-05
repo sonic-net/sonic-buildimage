@@ -1,246 +1,136 @@
-#!/usr/bin/env python3
+"""Linux watchdog API without arming hardware during discovery or queries.
 
-#############################################################################
-# 
-# Watchdog contains an implementation of SONiC Platform Base Watchdog API
-#
-#############################################################################
-import ctypes
+Discovery and status reads never open /dev/watchdog: opening it arms hardware.
+Only explicit arm/disarm operations take ownership of the character device.
+"""
+
+import array
 import fcntl
 import os
-import subprocess
-import time
-import array
-import syslog
+from pathlib import Path
 
-try:
-    from sonic_platform_base.watchdog_base import WatchdogBase
-except ImportError as e:
-    raise ImportError(str(e) + "- required module not found")
+from sonic_platform_base.watchdog_base import WatchdogBase
 
-""" ioctl constants """
-IO_WRITE = 0x40000000
-IO_READ = 0x80000000
-IO_READ_WRITE = 0xC0000000
-IO_SIZE_INT = 0x00040000
-IO_SIZE_40 = 0x00280000
-IO_TYPE_WATCHDOG = ord('W') << 8
-
-WDR_INT = IO_READ | IO_SIZE_INT | IO_TYPE_WATCHDOG
-WDR_40 = IO_READ | IO_SIZE_40 | IO_TYPE_WATCHDOG
-WDWR_INT = IO_READ_WRITE | IO_SIZE_INT | IO_TYPE_WATCHDOG
-
-""" Watchdog ioctl commands """
-WDIOC_GETSUPPORT = 0 | WDR_40
-WDIOC_GETSTATUS = 1 | WDR_INT
-WDIOC_GETBOOTSTATUS = 2 | WDR_INT
-WDIOC_GETTEMP = 3 | WDR_INT
-WDIOC_SETOPTIONS = 4 | WDR_INT
-WDIOC_KEEPALIVE = 5 | WDR_INT
-WDIOC_SETTIMEOUT = 6 | WDWR_INT
-WDIOC_GETTIMEOUT = 7 | WDR_INT
-WDIOC_SETPRETIMEOUT = 8 | WDWR_INT
-WDIOC_GETPRETIMEOUT = 9 | WDR_INT
-WDIOC_GETTIMELEFT = 10 | WDR_INT
-
-""" Watchdog status constants """
-WDIOS_DISABLECARD = 0x0001
-WDIOS_ENABLECARD = 0x0002
-
-WDT_COMMON_ERROR = -1
-WD_MAIN_IDENTITY = "iTCO_wdt"
-WDT_SYSFS_PATH = "/sys/class/watchdog/"
-
-DEFAULT_TIMEOUT=180
-watchdog = 0
 
 class PddfWatchdog(WatchdogBase):
+    """Use the Linux watchdog userspace API for a platform-selected device.
 
-    watchdog = None
-    def __init__(self):
+    ``identity`` selects a kernel driver identity and ``device`` selects an
+    exact sysfs name, for example ``watchdog2``. Platforms may specify both.
+    With neither selector, discovery accepts iTCO/wdat drivers only. An
+    explicit identity permits other drivers implementing the same Linux API.
 
-        self.watchdog, self.wdt_main_dev_name = self._get_wdt()
-        if self.wdt_main_dev_name is None:
-            raise Exception("Watchdog device not found. Watchdog is not supported on this platform")
+    Missing or ambiguous hardware raises RuntimeError. Platform get_watchdog()
+    adapters must catch discovery failures and return None for no watchdog.
+    Discovery never opens the character device to probe ioctl capabilities.
+    """
 
-        self.status_path = "/sys/class/watchdog/%s/status" % self.wdt_main_dev_name
-        self.state_path = "/sys/class/watchdog/%s/state" % self.wdt_main_dev_name
-        self.timeout_path = "/sys/class/watchdog/%s/timeout" % self.wdt_main_dev_name
-        # Set default value
-        self._disable()
-        self.armed = False
-        self.timeout = DEFAULT_TIMEOUT
+    DEFAULT_TIMEOUT = 180
+    SYSFS = Path("/sys/class/watchdog")
+    IDENTITIES = frozenset(("iTCO_wdt", "wdat_wdt"))
+    # Linux UAPI <linux/watchdog.h>; requests do not depend on driver identity.
+    # Drivers may reject optional operations, which arm/disarm report as failure.
+    WDIOC_SETOPTIONS = 0x80045704
+    WDIOC_KEEPALIVE = 0x80045705
+    WDIOC_SETTIMEOUT = 0xC0045706
+    WDIOS_DISABLECARD = 1
 
-    def _is_wd_main(self, dev):
-        """
-        Checks watchdog identity
-        """
-        identity = self._read_file(
-            "{}/{}/identity".format(WDT_SYSFS_PATH, dev))
-        return identity == WD_MAIN_IDENTITY or identity == 'wdat_wdt'
-
-    def _get_wdt(self):
-        """
-        Retrieves watchdog device
-        """
-        global watchdog
-        wdt_main_dev_list = [dev for dev in os.listdir(
-            "/dev/") if dev.startswith("watchdog") and self._is_wd_main(dev)]
-        if not wdt_main_dev_list:
-            return (None, None)
-        wdt_main_dev_name = wdt_main_dev_list[0]
-        watchdog_device_path = "/dev/{}".format(wdt_main_dev_name)
-        if not watchdog:
-           watchdog = os.open(watchdog_device_path, os.O_RDWR)
-        return watchdog, wdt_main_dev_name
-
-    def _read_file(self, file_path):
-        """
-        Read text file
-        """
-        try:
-            with open(file_path, "r") as fd:
-                txt = fd.read()
-        except IOError:
-            return WDT_COMMON_ERROR
-        return txt.strip()
-
-    def _enable(self):
-        """
-        Turn on the watchdog timer
-        """
-        req = array.array('h', [WDIOS_ENABLECARD])
-        fcntl.ioctl(self.watchdog, WDIOC_SETOPTIONS, req, False)
-
-    def _disable(self):
-        """
-        Turn off the watchdog timer
-        """
-        req = array.array('h', [WDIOS_DISABLECARD])
-        fcntl.ioctl(self.watchdog, WDIOC_SETOPTIONS, req, False)
-
-    def _keepalive(self):
-        """
-        Keep alive watchdog timer
-        """
-        fcntl.ioctl(self.watchdog, WDIOC_KEEPALIVE)
-
-    def _settimeout(self, seconds):
-        """
-        Set watchdog timer timeout
-        @param seconds - timeout in seconds
-        @return is the actual set timeout
-        """
-        req = array.array('I', [seconds])
-        fcntl.ioctl(self.watchdog, WDIOC_SETTIMEOUT, req, True)
-        return int(req[0])
-
-    def _gettimeout(self, timeout_path):
-        """
-        Get watchdog timeout
-        @return watchdog timeout
-        """
-        req = array.array('I', [0])
-        fcntl.ioctl(self.watchdog, WDIOC_GETTIMEOUT, req, True)
-
-        return int(req[0])
-
-    def _gettimeleft(self):
-        """
-        Get time left before watchdog timer expires
-        @return time left in seconds
-        """
-        req = array.array('I', [0])
-        fcntl.ioctl(self.watchdog, WDIOC_GETTIMELEFT, req, True)
-
-        return int(req[0])
-
-    #################################################################
-
-    def arm(self, seconds):
-        """
-        Arm the hardware watchdog with a timeout of <seconds> seconds.
-        If the watchdog is currently armed, calling this function will
-        simply reset the timer to the provided value. If the underlying
-        hardware does not support the value provided in <seconds>, this
-        method should arm the watchdog with the *next greater* available
-        value.
-        Returns:
-            An integer specifying the *actual* number of seconds the watchdog
-            was armed with. On failure returns -1.
-        """
-
-        ret = WDT_COMMON_ERROR
-        if seconds < 0:
-            return ret
-
-        try:
-            if self.timeout != seconds:
-                self.timeout = self._settimeout(seconds)
-            if self.armed:
-                self._keepalive()
-            else:
-                self._settimeout(seconds)
-                self._enable()
-                self.armed = True
-            ret = self.timeout
-        except IOError as e:
-            pass
-
-        return ret
-
-    def disarm(self):
-        """
-        Disarm the hardware watchdog
-        Returns:
-            A boolean, True if watchdog is disarmed successfully, False if not
-        """
-        disarmed = False
-        if self.is_armed():
+    def __init__(self, identity=None, device=None):
+        self._fd = None
+        self.timeout = self.DEFAULT_TIMEOUT
+        candidates = []
+        identities = self.IDENTITIES if identity is None else (identity,)
+        for entry in self.SYSFS.glob("watchdog[0-9]*"):
+            if not entry.name[len("watchdog"):].isdigit():
+                continue
+            if device is not None and entry.name != device:
+                continue
             try:
-                self._disable()
-                self.armed = False
-                disarmed = True
-            except IOError:
-                pass
+                driver = (entry / "identity").read_text().strip()
+            except OSError:
+                continue
+            if driver in identities:
+                candidates.append(entry)
+        if not candidates:
+            raise RuntimeError("No supported Linux hardware watchdog found")
+        if len(candidates) != 1:
+            raise RuntimeError("Multiple Linux hardware watchdogs found; "
+                               "platform must select an identity or device")
+        self._device = candidates[0]
+        self._path = "/dev/" + self._device.name
 
-        return disarmed
+    def _open(self):
+        if self._fd is None:
+            self._fd = os.open(self._path, os.O_RDWR | os.O_CLOEXEC)
+        return self._fd
+
+    def _close(self):
+        if self._fd is not None:
+            fd, self._fd = self._fd, None
+            os.close(fd)
+
+    def _read_armed_state(self):
+        # Kernel state survives short-lived watchdogutil CLI processes.
+        # A missing state must not be treated as safely disarmed.
+        state = (self._device / "state").read_text().strip()
+        if state not in ("active", "inactive"):
+            raise RuntimeError("Unknown hardware watchdog state: " + state)
+        return state == "active"
 
     def is_armed(self):
-        """
-        Retrieves the armed state of the hardware watchdog.
-        Returns:
-            A boolean, True if watchdog is armed, False if not
-        """
+        """Return a boolean without opening or changing the watchdog device."""
+        try:
+            return self._read_armed_state()
+        except (OSError, RuntimeError):
+            return False
 
-        return self.armed
+    def arm(self, seconds):
+        if type(seconds) is not int or not 0 < seconds <= 0x7FFFFFFF:
+            return -1
+        try:
+            fd = self._open()
+            timeout = array.array("i", [seconds])
+            fcntl.ioctl(fd, self.WDIOC_SETTIMEOUT, timeout, True)
+            if timeout[0] < seconds:
+                # SONiC promises the next greater supported timeout, never less.
+                raise ValueError("Driver returned a shorter watchdog timeout")
+            fcntl.ioctl(fd, self.WDIOC_KEEPALIVE, 0)
+            self.timeout = timeout[0]
+            return self.timeout
+        except (OSError, ValueError):
+            # Opening may already have armed hardware. Attempt to disable it
+            # before returning an error; do not falsely report successful arm.
+            if self._fd is not None:
+                self.disarm()
+            return -1
+
+    def disarm(self):
+        try:
+            if self._fd is None and not self._read_armed_state():
+                return True
+            options = array.array("i", [self.WDIOS_DISABLECARD])
+            fcntl.ioctl(self._open(), self.WDIOC_SETOPTIONS, options, True)
+            # Do not report success when nowayout or a driver prevents disable.
+            if self._read_armed_state():
+                return False
+            self._close()
+            return True
+        except (OSError, RuntimeError):
+            return False
 
     def get_remaining_time(self):
-        """
-        If the watchdog is armed, retrieve the number of seconds remaining on
-        the watchdog timer
-        Returns:
-            An integer specifying the number of seconds remaining on thei
-            watchdog timer. If the watchdog is not armed, returns -1.
-        """
-
-        timeleft = WDT_COMMON_ERROR
-
-        if self.armed:
-            try:
-                timeleft = self._gettimeleft()
-            except IOError:
-                pass
-
-        return timeleft
+        try:
+            if not self._read_armed_state():
+                return -1
+            # timeleft is optional. Reading sysfs avoids arming it for a query.
+            return int((self._device / "timeleft").read_text().strip())
+        except (OSError, ValueError, RuntimeError):
+            return -1
 
     def __del__(self):
-        """
-        Close watchdog
-        """
-
-        if self.watchdog is not None :
-            os.close(self.watchdog)
-
-
-
+        # Deliberately no magic-close 'V': an explicit arm must survive the CLI
+        # process exiting. An explicit disarm uses SETOPTIONS above.
+        try:
+            self._close()
+        except OSError:
+            pass
