@@ -33,6 +33,8 @@ bind9-libs==1:9.20.30-1~deb13u1
 binfmt-support==2.2.2-7
 binutils==2.44-3
 binutils-common==2.44-3
+binutils-gold==2.44-2
+binutils-gold-x86-64-linux-gnu==2.44-2
 binutils-x86-64-linux-gnu==2.44-3
 bison==2:3.8.2+dfsg-1+b2
 blt==2.5.3+dfsg-8
