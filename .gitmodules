@@ -94,7 +94,7 @@
 [submodule "src/linkmgrd"]
 	path = src/linkmgrd
 	url = https://github.com/ashutosh-agrawal/sonic-linkmgrd.git
-	branch = redis-bazel-integration-20261203
+	branch = redis-explicit-writer-auth
 [submodule "src/sonic-p4rt/sonic-pins"]
 	path = src/sonic-p4rt/sonic-pins
 	url = https://github.com/ashutosh-agrawal/sonic-pins.git
