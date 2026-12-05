@@ -103,7 +103,7 @@ setup(
     install_requires=install_requires,
     extras_require={
         "testing": [
-            "pytest>=6.0",
+            "pytest>=9.0.3",
             "pytest-cov>=2.10.0",
             "pytest-mock>=3.3.0",
         ],
