@@ -45,6 +45,11 @@ parameters:
   type: boolean
   default: true
 
+- name: BAZEL_VS_T0
+  displayName: Run the Azure PR tests against GitHub-built images
+  type: boolean
+  default: false
+
 variables:
 - template: .azure-pipelines/azure-pipelines-repd-build-variables.yml@buildimage
 - template: .azure-pipelines/template-variables.yml@buildimage
@@ -52,6 +57,12 @@ variables:
   value: rcache
 - name: ENABLE_FIPS
   value: y
+- name: explicitVsProducer
+  # Only a trusted manual or same-repository run can select its own producer.
+  ${{ if and(parameters.BAZEL_VS_T0, in(variables['Build.Repository.Name'], 'sonic-net/sonic-buildimage', 'securely1g/sonic-buildimage'), or(eq(variables['Build.Reason'], 'Manual'), and(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['System.PullRequest.IsFork'], 'False')))) }}:
+    value: ${{ variables['Build.Repository.Name'] }}
+  ${{ else }}:
+    value: none
 - name: BUILD_BRANCH
   ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
     value: $(System.PullRequest.TargetBranch)
@@ -59,6 +70,8 @@ variables:
     value: $(Build.SourceBranchName)
 
 stages:
+- template: .azure-pipelines/bazel-vs-t0.yml
+
 # Tier 1 - per-PR dpkg cache-key completeness gate. Static analysis (no build)
 # over rules/*.mk, rules/*.dep, slave.mk and Makefile.cache. In --base (diff)
 # mode the audit fails (P0, exit 1) on any completeness gap THIS PR introduces,
@@ -98,14 +111,19 @@ stages:
 
 - stage: BuildVS
   pool: sonicso1ES-amd64
-  dependsOn: []
+  dependsOn: SelectVSProducer
+  condition: >-
+    and(not(canceled()), eq(variables['explicitVsProducer'], 'none'),
+        or(eq(dependencies.SelectVSProducer.result, 'Skipped'),
+           and(eq(dependencies.SelectVSProducer.result, 'Succeeded'),
+               eq(dependencies.SelectVSProducer.outputs['select.route.repository'], 'none'))))
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) BUILD_MULTIASIC_KVM=y INCLUDE_DHCP_SERVER=y ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: vs
-        timeoutInMinutes: 1200  # Allow a cold Make build and its artifact upload to finish.
+        timeoutInMinutes: 1200  # Allow a cold VS build and its artifact upload to finish.
         variables:
           asan_image: yes
   - template: .azure-pipelines/azure-pipelines-build.yml
@@ -122,7 +140,12 @@ stages:
 
 - stage: Build
   pool: sonicso1ES-amd64
-  dependsOn: []
+  dependsOn: SelectVSProducer
+  condition: >-
+    and(not(canceled()), eq(variables['explicitVsProducer'], 'none'),
+        or(eq(dependencies.SelectVSProducer.result, 'Skipped'),
+           and(eq(dependencies.SelectVSProducer.result, 'Succeeded'),
+               eq(dependencies.SelectVSProducer.outputs['select.route.repository'], 'none'))))
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
@@ -164,8 +187,15 @@ stages:
           PLATFORM_ARCH: arm64
 
 - stage: Test
-  dependsOn: BuildVS
-  condition: and(succeeded(), and(ne(stageDependencies.BuildVS.outputs['vs.SetVar.SKIP_VSTEST'], 'YES'), in(dependencies.BuildVS.result, 'Succeeded', 'SucceededWithIssues')))
+  dependsOn:
+  - BuildVS
+  - ImportBazelVS
+  # Exactly one producer runs. A skipped alternative is expected.
+  condition: >-
+    and(not(canceled()),
+        or(and(eq(dependencies.BuildVS.result, 'Skipped'), eq(dependencies.ImportBazelVS.result, 'Succeeded')),
+           and(eq(dependencies.ImportBazelVS.result, 'Skipped'), in(dependencies.BuildVS.result, 'Succeeded', 'SucceededWithIssues'),
+               ne(dependencies.BuildVS.outputs['vs.SetVar.SKIP_VSTEST'], 'YES'))))
   variables:
   - group: SONiC-Elastictest
   - name: inventory
@@ -175,15 +205,21 @@ stages:
   - name: PTF_MODIFIED
     value: $[ coalesce(stageDependencies.BuildVS.vs.outputs['PublishAndSetPtfTag.PTF_MODIFIED'], stageDependencies.BuildVS.vs.outputs['script.PTF_MODIFIED'], stageDependencies.BuildVS.vs.outputs['script1.PTF_MODIFIED'], 'False') ]
   - name: PTF_IMAGE_TAG
-    # Branch-aligned docker-ptf image tag used for PR test. PR builds only.
     ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
       value: 'latest'
     ${{ else }}:
       value: ''
+  # sonic-mgmt uses empty values by default on the Make path.
+  - name: testImageBuildId
+    value: $[ iif(eq(stageDependencies.ImportBazelVS.wait_for_github.result, 'Succeeded'), variables['Build.BuildId'], '') ]
+  - name: sonicMgmtCommit
+    value: $[ iif(eq(stageDependencies.ImportBazelVS.wait_for_github.result, 'Succeeded'), resources.repositories['sonic-mgmt'].version, '') ]
+  - name: expectedTestResult
+    value: $[ iif(eq(stageDependencies.ImportBazelVS.wait_for_github.result, 'Succeeded'), 'SUCCESS', '') ]
 
-# For every test job:
-# continueOnError: false means it's a required test job and will block merge if it fails
-# continueOnError: true means it's an optional test job and will not block merge even though it fails(unless a required test job depends on its result)
+  # For every test job:
+  # continueOnError: false means it's a required test job and will block merge if it fails
+  # continueOnError: true means it's an optional test job and will not block merge even though it fails(unless a required test job depends on its result)
 
   jobs:
   - job: debug_variables
@@ -192,7 +228,6 @@ stages:
     steps:
     - script: |
         echo "PTF_MODIFIED variable value: $(PTF_MODIFIED)"
-        echo "Debug: Checking if PTF_MODIFIED is being passed correctly from BuildVS stage"
         if [ "$(PTF_MODIFIED)" = "True" ]; then
           echo "SUCCESS: PTF_MODIFIED is True"
         elif [ "$(PTF_MODIFIED)" = "False" ]; then
@@ -267,6 +302,9 @@ stages:
       CHECKOUT_SONIC_MGMT: ${{ parameters.CHECKOUT_SONIC_MGMT }}
       PTF_MODIFIED: $(PTF_MODIFIED)
       PTF_IMAGE_TAG: $(PTF_IMAGE_TAG)
+      KVM_BUILD_ID: $(testImageBuildId)
+      MGMT_COMMIT_HASH: $(sonicMgmtCommit)
+      EXPECTED_RESULT: $(expectedTestResult)
 
 # Unified SBOM-based vulnerability scan — informational, runs after
 # both build stages so every CycloneDX SBOM produced is in scope.

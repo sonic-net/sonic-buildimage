@@ -1611,3 +1611,20 @@ filegroup(
     srcs = [":source_installation_packages"],
     output_group = "metadata",
 )
+
+# Read the installer media using ext2 tooling and verify failing serial
+# commands propagate their exit status before a QCOW2 can be published.
+py_test(
+    name = "vs_kvm_disk_test",
+    srcs = ["integration/vs_kvm_disk_test.py"],
+    main = "integration/vs_kvm_disk_test.py",
+    args = [
+        "$(rootpath @sonic_build_infra//tools/build_tools:mke2fs)",
+        "$(rootpath @sonic_build_infra//tools/build_tools:debugfs)",
+    ],
+    data = [
+        "@sonic_build_infra//tools/build_tools:mke2fs",
+        "@sonic_build_infra//tools/build_tools:debugfs",
+    ],
+    deps = ["//:vs_install_console", "//tools/bazel/image/vs:build_kvm", "@vs_runtime_pip//pexpect"],
+)

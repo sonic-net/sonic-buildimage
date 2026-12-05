@@ -54,6 +54,11 @@ _WHICH_LANGS = ["de", "es", "fr", "it", "ja", "pl", "sl"]
 
 # Package -> its update-alternatives --install calls, in script order.
 CALLS = {
+    "netcat-openbsd": [("netcat-openbsd", "/bin/nc", "nc", "/bin/nc.openbsd", 50, [
+        ("/bin/netcat", "netcat", "/bin/nc.openbsd"),
+        ("/usr/share/man/man1/nc.1.gz", "nc.1.gz", "/usr/share/man/man1/nc_openbsd.1.gz"),
+        ("/usr/share/man/man1/netcat.1.gz", "netcat.1.gz", "/usr/share/man/man1/nc_openbsd.1.gz"),
+    ])],
     "mawk": [("mawk", "/usr/bin/awk", "awk", "/usr/bin/mawk", 5, [
         ("/usr/share/man/man1/awk.1.gz", "awk.1.gz", "/usr/share/man/man1/mawk.1.gz"),
         ("/usr/bin/nawk", "nawk", "/usr/bin/mawk"),

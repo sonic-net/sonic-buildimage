@@ -1,5 +1,6 @@
 load(":locale.bzl","host_locale")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@bazel_skylib//rules:run_binary.bzl", "run_binary")
 load("@config_engine_pip//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("@sonic_build_infra//tools/build_tools:defs.bzl", "build_tool", "build_tools_runtime")
@@ -9,9 +10,12 @@ load(":ldcache.bzl", "host_ldcache")
 load(":maintainer_services.bzl", "host_maintainer_services")
 load("@sonic_build_infra//python:wheel_layer.bzl", "wheel_layer")
 load(":accounts.bzl", "host_accounts")
+load(":container_files.bzl", "container_host_file_archives")
 load(":package_configuration.bzl", "host_package_configuration")
 
 package(default_visibility = ["//visibility:public"])
+
+container_host_file_archives()
 
 exports_files(["locale.bzl", "accounts.bzl", "configuration.bzl", "profile.bzl", "ldcache.bzl", "package_configuration.bzl", "maintainer_services.bzl", "python_cleanup.bzl", "debconf_answers.json"])
 
@@ -113,17 +117,33 @@ py_test(
     deps = ["//tools/bazel/image:assembly_lib", "//tools/bazel/image:ldcache"],
 )
 
+# sonic-utilities compares this fingerprint with the destination image before a warm upgrade.
+run_binary(
+    name = "asic_config_checksum",
+    tool = "//files/build_scripts:generate_asic_config_checksum",
+    srcs = ["@sonic_swss//swssconfig:sample/netbouncer.json"],
+    outs = ["asic_config_checksum.sha1"],
+    args = [
+        "--output",
+        "$(execpath :asic_config_checksum.sha1)",
+        "$(execpath @sonic_swss//swssconfig:sample/netbouncer.json)",
+    ],
+)
+
 # The Make installer installs these checked-in files directly. Values are
 # destination path and final mode after its explicit chmod operations.
 _FILES = [
+    (":asic_config_checksum", "etc/sonic/asic_config_checksum", "0644"),
     (":hostname", "etc/hostname", "0644"),
     (":hosts", "etc/hosts", "0644"),
+    ("@sonic_platform_common//:sonic_platform_base/bmc_fw_update.py", "usr/bin/bmc_fw_update.py", "0755"),
     ("//files/image_config:resolv-config/resolv-symlink.conf", "usr/lib/tmpfiles.d/resolv-symlink.conf", "0644"),
     ("//files/image_config:sed_mgmt/sed_pw_utils.sh", "usr/local/bin/sed_pw_utils.sh", "0755"),
     ("//files/image_config:sed_mgmt/sed_pw_change.sh", "usr/local/bin/sed_pw_change.sh", "0755"),
     ("//files/image_config:sed_mgmt/sed_pw_reset.sh", "usr/local/bin/sed_pw_reset.sh", "0755"),
     ("//files/image_config:sed_mgmt/sed_pw_tpm_recovery.sh", "usr/local/bin/sed_pw_tpm_recovery.sh", "0755"),
     ("//files/image_config:sed_mgmt/sed-pw-tpm-recovery.service", "usr/lib/systemd/system/sed-pw-tpm-recovery.service", "0644"),
+    ("//files/image_config:bootchart/bootchart.conf", "etc/systemd/bootchart.conf", "0644"),
     ("//files/image_config:environment/environment", "etc/environment", "0644"),
     ("//files/image_config:environment/motd", "etc/motd", "0644"),
     ("//files/image_config:environment/logout_message", "etc/logout_message", "0644"),
@@ -188,6 +208,7 @@ _FILES = [
     ("//files/image_config:logrotate/logrotate-config.service", "usr/lib/systemd/system/logrotate-config.service", "0644"),
     ("//files/image_config:logrotate/logrotate-config.sh", "usr/bin/logrotate-config.sh", "0755"),
     ("//files/image_config:logrotate/timerOverride.conf", "etc/systemd/system/logrotate.timer.d/timerOverride.conf", "0644"),
+    ("//files/image_config:systemd/auditd.service.d/log-directory.conf", "etc/systemd/system/auditd.service.d/log-directory.conf", "0644"),
     ("//files/image_config:systemd/journald.conf", "etc/systemd/journald.conf", "0644"),
     ("//files/image_config:interfaces/interfaces-config.service", "usr/lib/systemd/system/interfaces-config.service", "0644"),
     ("//files/image_config:interfaces/interfaces-config.sh", "usr/bin/interfaces-config.sh", "0755"),
@@ -222,6 +243,7 @@ _FILES = [
     ("//files/image_config:topology/topology.service", "usr/lib/systemd/system/topology.service", "0644"),
     ("//files/image_config:topology/topology.sh", "usr/bin/topology.sh", "0755"),
     ("//:platform/vs/dash-engine.service", "usr/lib/systemd/system/dash-engine.service", "0644"),
+    ("//files/image_config:hft/hft.env", "etc/sonic/hft/hft.env", "0644"),
     ("//files/image_config:otel/otel_config.yml", "etc/sonic/otel_config.yml", "0644"),
     ("//files/image_config:config-topology/config-topology.service", "usr/lib/systemd/system/config-topology.service", "0644"),
     ("//files/image_config:config-topology/config-topology.sh", "usr/bin/config-topology.sh", "0755"),
@@ -269,6 +291,7 @@ _FILES = [
     ("//files/scripts:database.sh", "usr/local/bin/database.sh", "0755"),
     ("//files/scripts:snmp.sh", "usr/local/bin/snmp.sh", "0755"),
     ("//files/scripts:gnmi.sh", "usr/local/bin/gnmi.sh", "0755"),
+    ("//files/scripts:hft.sh", "usr/local/bin/hft.sh", "0755"),
     ("//files/scripts:otel.sh", "usr/local/bin/otel.sh", "0755"),
     ("//files/scripts:bmp.sh", "usr/local/bin/bmp.sh", "0755"),
     ("//files/scripts:mgmt-framework.sh", "usr/local/bin/mgmt-framework.sh", "0755"),
@@ -397,6 +420,7 @@ filegroup(
         "//files/build_templates:per_namespace/dash-ha.service.j2",
         "//files/build_templates:per_namespace/database.service.j2",
         "//files/build_templates:per_namespace/gbsyncd.service.j2",
+        "//files/build_templates:per_namespace/hft.service.j2",
         "//files/build_templates:per_namespace/lldp.service.j2",
         "//files/build_templates:per_namespace/macsec.service.j2",
         "//files/build_templates:per_namespace/swss.service.j2",
@@ -445,7 +469,8 @@ py_test(
     imports = ["."],
     srcs = ["configuration.py", "configuration_test.py"],
     main = "configuration_test.py",
-    data = [":configuration_templates", ":host_units", "//files/image_config:chrony/override.conf"],
+    env = {"VS_TEST_PATCH": "$(rootpath @sonic_build_infra//tools/build_tools:patch)"},
+    data = [":configuration_templates", ":host_units", "//files/initramfs-tools:udev.patch", "@sonic_build_infra//tools/build_tools:patch", "//files/image_config:environment/motd.debug", "//files/image_config:chrony/override.conf", "//tools/bazel/image/vs/metadata:containers.json"],
     deps = [
         "@rules_python//python/runfiles",
         "//tools/bazel/image:assembly_lib",
@@ -475,6 +500,10 @@ tar(
         "./etc/sonic/frr/frr.conf type=file uid=300 gid=300 mode=0640 time=0 content=$(location :empty_file)",
         "./etc/sonic/frr/vtysh.conf type=file uid=300 gid=300 mode=0640 time=0 content=$(location :empty_file)",
         "./etc/resolv.conf type=file uid=0 gid=0 mode=0644 time=0 content=$(location :empty_file)",
+        # With an empty ID systemd generates one per VM. A missing file starts
+        # its interactive first-boot wizard and takes over SONiC's serial console.
+        "./etc/machine-id type=file uid=0 gid=0 mode=0444 time=0 content=$(location :empty_file)",
+        "./var/lib/dbus/machine-id type=link uid=0 gid=0 mode=0777 time=0 link=/etc/machine-id",
     ] + [
         "./" + path + " type=dir uid=0 gid=0 mode=" + mode + " time=0"
         for path, mode in [("usr/share/doc", "0755"), ("usr/share/locale", "0755"), ("var/lib/apt/lists", "0755"), ("tmp", "1777")]
