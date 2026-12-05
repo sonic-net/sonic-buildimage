@@ -273,7 +273,7 @@ stages:
   - template: .azure-pipelines/pr_test_template.yml@sonic-mgmt
     parameters:
       CHECKOUT_SONIC_MGMT: ${{ parameters.CHECKOUT_SONIC_MGMT }}
-      MGMT_COMMIT_HASH: aa7e039d530f0d495d76d7d31e3d593ac8e728c7
+      MGMT_COMMIT_HASH: 1a231a706b8ebb5f2f3ae3c92f2743ed7308da26
       PTF_MODIFIED: $(PTF_MODIFIED)
       PTF_IMAGE_TAG: $(PTF_IMAGE_TAG)
 
