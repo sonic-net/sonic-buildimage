@@ -5,7 +5,7 @@ click<8.2,>=8.0
 docker
 docker-image-py>=0.1.10
 docker>=4.4.4
-filelock>=3.0.12
+filelock>=4.3.0
 grpcio-tools==1.71.0
 grpcio==1.71.0
 grpcio>=1.71.0
