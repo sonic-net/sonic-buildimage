@@ -1,0 +1,187 @@
+From 0dec9ec385716a6112f1e340752bb930f12f1e30 Mon Sep 17 00:00:00 2001
+From: Nageswara Soma <nsoma@cisco.com>
+Date: Sun, 29 Nov 2026 01:14:27 -0800
+Subject: [PATCH] zebra: fix RA wheel use-after-free on delete
+
+Remove the RA wheel entry before clearing or changing
+the interface index, and restore it under the new index
+only when the interface has active RA events. A
+configured millisecond interval can outlast those
+events and must not cause the wheel entry to return.
+
+Add zebra_if_set_index() as the only way zebra changes
+an interface index, so callers need not know about RA.
+Switch all zebra callers to it.
+
+Keep startup for preconfigured interfaces on the normal
+if_up() path.
+
+Backport from upstream FRR PR https://github.com/FRRouting/frr/pull/22881.
+
+Signed-off-by: Nageswara Soma <nsoma@cisco.com>
+---
+ zebra/if_ioctl.c      |  2 +-
+ zebra/interface.c     | 17 +++++++++++++++--
+ zebra/interface.h     |  2 ++
+ zebra/kernel_socket.c |  4 ++--
+ zebra/rtadv.c         | 36 ++++++++++++++++++++++++++++++++++++
+ zebra/rtadv.h         |  2 ++
+ 6 files changed, 58 insertions(+), 5 deletions(-)
+
+diff --git a/zebra/if_ioctl.c b/zebra/if_ioctl.c
+index 647864a75b6af9ffca78e7946fa0f2a8db642755..ba25987f8e9b44d550b6dc82d86e5b28091c7aa5 100644
+--- a/zebra/if_ioctl.c
++++ b/zebra/if_ioctl.c
+@@ -123,7 +123,7 @@ end:
+ /* Get interface's index by ioctl. */
+ static int if_get_index(struct interface *ifp)
+ {
+-	if_set_index(ifp, if_nametoindex(ifp->name));
++	zebra_if_set_index(ifp, if_nametoindex(ifp->name));
+ 	return ifp->ifindex;
+ }
+ 
+diff --git a/zebra/interface.c b/zebra/interface.c
+index 7a7c002b21559371341c0c54cc644c12c12f813c..05e4e99b5cd3e248574055d03b24514b982b0c2d 100644
+--- a/zebra/interface.c
++++ b/zebra/interface.c
+@@ -756,6 +756,18 @@ static void if_delete_connected(struct interface *ifp)
+ 	}
+ }
+ 
++int zebra_if_set_index(struct interface *ifp, ifindex_t ifindex)
++{
++	bool restore_ra = rtadv_ifindex_prepare(ifp, ifindex);
++	int ret = if_set_index(ifp, ifindex);
++
++	/* Restore the entry under the index left by if_set_index(). */
++	if (restore_ra)
++		rtadv_ifindex_finish(ifp);
++
++	return ret;
++}
++
+ /* Handle an interface delete event */
+ void if_delete_update(struct interface **pifp)
+ {
+@@ -806,7 +818,7 @@ void if_delete_update(struct interface **pifp)
+ 	   while processing the deletion.  Each client daemon is responsible
+ 	   for setting ifindex to IFINDEX_INTERNAL after processing the
+ 	   interface deletion message. */
+-	if_set_index(ifp, IFINDEX_INTERNAL);
++	zebra_if_set_index(ifp, IFINDEX_INTERNAL);
+ 
+ 	UNSET_FLAG(ifp->status, ZEBRA_INTERFACE_VRF_LOOPBACK);
+ 
+@@ -1647,7 +1659,8 @@ static void set_ifindex(struct interface *ifp, ifindex_t ifi_index,
+ 			if_delete_update(&oifp);
+ 		}
+ 	}
+-	if_set_index(ifp, ifi_index);
++
++	zebra_if_set_index(ifp, ifi_index);
+ }
+ 
+ static inline void zebra_if_set_ziftype(struct interface *ifp,
+diff --git a/zebra/interface.h b/zebra/interface.h
+index e3e08e9e6575d403d3a7e0a024141408bd8c682e..984c24ea0789a645d16046868a37baf2f873e157 100644
+--- a/zebra/interface.h
++++ b/zebra/interface.h
+@@ -282,6 +282,8 @@ extern void if_nbr_ipv6ll_to_ipv4ll_neigh_update(struct interface *ifp,
+ extern void if_nbr_ipv6ll_to_ipv4ll_neigh_del_all(struct interface *ifp);
+ extern void if_delete_update(struct interface **ifp);
+ extern void if_add_update(struct interface *ifp);
++/* In zebra, change an interface's ifindex only through this setter. */
++extern int zebra_if_set_index(struct interface *ifp, ifindex_t ifindex);
+ extern void if_up(struct interface *ifp, bool install_connected);
+ extern void if_down(struct interface *ifp);
+ extern void if_refresh(struct interface *ifp);
+diff --git a/zebra/kernel_socket.c b/zebra/kernel_socket.c
+index 5d508ce50f53be3947e0b78ffedb2953abb932fc..d0b23e47b4a0e559e0505aadb863769a29af9ad2 100644
+--- a/zebra/kernel_socket.c
++++ b/zebra/kernel_socket.c
+@@ -432,7 +432,7 @@ static int ifan_read(struct if_announcemsghdr *ifan)
+ 		/* Create Interface */
+ 		ifp = if_get_by_name(ifan->ifan_name, VRF_DEFAULT,
+ 				     VRF_DEFAULT_NAME);
+-		if_set_index(ifp, ifan->ifan_index);
++		zebra_if_set_index(ifp, ifan->ifan_index);
+ 
+ 		if_get_metric(ifp);
+ 		if_add_update(ifp);
+@@ -628,7 +628,7 @@ int ifm_read(struct if_msghdr *ifm)
+ 		 * Fill in newly created interface structure, or larval
+ 		 * structure with ifindex IFINDEX_INTERNAL.
+ 		 */
+-		if_set_index(ifp, ifm->ifm_index);
++		zebra_if_set_index(ifp, ifm->ifm_index);
+ 
+ #ifdef HAVE_BSD_IFI_LINK_STATE /* translate BSD kernel msg for link-state */
+ 		bsd_linkdetect_translate(ifm);
+diff --git a/zebra/rtadv.c b/zebra/rtadv.c
+index 86560aed586723f25b3f976c753c5fd48df7fb5a..a1d71e776e0f20a77a4c04f3514506c1b5f8e97b 100644
+--- a/zebra/rtadv.c
++++ b/zebra/rtadv.c
+@@ -1176,6 +1176,15 @@ static struct adv_if *adv_if_del(struct zebra_vrf *zvrf, const char *name)
+ 	return adv_if;
+ }
+ 
++static bool rtadv_if_events_active(struct interface *ifp)
++{
++	struct zebra_vrf *zvrf = rtadv_interface_get_zvrf(ifp);
++	struct adv_if lookup = {};
++
++	strlcpy(lookup.name, ifp->name, sizeof(lookup.name));
++	return adv_if_list_find(&zvrf->rtadv.adv_if, &lookup) != NULL;
++}
++
+ /*
+  * Add to list. On Success, return NULL, otherwise return already existing
+  * adv_if.
+@@ -1632,6 +1641,33 @@ void rtadv_stop_ra(struct interface *ifp, bool if_down_event)
+ 		rtadv_send_packet(zvrf->rtadv.sock, ifp, RA_SUPPRESS);
+ }
+ 
++/*
++ * Remove the old wheel entry before mutating ifindex. Return whether active
++ * RA needs its entry restored after the update.
++ */
++bool rtadv_ifindex_prepare(struct interface *ifp, ifindex_t new_ifindex)
++{
++	struct zebra_if *zif = ifp->info;
++	bool active;
++
++	if (!zif || !zif->rtadv.AdvSendAdvertisements || ifp->ifindex == IFINDEX_INTERNAL ||
++	    ifp->ifindex == new_ifindex)
++		return false;
++
++	active = rtadv_if_events_active(ifp);
++	if (new_ifindex == IFINDEX_INTERNAL && active)
++		rtadv_stop_ra(ifp, true);
++	else
++		wheel_remove_item(zrouter.ra_wheel, ifp);
++
++	return active && new_ifindex != IFINDEX_INTERNAL;
++}
++
++void rtadv_ifindex_finish(struct interface *ifp)
++{
++	wheel_add_item(zrouter.ra_wheel, ifp);
++}
++
+ /*
+  * Send router lifetime value of zero in RAs on all interfaces since we're
+  * ceasing to advertise globally and want to let all of our neighbors know
+diff --git a/zebra/rtadv.h b/zebra/rtadv.h
+index fe1638b1b5b351dd4c9c01ab88cc443694a2858c..66626a526fe669ff02357bf83e0457f6fc0e9acf 100644
+--- a/zebra/rtadv.h
++++ b/zebra/rtadv.h
+@@ -408,6 +408,8 @@ extern void rtadv_cmd_init(void);
+ extern void rtadv_if_init(struct zebra_if *zif);
+ extern void rtadv_if_up(struct zebra_if *zif);
+ extern void rtadv_if_fini(struct zebra_if *zif);
++extern bool rtadv_ifindex_prepare(struct interface *ifp, ifindex_t new_ifindex);
++extern void rtadv_ifindex_finish(struct interface *ifp);
+ extern void rtadv_add_prefix(struct zebra_if *zif, const struct prefix_ipv6 *p);
+ extern void rtadv_delete_prefix(struct zebra_if *zif, const struct prefix *p);
+ 
