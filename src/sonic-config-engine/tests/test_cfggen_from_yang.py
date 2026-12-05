@@ -288,3 +288,13 @@ class TestCfgGen(object):
                 "forceUnisolateStatus": "0"
             }
         })
+
+    def test_vrf_table_boolean(self):
+        # VRF.fallback is a YANG boolean, written as the string "false" for
+        # Vrf1 and as the JSON literal true for Vrf2.
+        arg = ["--var-json", "VRF"]
+        output = json.loads(self.run_script_with_yang_arg(arg))
+        assert output == {
+            "Vrf1": {"fallback": "false"},
+            "Vrf2": {"fallback": "true"}
+        }

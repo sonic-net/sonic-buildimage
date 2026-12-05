@@ -583,6 +583,70 @@ class Test_SonicYang(object):
 
         return
 
+    @staticmethod
+    def _boolean_yang(value):
+        # VRF.fallback is a boolean leaf in a list entry, KDUMP config.enabled
+        # a boolean leaf in a container.
+        return {
+            "sonic-vrf:sonic-vrf": {
+                "sonic-vrf:VRF": {
+                    "VRF_LIST": [{"name": "Vrf1", "fallback": value}]
+                }
+            },
+            "sonic-kdump:sonic-kdump": {
+                "sonic-kdump:KDUMP": {
+                    "config": {"enabled": value}
+                }
+            },
+        }
+
+    @pytest.mark.parametrize("value,expected", [
+        pytest.param(True, "true", id="json-true"),
+        pytest.param(False, "false", id="json-false"),
+        pytest.param("true", "true", id="string-true"),
+        pytest.param("false", "false", id="string-false"),
+        pytest.param("False", "False", id="string-False"),
+        pytest.param("whatever", "whatever", id="string-invalid"),
+    ])
+    def test_rev_xlate_boolean(self, sonic_yang_data, value, expected):
+        # SONiC YANG JSON from a caller (sonic-cfggen -Y, GCU -f SONICYANG)
+        # writes a boolean as a JSON literal or as a string. A string must be
+        # kept as written: Python truthiness turned "false" into "true".
+        syc = sonic_yang_data['syc']
+
+        config = syc.XlateYangToConfigDB(self._boolean_yang(value))
+
+        assert config["VRF"]["Vrf1"]["fallback"] == expected
+        assert config["KDUMP"]["config"]["enabled"] == expected
+
+    @pytest.mark.parametrize("value", ["False", "0", "no", "whatever", ""])
+    def test_rev_xlate_invalid_boolean_fails_validation(self, sonic_yang_data, value):
+        # Callers validate the translated CONFIG DB, so an invalid boolean must
+        # reach validation unchanged instead of becoming a valid "true" (or
+        # "false" for "").
+        syc = sonic_yang_data['syc']
+
+        config = syc.XlateYangToConfigDB(self._boolean_yang(value))
+
+        with pytest.raises(sy.SonicYangException, match="Invalid boolean value"):
+            syc.loadData(config)
+
+    def test_boolean_xlate_rev_xlate_round_trip(self, sonic_yang_data):
+        # GCU -f SONICYANG translates CONFIG DB to SONiC YANG, where booleans
+        # stay "true"/"false" strings, and translates it back.
+        syc = sonic_yang_data['syc']
+        config = {
+            "VRF": {
+                "Vrf1": {"fallback": "false"},
+                "Vrf2": {"fallback": "true"},
+            }
+        }
+
+        syc.loadData(json.loads(json.dumps(config)))
+        yang = json.loads(json.dumps(syc.xlateJson))
+
+        assert syc.XlateYangToConfigDB(yang) == config
+
     @pytest.fixture
     def dhcp_match_config(self):
         return {

@@ -396,5 +396,19 @@
                 }
             ]
         }
+    },
+    "sonic-vrf:sonic-vrf": {
+        "sonic-vrf:VRF": {
+            "VRF_LIST": [
+                {
+                    "name": "Vrf1",
+                    "fallback": "false"
+                },
+                {
+                    "name": "Vrf2",
+                    "fallback": true
+                }
+            ]
+        }
     }
 }
