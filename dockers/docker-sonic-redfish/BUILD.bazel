@@ -1,0 +1,234 @@
+"""AMD64 Trixie Redfish runtime and debug OCI images for SONiC VS."""
+
+load("@redfish_boost_apt_inputs//:apt_inputs.bzl", REDFISH_BOOST_INPUTS = "APT_INPUTS")
+load("@redfish_dbus_apt_inputs//:apt_inputs.bzl", REDFISH_DBUS_INPUTS = "APT_INPUTS")
+load("@redfish_jsoncpp_apt_inputs//:apt_inputs.bzl", REDFISH_JSONCPP_INPUTS = "APT_INPUTS")
+load("@rules_oci//oci:defs.bzl", "oci_image")
+load("@sonic_build_infra//oci:debug_symbols_layer.bzl", "debug_symbols_layer")
+load("@sonic_build_infra//oci:installed_packages.bzl", "installed_packages")
+load("@tar.bzl", "tar")
+load("//tools/bazel/dpkg:defs.bzl", "sonic_layer")
+load("//tools/bazel/oci:apt_layer.bzl", "apt_layer")
+load("//tools/bazel/oci:manifest_labels.bzl", "manifest_labels")
+load("//tools/bazel/oci:sonic_docker_archive.bzl", "sonic_docker_archive")
+
+package(default_visibility = ["//visibility:public"])
+
+_COMPATIBLE = [
+    "@platforms//cpu:x86_64",
+    "@platforms//os:linux",
+    "@sonic_build_infra//platforms:trixie",
+]
+
+_PARENT = "//dockers/docker-config-engine-trixie:docker-config-engine-trixie"
+
+_POLICY = {
+    "schema": 1,
+    "image": "docker-sonic-redfish",
+    "architecture": "amd64",
+    "distribution": "trixie",
+    "retained_source": "none",
+    "features": {},
+}
+
+[
+    manifest_labels(
+        name = "labels" if not suffix else "debug_labels",
+        manifest = "//tools/bazel/image/vs/metadata:docker-sonic-redfish" + suffix + ".manifest",
+    )
+    for suffix in ["", "-dbg"]
+]
+
+# Container directories, supervisor config, and Redfish entrypoint/credential scripts.
+# Preserves Dockerfile.j2: no local user by design (mTLS + CONFIG_DB trusted CNs).
+tar(
+    name = "service_files",
+    srcs = [
+        "bmcweb-start.sh",
+        "critical_processes",
+        "stage-credentials.sh",
+        "supervisord.conf",
+    ],
+    mtree = [
+        ". type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/bmcweb type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/ssl type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/ssl/certs type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/ssl/certs/authority type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/ssl/certs/https type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/supervisor type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/supervisor/conf.d type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/supervisor/conf.d/supervisord.conf type=file uid=0 gid=0 mode=0644 time=0 content=$(location supervisord.conf)",
+        "./etc/supervisor/critical_processes type=file uid=0 gid=0 mode=0644 time=0 content=$(location critical_processes)",
+        "./usr type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/bin type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/bin/bmcweb-start.sh type=file uid=0 gid=0 mode=0755 time=0 content=$(location bmcweb-start.sh)",
+        "./usr/bin/stage-credentials.sh type=file uid=0 gid=0 mode=0755 time=0 content=$(location stage-credentials.sh)",
+        "./usr/share type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/share/www type=dir uid=0 gid=0 mode=0755 time=0",
+        "./var type=dir uid=0 gid=0 mode=0755 time=0",
+        "./var/lib type=dir uid=0 gid=0 mode=0755 time=0",
+        "./var/lib/bmcweb type=dir uid=0 gid=0 mode=0755 time=0",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+# Locked external runtime packages not already in docker-config-engine-trixie:
+# libjsoncpp26, dbus, and libboost-system1.83.0.
+apt_layer(
+    name = "debian_jsoncpp",
+    base = _PARENT,
+    dependency_set = "redfish_jsoncpp_debian",
+    lock = "//dockers/docker-sonic-redfish/bazel:jsoncpp_lock_view",
+    packages = REDFISH_JSONCPP_INPUTS["dhcp_relay_runtime_debian"]["amd64"],
+    policy = _POLICY,
+    variant = "runtime",
+)
+
+filegroup(
+    name = "jsoncpp_apt_selection",
+    srcs = [":debian_jsoncpp"],
+    output_group = "selection",
+)
+
+apt_layer(
+    name = "debian_dbus",
+    base = _PARENT,
+    dependency_set = "redfish_dbus_debian",
+    lock = "//dockers/docker-sonic-redfish/bazel:dbus_lock_view",
+    packages = REDFISH_DBUS_INPUTS["vs_host_debian"]["amd64"],
+    policy = _POLICY,
+    variant = "runtime",
+)
+
+filegroup(
+    name = "dbus_apt_selection",
+    srcs = [":debian_dbus"],
+    output_group = "selection",
+)
+
+apt_layer(
+    name = "debian_boost",
+    base = _PARENT,
+    dependency_set = "redfish_boost_debian",
+    lock = "//dockers/docker-sonic-redfish/bazel:boost_lock_view",
+    packages = REDFISH_BOOST_INPUTS["trixie"]["amd64"],
+    policy = _POLICY,
+    variant = "runtime",
+)
+
+filegroup(
+    name = "boost_apt_selection",
+    srcs = [":debian_boost"],
+    output_group = "selection",
+)
+
+genrule(
+    name = "merged_apt_selection",
+    srcs = [
+        ":jsoncpp_apt_selection",
+        ":dbus_apt_selection",
+        ":boost_apt_selection",
+    ],
+    outs = ["merged_apt_selection.json"],
+    tools = ["//dockers/docker-sonic-redfish/bazel:merge_apt_selections"],
+    cmd = "$(location //dockers/docker-sonic-redfish/bazel:merge_apt_selections) $(location :jsoncpp_apt_selection) $(location :dbus_apt_selection) $(location :boost_apt_selection) $@",
+    target_compatible_with = _COMPATIBLE,
+)
+
+sonic_layer(
+    name = "redfish_runtime_payload",
+    tars = [
+        "@sonic_redfish//sonic-dbus-bridge:sonic_dbus_bridge_runtime",
+        "@sonic_redfish//:bmcweb_bin_runtime",
+        "@sonic_redfish//:bmcweb_www_payload",
+        "@sonic_redfish//:inotifywait_runtime",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+installed_packages(
+    name = "installed_packages",
+    architecture = "amd64",
+    apt_receipt = ":merged_apt_selection",
+    base = _PARENT,
+    controls = [label + ":control" for label in REDFISH_JSONCPP_INPUTS["dhcp_relay_runtime_debian"]["amd64"].values()] +
+               [label + ":control" for label in REDFISH_DBUS_INPUTS["vs_host_debian"]["amd64"].values()] +
+               [label + ":control" for label in REDFISH_BOOST_INPUTS["trixie"]["amd64"].values()],
+    owner_metadata = [
+        "@sonic_redfish//:sonic_dbus_bridge_runtime_packages",
+        "@sonic_redfish//:bmcweb_runtime_packages",
+    ],
+    source_modules = {
+        "sonic-redfish": "@image_source_modules//:sonic-redfish.MODULE.bazel",
+    },
+    source_spec = "source_paths.json",
+    sources = {
+        "sonic-dbus-bridge": "@sonic_redfish//sonic-dbus-bridge:sonic_dbus_bridge_runtime",
+        "bmcweb": "@sonic_redfish//:bmcweb_bin_runtime",
+    },
+)
+
+filegroup(
+    name = "runtime_package_metadata",
+    srcs = [":installed_packages"],
+    output_group = "metadata",
+)
+
+tar(
+    name = "runtime_package_state",
+    srcs = [
+        ":installed_packages",
+        ":runtime_package_metadata",
+    ],
+    mtree = [
+        "var/lib/dpkg/status uid=0 gid=0 mode=0644 time=0 type=file content=$(location :installed_packages)",
+        "usr/share/sonic/bazel/redfish-packages.json uid=0 gid=0 mode=0644 time=0 type=file content=$(location :runtime_package_metadata)",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+oci_image(
+    name = "docker-sonic-redfish",
+    base = _PARENT,
+    entrypoint = ["/usr/local/bin/supervisord"],
+    env = "//tools/bazel/image/vs/metadata:docker-sonic-redfish.environment",
+    labels = ":labels",
+    target_compatible_with = _COMPATIBLE,
+    tars = [
+        ":debian_jsoncpp",
+        ":debian_dbus",
+        ":debian_boost",
+        ":redfish_runtime_payload",
+        ":service_files",
+        ":runtime_package_state",
+    ],
+)
+
+debug_symbols_layer(
+    name = "docker-sonic-redfish.debug_symbols",
+    image = ":docker-sonic-redfish",
+)
+
+oci_image(
+    name = "docker-sonic-redfish-dbg",
+    base = ":docker-sonic-redfish",
+    entrypoint = ["/usr/local/bin/supervisord"],
+    env = "//tools/bazel/image/vs/metadata:docker-sonic-redfish.environment",
+    labels = ":debug_labels",
+    target_compatible_with = _COMPATIBLE,
+    tars = [
+        ":docker-sonic-redfish.debug_symbols",
+    ],
+)
+
+sonic_docker_archive(
+    name = "docker-sonic-redfish.gz",
+    image = ":docker-sonic-redfish",
+)
+
+sonic_docker_archive(
+    name = "docker-sonic-redfish-dbg.gz",
+    image = ":docker-sonic-redfish-dbg",
+)

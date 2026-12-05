@@ -97,6 +97,8 @@ bazel_dep(name = "sonic-sairedis", repo_name = "sonic_sairedis")
 local_path_override(module_name = "sonic-sairedis", path = "src/sonic-sairedis")
 bazel_dep(name = "sonic-bmp", repo_name = "sonic_bmp")
 local_path_override(module_name = "sonic-bmp", path = "src/sonic-bmp")
+bazel_dep(name = "sonic-redfish", repo_name = "sonic_redfish")
+local_path_override(module_name = "sonic-redfish", path = "src/sonic-redfish")
 
 bazel_dep(name = "sonic-swss", repo_name = "sonic_swss")
 local_path_override(module_name = "sonic-swss", path = "src/sonic-swss")
@@ -425,6 +427,7 @@ gitlink_identities(
         "@sonic_mgmt_common//:MODULE.bazel": "sonic-mgmt-common",
         "@sonic_mgmt_framework//:MODULE.bazel": "sonic-mgmt-framework",
         "@sonic_pins//:MODULE.bazel": "sonic-pins",
+        "@sonic_redfish//:MODULE.bazel": "sonic-redfish",
         "@sonic_sairedis//:MODULE.bazel": "sonic-sairedis",
         "@sonic_swss_common//:MODULE.bazel": "sonic-swss-common",
         "@sonic_wpa_supplicant//:MODULE.bazel": "sonic-wpa-supplicant",
@@ -442,6 +445,7 @@ source_modules(
         "@image_gitlinks//:sonic-mgmt-framework.MODULE.bazel": "sonic-mgmt-framework",
         "@image_gitlinks//:sonic-linkmgrd.MODULE.bazel": "sonic-linkmgrd",
         "@image_gitlinks//:sonic-bmp.MODULE.bazel": "sonic-bmp",
+        "@image_gitlinks//:sonic-redfish.MODULE.bazel": "sonic-redfish",
         "@libteam//:MODULE.bazel": "libteam",
         "@image_gitlinks//:sonic-dash-api.MODULE.bazel": "sonic-dash-api",
         "@image_gitlinks//:sonic-dash-ha.MODULE.bazel": "sonic-dash-ha",
@@ -946,3 +950,28 @@ use_repo(pip, "vs_runtime_pip")
 
 # Utilities owns its data package; the image supplies the declared CLI environment.
 register_toolchains("//tools/bazel/image/vs/utilities_data:toolchain")
+
+# Redfish runtime APT subsets from the shared Trixie production APT lock.
+apt_inputs(
+    name = "redfish_jsoncpp_apt_inputs",
+    lock = "@sonic_build_infra//apt:apt.lock.json",
+    dependency_set = "dhcp_relay_runtime_debian",
+    architecture = "amd64",
+    root_packages = ["libjsoncpp26"],
+)
+
+apt_inputs(
+    name = "redfish_dbus_apt_inputs",
+    lock = "@sonic_build_infra//apt:apt.lock.json",
+    dependency_set = "vs_host_debian",
+    architecture = "amd64",
+    root_packages = ["dbus"],
+)
+
+apt_inputs(
+    name = "redfish_boost_apt_inputs",
+    lock = "@sonic_build_infra//apt:apt.lock.json",
+    dependency_set = "trixie",
+    architecture = "amd64",
+    root_packages = ["libboost-system1.83.0"],
+)
