@@ -431,6 +431,9 @@ SONIC_VERSION_CACHE_SOURCE ?= $(SONIC_DPKG_CACHE_SOURCE)/vcache
 # SONiC docker registry
 #
 # Set the env variable ENABLE_DOCKER_BASE_PULL = y to enable pulling sonic-slave docker from registry
+# DOCKER_BASE_PULL_TIMEOUT - time limit in seconds for each of the two pull attempts;
+# when both fail, the image is built locally. 0 turns the limit off.
+DOCKER_BASE_PULL_TIMEOUT ?= 900
 REGISTRY_PORT ?= 443
 REGISTRY_SERVER ?= sonicdev-microsoft.azurecr.io
 REGISTRY_SERVER_PATH ?=
