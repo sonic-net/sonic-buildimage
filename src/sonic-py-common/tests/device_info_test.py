@@ -273,6 +273,26 @@ class TestDeviceInfo(object):
         assert info["switch_type"] == "dpu"
         unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
 
+    @pytest.mark.parametrize(
+        "metadata,expected_hwsku",
+        [({}, "cached-sku"), ({"hwsku": ""}, "cached-sku"), ({"hwsku": "current-sku"}, "current-sku")],
+        ids=["missing", "empty", "current"],
+    )
+    def test_get_platform_info_uses_cached_hwsku_as_fallback(self, monkeypatch, metadata, expected_hwsku):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", "cached-sku")
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        unix_db = mock.Mock()
+        unix_db.get_table.return_value = {"localhost": metadata}
+
+        with mock.patch.object(device_info, "ConfigDBConnector", return_value=unix_db) as connector:
+            info = device_info.get_platform_info(use_tcp=False)
+            assert info["hwsku"] == expected_hwsku
+            assert device_info.get_platform_info(use_tcp=False) is info
+
+        connector.assert_called_once_with(use_unix_socket_path=True)
+        unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
     @pytest.mark.parametrize("host_platform", ["host-platform", None])
     def test_get_platform_info_uses_host_platform_and_hwsku_with_supplied_connector(self, monkeypatch, host_platform):
         monkeypatch.delenv("PLATFORM", raising=False)

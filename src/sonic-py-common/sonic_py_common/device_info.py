@@ -734,7 +734,7 @@ def get_platform_info(config_db=None, use_tcp=True):
         if use_host_cache:
             if not hw_info['platform']:
                 hw_info['platform'] = metadata.get('platform')
-            hw_info['hwsku'] = metadata.get('hwsku')
+            hw_info['hwsku'] = metadata.get('hwsku') or hw_info['hwsku']
         switch_type = metadata.get('switch_type')
         if switch_type:
             hw_info['switch_type'] = switch_type
