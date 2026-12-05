@@ -133,8 +133,8 @@ if [ -f /usr/share/sonic/platform/platform_env.conf ] && \
 fi
 
 # Set protected mode based on the hostname; if bmc_link_ip is set, disable protected-mode on the main 'redis' instance
-# and inject the extra bind IP / iface name so the supervisord template emits them on the --bind line and the
-# pre-exec interface-ready wait-loop.
+# and inject the bmc-link IP so the supervisord template adds it to the redis-server --bind line. Redis binds it at
+# start-up even before the link interface has the address (net.ipv4.ip_nonlocal_bind is set on BMC images).
 if [ -n "$bmc_link_ip" ] && [ -n "$bmc_link_if" ]; then
     additional_data_json=$(jq -c --arg bmc "$bmc_link_ip" --arg bmcif "$bmc_link_if" \
         '{INSTANCES: .INSTANCES | with_entries(
