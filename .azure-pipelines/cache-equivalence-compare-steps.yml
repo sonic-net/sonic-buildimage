@@ -1,0 +1,74 @@
+steps:
+- checkout: self
+  fetchDepth: 0
+
+- download: current
+  artifact: cache-equivalence-treeA-$(cacheNs)
+- download: current
+  artifact: cache-equivalence-treeB-$(cacheNs)
+- download: current
+  artifact: cache-equivalence-treeC-$(cacheNs)
+
+- script: |
+    set -euo pipefail
+    python3 .azure-pipelines/cache_equivalence_artifacts.py verify \
+      --trees "$(Pipeline.Workspace)/cache-equivalence-treeA-$(cacheNs)" \
+              "$(Pipeline.Workspace)/cache-equivalence-treeB-$(cacheNs)" \
+              "$(Pipeline.Workspace)/cache-equivalence-treeC-$(cacheNs)" \
+      --source "$(Build.SourceVersion)" --platform "$(buildPlatform)" --arch "$(arch)"
+  displayName: 'Verify transferred artifacts and identical build provenance'
+
+- script: |
+    set -euo pipefail
+    bash scripts/verify_cache_equivalence.sh \
+      --dir-a "$(Pipeline.Workspace)/cache-equivalence-treeA-$(cacheNs)/target" \
+      --dir-b "$(Pipeline.Workspace)/cache-equivalence-treeB-$(cacheNs)/target" \
+      --level 1,2,3,5 --generate-baseline \
+      --json --output-dir "$(Build.ArtifactStagingDirectory)/baseline"
+  displayName: 'Generate non-determinism baseline (fresh A vs fresh B)'
+
+- script: |
+    set -euo pipefail
+    bash scripts/verify_cache_equivalence.sh \
+      --dir-a "$(Pipeline.Workspace)/cache-equivalence-treeA-$(cacheNs)/target" \
+      --dir-b "$(Pipeline.Workspace)/cache-equivalence-treeC-$(cacheNs)/target" \
+      --level 1,2,3,5 \
+      --baseline "$(Build.ArtifactStagingDirectory)/baseline/equivalence-report.json" \
+      --json --output-dir "$(Build.ArtifactStagingDirectory)/report"
+  displayName: 'Verify cache equivalence (A vs C, this-run baseline)'
+
+- script: |
+    set -euo pipefail
+    diagnostics="$(Build.ArtifactStagingDirectory)/diagnostics"
+    mkdir -p "$diagnostics"
+    for tree in A B C; do
+      manifest="$(Pipeline.Workspace)/cache-equivalence-tree$tree-$(cacheNs)/manifest.json"
+      if [[ -f "$manifest" ]]; then
+        cp "$manifest" "$diagnostics/manifest-$tree.json"
+      fi
+    done
+    for report in baseline report; do
+      if [[ -s "$(Build.ArtifactStagingDirectory)/$report/equivalence-report.json" ]]; then
+        echo "##vso[task.setvariable variable=${report}Ready]true"
+        echo "$report: generated"
+      else
+        echo "$report: not generated (equivalence incomplete)"
+      fi
+    done | tee "$diagnostics/status.txt"
+  displayName: 'Check report availability'
+  condition: always()
+
+- publish: $(Build.ArtifactStagingDirectory)/baseline
+  artifact: cache-equivalence-baseline-$(cacheNs)
+  displayName: 'Publish this-run non-determinism baseline'
+  condition: and(always(), eq(variables['baselineReady'], 'true'))
+
+- publish: $(Build.ArtifactStagingDirectory)/report
+  artifact: cache-equivalence-report-$(cacheNs)
+  displayName: 'Publish comparison report'
+  condition: and(always(), eq(variables['reportReady'], 'true'))
+
+- publish: $(Build.ArtifactStagingDirectory)/diagnostics
+  artifact: cache-equivalence-diagnostics-compare-$(cacheNs)
+  displayName: 'Publish comparison diagnostics'
+  condition: always()
