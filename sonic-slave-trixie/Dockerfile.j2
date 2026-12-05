@@ -570,6 +570,8 @@ RUN eatmydata apt-get -y build-dep openssh
 
 # Let pip own these (avoid apt vs pip no-RECORD uninstall conflicts)
 RUN eatmydata apt-get remove -y python3-regex || true
+# python3-requests needs python3-urllib3; a pip-owned copy in /usr/local shadows it
+RUN pip3 install --ignore-installed urllib3
 
 # Build fix for ARM64 and ARMHF /etc/debian_version
 {%- if CONFIGURED_ARCH == "armhf" or CONFIGURED_ARCH == "arm64" %}
