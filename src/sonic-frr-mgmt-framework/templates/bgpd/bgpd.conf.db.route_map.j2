@@ -115,8 +115,8 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
 {% if 'set_ipv6_next_hop_prefer_global' in rm_val and rm_val['set_ipv6_next_hop_prefer_global'] == 'true' %}
  set ipv6 next-hop prefer-global
 {% endif %}
-{% if 'set_local_preference' in rm_val %}
- set local-preference {{rm_val['set_local_preference']}}
+{% if 'set_local_pref' in rm_val %}
+ set local-preference {{rm_val['set_local_pref']}}
 {% endif %}
 {# ---------------set metric and med - Start--------------------- #}
 {% if 'set_metric_action' in rm_val %}
