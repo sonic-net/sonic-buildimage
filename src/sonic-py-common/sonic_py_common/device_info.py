@@ -72,7 +72,10 @@ sonic_ver_info = {}
 hw_info_dict = {}
 hwsku_info = None
 
-def get_localhost_info(field, config_db=None, use_tcp=True):
+def get_localhost_info(field, config_db=None, use_tcp=True, *, device_metadata=None):
+    if device_metadata is not None:
+        return device_metadata.get(field)
+
     try:
         # TODO: enforce caller to provide config_db explicitly and remove its default value
         if not config_db:
@@ -119,6 +122,7 @@ def get_platform(**kwargs):
     Retrieve the device's platform identifier
 
     Args:
+        device_metadata: the already-read DEVICE_METADATA localhost entry, if available.
         config_db: a connected ConfigDBConector object.
             If explicit None provided, this function will not read ConfigDB. This is useful before SonicDBConfig initializing.
             If not provided, this function may implicitly ready ConfigDB.
@@ -149,6 +153,10 @@ def get_platform(**kwargs):
     # container in SONiC, where the /host directory is not mounted. In this
     # case the value should already be populated in Config DB so we finally
     # try reading it from there.
+    device_metadata = kwargs.get('device_metadata')
+    if device_metadata is not None:
+        return device_metadata.get('platform')
+
     if 'config_db' in kwargs:
         config_db = kwargs['config_db']
         if config_db is None:
@@ -347,7 +355,7 @@ def get_asic_conf_file_path():
     return None
 
 
-def get_platform_env_conf_file_path():
+def get_platform_env_conf_file_path(*, device_metadata=None):
     """
     Retrieves the path to the PLATFORM ENV configuration file on the device
 
@@ -359,7 +367,7 @@ def get_platform_env_conf_file_path():
 
     platform_env_conf_path_candidates.append(os.path.join(CONTAINER_PLATFORM_PATH, PLATFORM_ENV_CONF_FILENAME))
 
-    platform = get_platform()
+    platform = get_platform(device_metadata=device_metadata)
     if platform:
         platform_env_conf_path_candidates.append(os.path.join(HOST_DEVICE_PATH, platform, PLATFORM_ENV_CONF_FILENAME))
 
@@ -370,7 +378,7 @@ def get_platform_env_conf_file_path():
     return None
 
 
-def get_chassis_db_conf_file_path():
+def get_chassis_db_conf_file_path(*, device_metadata=None):
     """
     Retrieves the path to the Chassis DB configuration file on the device
 
@@ -382,7 +390,7 @@ def get_chassis_db_conf_file_path():
 
     chassis_db_conf_path_candidates.append(os.path.join(CONTAINER_PLATFORM_PATH, CHASSIS_DB_CONF_FILENAME))
 
-    platform = get_platform()
+    platform = get_platform(device_metadata=device_metadata)
     if platform:
         chassis_db_conf_path_candidates.append(os.path.join(HOST_DEVICE_PATH, platform, CHASSIS_DB_CONF_FILENAME))
 
@@ -393,7 +401,7 @@ def get_chassis_db_conf_file_path():
     return None
 
 
-def get_path_to_platform_dir():
+def get_path_to_platform_dir(*, device_metadata=None):
     """
     Retreives the paths to the device's platform directory
 
@@ -401,7 +409,7 @@ def get_path_to_platform_dir():
         A string containing the path to the platform directory of the device
     """
     # Get platform
-    platform = get_platform()
+    platform = get_platform(device_metadata=device_metadata)
 
     # Determine whether we're running in a container or on the host
     platform_path_host = os.path.join(HOST_DEVICE_PATH, platform)
@@ -564,7 +572,7 @@ def get_paths_to_platform_and_hwsku_dirs():
     return (platform_path, hwsku_path)
 
 
-def get_path_to_port_config_file(hwsku=None, asic=None):
+def get_path_to_port_config_file(hwsku=None, asic=None, *, device_metadata=None):
     """
     Retrieves the path to the device's port configuration file
 
@@ -573,6 +581,7 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
               initial configuration on the device, the HwSKU is not yet present in ConfigDB.
         asic: a string , asic argument should be passed on multi-ASIC devices only,
               it should be omitted on single-ASIC platforms.
+        device_metadata: the already-read DEVICE_METADATA localhost entry, if available.
 
     Returns:
         A string containing the path the the device's port configuration file
@@ -585,13 +594,15 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
     TODO: refactor sonic-cfggen such that we can remove this check
     """
 
-    platform = get_platform()
+    platform = get_platform(device_metadata=device_metadata)
     if not platform:
         return None
 
     if hwsku:
-        platform_path = get_path_to_platform_dir()
+        platform_path = get_path_to_platform_dir(device_metadata=device_metadata)
         hwsku_path = os.path.join(platform_path, hwsku)
+    elif device_metadata is not None:
+        return None
     else:
         (platform_path, hwsku_path) = get_paths_to_platform_and_hwsku_dirs()
 
@@ -795,28 +806,28 @@ def is_multi_npu():
     return (num_npus > 1)
 
 
-def is_chassis_config_absent():
-    chassis_db_conf_file_path = get_chassis_db_conf_file_path()
+def is_chassis_config_absent(*, device_metadata=None):
+    chassis_db_conf_file_path = get_chassis_db_conf_file_path(device_metadata=device_metadata)
     if chassis_db_conf_file_path is None:
         return True
 
     return False
 
 
-def is_voq_chassis():
-    switch_type = get_localhost_info('switch_type')
-    single_voq = is_chassis_config_absent()
+def is_voq_chassis(*, device_metadata=None):
+    switch_type = get_localhost_info('switch_type', device_metadata=device_metadata)
+    single_voq = is_chassis_config_absent(device_metadata=device_metadata)
 
     return bool(switch_type and (switch_type == 'voq' or switch_type == 'fabric') and not single_voq)
 
 
-def is_packet_chassis():
-    switch_type = get_localhost_info('switch_type')
+def is_packet_chassis(*, device_metadata=None):
+    switch_type = get_localhost_info('switch_type', device_metadata=device_metadata)
     return True if switch_type and switch_type == 'chassis-packet' else False
 
 
-def is_disaggregated_chassis():
-    platform_env_conf_file_path = get_platform_env_conf_file_path()
+def is_disaggregated_chassis(*, device_metadata=None):
+    platform_env_conf_file_path = get_platform_env_conf_file_path(device_metadata=device_metadata)
     if platform_env_conf_file_path is None:
         return False
     with open(platform_env_conf_file_path) as platform_env_conf_file:
@@ -831,22 +842,30 @@ def is_disaggregated_chassis():
         return False
 
 
-def is_virtual_chassis():
-    switch_type = get_localhost_info('switch_type')
-    asic_type = get_platform_info().get('asic_type')
+def is_virtual_chassis(*, device_metadata=None):
+    switch_type = get_localhost_info('switch_type', device_metadata=device_metadata)
+    if device_metadata is None:
+        asic_type = get_platform_info().get('asic_type')
+    else:
+        asic_type = (get_sonic_version_info() or {}).get('asic_type')
     # A single-asic "pizza box" VOQ vlab has switch_type=voq but no chassis_db
     # config (chassisdb.conf absent), so it is not a virtual chassis.
-    single_asic = is_chassis_config_absent()
+    single_asic = is_chassis_config_absent(device_metadata=device_metadata)
     if asic_type == "vs" and switch_type in ["dummy-sup", "voq", "chassis-packet"]  and not single_asic:
         return True
     else:
         return False
 
 
-def is_chassis():
-    if get_localhost_info('type') == 'SpineRouter':
+def is_chassis(*, device_metadata=None):
+    if get_localhost_info('type', device_metadata=device_metadata) == 'SpineRouter':
         return True
-    return (is_voq_chassis() and not is_disaggregated_chassis()) or is_packet_chassis() or is_virtual_chassis()
+    return (
+        (is_voq_chassis(device_metadata=device_metadata)
+         and not is_disaggregated_chassis(device_metadata=device_metadata))
+        or is_packet_chassis(device_metadata=device_metadata)
+        or is_virtual_chassis(device_metadata=device_metadata)
+    )
 
 
 def is_smartswitch():
@@ -903,8 +922,8 @@ def is_switch_bmc():
 
 
 
-def is_supervisor():
-    platform_env_conf_file_path = get_platform_env_conf_file_path()
+def is_supervisor(*, device_metadata=None):
+    platform_env_conf_file_path = get_platform_env_conf_file_path(device_metadata=device_metadata)
     if platform_env_conf_file_path is None:
         return False
     with open(platform_env_conf_file_path) as platform_env_conf_file:
@@ -919,9 +938,9 @@ def is_supervisor():
         return False
 
 # Check if this platform has macsec capability.
-def is_macsec_supported():
+def is_macsec_supported(*, device_metadata=None):
     supported = 0
-    platform_env_conf_file_path = get_platform_env_conf_file_path()
+    platform_env_conf_file_path = get_platform_env_conf_file_path(device_metadata=device_metadata)
 
     # platform_env.conf file not present for platform
     if platform_env_conf_file_path is None:
@@ -1018,14 +1037,19 @@ def get_smartswitch_midplane_ip():
     return None
 
 
-def get_device_runtime_metadata():
+def get_device_runtime_metadata(*, device_metadata=None):
+    """Use the supplied DEVICE_METADATA localhost entry without opening a Redis connection."""
     chassis_metadata = {}
-    if is_chassis():
-        chassis_metadata = {'CHASSIS_METADATA': {'module_type' : 'supervisor' if is_supervisor() else 'linecard',
-                                                'chassis_type': 'voq' if is_voq_chassis() else 'packet'}}
+    if is_chassis(device_metadata=device_metadata):
+        chassis_metadata = {'CHASSIS_METADATA': {
+            'module_type': 'supervisor' if is_supervisor(device_metadata=device_metadata) else 'linecard',
+            'chassis_type': 'voq' if is_voq_chassis(device_metadata=device_metadata) else 'packet',
+        }}
 
-    port_metadata = {'ETHERNET_PORTS_PRESENT': True if get_path_to_port_config_file(hwsku=None, asic="0" if is_multi_npu() else None) else False}
-    macsec_support_metadata = {'MACSEC_SUPPORTED': True if is_macsec_supported() else False}
+    hwsku = device_metadata.get('hwsku') if device_metadata is not None else None
+    port_metadata = {'ETHERNET_PORTS_PRESENT': bool(get_path_to_port_config_file(
+        hwsku=hwsku, asic="0" if is_multi_npu() else None, device_metadata=device_metadata))}
+    macsec_support_metadata = {'MACSEC_SUPPORTED': bool(is_macsec_supported(device_metadata=device_metadata))}
     runtime_metadata = {}
     runtime_metadata.update(chassis_metadata)
     runtime_metadata.update(port_metadata)
