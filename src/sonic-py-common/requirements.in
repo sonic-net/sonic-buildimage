@@ -13,7 +13,7 @@ protobuf==5.29.6
 grpcio-tools==1.71.0
 
 # Source and installed-wheel tests use this same reviewed dependency set.
-pytest==8.4.2
+pytest==9.0.3
 mock==3.0.5
 setuptools==80.9.0
 wheel==0.45.1
