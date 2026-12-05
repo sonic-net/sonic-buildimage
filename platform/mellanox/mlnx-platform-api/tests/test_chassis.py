@@ -110,10 +110,10 @@ class TestChassis:
     @mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode', mock.MagicMock(return_value=False))
     @mock.patch('sonic_platform.chassis.Chassis.wait_sfp_ready_for_use', mock.MagicMock(return_value=True))
     def test_sfp(self):
-        # Test get_num_sfps, it should not create any SFP objects
+        # Test get_num_ports, it should not create any SFP objects
         DeviceDataManager.get_sfp_count = mock.MagicMock(return_value=3)
         chassis = Chassis()
-        assert chassis.get_num_sfps() == 3
+        assert chassis.get_num_ports() == 3
         assert len(chassis._sfp_list) == 0
 
 
@@ -130,18 +130,26 @@ class TestChassis:
         assert len(sfp_list) == 3
         assert chassis.sfp_initialized_count == 3
 
+        # Without CPO ports, every in-range get_cpo() is a silent None, so
+        # xcvrd asking for a CPO before an SFP on each port logs nothing.
+        with mock.patch('sys.stderr') as stderr:
+            for index in range(1, chassis.get_num_ports() + 1):
+                assert chassis.get_cpo(index) is None
+                assert chassis.get_sfp(index) is chassis._sfp_list[index - 1]
+        stderr.write.assert_not_called()
+
         # Get all SFPs, with RJ45 ports
         sonic_platform.chassis.extract_RJ45_ports_index = mock.MagicMock(return_value=[0,1,2])
         DeviceDataManager.get_sfp_count = mock.MagicMock(return_value=3)
         chassis = Chassis()
-        assert chassis.get_num_sfps() == 6
+        assert chassis.get_num_ports() == 6
         sonic_platform.chassis.extract_RJ45_ports_index = mock.MagicMock(return_value=[])
 
         # Get all SFPs, with CPO ports
         sonic_platform.chassis.build_cpo_port_map = mock.MagicMock(return_value={3: (0, 0, 0), 4: (1, 1, 0)})
         DeviceDataManager.get_sfp_count = mock.MagicMock(return_value=3)
         chassis = Chassis()
-        assert chassis.get_num_sfps() == 5
+        assert chassis.get_num_ports() == 5
         sonic_platform.chassis.build_cpo_port_map = mock.MagicMock(return_value=None)
 
     @mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode', mock.MagicMock(return_value=False))
@@ -188,7 +196,7 @@ class TestChassis:
         sonic_platform.chassis.build_cpo_service_port_map = mock.MagicMock(return_value={5: 16})
 
         chassis = Chassis()
-        assert chassis.get_num_sfps() == 6
+        assert chassis.get_num_ports() == 6
         chassis.initialize_sfp()
 
         # Both lists are port indexed and hold None where the other one owns the port.
@@ -207,11 +215,30 @@ class TestChassis:
 
         # The community accessors report each technology on its own.
         assert chassis.get_all_sfps() == [chassis._sfp_list[5]]
+        assert chassis.get_num_sfps() == len(chassis.get_all_sfps()) == 1
         assert chassis.get_all_cpos() == chassis._cpo_list[:5]
+        assert chassis.get_num_cpos() == len(chassis.get_all_cpos()) == 5
         assert chassis.get_cpo(1) is chassis._cpo_list[0]
         assert chassis.get_cpo(6) is None
         assert chassis.get_sfp(6) is chassis._sfp_list[5]
         assert chassis.get_sfp(1) is None
+        # Index 0 must not wrap around to the last port, the service port here,
+        # and the out of range error quotes the caller's 1-based range.
+        for index in (0, -1, 7):
+            with mock.patch('sys.stderr') as stderr:
+                assert chassis.get_sfp(index) is None
+            stderr.write.assert_called_once_with('SFP index {} out of range (1-6)\n'.format(index))
+            with mock.patch('sys.stderr') as stderr:
+                assert chassis.get_cpo(index) is None
+            stderr.write.assert_called_once_with('CPO index {} out of range (1-6)\n'.format(index))
+        # An in-range port of the other kind is not an error: the caller
+        # learns the port's kind from the None, as with the base class.
+        with mock.patch('sys.stderr') as stderr:
+            assert chassis.get_sfp(1) is None
+            assert chassis.get_cpo(6) is None
+            assert chassis.get_sfp(6) is chassis._sfp_list[5]
+            assert chassis.get_cpo(1) is chassis._cpo_list[0]
+        stderr.write.assert_not_called()
         assert chassis.get_all_ports() == chassis._cpo_list[:5] + [chassis._sfp_list[5]]
 
         polling = chassis.get_sfp_list_for_polling()
@@ -222,6 +249,25 @@ class TestChassis:
 
         sonic_platform.chassis.build_cpo_port_map = mock.MagicMock(return_value=None)
         sonic_platform.chassis.build_cpo_service_port_map = mock.MagicMock(return_value=None)
+
+    def test_sfp_list_for_polling_without_cpo_ports_does_not_import_cpo(self):
+        """Every Mellanox platform builds this list at its first SFP access, and
+        the CPO module needs sonic-platform-common CPO support that a platform
+        without CPO ports does not have to carry."""
+        chassis = Chassis()
+        chassis._sfp_list = [mock.MagicMock() for _ in range(3)]
+
+        cpo_module = sys.modules.pop('sonic_platform.cpo', None)
+        had_attr = hasattr(sonic_platform, 'cpo')
+        cpo_attr = sonic_platform.__dict__.pop('cpo', None)
+        try:
+            with mock.patch.dict(sys.modules, {'sonic_platform.cpo': None}):
+                assert chassis.get_sfp_list_for_polling() == chassis._sfp_list
+        finally:
+            if cpo_module is not None:
+                sys.modules['sonic_platform.cpo'] = cpo_module
+            if had_attr:
+                sonic_platform.cpo = cpo_attr
 
     @mock.patch('sonic_platform.device_data.DeviceDataManager.get_sfp_count', mock.MagicMock(return_value=0))
     @mock.patch('sonic_platform.device_data.DeviceDataManager.is_simx_platform', mock.MagicMock(return_value=False))
@@ -243,7 +289,7 @@ class TestChassis:
         chassis = Chassis()
         chassis._RJ45_port_list = [2]
         chassis._RJ45_port_inited = True
-        assert chassis.get_num_sfps() == 5
+        assert chassis.get_num_ports() == 5
         chassis.initialize_sfp()
 
         asked = []
@@ -709,9 +755,12 @@ class TestChassis:
         sfp.asic_id = asic_id
         return sfp
 
-    def _make_cpo_bank_ports(self, oe_id, first_index, asic_id='asic0'):
-        """The four ports of one OE, one per bank."""
+    def _make_cpo_bank_ports(self, chassis, oe_id, first_index, asic_id='asic0'):
+        """The four ports of one OE, one per bank, listed in the CPO port map of the chassis."""
         from sonic_platform.cpo import CpoPort
+        if not chassis._cpo_port_map_inited:
+            chassis._cpo_port_map = {}
+            chassis._cpo_port_map_inited = True
         ports = []
         for bank_id in range(4):
             port = MagicMock(spec=CpoPort)
@@ -719,6 +768,7 @@ class TestChassis:
             port.sdk_index = oe_id
             port.bank_id = bank_id
             port.asic_id = asic_id
+            chassis._cpo_port_map[port.index - 1] = (oe_id, oe_id, bank_id)
             ports.append(port)
         return ports
 
@@ -774,7 +824,7 @@ class TestChassis:
         on the first registration. Registering all four would poll each node
         four times and report every event four times."""
         chassis = Chassis()
-        banks = self._make_cpo_bank_ports(oe_id=0, first_index=1)
+        banks = self._make_cpo_bank_ports(chassis, oe_id=0, first_index=1)
         service = self._make_sfp(16, 'asic0')
         chassis._asic_modules_dict = {'asic0': set(banks) | {service}}
         chassis.poll_obj = mock.MagicMock()
@@ -813,7 +863,7 @@ class TestChassis:
 
     def test_get_sfp_list_for_polling_keeps_bank_0_of_each_oe(self):
         chassis = Chassis()
-        banks = self._make_cpo_bank_ports(oe_id=0, first_index=1)
+        banks = self._make_cpo_bank_ports(chassis, oe_id=0, first_index=1)
         service = self._make_sfp(16, 'asic0')
         chassis._cpo_list = banks + [None]
         chassis._sfp_list = [None] * 4 + [service]
@@ -838,7 +888,7 @@ class TestChassis:
     def test_enable_polling_for_asic_registers_only_polled_ports(self):
         # All banks of a CPO OE are filed under the ASIC, but only bank 0 is polled
         chassis = Chassis()
-        bank0, bank1 = self._make_cpo_bank_ports(oe_id=0, first_index=1)[:2]
+        bank0, bank1 = self._make_cpo_bank_ports(chassis, oe_id=0, first_index=1)[:2]
         other_asic = self._make_sfp(8, 'asic1')
         chassis._asic_modules_dict = {'asic0': {bank0, bank1}, 'asic1': {other_asic}}
         chassis.poll_obj = mock.MagicMock()
@@ -1079,7 +1129,6 @@ class TestChassis:
 
         mock_ensure.assert_called_once()
         assert len(chassis._fan_drawer_list) == 1
-
 
 class TestElsfpChangeEvent:
     """The laser source event source exists to be scoped: its own poll object
