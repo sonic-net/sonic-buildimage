@@ -1,0 +1,67 @@
+{
+    "VALID_OTN_OA": {
+        "desc": "Load valid OTN_OA configuration"
+    },
+
+    "OTN_OA_NEGATIVE_MIN_GAIN": {
+        "desc": "Configure OTN_OA with a negative min-gain",
+        "eStrKey": "Range"
+    },
+
+    "OTN_OA_NEGATIVE_MAX_GAIN": {
+        "desc": "Configure OTN_OA with a negative max-gain",
+        "eStrKey": "Range"
+    },
+
+    "VALID_OTN_OSC": {
+        "desc": "Load valid OTN_OSC configuration"
+    },
+
+    "VALID_OTN_OA_MIN_GAIN_EQUAL_MAX_GAIN": {
+        "desc": "Load OTN_OA in DYNAMIC_GAIN mode with min-gain equal to max-gain"
+    },
+
+    "OTN_OA_MIN_GAIN_GREATER_THAN_MAX_GAIN": {
+        "desc": "Configure OTN_OA in DYNAMIC_GAIN mode with min-gain greater than max-gain",
+        "eStr": [
+            "min-gain must not be greater than max-gain"
+        ]
+    },
+
+    "OTN_OA_NAMES_COLLIDING_ON_CONFIG_DB_KEY": {
+        "desc": "Configure OTN_OA with names that map to the same Config DB key",
+        "eStr": [
+            "Amplifier name must not contain '|'"
+        ]
+    },
+
+    "VALID_OTN_OA_NAME_32_BYTES": {
+        "desc": "Load OTN_OA with a 32-byte name"
+    },
+
+    "OTN_OA_NAME_33_BYTES": {
+        "desc": "Configure OTN_OA with a 33-byte name",
+        "eStrKey": "Length"
+    },
+
+    "VALID_OTN_OA_SAI_MAX_VALUES": {
+        "desc": "Load OTN_OA with uint32 and int32 SAI attributes at their maximum"
+    },
+
+    "OTN_OA_TARGET_GAIN_ABOVE_SAI_MAX": {
+        "desc": "Configure OTN_OA with target-gain one step above the SAI uint32 maximum",
+        "eStrKey": "Range"
+    },
+
+    "OTN_OA_TARGET_GAIN_TILT_ABOVE_SAI_MAX": {
+        "desc": "Configure OTN_OA with target-gain-tilt one step above the SAI int32 maximum",
+        "eStrKey": "Range"
+    },
+
+    "OTN_OSC_INTERFACES_COLLIDING_ON_CONFIG_DB_KEY": {
+        "desc": "Configure OTN_OSC with interfaces that map to the same Config DB key",
+        "eStr": [
+            "OSC interface must not contain '|'"
+        ]
+    }
+}

@@ -1,0 +1,186 @@
+{
+    "VALID_OTN_OA": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0",
+                        "type": "EDFA",
+                        "target-gain": "15.0",
+                        "min-gain": "5.0",
+                        "max-gain": "25.0",
+                        "target-gain-tilt": "0.0",
+                        "gain-range": "LOW_GAIN_RANGE",
+                        "amp-mode": "CONSTANT_GAIN",
+                        "target-output-power": "23.0",
+                        "max-output-power": "23.0",
+                        "enabled": true,
+                        "fiber-type-profile": "SSMF"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_OA_NEGATIVE_MIN_GAIN": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0",
+                        "min-gain": "-1.0"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_OA_NEGATIVE_MAX_GAIN": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0",
+                        "max-gain": "-1.0"
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_OSC": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OSC": {
+                "OTN_OSC_LIST": [
+                    {
+                        "interface": "OSC0-0"
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_OA_MIN_GAIN_EQUAL_MAX_GAIN": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0",
+                        "amp-mode": "DYNAMIC_GAIN",
+                        "min-gain": "10.0",
+                        "max-gain": "10.0"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_OA_MIN_GAIN_GREATER_THAN_MAX_GAIN": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0",
+                        "amp-mode": "DYNAMIC_GAIN",
+                        "min-gain": "20.0",
+                        "max-gain": "10.0"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_OA_NAMES_COLLIDING_ON_CONFIG_DB_KEY": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0"
+                    },
+                    {
+                        "name": "OA0-0|"
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_OA_NAME_32_BYTES": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA000000000000000000000000000000"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_OA_NAME_33_BYTES": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0000000000000000000000000000000"
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_OA_SAI_MAX_VALUES": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0",
+                        "target-gain": "42949672.95",
+                        "target-gain-tilt": "21474836.47"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_OA_TARGET_GAIN_ABOVE_SAI_MAX": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0",
+                        "target-gain": "42949672.96"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_OA_TARGET_GAIN_TILT_ABOVE_SAI_MAX": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OA": {
+                "OTN_OA_LIST": [
+                    {
+                        "name": "OA0-0",
+                        "target-gain-tilt": "21474836.48"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_OSC_INTERFACES_COLLIDING_ON_CONFIG_DB_KEY": {
+        "sonic-optical-amplifier:sonic-optical-amplifier": {
+            "sonic-optical-amplifier:OTN_OSC": {
+                "OTN_OSC_LIST": [
+                    {
+                        "interface": "OSC0-0"
+                    },
+                    {
+                        "interface": "OSC0-0|"
+                    }
+                ]
+            }
+        }
+    }
+}
