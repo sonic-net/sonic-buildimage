@@ -75,6 +75,19 @@ def protected_redis(monkeypatch):
             policy_root.rmdir()
 
 
+def test_explicit_password_is_rejected_for_protected_unix_restore(protected_redis, capsys):
+    _, _, writer = protected_redis
+    writer.set('existing', 'kept')
+    argv = ['sonic-db-load', '-t', 'unix_socket', '-n', 'CONFIG_DB', '-w', 'legacy-password']
+    with patch.object(sys, 'argv', argv), \
+            patch.object(sys, 'stdin', io.StringIO('{"existing":{"type":"string","value":"changed"}}')), \
+            pytest.raises(SystemExit) as error:
+        sonic_db_dump_load()
+    assert error.value.code == 2
+    assert '--password is only supported for legacy Unix restores' in capsys.readouterr().err
+    assert writer.get('existing') == b'kept'
+
+
 @pytest.mark.parametrize('restore_flags', [[], ['-A']], ids=['ttl', 'expireat'])
 @pytest.mark.parametrize('streaming', [False, True], ids=['lump', 'streaming'])
 def test_real_named_writer_restore(protected_redis, monkeypatch, restore_flags, streaming):
