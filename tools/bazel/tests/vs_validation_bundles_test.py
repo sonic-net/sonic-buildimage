@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from tools.bazel.ci import vs_validation_bundles as bundles
+from tools.bazel.ci import vs_standalone_probes, vs_validation_bundles as bundles
 from tools.bazel.ci.vs_container_validation import PMON, static_i386_files, verify_amd64_files
 from tools.bazel.build_helpers import export_image
 from tools.bazel.tests.oci_base_fixture import image_fixture, oci_files, write_layout
@@ -245,31 +245,61 @@ class BundleSelectionTest(unittest.TestCase):
         self.assertEqual(families[parent]["members"]["runtime"][2], f"//dockers/{parent}:{parent}")
         self.assertNotIn(parent, bundles.validation_parents({}))
 
-    def test_service_only_installer_stages_shared_parents_in_dependency_order(self):
+    def test_service_only_installer_stages_parent_evidence_from_the_runtime_policy(self):
+        """A child can declare a new inherited file without changing the bundle producer."""
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
-            archive = PMON + ".gz"
-            with tarfile.open(root / archive, "w:gz"):
-                pass
-            installer = {archive: f"//dockers/{PMON}:{archive}"}
+            image = "docker-syncd-vs"
+            archive = image + ".gz"
+            executable = "usr/bin/sonic-containercfgd-rs"
+            with tarfile.open(root / archive, "w:gz") as layer_tar:
+                member = tarfile.TarInfo(executable)
+                member.mode = 0o755
+                member.size = 4
+                layer_tar.addfile(member, io.BytesIO(b"ELF!"))
+                layer_tar.addfile(tarfile.TarInfo("etc/unrelated"))
+            installer = {archive: f"//platform/vs/{image}:{archive}"}
             args = SimpleNamespace(target_path=root, archive=installer, validation_directory=root / "bundles",
                                    architecture="amd64", validation_debug="n", registered_debug=[], validation_only_debug=[])
-            with patch("tools.bazel.ci.vs_probe_policy.preparation_targets", return_value={}):
+            with patch("tools.bazel.ci.vs_probe_policy.preparation_targets", side_effect=lambda *_: {}):
                 families = bundles.validation_targets(installer, set(), False)
+            label = f"//platform/vs/{image}:installed_checks"
+            families[image]["sources"]["installed-checks.json"] = label
             targets = {label: root / archive for label in bundles.extra_targets(families)}
+            policy = root / "policy.json"
+            targets[label] = policy
+            runtime = {"name": image, "files": {executable: {"mode": 0o755}},
+                       "parent": bundles.CONFIG, "inherit_files": [executable]}
+            debug = {"name": image + "-dbg", "parent": image, "inherit_files": ["usr/bin/debug-only"]}
+            policy.write_text(json.dumps({"images": [runtime, debug]}))
             layer = {"digest": "sha256:" + bundles.sha(root / archive), "size": (root / archive).stat().st_size}
             config = {"rootfs": {"type": "layers", "diff_ids": [layer["digest"]]}}
             metadata = (layer, {"config": layer, "layers": [layer]}, config, [root / archive])
             with patch.object(bundles, "layout_metadata", return_value=metadata):
-                bundles.write_bundles(args, families, targets, {"//tools/bazel/oci:image_version": "test",
-                                                               "//dockers/docker-platform-monitor:pddf": "false"})
+                bundles.write_bundles(args, families, targets, {"//tools/bazel/oci:image_version": "test"})
 
             selection = json.loads((args.validation_directory / "selection.json").read_bytes())
             self.assertEqual(selection["installer_archives"], [archive])
             self.assertEqual(selection["auxiliary_parents"], [bundles.BASE, bundles.CONFIG, bundles.SWSS])
-            for child, parent in ((bundles.CONFIG, bundles.BASE), (bundles.SWSS, bundles.CONFIG), (PMON, bundles.CONFIG)):
+            for child, parent in ((bundles.CONFIG, bundles.BASE), (bundles.SWSS, bundles.CONFIG), (image, bundles.CONFIG)):
                 staged = json.loads((args.validation_directory / child / "parent.json").read_bytes())
                 self.assertEqual(staged["image"], parent)
+            directory = args.validation_directory / image
+            receipt = json.loads((directory / "parent.json").read_bytes())
+            self.assertEqual(set(receipt["files"]), {executable})
+            self.assertEqual(receipt["files"][executable]["sha256"], hashlib.sha256(b"ELF!").hexdigest())
+            self.assertEqual(receipt["files"][executable]["mode"], 0o755)
+            child = json.loads(gzip.decompress((directory / "runtime.oci.json.gz").read_bytes()))
+            vs_standalone_probes.verify_parent(directory, {"image": image}, "runtime", child, [executable])
+            child["files"][executable]["mode"] = 0o644
+            with self.assertRaisesRegex(ValueError, "Child changed a parent file"):
+                vs_standalone_probes.verify_parent(directory, {"image": image}, "runtime", child, [executable])
+
+            runtime["inherit_files"].append("usr/bin/missing")
+            policy.write_text(json.dumps({"images": [runtime, debug]}))
+            with patch.object(bundles, "layout_metadata", return_value=metadata), \
+                    self.assertRaisesRegex(ValueError, "parent OCI image lacks required files.*usr/bin/missing"):
+                bundles.write_bundles(args, families, targets, {"//tools/bazel/oci:image_version": "test"})
 
     def test_registered_companion_only_requested_when_debug_is_enabled(self):
         runtime = {"docker-unit.gz": "//unit:docker-unit.gz"}
