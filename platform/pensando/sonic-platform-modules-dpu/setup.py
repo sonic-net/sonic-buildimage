@@ -60,7 +60,7 @@ setup(
         'GrpcTool': GrpcTool
     },
     setup_requires=[
-        'grpcio-tools<=1.66.2',
+        'grpcio-tools<=1.85.4',
         'pytest-runner'
     ],
     classifiers=[
