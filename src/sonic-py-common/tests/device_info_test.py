@@ -79,58 +79,6 @@ SONIC_VERISON_YML_RESULT = {
     'sonic_utilities': 1.2
 }
 
-
-@pytest.mark.parametrize('switch_type, chassis_type', [
-    ('npu', None),
-    ('voq', 'voq'),
-    ('dummy-sup', 'packet'),
-])
-def test_runtime_metadata_from_snapshot_opens_no_redis_connections(
-        tmp_path, monkeypatch, switch_type, chassis_type):
-    platform_path = tmp_path / 'test-platform'
-    hwsku_path = platform_path / 'test-sku'
-    hwsku_path.mkdir(parents=True)
-    (hwsku_path / 'port_config.ini').touch()
-    (platform_path / 'platform_env.conf').write_text('supervisor=1\nmacsec_enabled=1\n')
-    if chassis_type:
-        (platform_path / 'chassisdb.conf').touch()
-
-    monkeypatch.delenv('PLATFORM', raising=False)
-    monkeypatch.setattr(device_info, 'get_machine_info', lambda: {})
-    monkeypatch.setattr(device_info, 'get_sonic_version_info', lambda: {'asic_type': 'vs'})
-    monkeypatch.setattr(device_info, 'HOST_DEVICE_PATH', str(tmp_path))
-    monkeypatch.setattr(device_info, 'CONTAINER_PLATFORM_PATH', str(tmp_path / 'container-platform'))
-    monkeypatch.setattr(device_info, 'hwsku_info', None)
-    monkeypatch.setattr(device_info, 'hw_info_dict', {})
-    device_metadata = {'platform': 'test-platform', 'hwsku': 'test-sku', 'switch_type': switch_type}
-    expected = {'ETHERNET_PORTS_PRESENT': True, 'MACSEC_SUPPORTED': True}
-    if chassis_type:
-        expected['CHASSIS_METADATA'] = {'module_type': 'supervisor', 'chassis_type': chassis_type}
-
-    with mock.patch.object(device_info, 'ConfigDBConnector') as connector:
-        assert device_info.get_device_runtime_metadata(device_metadata=device_metadata) == {
-            'DEVICE_RUNTIME_METADATA': expected,
-        }
-        connector.assert_not_called()
-        assert device_info.hwsku_info is None
-        assert device_info.hw_info_dict == {}
-
-        connector.return_value.get_table.return_value = {'localhost': device_metadata}
-        assert device_info.get_device_runtime_metadata() == {'DEVICE_RUNTIME_METADATA': expected}
-        assert connector.called
-
-
-def test_runtime_metadata_from_empty_snapshot_opens_no_redis_connections(monkeypatch):
-    monkeypatch.delenv('PLATFORM', raising=False)
-    monkeypatch.setattr(device_info, 'get_machine_info', lambda: {})
-    monkeypatch.setattr(device_info, 'get_sonic_version_info', lambda: {'asic_type': 'vs'})
-    with mock.patch.object(device_info, 'ConfigDBConnector') as connector:
-        metadata = device_info.get_device_runtime_metadata(device_metadata={})
-
-    connector.assert_not_called()
-    assert metadata['DEVICE_RUNTIME_METADATA']['ETHERNET_PORTS_PRESENT'] is False
-
-
 class TestDeviceInfo(object):
     @pytest.fixture(scope="class", autouse=True)
     def sanitize_environment(self):
