@@ -49,6 +49,41 @@
     "BGP_PEERGROUP_ALL_VALID": {
         "desc": "Configure BGP peer group table."
     },
+    "BGP_GLOBALS_SRV6_VPN_SID_VALID": {
+        "desc": "BGP VRF instance with an explicit per-VRF SRv6 VPN SID"
+    },
+    "BGP_GLOBALS_SRV6_VPN_SID_INVALID": {
+        "desc": "BGP per-VRF SRv6 VPN SID given as a prefix instead of an IPv6 address",
+        "eStrKey": "Pattern",
+        "eStr": ["sid_vpn_per_vrf_export_explicit"]
+    },
+    "BGP_GLOBALS_AF_VPN_VALID": {
+        "desc": "BGP VRF IPv4/IPv6 unicast address families with VPN route leaking (rd/rt/import/export/route-map vpn)"
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_RD": {
+        "desc": "BGP address family with a malformed VPN export route distinguisher",
+        "eStrKey": "InvalidValue",
+        "eStr": ["rd_vpn_export"]
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_RT": {
+        "desc": "BGP address family with an out-of-range VPN route target in the list",
+        "eStrKey": "InvalidValue",
+        "eStr": ["rt_vpn_import"]
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_AFI_SAFI": {
+        "desc": "VPN route leaking configured under the l2vpn_evpn address family",
+        "eStr": ["VPN route leaking is supported only for ipv4_unicast and ipv6_unicast", "rd_vpn_export"]
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_ROUTE_MAP": {
+        "desc": "VPN export route map that does not exist in ROUTE_MAP_SET",
+        "eStrKey": "LeafRef",
+        "eStr": ["rmap_vpn_export"]
+    },
+    "BGP_GLOBALS_AF_VPN_INVALID_EXPORT_VPN": {
+        "desc": "BGP address family with a non-boolean export_vpn value",
+        "eStrKey": "InvalidValue",
+        "eStr": ["export_vpn"]
+    },
     "BGP_GLOBAL_NEG_VRF_NOT_EXIST": {
         "desc": "Referring non-existing VRF table.",
         "eStrKey": "InvalidValue"
