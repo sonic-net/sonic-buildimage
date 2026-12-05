@@ -1,5 +1,6 @@
 #
-# Copyright (c) 2021-2023 NVIDIA CORPORATION & AFFILIATES.
+# SPDX-FileCopyrightText: NVIDIA CORPORATION & AFFILIATES
+# Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # Apache-2.0
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -26,6 +27,23 @@ sys.path.insert(0, modules_path)
 os.environ["PLATFORM_API_UNIT_TESTING"] = "1"
 
 from sonic_platform import utils
+
+
+@pytest.fixture(scope='function', autouse=True)
+def mock_nv_syncd_shared_dirs(tmp_path, monkeypatch):
+    """Redirect shared runtime files to a writable directory during tests."""
+    from sonic_platform import module_host_mgmt_initializer
+
+    original_dirs = (
+        module_host_mgmt_initializer.NV_SYNCD_SHARED_DIR,
+        module_host_mgmt_initializer.ASIC_READY_DIR
+    )
+    shared_dir = tmp_path / 'nv-syncd-shared'
+    shared_dir.mkdir()
+    monkeypatch.setattr(module_host_mgmt_initializer, 'NV_SYNCD_SHARED_DIR', str(shared_dir))
+    monkeypatch.setattr(module_host_mgmt_initializer, 'ASIC_READY_DIR', str(shared_dir / 'asic_ready'))
+    yield original_dirs
+
 
 @pytest.fixture(scope='function', autouse=True)
 def auto_recover_mock():

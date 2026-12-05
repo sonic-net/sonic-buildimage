@@ -57,6 +57,10 @@ class TestChassis:
     def setup_class(cls):
         os.environ["MLNX_PLATFORM_API_UNIT_TESTING"] = "1"
 
+    def test_get_sfp_ready_file(self):
+        chassis = Chassis.__new__(Chassis)
+        assert chassis.get_sfp_ready_file() == '/run/nv-syncd-shared/sfp_ready'
+
     def test_psu(self):
         from sonic_platform.psu import Psu, FixedPsu
         # Test creating hot swapable PSU
