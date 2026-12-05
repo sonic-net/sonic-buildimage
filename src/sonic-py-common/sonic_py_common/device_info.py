@@ -71,6 +71,10 @@ DPU_NAME_PREFIX = "dpu"
 sonic_ver_info = {}
 hw_info_dict = {}
 hwsku_info = None
+is_chassis_info = None
+# Default for the switch_type argument of is_voq_chassis() and its siblings. None cannot be
+# the default, because None is a real value there: the switch_type is unset.
+_READ_SWITCH_TYPE = object()
 
 def get_localhost_info(field, config_db=None):
     try:
@@ -795,15 +799,20 @@ def is_chassis_config_absent():
     return False
 
 
-def is_voq_chassis():
-    switch_type = get_localhost_info('switch_type')
+def is_voq_chassis(switch_type=_READ_SWITCH_TYPE):
+    # A caller that already holds the switch_type (is_chassis() does) passes it in, so the
+    # check does not open another CONFIG_DB connection. None is a valid value: it means the
+    # switch_type is unset. Omitting the argument reads it from CONFIG_DB.
+    if switch_type is _READ_SWITCH_TYPE:
+        switch_type = get_localhost_info('switch_type')
     single_voq = is_chassis_config_absent()
 
     return bool(switch_type and (switch_type == 'voq' or switch_type == 'fabric') and not single_voq)
 
 
-def is_packet_chassis():
-    switch_type = get_localhost_info('switch_type')
+def is_packet_chassis(switch_type=_READ_SWITCH_TYPE):
+    if switch_type is _READ_SWITCH_TYPE:
+        switch_type = get_localhost_info('switch_type')
     return True if switch_type and switch_type == 'chassis-packet' else False
 
 
@@ -823,8 +832,9 @@ def is_disaggregated_chassis():
         return False
 
 
-def is_virtual_chassis():
-    switch_type = get_localhost_info('switch_type')
+def is_virtual_chassis(switch_type=_READ_SWITCH_TYPE):
+    if switch_type is _READ_SWITCH_TYPE:
+        switch_type = get_localhost_info('switch_type')
     asic_type = get_platform_info().get('asic_type')
     # A single-asic "pizza box" VOQ vlab has switch_type=voq but no chassis_db
     # config (chassisdb.conf absent), so it is not a virtual chassis.
@@ -835,10 +845,54 @@ def is_virtual_chassis():
         return False
 
 
+def _get_localhost_metadata():
+    """Return the DEVICE_METADATA|localhost entry from one CONFIG_DB read, or None if the
+    read failed or the entry is missing."""
+    try:
+        config_db = ConfigDBConnector()
+        config_db.connect()
+        return config_db.get_table('DEVICE_METADATA').get('localhost')
+    except Exception:
+        return None
+
+
 def is_chassis():
-    if get_localhost_info('type') == 'SpineRouter':
-        return True
-    return (is_voq_chassis() and not is_disaggregated_chassis()) or is_packet_chassis() or is_virtual_chassis()
+    global is_chassis_info
+
+    # Some CLI commands call this once per port. Reading DEVICE_METADATA separately for the
+    # device type and for each switch_type check opens several CONFIG_DB connections per call,
+    # so read it once and derive the answer from that single snapshot. The snapshot's
+    # switch_type is handed to is_voq_chassis(), is_packet_chassis() and is_virtual_chassis(),
+    # which stay the single definition of their own checks and read nothing more from CONFIG_DB.
+    # Cache the answer, including a negative one, which is the normal case on a non-chassis
+    # device.
+    #
+    # A failed read cannot be told apart from an unset switch_type, so a read that failed is
+    # never cached. The device type is always set in a loaded config; a snapshot without it is
+    # treated as incomplete and the next call retries.
+    #
+    # Whether a device is a chassis does not change while a process runs. A long-running
+    # process keeps the value it read first until it restarts.
+    #
+    # The slot is unsynchronized on purpose: racing threads may both perform the read, but
+    # they store the same value, so the interleaving does not matter.
+    if is_chassis_info is not None:
+        return is_chassis_info
+
+    metadata = _get_localhost_metadata() or {}
+    device_type = metadata.get('type')
+    switch_type = metadata.get('switch_type')
+
+    if device_type == 'SpineRouter':
+        result = True
+    else:
+        result = bool((is_voq_chassis(switch_type) and not is_disaggregated_chassis())
+                      or is_packet_chassis(switch_type)
+                      or is_virtual_chassis(switch_type))
+
+    if device_type:
+        is_chassis_info = result
+    return result
 
 
 def is_smartswitch():
