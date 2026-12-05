@@ -16,6 +16,7 @@ genrule(
 
 _FILES = {
     "//dockers/docker-platform-monitor:lm-sensors.sh": ("usr/bin/lm-sensors.sh", "0755"),
+    "//dockers/docker-platform-monitor:pmon_daemon_select.py": ("usr/bin/pmon_daemon_select.py", "0755"),
     "//dockers/docker-platform-monitor:docker-pmon.supervisord.conf.j2": ("usr/share/sonic/templates/docker-pmon.supervisord.conf.j2", "0644"),
     "//dockers/docker-platform-monitor:critical_processes": ("etc/supervisor/critical_processes", "0644"),
     "//dockers/docker-platform-monitor:etc/rsyslog.conf": ("etc/rsyslog.conf", "0644"),
