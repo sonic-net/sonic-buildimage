@@ -2744,6 +2744,16 @@ class BGPConfigDaemon:
                 upd_data[upd_key] = CachedDataWithOp(upd_val, CachedDataWithOp.OP_ADD)
             self.bgp_message.put((self.config_db.serialize_key(key), False, table_name, upd_data))
 
+    def __reapply_peer_group(self, vrf, pg_name):
+        syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s peer_group %s' % (vrf, pg_name))
+        match_pg = lambda data: data.get('peer_group', None) == pg_name
+        self.__apply_dep_vrf_table(vrf, 'BGP_GLOBALS_LISTEN_PREFIX', match = match_pg)
+        match_nbr = lambda data: data.get('peer_group_name', None) == pg_name
+        self.__apply_dep_vrf_table(vrf, 'BGP_NEIGHBOR', match = match_nbr)
+        for af in ['ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn']:
+            syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s peer_group %s af %s' % (vrf, pg_name, af))
+            self.__apply_dep_vrf_table(vrf, 'BGP_PEER_GROUP_AF', pg_name, af)
+
     @staticmethod
     def __nbr_impl_action(data, peer, is_pg):
         if is_pg:
@@ -2992,6 +3002,7 @@ class BGPConfigDaemon:
             elif table == 'BGP_NEIGHBOR' or table == 'BGP_PEER_GROUP':
                 is_peer_group = table == 'BGP_PEER_GROUP'
                 if not del_table:
+                    pg_created = False
                     if is_peer_group:
                         # if peer group is not created, create it before setting other attributes
                         if key not in self.bgp_peer_group.setdefault(vrf, {}):
@@ -3002,6 +3013,7 @@ class BGPConfigDaemon:
                                 syslog.syslog(syslog.LOG_ERR, 'failed to create peer-group %s for VRF %s' % (key, vrf))
                                 continue
                             self.bgp_peer_group[vrf][key] = BGPPeerGroup(vrf)
+                            pg_created = True
                     elif not self.__peer_is_ip(key):
                         if key not in self.bgp_intf_nbr.setdefault(vrf, set()):
                             command = ['vtysh', '-c', 'configure terminal',
@@ -3020,6 +3032,9 @@ class BGPConfigDaemon:
                     cmd_prefix = ['configure terminal', 'router bgp {} vrf {}'.format(local_asn, vrf)]
                     if not key_map.run_command(self, table, data, cmd_prefix, key):
                         syslog.syslog(syslog.LOG_ERR, 'failed running BGP neighbor config command')
+                        if pg_created:
+                            # The group exists in bgpd; later writes to it will not see it as new.
+                            self.__reapply_peer_group(vrf, key)
                         continue
                     if ('peer_group_name' in data and
                         (data['peer_group_name'].op == CachedDataWithOp.OP_ADD or
@@ -3035,6 +3050,9 @@ class BGPConfigDaemon:
                         else:
                             peer_grp.ref_nbrs.discard(key)
                     nbr_action = self.__nbr_impl_action(data, key, is_peer_group)
+                    if nbr_action is None and pg_created:
+                        # Members written before their group failed to bind; a group without remote-as binds them here.
+                        nbr_action = 'apply'
                     if nbr_action == 'delete':
                         if not is_peer_group and self.__peer_is_ip(key):
                             # delete asn or peer_group will delete all neighbor
@@ -3044,16 +3062,9 @@ class BGPConfigDaemon:
                             self.__delete_pg_neighbors(vrf, key)
                     elif nbr_action == 'apply':
                         if is_peer_group:
-                            syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s peer_group %s' % (vrf, key))
-                            match_pg = lambda data: data.get('peer_group', None) == key
-                            self.__apply_dep_vrf_table(vrf, 'BGP_GLOBALS_LISTEN_PREFIX', match = match_pg)
-                            match_nbr = lambda data: data.get('peer_group_name', None) == key
-                            self.__apply_dep_vrf_table(vrf, 'BGP_NEIGHBOR', match = match_nbr)
-                            for af in ['ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn']:
-                                syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s peer_group %s af %s' % (vrf, key, af))
-                                self.__apply_dep_vrf_table(vrf, 'BGP_PEER_GROUP_AF', key, af)
+                            self.__reapply_peer_group(vrf, key)
                         else:
-                            for af in ['ipv4_unicast', 'ipv6_unicast']:
+                            for af in ['ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn']:
                                 syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s neighbor %s af %s' % (vrf, key, af))
                                 self.__apply_dep_vrf_table(vrf, 'BGP_NEIGHBOR_AF', key, af)
                 else:
