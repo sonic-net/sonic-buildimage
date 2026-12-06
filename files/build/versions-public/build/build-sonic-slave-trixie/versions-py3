@@ -5,7 +5,7 @@ docker==7.2.0
 docker-image-py==0.2.0
 enum34==1.1.10
 execnet==2.1.2
-filelock==4.3.2
+filelock==4.3.3
 freezegun==1.5.5
 ijson==3.6.0
 inotify==0.2.12
