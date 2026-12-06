@@ -255,18 +255,18 @@ define GET_MOD_DEP_SHA
 	# <target>_CACHE_KEY_IGNORE_DEPS names dependencies that the target's recipe
 	# provably does not read, for example native packages of a target that Bazel
 	# builds from registry modules. A derived package stands for its main package.
-	# This hash leaves them out, and so does GET_MODIFIED_FILES: a local change to
-	# one no longer keeps the target out of the global cache. The dependency lists
-	# still order the build, install the dependencies before it and feed the
-	# images and the SBOM.
-	$(eval $(1)_MOD_DEP_PKGS := $(filter-out $(foreach dfile,$($(1)_CACHE_KEY_IGNORE_DEPS),$(if $($(dfile)_MAIN_DEB),$($(dfile)_MAIN_DEB),$(dfile))),$($(1)_MOD_DEP_PKGS)))
+	# Only this hash leaves them out. GET_MODIFIED_FILES still reads the whole
+	# list: a dependency that this make run found locally modified makes the
+	# target save to the local cache. The dependency lists still order the build,
+	# install the dependencies before it and feed the images and the SBOM.
+	$(eval $(1)_DEP_MOD_SHA_PKGS := $(filter-out $(foreach dfile,$($(1)_CACHE_KEY_IGNORE_DEPS),$(if $($(dfile)_MAIN_DEB),$($(dfile)_MAIN_DEB),$(dfile))),$($(1)_MOD_DEP_PKGS)))
 
 	$(if $(MDEBUG), $(info $(1)_MOD_DEP_PKGS: $($(1)_MOD_DEP_PKGS)))
 
 	# Bazel archives have no Make dependency sidecars. Hash the published bytes
 	# instead: a source or module change can alter the base image without changing
 	# its legacy .flags/.dep.sha files (which may also be left from a Make build).
-	$(eval $(1)_DEP_MOD_SHA_FILES := $(foreach dfile,$($(1)_MOD_DEP_PKGS), \
+	$(eval $(1)_DEP_MOD_SHA_FILES := $(foreach dfile,$($(1)_DEP_MOD_SHA_PKGS), \
 	                        $(if $(filter $(dfile),$(SONIC_BAZEL_DOCKER_IMAGES) $(SONIC_BAZEL_DBG_DOCKER_IMAGES)), \
 	                            $(TARGET_PATH)/$(dfile), \
 	                            $($(dfile)_DEP_FLAGS_FILE) $($(dfile)_MOD_HASH_FILE) $($(dfile)_SMOD_HASH_FILE))) )
@@ -275,7 +275,7 @@ define GET_MOD_DEP_SHA
 	$(if $($(1)_DEP_FILES_MISSING), $(warning "[ DPKG ] Dependency file(s) are not found for $(1) : $($(1)_DEP_FILES_MISSING)))
 
 	# Include package dependencies hash values into package hash calculation
-	$(eval $(1)_DEP_PKGS_SHA := $(foreach dfile,$($(1)_MOD_DEP_PKGS),$($(dfile)_DEP_MOD_SHA) $($(dfile)_MOD_HASH)))
+	$(eval $(1)_DEP_PKGS_SHA := $(foreach dfile,$($(1)_DEP_MOD_SHA_PKGS),$($(dfile)_DEP_MOD_SHA) $($(dfile)_MOD_HASH)))
 
 	$(eval $(1)_DEP_MOD_SHA := $(shell bash -c "git hash-object  $($(1)_DEP_MOD_SHA_FILES) && echo $($(1)_DEP_PKGS_SHA)" \
                             | sha1sum | awk '{print substr($$1,0,23);}'))

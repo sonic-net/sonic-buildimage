@@ -122,14 +122,16 @@ A target's key includes the packages in its dependency lists (`_DEPENDS`,
 `_RDEPENDS` and the other lists that `GET_MOD_DEP_SHA` reads). If the recipe
 provably does not read one of them, for example because Bazel builds the target
 from registry modules, list that package in `<target>_CACHE_KEY_IGNORE_DEPS` in
-the target's `.dep` file instead of deleting the dependency. The lists then
-still order the build, install the dependencies first and feed the images and
-the SBOM. Only the key and the local-change check leave the package out: a
-local change to it no longer keeps the target out of the global cache.
-[`rules/p4rt.dep`](rules/p4rt.dep) is an example. A wrong entry serves stale
-artifacts, or saves an artifact built from uncommitted changes to the global
-cache, so explain it in a comment and add a test that fails if the recipe
-starts reading the package.
+the target's `.dep` file instead of deleting the dependency. Only the key
+leaves the package out. The lists still order the build, install the
+dependencies first and feed the images and the SBOM. The local-change check
+still reads the package: when its recipe runs in the same make run, a local
+change to it makes the target save to the local cache instead of the global
+one. [`rules/p4rt.dep`](rules/p4rt.dep) is an example. A wrong entry serves
+stale artifacts and, if the package was built in an earlier make run, can save
+an artifact built from its uncommitted changes to the global cache. So explain
+the entry in a comment and add a test that fails if the recipe starts reading
+the package.
 
 ## Use an AI assistant to investigate
 

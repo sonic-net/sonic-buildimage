@@ -226,6 +226,19 @@ keys: $(DEBS_PATH)/$(SONIC_P4RT).dep
         with self.subTest('image'):
             self.assertNotEqual(self.cache_keys(swss_common='changed')[1], self.cache_keys()[1])
 
+    def test_local_change_to_native_swss_common_still_marks_the_package_modified(self):
+        # A dependency that this make run found locally modified sends the save to the local cache.
+        (self.root / 'target/debs/trixie').mkdir(parents=True)
+        check = '''include Makefile.cache
+check: $(DEBS_PATH)/$(SONIC_P4RT).dep
+\t$(call GET_MOD_DEP_SHA,$(SONIC_P4RT))
+\t$(call GET_MODIFIED_FILES,$(SONIC_P4RT))
+\t@echo $(if $(filter $(LIBSWSSCOMMON),$($(SONIC_P4RT)_FILES_MODIFIED)),modified,unmodified)
+'''
+        self.assertEqual(self.make(check, 'check'), ['unmodified'])
+        self.assertEqual(self.make(check, 'check', SWSS_COMMON + '_FILES_MODIFIED=M common/schema.h'),
+                         ['modified'])
+
     def test_package_cache_name_follows_p4rt_inputs(self):
         name, _ = self.cache_keys()
         with self.subTest('flags'):
