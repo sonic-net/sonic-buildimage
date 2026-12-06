@@ -70,6 +70,9 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
 {% endif %}
  set as-path prepend{{ns.as_str}}
 {% endif %}
+{% if 'set_asn_list' in rm_val %}
+ set as-path prepend {{rm_val['set_asn_list'].split(',')|join(' ')}}
+{% endif %}
 {# ---------------set as-path prepend - End ------------------- #}
 {# ---------------set community - Start------------------------ #}
 {% if 'set_community_inline' in rm_val %}
