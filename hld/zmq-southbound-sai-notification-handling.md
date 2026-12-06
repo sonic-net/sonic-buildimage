@@ -394,13 +394,12 @@ flowchart TD
         zmqProducer["ZeroMQ<br/>NotificationProducer"]
     end
 
-    redisNotifications[("Redis ASIC_DB:<br/>NOTIFICATIONS channel")]
-
     subgraph swssContainer["swss container"]
         subgraph orchagentProcess["orchagent process"]
             zmqThread["libsairedis ZMQ<br/>notification thread"]
             saiCallback["orchagent libsairedis<br/>callback"]
             opRegistry["gConsumerRegistry<br/>(op to NotificationConsumer)"]
+            dropUnregistered["dropped and counted<br/>(rate-limited log)"]
             inProcessConsumer[["per-consumer in-process<br/>NotificationConsumer<br/>(LruDedup or FIFO queue)"]]
             consumerReady["NotificationConsumer eventfd<br/>selectable ready"]
             portsReady["PortsOrch readiness transition<br/>(allPortsReady becomes true)"]
@@ -427,7 +426,7 @@ flowchart TD
     saiCallback -->|"dispatchSaiNotification op"| opRegistry
     opRegistry -->|"enqueue()"| inProcessConsumer
     inProcessConsumer --> consumerReady
-    opRegistry -.->|"no consumer registered:<br/>publish to Redis (fallback)"| redisNotifications
+    opRegistry -.->|"no consumer registered"| dropUnregistered
 
     consumerReady -->|"queued notification<br/>available"| mainLoop
     mainLoop --> notifier
@@ -439,7 +438,7 @@ flowchart TD
     wakeConsumers -.->|"re-arm when queue<br/>is non-empty"| consumerReady
 
     classDef option3New fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#111827
-    class opRegistry,inProcessConsumer,consumerReady,wakeConsumers option3New
+    class opRegistry,inProcessConsumer,consumerReady,wakeConsumers,dropUnregistered option3New
 ```
 
 #### 5.3.3 Option 3 Sequence
@@ -524,7 +523,7 @@ sequenceDiagram
 ```
 
 1. The callback serializes the notification and calls `dispatchSaiNotification(op, data)`.
-2. `dispatchSaiNotification()` looks up the in-process `NotificationConsumer` registered for that op (under a small registry mutex) and calls `NotificationConsumer::enqueue(op, data, values)`. If no in-process consumer is registered for the op, the notification is published to the Redis `NOTIFICATIONS` channel as before (fallback).
+2. `dispatchSaiNotification()` looks up the op's registry slot under the registry mutex, releases that mutex, and calls `NotificationConsumer::enqueue(op, data, values)` on the slot's consumer under the slot's own mutex. If no in-process consumer is registered for the op, the notification is dropped, counted, and logged at a limited rate (see **Registration timing** in [Section 5.3.6](#536-implementation-notes)).
 3. `enqueue()` builds the same JSON wire message that `NotificationProducer` would send. It then applies the consumer's op allowlist and LruDedup/FIFO admission under the consumer's queue mutex and, only if the message was admitted, notifies the consumer's eventfd. The callback thread then returns. It does not parse the message, and no Orch logic runs on it.
 4. The `OrchDaemon::start()` `Select` loop sees the consumer's eventfd ready. `readData()` only drains the eventfd counter, so several `enqueue()` calls made before the main loop wakes collapse into one wake-up.
 5. The main loop dispatches the `Notifier` executor that the owning orch created for this consumer.
@@ -543,7 +542,7 @@ The diagram below shows three entry paths:
 - **Option 2** — ZMQ-mode interim fix ([sonic-swss PR #4619](https://github.com/sonic-net/sonic-swss/pull/4619)): the callback re-posts to `ASIC_DB:NOTIFICATIONS`, then uses the same Redis consumer leg as non-ZMQ mode.
 - **Option 3** — ZMQ-mode target design: the callback calls `dispatchSaiNotification()`, which `enqueue()`s into the in-process `NotificationConsumer` registered for that op. The main loop then reaches the owning orch through the same `Notifier` and `doTask(NotificationConsumer&)` as the Redis path. Option 3 does not send notifications back through `ASIC_DB:NOTIFICATIONS`.
 
-**Option 3 scope.** In ZMQ mode, Option 3 migrates every notification op listed in [Section 5.3.9](#539-notification-inventory) except **Unchanged** to the in-process consumer path. There is **no hybrid Option 2 + Option 3 coexistence** for a notification type that has an in-process consumer: those ops are enqueued only and are not also re-posted to Redis. The Redis publish in `dispatchSaiNotification()` is a fallback for an op with no registered in-process consumer. Non-ZMQ mode continues to use the existing Redis notification path ([Section 3.1](#31-non-zmq-mode)).
+**Option 3 scope.** In ZMQ mode, Option 3 migrates every notification op listed in [Section 5.3.9](#539-notification-inventory) except **Unchanged** to the in-process consumer path. There is **no hybrid Option 2 + Option 3 coexistence** for a notification type that has an in-process consumer: those ops are enqueued only and are not also re-posted to Redis. An op with no registered in-process consumer is dropped and counted. Non-ZMQ mode continues to use the existing Redis notification path ([Section 3.1](#31-non-zmq-mode)).
 
 ```mermaid
 flowchart TD
@@ -641,19 +640,33 @@ Behavior:
 **`sonic-swss`: op-to-consumer registry and callbacks**. `orchagent/notifications.{h,cpp}` holds a small registry from SAI notification op to the in-process consumer that owns it.
 
 ```cpp
-// op -> in-process NotificationConsumer. Written from orch constructors on the
-// main thread, read from the libsairedis callback thread.
-std::mutex gConsumerRegistryMutex;
-std::unordered_map<std::string, swss::NotificationConsumer *> gConsumerRegistry;
+// The consumer registered for one op. mutex is held while the consumer is
+// used (enqueue(), notifyPending()) and while it is unregistered or replaced.
+struct ConsumerSlot
+{
+    std::mutex mutex;
+    swss::NotificationConsumer *consumer = nullptr;
+};
 
-// ZMQ mode: in-process consumer. Otherwise: the usual Redis-subscribed consumer.
+// op -> slot. Written from orch constructors and destructors on the main
+// thread, read from the libsairedis callback thread. Lock order: registry
+// mutex, then slot mutex; code holding a slot mutex never takes the registry mutex.
+std::mutex gConsumerRegistryMutex;
+std::unordered_map<std::string, std::shared_ptr<ConsumerSlot>> gConsumerRegistry;
+
+// ZMQ mode: in-process consumer that unregisters itself when destroyed.
+// Otherwise: the usual Redis-subscribed consumer.
 swss::NotificationConsumer *createSaiNotificationConsumer(
     swss::DBConnector *db,
     swss::NotificationQueuePolicy policy = swss::NotificationQueuePolicy::Fifo);
 
-// Called from the owning orch's constructor. Ignores null and Redis-subscribed consumers.
+// Called from the owning orch's constructor. Ignores null and Redis-subscribed
+// consumers. Logs a warning if the op's slot holds a different consumer.
 void registerSaiNotificationConsumer(const std::string &op,
                                      swss::NotificationConsumer *consumer);
+
+// Called from the consumer's destructor. Clears every slot that holds it.
+void unregisterSaiNotificationConsumer(swss::NotificationConsumer *consumer);
 
 // Called from the on_* callbacks.
 void dispatchSaiNotification(const std::string &op, const std::string &sdata)
@@ -663,22 +676,36 @@ void dispatchSaiNotification(const std::string &op, const std::string &sdata)
         return;
     }
 
+    std::shared_ptr<ConsumerSlot> slot;
     {
         std::lock_guard<std::mutex> lock(gConsumerRegistryMutex);
         auto it = gConsumerRegistry.find(op);
         if (it != gConsumerRegistry.end())
         {
-            it->second->enqueue(op, sdata, {});
+            slot = it->second;
+        }
+    }
+
+    if (slot != nullptr)
+    {
+        // Only this op's slot is held while the message is queued.
+        std::lock_guard<std::mutex> slotLock(slot->mutex);
+        if (slot->consumer != nullptr)
+        {
+            slot->consumer->enqueue(op, sdata, {});
             return;
         }
     }
 
-    // No in-process consumer for this op: publish to Redis NOTIFICATIONS as before.
-    notifier.send(op, sdata, {});
+    // No in-process consumer for this op: count it and log at a limited rate.
+    countUnregisteredSaiNotification(op);
 }
 
 // Re-arm every registered consumer after a readiness transition (Section 5.3.8.3).
 void wakeSaiNotificationConsumers();
+
+// Number of notifications for op dropped because no consumer was registered.
+uint64_t getUnregisteredSaiNotificationDropCount(const std::string &op);
 ```
 
 Callback:
@@ -695,7 +722,7 @@ void on_fdb_event(uint32_t count, sai_fdb_event_notification_data_t *data)
 
 `fdb_event` is used here as an example. Other migrated callbacks call `dispatchSaiNotification()` with **their own** op names. See [Section 5.3.9](#539-notification-inventory) for the full set.
 
-**Registration timing.** The owning orch creates and registers its consumer in its constructor ([Section 5.3.7](#537-main-loop-integration)). A notification for an op that arrives before its consumer is registered, or for an op whose owning orch does not exist on this platform, takes the Redis fallback path in `dispatchSaiNotification()`. In ZMQ mode no in-process consumer subscribes to that channel, so such a notification is not delivered to an orch. This window is limited to `orchagent` start-up before the owning orch is constructed. Once registered, a consumer holds its entries until its orch is ready ([Section 5.3.8](#538-readiness-gates-and-boot-time-behavior)).
+**Registration timing.** The owning orch creates and registers its consumer in its constructor ([Section 5.3.7](#537-main-loop-integration)). A notification for an op that arrives before its consumer is registered, or for an op whose owning orch does not exist on this platform, is dropped by `dispatchSaiNotification()`. It is counted per op (`getUnregisteredSaiNotificationDropCount()`) and logged: the first drop for an op right away, later ones at most once a minute per op, so the callback thread cannot flood the log. For example, `port_state_change` is enabled at switch create, before `PortsOrch` registers its consumer, so a port event raised at that point is dropped; `PortsOrch` reads each port's oper status itself once its ports are initialized. This window is limited to `orchagent` start-up before the owning orch is constructed. After the consumer is registered, notifications are no longer dropped: each one is queued, and if the orch is not ready yet (for example, `allPortsReady()` is false), it stays in the queue and is processed once the orch becomes ready ([Section 5.3.8](#538-readiness-gates-and-boot-time-behavior)).
 
 **Queue limits and stats.** These match the Redis consumer. Option 3 adds no maximum queue depth and keeps the existing LruDedup high-watermark logging. The consumer publishes `COUNTERS_DB:NOTIFICATION_CONSUMER_STATS` through the existing `NotificationConsumerStatsOrch`, with the same fields as its Redis twin. Bounding FIFO depth and publishing FIFO depth are follow-on work ([Section 5.3.14](#5314-follow-on-work)).
 
@@ -703,7 +730,13 @@ void on_fdb_event(uint32_t count, sai_fdb_event_notification_data_t *data)
 
 The in-process `NotificationConsumer` is a `Selectable` (through its eventfd). The owning orch wraps it in the same `Notifier` executor it uses for the Redis consumer, so the existing `OrchDaemon::start()` `Select` loop dispatches it like any other selectable. For the end-to-end flow, see [Section 5.3.2](#532-option-3-flow), [Section 5.3.3](#533-option-3-sequence), and [Section 5.3.4](#534-notification-dispatch-path-comparison-non-zmq-option-2-and-option-3).
 
-**Thread handoff.** In ZMQ mode, the `orchagent` libsairedis callback runs on the libsairedis ZMQ notification thread. That callback must not call Orch handler logic directly. Instead, it calls `dispatchSaiNotification()`, which `enqueue()`s into the in-process consumer for that op. If the entry is admitted, `enqueue()` wakes the main loop through the consumer's eventfd. The enqueue path is defined in [Section 5.3.6](#536-implementation-notes). After `enqueue()`, the readiness gate, `pops()`, and handler all run on the `orchagent` main thread. Two small mutexes are involved: the consumer's own queue mutex (taken by `enqueue()` and by the consumer's main-thread methods) and the registry mutex (taken by `dispatchSaiNotification()` and by `wakeSaiNotificationConsumers()`).
+**Thread handoff.** In ZMQ mode, the `orchagent` libsairedis callback runs on the libsairedis ZMQ notification thread. That callback must not call Orch handler logic directly. Instead, it calls `dispatchSaiNotification()`, which `enqueue()`s into the in-process consumer for that op. If the entry is admitted, `enqueue()` wakes the main loop through the consumer's eventfd. The enqueue path is defined in [Section 5.3.6](#536-implementation-notes). After `enqueue()`, the readiness gate, `pops()`, and handler all run on the `orchagent` main thread. Three small mutexes are involved:
+
+- the registry mutex, held only to look up or change the op-to-slot map;
+- the op's slot mutex, held while that op's consumer is used (`enqueue()`, `notifyPending()`) and while it is unregistered or replaced, so a slow `enqueue()` for one op does not delay dispatch for other ops;
+- the consumer's own queue mutex, taken by `enqueue()` and by the consumer's main-thread methods.
+
+The lock order is registry, then slot, then queue. Code that holds a slot mutex never takes the registry mutex.
 
 **Main-loop wiring.** Each owning orch creates its consumer with `createSaiNotificationConsumer()`, registers it for its op(s) with `registerSaiNotificationConsumer()`, and wraps it in a `Notifier`, the same pattern it uses in non-ZMQ mode. In ZMQ mode `createSaiNotificationConsumer()` returns an in-process consumer; in any other mode it returns the usual Redis-subscribed consumer, and `registerSaiNotificationConsumer()` ignores it. Using `FdbOrch` as an example:
 
@@ -726,7 +759,7 @@ FdbOrch::FdbOrch(...)
 
 Every migrated op needs two additions: a `dispatchSaiNotification()` call in its `on_*` callback, and a `registerSaiNotificationConsumer()` call in the owning orch's constructor ([Section 5.3.9](#539-notification-inventory)). Readiness, pop, and handler behavior are described in [Section 5.3.8](#538-readiness-gates-and-boot-time-behavior).
 
-**Lifecycle.** Each consumer is owned by its orch for the `orchagent` process lifetime, and the registry holds non-owning pointers to them. Once graceful shutdown begins, `dispatchSaiNotification()` returns immediately. It checks the `gOrchShutdownRequested` flag that the `orchagent` signal handler sets and `OrchDaemon::start()` uses. Shutdown leaves the process with `_exit()` and does not run orch destructors, so this check stops new notifications from being forwarded after the main loop has stopped draining them.
+**Lifecycle.** Each consumer is owned by its orch (through the orch's `Notifier` executor), and the registry holds non-owning pointers to them. The consumer that `createSaiNotificationConsumer()` returns unregisters itself in its destructor, whoever deletes it: `~Executor`, or an orch constructor that throws after creating its consumer. The registry therefore never holds a dangling pointer, and no orch destructor needs to unregister explicitly. Unregistering takes the slot mutex, so it waits for an `enqueue()` already in progress on that consumer. If an op is registered again with a different consumer, the earlier consumer stops receiving that op and a warning is logged; destroying the earlier consumer later does not remove the replacement. Once graceful shutdown begins, `dispatchSaiNotification()` returns immediately. It checks the `gOrchShutdownRequested` flag that the `orchagent` signal handler sets and `OrchDaemon::start()` uses. Shutdown leaves the process with `_exit()` and does not run orch destructors, so this check stops new notifications from being forwarded after the main loop has stopped draining them.
 
 **Readiness wake.** When a gated orch becomes ready, `PortsOrch` re-arms the registered consumers so entries queued before readiness are processed ([Section 5.3.8.3](#5383-readiness-transition-wake-up)).
 
@@ -758,7 +791,7 @@ void FdbOrch::doTask(NotificationConsumer &consumer)
 
 **Per-consumer isolation.** Each in-process consumer is isolated the same way Redis isolates `NotificationConsumer` instances: a not-ready `fdb_event` consumer cannot block `bfd_session_state_change`, and `port_state_change` and `port_host_tx_ready` remain separate consumers, as on Redis. `MACsecOrch` is the multi-op exception: one consumer for both POST-status ops, neither gated.
 
-**Early notifications.** A notification that arrives before its owning orch has registered its consumer takes the Redis fallback. See **Registration timing** in [Section 5.3.6](#536-implementation-notes).
+**Early notifications.** A notification that arrives before its owning orch has registered its consumer is dropped and counted. See **Registration timing** in [Section 5.3.6](#536-implementation-notes).
 
 ##### 5.3.8.1 Readiness-gated boot-time sequence (example: port readiness)
 
@@ -829,10 +862,22 @@ void PortsOrch::maybeWakeSaiNotificationConsumers()
 
 void wakeSaiNotificationConsumers()
 {
-    std::lock_guard<std::mutex> lock(gConsumerRegistryMutex);
-    for (auto &entry : gConsumerRegistry)
+    std::vector<std::shared_ptr<ConsumerSlot>> slots;
     {
-        entry.second->notifyPending();
+        std::lock_guard<std::mutex> lock(gConsumerRegistryMutex);
+        for (auto &entry : gConsumerRegistry)
+        {
+            slots.push_back(entry.second);
+        }
+    }
+
+    for (auto &slot : slots)
+    {
+        std::lock_guard<std::mutex> slotLock(slot->mutex);
+        if (slot->consumer != nullptr)
+        {
+            slot->consumer->notifyPending();
+        }
     }
 }
 ```
@@ -904,10 +949,15 @@ Unit tests cover both repositories.
 **`sonic-swss`** (`tests/mock_tests/notifications_ut.cpp`) covers the registry and callbacks:
 
 - Registry tests (using `ut_registry_*` op names) check that `createSaiNotificationConsumer()` returns an in-process consumer in ZMQ mode and that `dispatchSaiNotification()` reaches the registered consumer. They also check that FIFO order and LruDedup collapse hold through the registry, that registering an op again replaces the consumer, and that a null consumer is ignored.
-- ZMQ callback tests call `on_fdb_event()`, `on_port_state_change()`, `on_bfd_session_state_change()`, `on_twamp_session_event()`, `on_port_host_tx_ready()`, `on_tam_tel_type_config_change()`, and `on_queue_pfc_deadlock()` with no consumer registered, and check that each call takes the Redis fallback without throwing. Non-ZMQ tests check that `on_fdb_event()`, `on_bfd_session_state_change()`, `on_port_state_change()`, and `on_queue_pfc_deadlock()` do not forward.
-- `wakeSaiNotificationConsumers()` is checked to be safe on empty queues. Re-arming a consumer that holds data is covered by the `notifyPending()` test above.
+- Drop tests check that a notification for an op with no registered consumer is dropped and counted per op.
+- Unregister tests check that unregistering or deleting a consumer stops delivery for every op it was registered for, leaves other consumers registered, and does not remove a consumer that replaced it.
+- Thread tests enqueue from a `std::thread` while the main thread drains, dispatch concurrently to different ops, and delete a consumer while the callback thread dispatches to it.
+- ZMQ callback tests call `on_fdb_event()`, `on_port_state_change()`, `on_bfd_session_state_change()`, `on_twamp_session_event()`, `on_port_host_tx_ready()`, `on_tam_tel_type_config_change()`, and `on_queue_pfc_deadlock()` with no consumer registered, and check that each call returns without throwing. Non-ZMQ tests check that `on_fdb_event()`, `on_bfd_session_state_change()`, `on_port_state_change()`, and `on_queue_pfc_deadlock()` do not forward.
+- `wakeSaiNotificationConsumers()` is checked to be safe on empty queues and after a consumer is deleted. Re-arming a consumer that holds data is covered by the `notifyPending()` test above.
 
-**DUT validation** confirms the expected Orch behavior and that Redis is bypassed. For `port_state_change`, flap a port in southbound ZMQ mode, confirm `PortsOrch` logs and operational state updates, and confirm `ASIC_DB:NOTIFICATIONS` receives no re-posted `port_state_change`. For `fdb_event`, inject an FDB learn event and confirm the entry reaches `FdbOrch` through its consumer.
+**`sonic-swss`** per-orch tests build each owning orch with `gRedisCommunicationMode` set to ZMQ sync mode, call its `on_*` callback, run its `Notifier`, and check the orch's state. They cover `PortsOrch` (port state change, a port state change held until ports are ready and then woken, host TX ready), `PfcWdHwOrch`, `FdbOrch` (learn/age and flush), `TwampOrch`, `DashHaOrch` (HA set and HA scope), `DashHaFlowOrch`, `IcmpOrch`, `BfdOrch`, `MACsecOrch` (switch-level POST), and `HFTelOrch` (including a constructor failure that leaves no registered consumer).
+
+**DUT validation** confirms the expected Orch behavior on the in-process path. In southbound ZMQ mode, confirm that each migrated op the platform uses is registered once and that no drop is logged after the owning orch has registered. For `port_state_change`, flap a port and confirm `PortsOrch` logs and operational state updates. For `fdb_event`, inject an FDB learn event and confirm the entry reaches `FdbOrch` through its consumer.
 
 #### 5.3.12 Pros
 
