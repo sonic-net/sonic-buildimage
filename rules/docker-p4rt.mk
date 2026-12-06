@@ -6,9 +6,7 @@ DOCKER_P4RT_DBG = $(DOCKER_P4RT_STEM)-$(DBG_IMAGE_MARK).gz
 
 $(DOCKER_P4RT)_PATH = $(DOCKERS_PATH)/$(DOCKER_P4RT_STEM)
 
-# sonic-p4rt loads the native libswsscommon at run time. It is declared here,
-# before sonic-p4rt, and not on the package: see rules/p4rt.mk.
-$(DOCKER_P4RT)_DEPENDS += $(LIBSWSSCOMMON) $(SONIC_P4RT)
+$(DOCKER_P4RT)_DEPENDS += $(SONIC_P4RT)
 $(DOCKER_P4RT)_DBG_DEPENDS = $($(DOCKER_CONFIG_ENGINE_TRIXIE)_DBG_DEPENDS)
 $(DOCKER_P4RT)_DBG_DEPENDS += $(SONIC_P4RT_DBG) $(LIBSWSSCOMMON_DBG)
 $(DOCKER_P4RT)_DBG_DEPENDS += $(LIBSAIREDIS_DBG)

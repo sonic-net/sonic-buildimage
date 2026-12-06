@@ -9,11 +9,13 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
+P4RT = 'sonic-p4rt_0.0.1_amd64.deb'
 SWSS_COMMON = 'libswsscommon_1.0.0_amd64.deb'
+SWSS_COMMON_DEV = 'libswsscommon-dev_1.0.0_amd64.deb'
 
 # The real P4RT rules in the order a build reads them, then a stand-in for
 # libswsscommon (rules/swss-common.mk and .dep): a cached submodule package
-# with a derived development package.
+# with derived development and debug packages.
 RULES = f'''.SECONDEXPANSION:
 SRC_PATH = src
 RULES_PATH = rules
@@ -28,13 +30,12 @@ include rules/functions
 include rules/docker-p4rt.mk
 include rules/p4rt.mk
 LIBSWSSCOMMON = {SWSS_COMMON}
-$(LIBSWSSCOMMON)_NAME = libswsscommon
-$(LIBSWSSCOMMON)_VERSION = 1.0.0
-$(LIBSWSSCOMMON)_RDEPENDS = libnl-3-200.deb libyang3.deb
 $(LIBSWSSCOMMON)_SMDEP_FILES = src/sonic-swss-common/common/schema.h
 SONIC_DPKG_DEBS = $(LIBSWSSCOMMON)
-LIBSWSSCOMMON_DEV = libswsscommon-dev_1.0.0_amd64.deb
+LIBSWSSCOMMON_DEV = {SWSS_COMMON_DEV}
 $(eval $(call add_derived_package,$(LIBSWSSCOMMON),$(LIBSWSSCOMMON_DEV)))
+LIBSWSSCOMMON_DBG = libswsscommon-dbgsym_1.0.0_amd64.deb
+$(eval $(call add_derived_package,$(LIBSWSSCOMMON),$(LIBSWSSCOMMON_DBG)))
 '''
 
 
@@ -146,20 +147,27 @@ access:
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout.splitlines()
 
-    def package_cache_name(self, *variables, swss_common='cached'):
-        """Return <DEP_MOD_SHA>-<MOD_HASH> of sonic-p4rt beside a cached libswsscommon."""
+    def cache_keys(self, *variables, swss_common='cached'):
+        """Return the cache file name of sonic-p4rt and the dependency hash of its image.
+
+        The name is <DEP_MOD_SHA>-<MOD_HASH>. libswsscommon is cached, and the
+        content of its hash files is swss_common.
+        """
         debs = self.root / 'target/debs/trixie'
         debs.mkdir(parents=True, exist_ok=True)
         for suffix in ('.flags', '.dep.sha', '.smdep.smsha'):
             (debs / (SWSS_COMMON + suffix)).write_text(swss_common + '\n')
-        name, = self.make('''include Makefile.cache
-name: $(DEBS_PATH)/$(SONIC_P4RT).dep
+        package, image = self.make('''include Makefile.cache
+keys: $(DEBS_PATH)/$(SONIC_P4RT).dep
 \t$(call GET_MOD_DEP_SHA,$(SONIC_P4RT))
 \t$(call GET_MOD_SHA,$(SONIC_P4RT))
+\t$(call GET_MOD_DEP_SHA,$(DOCKER_P4RT))
 \t@echo $($(SONIC_P4RT)_DEP_MOD_SHA)-$($(SONIC_P4RT)_MOD_HASH)
-''', 'name', *variables)
-        self.assertRegex(name, '^[0-9a-f]+-[0-9a-f]+$')
-        return name
+\t@echo $($(DOCKER_P4RT)_DEP_MOD_SHA)
+''', 'keys', *variables)
+        self.assertRegex(package, '^[0-9a-f]+-[0-9a-f]+$')
+        self.assertRegex(image, '^[0-9a-f]+$')
+        return package, image
 
     def test_method_override_lets_write_only_builds_restore_the_package(self):
         for override, read, write in ((None, '', 'enabled'),
@@ -192,45 +200,44 @@ name: $(DEBS_PATH)/$(SONIC_P4RT).dep
                 self.assertNotEqual(before, self.cache_inputs(extension, category))
 
     def test_package_cache_name_ignores_native_swss_common(self):
-        name = self.package_cache_name()
+        # The lists keep libswsscommon: the build order, the images and the SBOM read them.
+        depends, rdepends = self.make('''print:
+\t@echo '$($(SONIC_P4RT)_DEPENDS)'
+\t@echo '$($(SONIC_P4RT)_RDEPENDS)'
+''', 'print')
+        self.assertEqual((depends.split(), rdepends.split()), ([SWSS_COMMON_DEV], [SWSS_COMMON]))
+        name, _ = self.cache_keys()
         with self.subTest('libswsscommon inputs changed'):
-            self.assertEqual(self.package_cache_name(swss_common='changed'), name)
+            self.assertEqual(self.cache_keys(swss_common='changed')[0], name)
         # A dependency's hashes are make variables only in the make process
         # that ran its recipe.
         with self.subTest('libswsscommon recipe ran in this make process'):
-            self.assertEqual(self.package_cache_name(SWSS_COMMON + '_DEP_MOD_SHA=0123',
-                                                     SWSS_COMMON + '_MOD_HASH=4567'), name)
+            self.assertEqual(self.cache_keys(SWSS_COMMON + '_DEP_MOD_SHA=0123',
+                                             SWSS_COMMON + '_MOD_HASH=4567')[0], name)
+        with self.subTest('setting names the derived development package'):
+            self.assertEqual(self.cache_keys(P4RT + '_CACHE_KEY_IGNORE_DEPS=' + SWSS_COMMON_DEV,
+                                             swss_common='changed')[0], name)
+
+    def test_only_the_p4rt_package_ignores_native_swss_common(self):
+        with self.subTest('package without the setting'):
+            cleared = P4RT + '_CACHE_KEY_IGNORE_DEPS='
+            self.assertNotEqual(self.cache_keys(cleared, swss_common='changed')[0],
+                                self.cache_keys(cleared)[0])
+        with self.subTest('image'):
+            self.assertNotEqual(self.cache_keys(swss_common='changed')[1], self.cache_keys()[1])
 
     def test_package_cache_name_follows_p4rt_inputs(self):
-        name = self.package_cache_name()
+        name, _ = self.cache_keys()
         with self.subTest('flags'):
-            self.assertNotEqual(self.package_cache_name('SLAVE_BASE_TAG=other'), name)
+            self.assertNotEqual(self.cache_keys('SLAVE_BASE_TAG=other')[0], name)
         for path in ('src/sonic-p4rt/Makefile', 'src/sonic-p4rt/sonic-pins/runtime.cc',
-                     'rules/p4rt.mk'):
+                     'rules/p4rt.mk', 'rules/p4rt.dep'):
             with self.subTest(path):
                 with (self.root / path).open('a') as file:
                     file.write('# Changed\n')
-                changed = self.package_cache_name()
+                changed, _ = self.cache_keys()
                 self.assertNotEqual(changed, name)
                 name = changed
-
-    def test_rules_keep_build_order_and_image_packages(self):
-        # The package prerequisites that slave.mk computes from these lists.
-        rule = ('$(addsuffix -install,$(addprefix $(DEBS_PATH)/,$($(SONIC_P4RT)_DEPENDS))) '
-                '$(addprefix $(DEBS_PATH)/,$($(SONIC_P4RT)_AFTER))')
-        values = self.make(f'''print:
-\t@echo '$($(SONIC_P4RT)_DEPENDS) $($(SONIC_P4RT)_RDEPENDS)'
-\t@echo '{rule}'
-\t@echo '$(call expand,$($(DOCKER_P4RT)_DEPENDS),RDEPENDS)'
-\t@echo '$(call docker_component_version_labels,$(DOCKER_P4RT))'
-''', 'print')
-        depends, prerequisites, image_debs, labels = (value.split() for value in values)
-        self.assertEqual(depends, [])
-        self.assertEqual(prerequisites,
-                         ['target/debs/trixie/libswsscommon-dev_1.0.0_amd64.deb-install'])
-        self.assertEqual(image_debs, ['libnl-3-200.deb', 'libyang3.deb', SWSS_COMMON,
-                                      'sonic-p4rt_0.0.1_amd64.deb'])
-        self.assertIn('com.azure.sonic.versions.libswsscommon=1.0.0', labels)
 
     def test_recipe_tripwire_for_native_swss_common(self):
         """Trip on the known ways to build against a native swss-common.
@@ -253,9 +260,9 @@ name: $(DEBS_PATH)/$(SONIC_P4RT).dep
                  ['--override_module', native])):
             self.assertEqual(native_inputs(recipe), ways)
         self.assertEqual(native_inputs((ROOT / 'src/sonic-p4rt/Makefile').read_text()), [],
-                         'src/sonic-p4rt/Makefile reads a native input: list its package in '
-                         '$(SONIC_P4RT)_DEPENDS in rules/p4rt.mk so that it is part of the '
-                         'cache key')
+                         'src/sonic-p4rt/Makefile reads a native input: keep its package out of '
+                         '$(SONIC_P4RT)_CACHE_KEY_IGNORE_DEPS in rules/p4rt.dep so that it is '
+                         'part of the cache key')
 
 
 if __name__ == '__main__':

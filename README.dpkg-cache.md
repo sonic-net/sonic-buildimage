@@ -116,6 +116,21 @@ changes the affected key, and that cache restore or rebuild produces the intende
 artifact. Merely clearing the cache or building once with caching disabled does
 not fix an incomplete key.
 
+## Leave out a dependency that the recipe does not read
+
+A target's key includes the packages in its dependency lists (`_DEPENDS`,
+`_RDEPENDS` and the other lists that `GET_MOD_DEP_SHA` reads). If the recipe
+provably does not read one of them, for example because Bazel builds the target
+from registry modules, list that package in `<target>_CACHE_KEY_IGNORE_DEPS` in
+the target's `.dep` file instead of deleting the dependency. The lists then
+still order the build, install the dependencies first and feed the images and
+the SBOM. Only the key and the local-change check leave the package out: a
+local change to it no longer keeps the target out of the global cache.
+[`rules/p4rt.dep`](rules/p4rt.dep) is an example. A wrong entry serves stale
+artifacts, or saves an artifact built from uncommitted changes to the global
+cache, so explain it in a comment and add a test that fails if the recipe
+starts reading the package.
+
 ## Use an AI assistant to investigate
 
 Give a repository-aware, organization-approved AI coding assistant the P0
