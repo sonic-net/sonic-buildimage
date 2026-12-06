@@ -102,19 +102,22 @@ class TestSedMgmt:
         assert sed.get_default_sed_password() is None
 
     @mock.patch('sonic_platform_base.sed_mgmt_base._read_sed_config_value')
-    @mock.patch('subprocess.check_call')
-    def test_change_sed_password_success(self, mock_check_call, mock_read):
-        """Test change_sed_password calls script with correct args."""
+    @mock.patch('subprocess.run')
+    def test_change_sed_password_success(self, mock_run, mock_read):
+        """Test change_sed_password calls script with correct args and the password on stdin."""
         mock_read.side_effect = lambda k: {'tpm_bank_a': '0x81010001', 'tpm_bank_b': '0x81010002'}.get(k)
+        mock_run.return_value = mock.MagicMock(returncode=0, stderr='')
         sed = SedMgmt.get_instance()
         result = sed.change_sed_password('new_password123')
         assert result is True
-        mock_check_call.assert_called_once()
-        call_args = mock_check_call.call_args[0][0]
+        mock_run.assert_called_once()
+        call_args = mock_run.call_args[0][0]
         assert call_args[0] == SedMgmtBase.SED_PW_CHANGE_SCRIPT
         assert call_args[call_args.index('-a') + 1] == '0x81010001'
         assert call_args[call_args.index('-b') + 1] == '0x81010002'
-        assert call_args[call_args.index('-p') + 1] == 'new_password123'
+        assert '-p' not in call_args
+        assert 'new_password123' not in call_args
+        assert mock_run.call_args[1]['input'] == 'SED_PW=new_password123\n'
 
     @mock.patch('sonic_platform_base.sed_mgmt_base._read_sed_config_value')
     def test_change_sed_password_missing_config(self, mock_read):
@@ -124,18 +127,21 @@ class TestSedMgmt:
         assert sed.change_sed_password('new_password123') is False
 
     @mock.patch('sonic_platform_base.sed_mgmt_base._read_sed_config_value')
-    @mock.patch('subprocess.check_call')
-    def test_reset_sed_password_success(self, mock_check_call, mock_read):
-        """Test reset_sed_password calls script with default password."""
+    @mock.patch('subprocess.run')
+    def test_reset_sed_password_success(self, mock_run, mock_read):
+        """Test reset_sed_password calls script with the default password on stdin."""
         mock_read.side_effect = lambda k: {'tpm_bank_a': '0x81010001', 'tpm_bank_b': '0x81010002'}.get(k)
+        mock_run.return_value = mock.MagicMock(returncode=0, stderr='')
         with mock.patch.object(SedMgmt, 'get_default_sed_password', return_value='default_secret'):
             sed = SedMgmt.get_instance()
             result = sed.reset_sed_password()
         assert result is True
-        mock_check_call.assert_called_once()
-        call_args = mock_check_call.call_args[0][0]
+        mock_run.assert_called_once()
+        call_args = mock_run.call_args[0][0]
         assert call_args[0] == SedMgmtBase.SED_PW_RESET_SCRIPT
-        assert call_args[call_args.index('-p') + 1] == 'default_secret'
+        assert '-p' not in call_args
+        assert 'default_secret' not in call_args
+        assert mock_run.call_args[1]['input'] == 'SED_PW=default_secret\n'
 
     @mock.patch.object(SedMgmt, 'get_default_sed_password', return_value=None)
     def test_reset_sed_password_no_default(self, mock_get_default):
