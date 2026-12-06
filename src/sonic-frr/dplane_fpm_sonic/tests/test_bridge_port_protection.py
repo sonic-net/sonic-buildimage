@@ -126,6 +126,17 @@ class ProtectionEncoderTest(unittest.TestCase):
                         '-fsyntax-only', '-x', 'c', '-'],
                        input=source, text=True, check=True)
 
+    def test_bazel_source_overlay_includes_protection_header_and_patches(self):
+        root = Path(__file__).resolve().parents[2]
+        dependency = (root / 'deps.MODULE.bazel').read_text()
+        exported = (root / 'BUILD.bazel').read_text()
+        source = (root / 'source.BUILD.bazel').read_text()
+        self.assertIn('"zebra/bridge_port_protection.h":', dependency)
+        self.assertIn('"dplane_fpm_sonic/bridge_port_protection.h"', exported)
+        self.assertIn('"zebra/bridge_port_protection.h"', source)
+        self.assertIn('patch/0134-zebra-Add-bridge-port-protection-FPM-contract.patch', dependency)
+        self.assertIn('patch/0135-SONiC-ONLY-distribute-protection-encoder-header.patch', dependency)
+
     def check_netlink_consumer(self, compiler, language, assertion):
         source = ('#include "zebra/kernel_netlink.h"\n'
                   + assertion + '(RTM_FPM_FIRST == 140 && '
