@@ -62,7 +62,7 @@ libtsan2==12.2.0-14+deb12u1
 libubsan1==12.2.0-14+deb12u1
 libunwind8==1.6.2-3
 libyang-cpp-dbgsym==1.0.73
-linux-libc-dev==6.1.190-1
+linux-libc-dev==6.1.192-3
 openssh-client==1:9.2p1-2+deb12u10
 openssl==3.0.22-1~deb12u2
 pci.ids==0.0~2023.04.11-1
@@ -82,4 +82,4 @@ strace==6.1-0.1
 ucf==3.0043+nmu1+deb12u1
 vim==2:9.0.1378-2+deb12u2
 vim-runtime==2:9.0.1378-2+deb12u2
-zlib1g-dev==1:1.2.13.dfsg-1
+zlib1g-dev==1:1.2.13.dfsg-1+deb12u1

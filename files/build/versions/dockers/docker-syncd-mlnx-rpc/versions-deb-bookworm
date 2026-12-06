@@ -54,11 +54,11 @@ libtirpc-dev==1.3.3+ds-1
 libtsan2==12.2.0-14+deb12u1
 libubsan1==12.2.0-14+deb12u1
 libuv1==1.44.2-1+deb12u1
-linux-libc-dev==6.1.190-1
+linux-libc-dev==6.1.192-3
 make==4.3-4.1
 netbase==6.4
 openssl==3.0.22-1~deb12u2
-patch==2.7.6-7
+patch==2.7.6-7+deb12u1
 python3-pip==23.0.1+dfsg-1
 python3-scapy==2.5.0+dfsg-2
 python3-thrift==0.17.0-2+b2
@@ -69,4 +69,4 @@ syncd-rpc==1.0.0
 thrift-compiler==0.17.0-2+b2
 wget==1.21.3-1+deb12u1
 xz-utils==5.4.1-1+deb12u2
-zlib1g-dev==1:1.2.13.dfsg-1
+zlib1g-dev==1:1.2.13.dfsg-1+deb12u1
