@@ -81,7 +81,10 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
 {% endif %}
 {# ---------------set community - End-------------------------- #}
 {% if 'set_community_ref' in rm_val %}
- set community {{rm_val['set_community_ref']}}
+{% set cs = (COMMUNITY_SET|default({})).get(rm_val['set_community_ref'], {}) %}
+{% if 'set_type' in cs and 'match_action' in cs and cs.get('community_member') %}
+ set community {{cs['community_member']|join(' ')}}
+{% endif %}
 {% endif %}
 {# ---------------set extcommunity - Start--------------------- #}
 {% if 'set_ext_community_inline' in rm_val %}
@@ -104,7 +107,23 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
 {% endif %}
 {# ---------------set extcommunity - End----------------------- #}
 {% if 'set_ext_community_ref' in rm_val %}
- set extcommunity {{rm_val['set_ext_community_ref']}}
+{% set ecs = (EXTENDED_COMMUNITY_SET|default({})).get(rm_val['set_ext_community_ref'], {}) %}
+{% if 'set_type' in ecs and 'match_action' in ecs and ecs.get('community_member') %}
+{% set ref_ns = namespace(rt_str='', soo_str='') %}
+{% for ext_comm in ecs['community_member'] %}
+{% if ext_comm.startswith('route-target:') %}
+{% set ref_ns.rt_str = ref_ns.rt_str+' '+ext_comm[13:] %}
+{% elif ext_comm.startswith('route-origin:') %}
+{% set ref_ns.soo_str = ref_ns.soo_str+' '+ext_comm[13:] %}
+{% endif %}
+{% endfor %}
+{% if ref_ns.rt_str != '' %}
+ set extcommunity rt{{ref_ns.rt_str}}
+{% endif %}
+{% if ref_ns.soo_str != '' %}
+ set extcommunity soo{{ref_ns.soo_str}}
+{% endif %}
+{% endif %}
 {% endif %}
 {% if 'set_next_hop' in rm_val %}
  set ip next-hop {{rm_val['set_next_hop']}}
