@@ -29,7 +29,7 @@ swss-common = { path = "../../../sonic-swss-common/crates/swss-common" }
 [dev-dependencies]
 serial_test = "1.0.0"
 mockall = "0.11.0"
-injectorpp = { git = "https://github.com/microsoft/injectorppforrust.git", rev = "c7317906a1d514ef99bf2fbd4c943908c265d280" } ## For ARM support
+injectorpp = { git = "https://github.com/microsoft/injectorppforrust.git", rev = "eaf60983decdc38368ceadb53b3cd3b3cab10026" } ## For ARM support
 
 [lints]
 workspace = true
