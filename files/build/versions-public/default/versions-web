@@ -22,7 +22,7 @@ http://download.opensuse.org/repositories/home:/p4lang/Debian_11/p4lang-pi_0.1.3
 http://download.opensuse.org/repositories/home:/p4lang/Debian_11/p4lang-pi_0.1.3.orig.tar.gz==f7cff5c6a848e34c474d35b72c017a7f
 http://www.mellanox.com/downloads/MFT/mft-4.34.0-148-aarch64-deb.tgz==aac96049c94f7cd9c5796ddfecd27122
 http://www.mellanox.com/downloads/MFT/mft-4.36.0-1033-x86_64-deb.tgz==c6054cadaf7f5cd8c2dcbdc516992a30
-https://api.github.com/repos/fullstorydev/grpcurl/releases/latest==99f2ee088dba1c1b243e6a19defd77fb
+https://api.github.com/repos/fullstorydev/grpcurl/releases/latest==75a4490455355bd4e138f150a9eedd1a
 https://api.github.com/repos/influxdata/influxdb/releases/latest==72bded82160c68c2bd1eaa0945b07033
 https://api.github.com/repos/nanomsg/nanomsg/releases/latest==6e3be7094a1d2296f3b10893de16565b
 https://api.github.com/repos/sflow/sflowtool/releases/latest==5047c01afaf176ff210ee004a39b62eb

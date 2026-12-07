@@ -1,5 +1,6 @@
 gdb==16.3-1
 gdbserver==16.3-1
+libapparmor1==4.1.0-1
 libbabeltrace1==1.5.11-4+b2
 libc-dev-bin==2.41-12+deb13u5
 libc6-dev==2.41-12+deb13u5
@@ -27,12 +28,14 @@ libsairedis==1.0.0
 libsource-highlight-common==3.1.9-4.3
 libsource-highlight4t64==3.1.9-4.3+b1
 libswsscommon-dbgsym==1.0.0
+libsystemd-shared==257.13-1~deb13u1
 libtext-charwidth-perl==0.04-11+b4
 libtext-wrapi18n-perl==0.06-10
 libunwind8==1.8.1-0.1
 libyang3-dbgsym==3.12.2-1
 linux-libc-dev==6.12.118-1
-openssh-client==1:10.0p1-7+fips
+openssh-client==1:10.6p2-1~bpo13+1
+openssh-common==1:10.6p2-1~bpo13+1
 python3-swsscommon-dbgsym==1.0.0
 rpcsvc-proto==1.4.3-1
 sensible-utils==0.0.25
@@ -42,6 +45,7 @@ sshpass==1.10-0.1
 sswsyncd==1.0.0
 strace==6.13+ds-1
 syncd==1.0.0
+systemd==257.13-1~deb13u1
 ucf==3.0052
 vim==2:9.1.1230-2+deb13u2
 vim-runtime==2:9.1.1230-2+deb13u2

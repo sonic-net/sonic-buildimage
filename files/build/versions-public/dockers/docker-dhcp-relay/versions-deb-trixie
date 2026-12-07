@@ -19,6 +19,7 @@ gdb==16.3-1
 gdbserver==16.3-1
 isc-dhcp-relay==4.4.3-P1-2
 isc-dhcp-relay-dbgsym==4.4.3-P1-2
+libapparmor1==4.1.0-1
 libasan8==14.2.0-19
 libbabeltrace1==1.5.11-4+b2
 libbinutils==2.44-3
@@ -77,6 +78,7 @@ libsource-highlight4t64==3.1.9-4.3+b1
 libstdc++-14-dev==14.2.0-19
 libswsscommon-dbgsym==1.0.0
 libsystemd-dev==257.13-1~deb13u1
+libsystemd-shared==257.13-1~deb13u1
 libtext-charwidth-perl==0.04-11+b4
 libtext-wrapi18n-perl==0.06-10
 libtsan2==14.2.0-19
@@ -86,7 +88,8 @@ libyang3-dbgsym==3.12.2-1
 linux-libc-dev==6.12.118-1
 lsof==4.99.4+dfsg-2
 make==4.4.1-2
-openssh-client==1:10.0p1-7+fips
+openssh-client==1:10.6p2-1~bpo13+1
+openssh-common==1:10.6p2-1~bpo13+1
 patch==2.8-2+deb13u1
 pkgconf==1.8.1-4
 pkgconf-bin==1.8.1-4
@@ -105,6 +108,7 @@ sonic-dhcpmon-dbgsym==1.0.0-0
 sonic-eventd-dbgsym==1.0.0-0
 sshpass==1.10-0.1
 strace==6.13+ds-1
+systemd==257.13-1~deb13u1
 ucf==3.0052
 vim==2:9.1.1230-2+deb13u2
 vim-runtime==2:9.1.1230-2+deb13u2

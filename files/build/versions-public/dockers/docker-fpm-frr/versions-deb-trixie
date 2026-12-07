@@ -42,7 +42,8 @@ libunwind8==1.8.1-0.1
 libyang3-dbgsym==3.12.2-1
 logrotate==3.22.0-1
 lsof==4.99.4+dfsg-2
-openssh-client==1:10.0p1-7+fips
+openssh-client==1:10.6p2-1~bpo13+1
+openssh-common==1:10.6p2-1~bpo13+1
 pci.ids==0.0~2025.06.09-1
 python3-swsscommon-dbgsym==1.0.0
 sensible-utils==0.0.25

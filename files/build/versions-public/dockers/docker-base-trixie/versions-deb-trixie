@@ -67,6 +67,7 @@ media-types==13.0.0
 net-tools==2.10-1.3
 netbase==6.5
 openssl==3.5.4-1+fips
+openssl-provider-legacy==3.5.10-1~deb13u1
 perl==5.40.1-6+deb13u1
 perl-modules-5.40==5.40.1-6+deb13u1
 procps==2:4.0.4-9

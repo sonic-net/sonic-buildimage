@@ -91,3 +91,4 @@ symcrypt-openssl==0.1
 tzdata==2026f-0+deb12u1
 vim-common==2:9.0.1378-2+deb12u2
 vim-tiny==2:9.0.1378-2+deb12u2
+zlib1g==1:1.2.13.dfsg-1+deb12u1
