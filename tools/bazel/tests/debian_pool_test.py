@@ -21,8 +21,12 @@ def rewritten_urls(url, data=None):
     result = []
     if data is None:
         data = (ROOT / CONFIG).read_bytes()
+    blocked = set()
     for line in data.decode().splitlines():
         if not line or line.startswith("#"):
+            continue
+        if line.startswith("block "):
+            blocked.add(line.split()[1])
             continue
         directive, expression, replacement = line.split()
         if directive != "rewrite":
@@ -30,7 +34,8 @@ def rewritten_urls(url, data=None):
         match = re.fullmatch(expression, candidate)
         if match:
             result.append(re.sub(r"\$(\d+)", lambda group: match[int(group[1])], replacement))
-    return list(dict.fromkeys(result)) or [url]
+    candidates = list(dict.fromkeys(result)) or [url]
+    return [candidate for candidate in candidates if urlsplit(candidate).hostname not in blocked]
 
 
 class DebianPoolTest(unittest.TestCase):
@@ -92,6 +97,19 @@ class DebianPoolTest(unittest.TestCase):
             self.assertFalse(any(token.startswith(("--disk_cache", "--repository_cache", "--distdir"))
                                  for token in shlex.split(line, comments=True)))
 
+    def test_extension_downloads_from_the_staging_fork_are_blocked(self):
+        policy = (ROOT / "tools/bazel/debian_mirrors.cfg").read_bytes()
+        for path in (
+            "raw.githubusercontent.com/securely1g/sonic-build-infra/rev/apt/apt.lock.json",
+            "github.com/Securely1g/example/releases/download/v1/file",
+            "codeload.github.com/securely1g/example/tar.gz/rev",
+            "api.github.com/repos/securely1g/example/tarball/rev",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(rewritten_urls("https://" + path, policy), [])
+                official = "https://" + path.lower().replace("/securely1g/", "/sonic-net/")
+                self.assertEqual(rewritten_urls(official, policy), [official])
+
     def test_direct_default_tries_mirror_pool_then_snapshot(self):
         data = (ROOT / "tools/bazel/debian_mirrors.cfg").read_bytes()
         examples = [
@@ -106,7 +124,7 @@ class DebianPoolTest(unittest.TestCase):
                     f"https://deb.debian.org/{archive}/pool/{path}", original])
 
     def test_ci_keeps_maintained_mirror_priority_and_pool_fallback(self):
-        source = (ROOT / "tools/bazel/tests/fixtures/source-mirrors-9697f3db.cfg").read_bytes()
+        source = (ROOT / "tools/bazel/tests/fixtures/source-mirrors-2d897e0a.cfg").read_bytes()
         with tempfile.TemporaryDirectory() as temporary, patch.object(source_mirrors, "download", return_value=source):
             output = Path(temporary) / "downloader.cfg"
             source_mirrors.prepare(output)

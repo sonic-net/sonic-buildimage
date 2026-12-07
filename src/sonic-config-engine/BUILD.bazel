@@ -18,6 +18,7 @@ exports_files([
 _MODULES = [
     "asic_sensors_config.py",
     "config_samples.py",
+    "gearbox_sensors_config.py",
     "minigraph.py",
     "minigraph_ext.py",
     "openconfig_acl.py",
