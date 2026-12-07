@@ -58,7 +58,7 @@ owning_ref = "0.4"
 strum = { version = "0.26", features = ["derive"] }
 regex = "1"
 dashmap = "6"
-itertools = "0.13"
+itertools = "0.15"
 atomic_enum = "0.3"
 tempfile = "3"
 tabled = "0.17"
