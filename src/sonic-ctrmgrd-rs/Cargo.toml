@@ -70,7 +70,7 @@ bollard = { version = "0.17.1", features = ["chrono"] }
 uuid = { version = "1.15", features = ["v4"] }
 
 # Dev dependencies
-criterion = "0.5"
+criterion = "0.8"
 fakeit = "1.1"
 pretty_assertions = "1"
 
