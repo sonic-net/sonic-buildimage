@@ -157,9 +157,12 @@ with uv 0.12.18, for the native Linux AMD64/ARM64 Python 3.13 builds:
 
 ```sh
 uv pip compile src/sonic-config-engine/requirements.in \
-  --python-version 3.13 --generate-hashes --no-emit-index-url \
-  --output-file src/sonic-config-engine/requirements_lock.txt
+  --python-version=3.13 --generate-hashes \
+  --output-file=src/sonic-config-engine/requirements_lock.txt
 ```
+
+Keep `=` between each option and its value. Renovate regenerates the lock from the
+command in its header and reads only that form.
 
 Review the resulting version and hash changes and validate both native
 architectures. Do not add a separate py-common lock: both components must use
