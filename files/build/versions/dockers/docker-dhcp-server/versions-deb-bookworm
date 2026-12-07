@@ -66,13 +66,13 @@ libtsan2==12.2.0-14+deb12u1
 libubsan1==12.2.0-14+deb12u1
 libunwind8==1.6.2-3
 libyang-cpp-dbgsym==1.0.73
-linux-libc-dev==6.1.190-1
+linux-libc-dev==6.1.192-3
 make==4.3-4.1
 mariadb-common==1:10.11.19-0+deb12u1
 mysql-common==5.8+1.1.0
 openssh-client==1:9.2p1-2+deb12u10
 openssl==3.0.22-1~deb12u2
-patch==2.7.6-7
+patch==2.7.6-7+deb12u1
 python3-swsscommon-dbgsym==1.0.0
 python3-yang-dbgsym==1.0.73
 python3.11-dev==3.11.2-6+deb12u9
@@ -87,4 +87,4 @@ ucf==3.0043+nmu1+deb12u1
 vim==2:9.0.1378-2+deb12u2
 vim-runtime==2:9.0.1378-2+deb12u2
 xz-utils==5.4.1-1+deb12u2
-zlib1g-dev==1:1.2.13.dfsg-1
+zlib1g-dev==1:1.2.13.dfsg-1+deb12u1

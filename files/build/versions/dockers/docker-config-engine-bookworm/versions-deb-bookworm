@@ -62,9 +62,9 @@ libxslt1.1==1.1.35-1+deb12u4
 libyaml-0-2==0.2.5-1
 libyang==1.0.73
 libyang-cpp==1.0.73
-linux-libc-dev==6.1.190-1
+linux-libc-dev==6.1.192-3
 make==4.3-4.1
-patch==2.7.6-7
+patch==2.7.6-7+deb12u1
 python3-swsscommon==1.0.0
 python3-yaml==6.0-3+b2
 python3-yang==1.0.73
@@ -74,4 +74,4 @@ sonic-db-cli==1.0.0
 sonic-eventd==1.0.0-0
 sonic-supervisord-utilities-rs==1.0.0
 xz-utils==5.4.1-1+deb12u2
-zlib1g-dev==1:1.2.13.dfsg-1
+zlib1g-dev==1:1.2.13.dfsg-1+deb12u1
