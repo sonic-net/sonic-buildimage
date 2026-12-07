@@ -24,13 +24,13 @@ typedef int32_t nh_mdio_status_t;
  * MDIO masters.
  */
 nh_mdio_status_t mdio_read(uint64_t ctx,
-                           uint32_t mdio_addr,
+                           uint32_t device_addr,
                            uint32_t reg_addr,
                            uint32_t number_of_registers,
                            uint32_t *data);
 
 nh_mdio_status_t mdio_write(uint64_t ctx,
-                            uint32_t mdio_addr,
+                            uint32_t device_addr,
                             uint32_t reg_addr,
                             uint32_t number_of_registers,
                             const uint32_t *data);
