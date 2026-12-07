@@ -76,6 +76,8 @@ static void fpm_nhg_record_rib_id(struct fpm_nhg_tables *t,
 				  struct fpm_dplane_nhg *obj, uint32_t rib_id);
 static void fpm_nhg_release_rib_id(struct fpm_nhg_tables *t,
 				   struct fpm_dplane_nhg *obj, uint32_t rib_id);
+static struct fpm_dplane_nhg *fpm_nhg_lookup_id(struct fpm_nhg_tables *t,
+						uint32_t id);
 
 static const char *fpm_nhg_level_str(uint8_t level)
 {
@@ -288,6 +290,20 @@ uint32_t fpm_nhg_id_alloc(struct fpm_nhg_tables *t)
 	id = t->next_id++; /* starts at 1; 0 is the invalid sentinel */
 	if (t->next_id == 0)
 		t->next_id = 1; /* wrap: never hand out the 0 sentinel */
+
+	/*
+	 * After the wrap the counter reuses ids. Handing out one that is
+	 * still live would put two objects under the same dplane id, which
+	 * by_id and the peer both key on. This needs 2^32 allocations in one
+	 * process, but the invariant is cheap to enforce and the failure is
+	 * unrecoverable.
+	 */
+	if (fpm_nhg_lookup_id(t, id) != NULL) {
+		zlog_err("%s: dplane NHG id space exhausted at id %u",
+			 __func__, id);
+		abort();
+	}
+
 	return id;
 }
 
