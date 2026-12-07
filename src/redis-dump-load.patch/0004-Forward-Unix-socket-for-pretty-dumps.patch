@@ -1,0 +1,10 @@
+Subject: [PATCH] Forward the Unix socket for pretty Redis dumps
+
+--- a/redisdl.py
++++ b/redisdl.py
+@@ -158,3 +158,4 @@
+         fp.write(dumps(host=host, port=port, password=password, db=db,
+-            pretty=pretty, encoding=encoding, keys=keys))
++            pretty=pretty, unix_socket_path=unix_socket_path,
++            encoding=encoding, keys=keys))
+         return
