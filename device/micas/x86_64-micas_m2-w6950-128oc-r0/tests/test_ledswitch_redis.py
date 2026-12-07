@@ -48,4 +48,3 @@ def test_both_databases_connect_and_ping(led):
 def test_connection_failure_keeps_retry_result(led):
     led.redis.Redis.return_value.ping.side_effect = ConnectionError('unavailable')
     assert not led.LedSwitchMonitor().connect_redis()
-
