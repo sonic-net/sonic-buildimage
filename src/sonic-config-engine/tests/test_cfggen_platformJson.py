@@ -23,7 +23,7 @@ class TestCfgGenPlatformJson(TestCase):
 
     def setUp(self):
         self.test_dir = os.path.dirname(os.path.realpath(__file__))
-        self.script_file = [utils.PYTHON_INTERPRETTER, os.path.join(self.test_dir, '..', 'sonic-cfggen')]
+        self.script_file = utils.cfggen_command(os.path.join(self.test_dir, '..', 'sonic-cfggen'))
         self.platform_sample_graph = os.path.join(self.test_dir, 'platform-sample-graph.xml')
         self.platform_json = os.path.join(self.test_dir, 'sample_platform.json')
         self.hwsku_json = os.path.join(self.test_dir, 'sample_hwsku.json')
@@ -118,6 +118,60 @@ class TestCfgGenPlatformJson(TestCase):
         (ports, _, _) = get_port_config(port_config_file=self.platform_json)
         self.assertNotEqual(ports, None)
         self.assertEqual(ports, {})
+
+    @mock.patch('portconfig.db_connect_configdb', return_value=None)
+    @mock.patch('portconfig.device_info.get_localhost_info', return_value=None)
+    def test_platform_json_asic_alias_maps(self, mock_localhost, mock_configdb):
+        for asic_name in ('asic0', 'asic1'):
+            ports, alias_map, asic_alias_map = get_port_config(
+                port_config_file=self.platform_json,
+                hwsku_config_file=self.hwsku_json, asic_name=asic_name)
+
+            self.assertTrue(ports)
+            self.assertEqual(asic_alias_map, {
+                port['alias']: name for name, port in ports.items()
+            })
+            for name, port in ports.items():
+                # Both steps used by minigraph must resolve each breakout port.
+                self.assertEqual(alias_map[port['alias']], name)
+                self.assertEqual(alias_map[asic_alias_map[port['alias']]], name)
+
+    @mock.patch('portconfig.db_connect_configdb', return_value=None)
+    @mock.patch('portconfig.device_info.get_localhost_info', return_value=None)
+    def test_platform_json_host_alias_maps(self, mock_localhost, mock_configdb):
+        ports, alias_map, asic_alias_map = get_port_config(
+            port_config_file=self.platform_json,
+            hwsku_config_file=self.hwsku_json)
+
+        self.assertTrue(ports)
+        self.assertEqual(alias_map, {
+            port['alias']: name for name, port in ports.items()
+        })
+        self.assertEqual(asic_alias_map, {})
+
+    @mock.patch('portconfig.db_connect_configdb', return_value=None)
+    @mock.patch('portconfig.device_info.get_localhost_info', return_value=None)
+    @mock.patch('portconfig.parse_platform_json_file')
+    def test_platform_json_preserves_asic_names(self, mock_parse,
+                                              mock_localhost, mock_configdb):
+        # Preserve explicit ASIC names if the JSON parser supplies them.
+        mock_parse.return_value = (
+            {'Ethernet0': {'alias': 'Eth1/1'},
+             'Ethernet4': {'alias': 'Eth2/1', 'asic_port_name': 'Eth1-ASIC0'}},
+            {'Eth1/1': 'Ethernet0', 'Eth2/1': 'Ethernet4'},
+            {'Eth1/1': 'Eth0-ASIC0'})
+
+        _, alias_map, asic_alias_map = get_port_config(
+            port_config_file=self.platform_json,
+            hwsku_config_file=self.hwsku_json, asic_name='asic0')
+
+        self.assertEqual(asic_alias_map, {
+            'Eth1/1': 'Eth0-ASIC0', 'Eth2/1': 'Eth1-ASIC0'
+        })
+        self.assertEqual(alias_map, {
+            'Eth1/1': 'Ethernet0', 'Eth2/1': 'Ethernet4',
+            'Eth0-ASIC0': 'Ethernet0', 'Eth1-ASIC0': 'Ethernet4'
+        })
 
     # Check that FEC 'rs' is properly set for lanes with speed >= 50G per lane
     def test_fec_rs(self):
