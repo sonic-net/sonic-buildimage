@@ -200,6 +200,8 @@ def get_port_config_source(hwsku=None, platform=None, port_config_file=None, hws
 
     hwsku_json_file = None
     if Path(port_config_file).name.endswith(PLATFORM_JSON):
+        if platform is None and hwsku_config_file is None:
+            platform = device_info.get_platform()
         hwsku_json_file = hwsku_config_file or get_hwsku_file_name(hwsku, platform)
     return None, port_config_file, hwsku_json_file
 
