@@ -117,13 +117,30 @@ def test_plugin_registration():
 def test_dhcp_relay_column_output(feature_table):
     ctx = (
         ({'Vlan1001': {'dhcp_servers': ['192.0.0.1', '192.168.0.2']}}, {}, {}),
-        (MockDb({"FEATURE": feature_table})),
+        MockDb({"FEATURE": feature_table, "DEVICE_METADATA": {"localhost": {"has_sonic_dhcpv4_relay": "False"}}}),
     )
     if "dhcp_server" in feature_table and "state" in feature_table["dhcp_server"] and \
        feature_table["dhcp_server"]["state"] == "enabled":
         assert show.get_dhcp_helper_address(ctx, 'Vlan1001') == 'N/A'
     else:
         assert show.get_dhcp_helper_address(ctx, 'Vlan1001') == '192.0.0.1\n192.168.0.2'
+
+
+@pytest.mark.parametrize("metadata,table,field,expected", [
+    ({}, "DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, "192.0.2.10"),
+    ({"has_sonic_dhcpv4_relay": "False"}, "VLAN", show.DHCPV4_SERVERS, "192.0.2.20"),
+])
+def test_ipv4_helper_show_respects_relay_default(metadata, table, field, expected):
+    vlan = {"Vlan1000": {"dhcp_servers": ["192.0.2.20"]}}
+    db = MockDb({
+        "DEVICE_METADATA": {"localhost": metadata},
+        "DHCPV4_RELAY": {"Vlan1000": {"dhcpv4_servers": ["192.0.2.10"]}},
+    })
+    with mock.patch.object(show, "config_db", db.cfgdb), \
+         mock.patch.object(show, "get_dhcp_relay") as show_helpers:
+        show.dhcp_relay_ipv4_destination.callback()
+        show_helpers.assert_called_once_with(table, field, with_header=True)
+    assert show.get_dhcp_helper_address(((vlan, {}, {}), db), "Vlan1000") == expected
 
 
 @parameterized.expand(COMMON_TEST_DATA)
@@ -219,6 +236,12 @@ class MockDb(object):
 
         def get_table(self, table_name):
             return self.mock_cfgdb.get(table_name, {})
+
+        def get_entry(self, table_name, key):
+            return self.get_table(table_name).get(key, {})
+
+        def connect(self):
+            pass
 
     def __init__(self, mock_cfgdb):
         self.cfgdb = self.MockCfgDb(mock_cfgdb)

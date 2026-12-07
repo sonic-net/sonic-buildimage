@@ -78,7 +78,6 @@ class DhcpRelayd(object):
             force_kill: if True, force kill old processes
         """
         syslog.syslog(syslog.LOG_INFO, "Start to refresh dhcrelay related processes")
-        dhcp_server_ip = self._get_dhcp_server_ip()
         dhcp_server_ipv4_table = self.db_connector.get_config_db_table(DHCP_SERVER_IPV4)
         vlan_table = self.db_connector.get_config_db_table(VLAN)
         mid_plane_table = self.db_connector.get_config_db_table(MID_PLANE_BRIDGE)
@@ -109,8 +108,8 @@ class DhcpRelayd(object):
         self._disable_checkers(checkers_to_be_disabled)
 
         feature_table = self.db_connector.get_config_db_table("DEVICE_METADATA")
-        if feature_table.get("localhost", {}).get("has_sonic_dhcpv4_relay", "True") == "False":
-           self._start_dhcrelay_process(dhcp_interfaces, dhcp_server_ip, force_kill)
+        if feature_table.get("localhost", {}).get("has_sonic_dhcpv4_relay", "True") != "True":
+            self._start_dhcrelay_process(dhcp_interfaces, self._get_dhcp_server_ip(), force_kill)
 
         # TODO dhcpmon is not ready for count packet for dhcp_server, hence comment invoke it for now
         # self._start_dhcpmon_process(dhcp_interfaces, force_kill)

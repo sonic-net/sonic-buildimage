@@ -2,7 +2,8 @@ from setuptools import setup
 
 dependencies = [
     "psutil",
-    "freezegun"
+    "freezegun",
+    "redis",
 ]
 
 test_deps = [

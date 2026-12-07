@@ -15,9 +15,7 @@ DHCPV4_RELAY_TABLE = "DHCPV4_RELAY"
 
 def check_sonic_dhcpv4_relay_flag(db):
     table = db.cfgdb.get_entry("DEVICE_METADATA", "localhost")
-    if('has_sonic_dhcpv4_relay' in table and table['has_sonic_dhcpv4_relay'] == 'True'):
-        return True
-    return False
+    return table.get('has_sonic_dhcpv4_relay', 'True') == 'True'
 
 def validate_ips(ctx, ips, ip_version):
     for ip in ips:
@@ -52,8 +50,7 @@ def restart_dhcp_relay_service(db, ip_version):
     """
     Restart dhcp_relay service
     """
-    if(ip_version == IPV4 and check_sonic_dhcpv4_relay_flag(db)):
-        # if 'has_sonic_dhcpv4_relay' flag is present in DEVICE_METADATA['localhost'] and is 'true'
+    if ip_version == IPV4 and check_sonic_dhcpv4_relay_flag(db):
         return
     click.echo("Restarting DHCP relay service...")
     clicommon.run_command(['systemctl', 'stop', 'dhcp_relay'], display_cmd=False)

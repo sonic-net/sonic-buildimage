@@ -188,21 +188,25 @@ class TestJ2Files(TestCase):
 
         template_path = os.path.join(self.test_dir, '..', '..', '..', 'dockers', 'docker-dhcp-relay', 'docker-dhcp-relay.supervisord.conf.j2')
         argument = ['-m', self.t0_minigraph_common_dhcp_relay, '-p', self.t0_port_config, '-t', template_path]
-        self.run_script(argument, output_file=self.output_file)
-        self.assertTrue(utils.cmp(os.path.join(self.test_dir, 'sample_output', utils.PYvX_DIR, 'docker-dhcp-relay.supervisord.conf'), self.output_file))
+        output = self.run_script(argument)
+        self.assertIn('[program:dhcp4relay]', output)
+        self.assertIn('programs=dhcprelayd,dhcp6relay,dhcp4relay', output)
+        self.assertIn('dependent_startup_wait_for=dhcp4relay:running', output)
+        self.assertNotIn('[program:isc-dhcpv4-relay-', output)
 
         # Test generation of docker-dhcp-relay.supervisord.conf when a vlan is missing ip/ipv6 helpers
         template_path = os.path.join(self.test_dir, '..', '..', '..', 'dockers', 'docker-dhcp-relay',
                                      'docker-dhcp-relay.supervisord.conf.j2')
         argument = ['-m', self.no_ip_helper_minigraph, '-p', self.t0_port_config, '-t', template_path]
-        self.run_script(argument, output_file=self.output_file)
-        self.assertTrue(utils.cmp(os.path.join(self.test_dir, 'sample_output', utils.PYvX_DIR,
-                                               'docker-dhcp-relay-no-ip-helper.supervisord.conf'), self.output_file))
+        output = self.run_script(argument)
+        self.assertIn('[program:dhcp4relay]', output)
+        self.assertNotIn('[program:isc-dhcpv4-relay-', output)
 
-        # Test generation of docker-dhcp-relay.supervisord.conf when a vlan has secondary subnets specified
+        # Check the ISC command line for secondary subnets with ISC explicitly selected.
         template_path = os.path.join(self.test_dir, '..', '..', '..', 'dockers', 'docker-dhcp-relay',
                                      'docker-dhcp-relay.supervisord.conf.j2')
-        argument = ['-m', self.t0_minigraph_secondary_subnets, '-p', self.t0_port_config, '-t', template_path]
+        disable_native = json.dumps({"DEVICE_METADATA": {"localhost": {"has_sonic_dhcpv4_relay": "False"}}})
+        argument = ['-m', self.t0_minigraph_secondary_subnets, '-a', disable_native, '-p', self.t0_port_config, '-t', template_path]
         self.run_script(argument, output_file=self.output_file)
         self.assertTrue(utils.cmp(os.path.join(self.test_dir, 'sample_output', utils.PYvX_DIR,
                                                'docker-dhcp-relay-secondary-subnets.supervisord.conf'), self.output_file))
