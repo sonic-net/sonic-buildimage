@@ -8,6 +8,16 @@
 [![Nvidia-Bluefield](https://dev.azure.com/mssonic/build/_apis/build/status/nvidia/Azure.sonic-buildimage.official.nvidia-bluefield?branchName=master&label=Nvidia-Bluefield)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=1665&branchName=master)
 [![VS](https://dev.azure.com/mssonic/build/_apis/build/status/vs/Azure.sonic-buildimage.official.vs?branchName=master&label=VS)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=142&branchName=master)
 
+*202611 builds*:
+
+[![Broadcom](https://dev.azure.com/mssonic/build/_apis/build/status/broadcom/Azure.sonic-buildimage.official.broadcom?branchName=202611&label=Broadcom)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=138&branchName=202611)
+[![Mellanox](https://dev.azure.com/mssonic/build/_apis/build/status/mellanox/Azure.sonic-buildimage.official.mellanox?branchName=202611&label=Mellanox)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=139&branchName=202611)
+[![Marvell-Teralynx](https://dev.azure.com/mssonic/build/_apis/build/status/innovium/Azure.sonic-buildimage.official.marvell-teralynx?branchName=202611&label=Marvell-Teralynx)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=2432&branchName=202611)
+[![Marvell-Prestera(armhf)](https://dev.azure.com/mssonic/build/_apis/build/status/marvell/Azure.sonic-buildimage.official.marvell-prestera-armhf?branchName=202611&label=Marvell-Prestera-armhf)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=141&branchName=202611)
+[![Marvell-Prestera(arm64)](https://dev.azure.com/mssonic/build/_apis/build/status/marvell/Azure.sonic-buildimage.official.marvell-prestera-arm64?branchName=202611&label=Marvell-Prestera-arm64)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=999&branchName=202611)
+[![Nvidia-Bluefield](https://dev.azure.com/mssonic/build/_apis/build/status/nvidia/Azure.sonic-buildimage.official.nvidia-bluefield?branchName=202611&label=Nvidia-Bluefield)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=1665&branchName=202611)
+[![VS](https://dev.azure.com/mssonic/build/_apis/build/status/vs/Azure.sonic-buildimage.official.vs?branchName=202611&label=VS)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=142&branchName=202611)
+
 *202605 builds*:
 
 [![Broadcom](https://dev.azure.com/mssonic/build/_apis/build/status/broadcom/Azure.sonic-buildimage.official.broadcom?branchName=202605&label=Broadcom)](https://dev.azure.com/mssonic/build/_build/latest?definitionId=138&branchName=202605)
@@ -83,9 +93,10 @@ Any server can be a build image server as long as it has:
 * Multiple cores to increase build speed
 * Plenty of RAM (less than 8 GiB is likely to cause issues)
 * 300G of free disk space
-* KVM Virtualization Support.
+* KVM virtualization support for VS VM images (`target/sonic-vs.img.gz`).
+  Building the ONIE installer (`target/sonic-vs.bin`) does not require KVM.
 
-> Note: If you are in a VM, make sure you have support for nested virtualization.
+> Note: For targets that boot VMs, a build host running inside a VM needs nested virtualization.
 > Some cases (e.g. building OVS image) also requires extra configuration
 > options to expose the full KVM interface to the VM
 > (e.g. [the KVM paravirtualization support on VirtualBox](https://www.virtualbox.org/manual/ch10.html#gimproviders)).
@@ -214,7 +225,6 @@ DEFAULT_BUILD_LOG_TIMESTAMP = simple
 
 The supported ASIC vendors are:
 
-* PLATFORM=barefoot
 * PLATFORM=broadcom
 * PLATFORM=marvell-prestera
 * PLATFORM=marvell-teralynx
@@ -245,18 +255,18 @@ make configure PLATFORM=marvell-prestera PLATFORM_ARCH=armhf
 make target/sonic-marvell-prestera-armhf.bin
 ```
 
-To build Arm32 bit for (ARMHF) Marvell Prestera platform on amd64 host for debian buster
+To build Arm32 bit for (ARMHF) Marvell Prestera platform on amd64 host for debian bookworm
 using cross-compilation, run the following commands:
 
 ```shell
 # Execute make configure once to configure ASIC and ARCH for cross-compilation build
 
-NOJESSIE=1 NOSTRETCH=1 BLDENV=buster CROSS_BLDENV=1 \
+CROSS_BLDENV=1 \
 make configure PLATFORM=marvell-prestera PLATFORM_ARCH=armhf
 
 # Execute Arm32 build using cross-compilation environment
 
-NOJESSIE=1 NOSTRETCH=1 BLDENV=buster CROSS_BLDENV=1 make target/sonic-marvell-prestera-armhf.bin
+CROSS_BLDENV=1 make target/sonic-marvell-prestera-armhf.bin
 ```
 
 Running the above Arm32 build using cross-compilation instead of qemu emulator
@@ -305,8 +315,6 @@ ONIE image is used for all other Broadcom ASIC based devices.
 
 ```shell
 make configure PLATFORM=broadcom
-# build debian stretch required targets
-BLDENV=stretch make stretch
 # build ONIE image
 make target/sonic-broadcom.bin
 # build EOS image
@@ -348,6 +356,23 @@ SONiC build system supports building dockers and ONIE-image with debug tools
 and debug symbols, to help with live & core debugging.
 For details refer to [SONiC Buildimage Guide](https://github.com/sonic-net/sonic-buildimage/blob/master/README.buildsystem.md).
 
+With `BUILD_WITH_BAZEL_WHEN_AVAILABLE=y`, `make target/sonic-vs.bin`
+automatically builds both runtime and debug archives for supported Bazel
+containers in the VS builder. Each pair shares one Bazel build invocation.
+The normal VS image still installs runtime containers; `INSTALL_DEBUG_TOOLS=y`
+selects debug containers for installation. The additional debug archives remain
+available under `target/` for debugging and CI validation. CI reports this build
+separately from the archive and P4 validation that follows it. Validation uses
+the existing `sonic-slave-run` builder entrypoint and retains the P4 package
+prerequisites and checks. See the
+[Bazel Make bridge](tools/bazel/README.md#build-runtime-and-debug-archives-with-the-vs-image)
+for the supported scope.
+
+The CI artifact contains `sonic-vs.bin`, the installable ONIE image. Generating
+BIOS/UEFI VM disks and booting them belongs to `target/sonic-vs.img.gz`; those
+checks are not exercised by the `.bin` build. Archive, P4 debug-symbol and source
+package validation still run after installer construction.
+
 ## SAI Version
 
 Please refer to [SONiC roadmap](https://github.com/sonic-net/SONiC/wiki/Sonic-Roadmap-Planning)
@@ -361,9 +386,8 @@ is unchanged; enabling SBOM adds CycloneDX 1.6 + SPDX 2.3 + SLSA
 v1.0 in-toto provenance sidecars per built artifact, along with
 standalone CycloneDX scanner output for vulnerability reports.
 
-See [README.sbom.md](README.sbom.md) for the full design, build
-flag reference, vulnerability-report quick start, VEX workflow,
-reproducibility notes, and known limitations.
+See [README.sbom.md](README.sbom.md) for the build flags, outputs,
+architecture, vulnerability scanning, VEX and known limitations.
 
 ## Notes
 

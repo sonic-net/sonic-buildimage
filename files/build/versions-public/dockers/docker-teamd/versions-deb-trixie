@@ -28,8 +28,10 @@ libyang3-dbgsym==3.12.2-1
 openssh-client==1:10.0p1-7+fips
 python3-swsscommon-dbgsym==1.0.0
 sensible-utils==0.0.25
+sonic-containercfgd-rs-dbgsym==1.0.0
 sonic-db-cli-dbgsym==1.0.0
 sonic-eventd-dbgsym==1.0.0-0
+sonic-supervisord-utilities-rs-dbgsym==1.0.0
 sshpass==1.10-0.1
 strace==6.13+ds-1
 swss-dbg==1.0.0
