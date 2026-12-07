@@ -129,7 +129,11 @@ ENV ENABLE_SBOM=$ENABLE_SBOM
 RUN pre_run_buildinfo '${IMAGENAME}'
 '
 
+# ARG again: the post-run steps can land in a later stage than the
+# pre-script (a builder stage first), and a stage sees no ARG or ENV of
+# another. Where ENV ENABLE_SBOM is already set, it wins over the ARG.
 DOCKERFILE_POST_SCRIPT='
+ARG ENABLE_SBOM=n
 RUN post_run_buildinfo '${IMAGENAME}'
 RUN post_run_cleanup '${IMAGENAME}'
 '

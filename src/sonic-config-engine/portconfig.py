@@ -205,7 +205,18 @@ def get_port_config(hwsku=None, platform=None, port_config_file=None, hwsku_conf
         else:
             hwsku_json_file = hwsku_config_file
 
-        return parse_platform_json_file(hwsku_json_file, port_config_file)
+        ports, port_alias_map, port_alias_asic_map = parse_platform_json_file(
+            hwsku_json_file, port_config_file)
+        if asic_name is not None:
+            # External minigraph links need alias -> ASIC port -> SONiC port.
+            # Use the generated port name when no separate ASIC name is supplied.
+            for port_name, port in ports.items():
+                alias = port["alias"]
+                asic_port_name = port_alias_asic_map.get(
+                    alias, port.get("asic_port_name", port_name)).strip()
+                port_alias_map[asic_port_name] = port_name
+                port_alias_asic_map[alias] = asic_port_name
+        return (ports, port_alias_map, port_alias_asic_map)
 
     # If 'platform.json' file is not available, read from 'port_config.ini'
     else:
