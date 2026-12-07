@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
+set -e
+
 # Convert saved IPv4 helpers before rendering the config and starting the relay.
-python3 -m dhcp_utilities.dhcprelayd.migrate_helpers || exit 1
+python3 -m dhcp_utilities.dhcprelayd.migrate_helpers
 
 # Generate supervisord config file
 mkdir -p /etc/supervisor/conf.d/

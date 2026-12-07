@@ -16,15 +16,18 @@ path = "src/bin/supervisor_proc_exit_listener.rs"
 [dependencies]
 clap = { version = "4.0", features = ["derive"] }
 log = "0.4"
-syslog = "6.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
+tracing-log = "0.2"
+syslog-tracing = "0.3"
 nix = { version = "0.27", features = ["signal", "process"] }
 thiserror = "1.0"
-mio = { version = "0.8", features = ["os-poll", "os-ext"] }
+mio = { version = "1.0", features = ["os-poll", "os-ext"] }
 swss-common = { path = "../sonic-swss-common/crates/swss-common" }
 
 [dev-dependencies]
 tempfile = "3.0"
-injectorpp = { git = "https://github.com/microsoft/injectorppforrust.git", rev = "c7317906a1d514ef99bf2fbd4c943908c265d280" } ## For ARM support
+injectorpp = { git = "https://github.com/microsoft/injectorppforrust.git", rev = "eaf60983decdc38368ceadb53b3cd3b3cab10026" } ## For ARM support
 serde_json = "1.0"
 scopeguard = "1.2"
 
