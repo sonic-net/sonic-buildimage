@@ -43,6 +43,7 @@ Cages without a one-port mode require an explicit selection. This fallback also
 applies to other `get_port_config()` callers. Interfaces with overlapping lane
 assignments are not filtered.
 
-Only direct `-k` generation from HWSKU-specific `hwsku.json` emits `BREAKOUT_CFG`;
-explicit selections, platform-root selections and minimum generation do not
-support `config interface breakout`.
+Direct `-k` JSON generation retains legacy `BREAKOUT_CFG` lookup from installed
+HWSKU-specific `hwsku.json`, including when `-S` is supplied. Without an installed profile (i.e. Generic HWSKU),
+deploy-time selections, platform-root selections and minimum generation emit
+`PORT` only.

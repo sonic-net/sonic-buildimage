@@ -579,6 +579,7 @@ def parse_platform_json_file(hwsku_json_file, platform_json_file, validate_inter
     if hwsku_json_file:
         hwsku_dict = readJson(hwsku_json_file)
     else:
+        print(f"Warning: No hwsku.json found; generating minimum breakout from '{platform_json_file}'.", file=sys.stderr)
         # Minimum fallback: every platform interface, with no selected mode.
         hwsku_dict = {INTF_KEY: {intf: {BRKOUT_MODE: None} for intf in port_dict.get(INTF_KEY, {})}}
     if hwsku_dict is None:
