@@ -647,8 +647,6 @@ def parse_breakout_mode(hwsku_json_file):
         raise Exception("INTF_KEY is not present in hwsku_dict")
 
     for intf in hwsku_dict[INTF_KEY]:
-        if BRKOUT_MODE not in hwsku_dict[INTF_KEY][intf]:
-            continue
         brkout_table[intf] = {}
         brkout_table[intf][CUR_BRKOUT_MODE] = hwsku_dict[INTF_KEY][intf][BRKOUT_MODE]
     return brkout_table
