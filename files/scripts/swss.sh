@@ -607,6 +607,15 @@ function check_macsec()
     fi
 }
 
+# stp.service requires swss, so stopping swss stops stp. Start it again
+# with swss when the feature is enabled.
+function check_stp()
+{
+    if [[ -z "$DEV" ]] && [[ $(is_feature_enabled stp) == "true" ]]; then
+        DEPENDENT="${DEPENDENT} stp"
+    fi
+}
+
 function check_add_bgp_dependency()
 {
     if ! is_chassis_supervisor; then
@@ -673,6 +682,7 @@ HWSKU=`$SONIC_DB_CLI CONFIG_DB hget 'DEVICE_METADATA|localhost' hwsku`
 
 check_peer_gbsyncd
 check_macsec
+check_stp
 check_add_bgp_dependency
 check_add_hft_dependency
 check_ports_present
