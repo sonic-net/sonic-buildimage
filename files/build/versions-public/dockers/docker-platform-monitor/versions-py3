@@ -1,13 +1,13 @@
 blkinfo==0.2.0
 bottle==0.13.2
 build==1.6.1
-certifi==2026.10.23
-charset-normalizer==3.5.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
 enum34==1.1.10
 grpcio==1.71.0
 grpcio-tools==1.71.0
 guacamole==0.9.2
-idna==3.20
+idna==3.21
 inotify==0.2.12
 jsonschema==2.6.0
 libpci==0.2

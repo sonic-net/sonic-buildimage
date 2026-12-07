@@ -235,11 +235,11 @@ libcurl4==7.88.1-10+deb12u15
 libdaemon0==0.14-7.1
 libdatrie1==0.2.13-2+b1
 libdav1d6==1.0.0-2+deb12u1
-libdbi-perl==1.643-4+deb12u3
+libdbi-perl==1.643-4+deb12u4
 libdbus-1-3==1.14.10-1~deb12u1
 libdbus-1-dev==1.14.10-1~deb12u1
 libdconf1==0.40.0-4
-libde265-0==1.0.11-1+deb12u3
+libde265-0==1.0.11-1+deb12u4
 libdebuginfod-common==0.188-2.1
 libdebuginfod1==0.188-2.1
 libdeflate0==1.14-1
@@ -333,7 +333,7 @@ libgtk-3-bin==3.24.38-2~deb12u3
 libgtk-3-common==3.24.38-2~deb12u3
 libgudev-1.0-0==237-2
 libharfbuzz0b==6.0.0+dfsg-3
-libheif1==1.15.1-1+deb12u1
+libheif1==1.15.1-1+deb12u2
 libhwloc-dev==2.9.0-1
 libhwloc-plugins==2.9.0-1
 libhwloc15==2.9.0-1
@@ -428,7 +428,11 @@ libopenmpi3==4.1.4-3+b1
 libopus0==1.3.1-3
 liborc-0.4-0==1:0.4.33-2
 libpam-cap==1:2.66-4+deb12u3+b1
+libpam-modules==1.5.2-6+deb12u3
+libpam-modules-bin==1.5.2-6+deb12u3
+libpam-runtime==1.5.2-6+deb12u3
 libpam-systemd==252.39-1~deb12u2
+libpam0g==1.5.2-6+deb12u3
 libpango-1.0-0==1.50.12+ds-1
 libpangocairo-1.0-0==1.50.12+ds-1
 libpangoft2-1.0-0==1.50.12+ds-1
@@ -493,9 +497,9 @@ librhash0==1.4.3-3
 librsvg2-2==2.54.7+dfsg-1~deb12u1
 librsvg2-common==2.54.7+dfsg-1~deb12u1
 librtmp1==2.4+20151223.gitfa8646d.1-2+b2
-libsasl2-2==2.1.28+dfsg-10
-libsasl2-modules==2.1.28+dfsg-10
-libsasl2-modules-db==2.1.28+dfsg-10
+libsasl2-2==2.1.28+dfsg-10+deb12u1
+libsasl2-modules==2.1.28+dfsg-10+deb12u1
+libsasl2-modules-db==2.1.28+dfsg-10+deb12u1
 libsbc1==2.0-1
 libselinux1-dev==3.4-1+b6
 libsensors-config==1:3.6.0-7.1
@@ -529,7 +533,7 @@ libthai0==0.1.29-1
 libtheora0==1.1.1+dfsg.1-16.1+deb12u1
 libthrift-0.17.0==0.17.0-2+b2
 libthrift-dev==0.17.0-2+b2
-libtiff6==4.5.0-6+deb12u4
+libtiff6==4.5.0-6+deb12u5
 libtinfo-dev==6.4-4
 libtirpc-common==1.3.3+ds-1
 libtirpc-dev==1.3.3+ds-1
@@ -614,7 +618,8 @@ libyaml-0-2==0.2.5-1
 libyuv0==0.0~git20230123.b2528b0-1
 libz3-4==4.8.12-3.1
 libz3-dev==4.8.12-3.1
-linux-libc-dev==6.1.190-1
+libzstd1==1.5.4+dfsg2-5+deb12u1
+linux-libc-dev==6.1.192-3
 llvm==1:14.0-55.7~deb12u1
 llvm-14==1:14.0.6-12
 llvm-14-dev==1:14.0.6-12
@@ -652,7 +657,7 @@ openssl==3.0.22-1~deb12u2
 p4lang-bmv2==1.15.0-9
 p4lang-p4c==1.2.4.2-3
 p4lang-pi==0.1.3-2
-patch==2.7.6-7
+patch==2.7.6-7+deb12u1
 perl==5.36.0-7+deb12u4
 perl-base==5.36.0-7+deb12u4
 perl-modules-5.36==5.36.0-7+deb12u4
@@ -749,7 +754,7 @@ qtwayland5==5.15.8-2
 quilt==0.67+really0.66-1
 readline-common==8.2-1.3
 rpcsvc-proto==1.4.3-1
-rsyslog==8.2302.0-1+deb12u1
+rsyslog==8.2302.0-1+deb12u2
 runit-helper==2.15.2
 sed==4.9-1+deb12u1
 sensible-utils==0.0.17+nmu1
@@ -784,4 +789,5 @@ xkb-data==2.35.1-1
 xml-core==0.18+nmu1
 xxd==2:9.0.1378-2+deb12u2
 xz-utils==5.4.1-1+deb12u2
-zlib1g-dev==1:1.2.13.dfsg-1
+zlib1g==1:1.2.13.dfsg-1+deb12u1
+zlib1g-dev==1:1.2.13.dfsg-1+deb12u1
