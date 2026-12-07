@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "files" / "image_config" / "resolv-config" / "resolv-config.sh"
+PRECEDENCE = ROOT / "files" / "image_config" / "resolv-config" / "00-dns-search-precedence"
 
 
 class ResolverScriptTest(unittest.TestCase):
@@ -90,6 +91,87 @@ exec /bin/mv "$@"
         self._run()
         self.assertFalse((self.path / "interface" / "mgmt.options").exists())
         self.assertEqual(dhcp.read_text(), "nameserver 192.0.2.1\n")
+
+    def _libc_merge(self, names):
+        # Debian resolvconf 1.94 interface-order lists eth0.ip6.dhclient, then
+        # eth0.dhclient, then the catch-all mgmt.options. libc keeps the first
+        # search token and the nameserver lines.
+        nameservers = []
+        searches = []
+        others = []
+        for name in names:
+            for line in (self.path / "interface" / name).read_text().splitlines():
+                parts = line.split()
+                if not parts or line.lstrip().startswith("#"):
+                    continue
+                if parts[0] == "nameserver":
+                    for token in parts[1:]:
+                        if token not in nameservers and len(nameservers) < 3:
+                            nameservers.append(token)
+                elif parts[0] in ("search", "domain"):
+                    for token in parts[1:]:
+                        if token not in searches:
+                            searches.append(token)
+                else:
+                    others.append(line)
+        lines = ["nameserver {}".format(token) for token in nameservers]
+        if searches:
+            lines.append("search " + " ".join(searches))
+        lines.extend(others)
+        return "\n".join(lines) + "\n"
+
+    def _apply_precedence(self, resolv):
+        env = dict(os.environ)
+        env["RESOLV_DNS_OPTIONS_FILE"] = str(self.path / "interface" / "mgmt.options")
+        env["RESOLV_DNS_RESOLV_FILE"] = str(resolv)
+        subprocess.run(["bash", str(PRECEDENCE)], env=env, check=True)
+
+    def test_configured_search_precedes_dhcp_lease_after_renew(self):
+        dhcp = self.path / "interface" / "eth0.dhclient"
+        v6 = self.path / "interface" / "eth0.ip6.dhclient"
+        dhcp.write_text("nameserver 192.0.2.1\nsearch lease.example\n")
+        v6.write_text("nameserver 2001:db8::1\nsearch v6lease.example\n")
+        self._run(options='{"DNS_OPTIONS|GLOBAL": {"search": ["admin.example"]}}',
+                  rendered="search admin.example\n")
+        self.assertEqual(dhcp.read_text(), "nameserver 192.0.2.1\nsearch lease.example\n")
+        self.assertEqual(v6.read_text(), "nameserver 2001:db8::1\nsearch v6lease.example\n")
+
+        order = ["eth0.dhclient", "mgmt.options"]
+        resolv = self.path / "resolv.conf.merged"
+        resolv.write_text(self._libc_merge(order))
+        self.assertEqual(
+            resolv.read_text(),
+            "nameserver 192.0.2.1\nsearch lease.example admin.example\n",
+        )
+        self._apply_precedence(resolv)
+        self.assertEqual(
+            resolv.read_text(),
+            "nameserver 192.0.2.1\nsearch admin.example lease.example\n",
+        )
+
+        dhcp.write_text("nameserver 192.0.2.1\nsearch newlease.example\n")
+        resolv.write_text(self._libc_merge(order))
+        self._apply_precedence(resolv)
+        self.assertEqual(
+            resolv.read_text(),
+            "nameserver 192.0.2.1\nsearch admin.example newlease.example\n",
+        )
+
+        order = ["eth0.ip6.dhclient", "eth0.dhclient", "mgmt.options"]
+        resolv.write_text(self._libc_merge(order))
+        self._apply_precedence(resolv)
+        self.assertEqual(
+            resolv.read_text(),
+            "nameserver 2001:db8::1\nnameserver 192.0.2.1\n"
+            "search admin.example v6lease.example newlease.example\n",
+        )
+
+    def test_precedence_hook_leaves_resolver_without_configured_search(self):
+        resolv = self.path / "resolv.conf.merged"
+        original = "nameserver 192.0.2.1\nsearch lease.example\n"
+        resolv.write_text(original)
+        self._apply_precedence(resolv)
+        self.assertEqual(resolv.read_text(), original)
 
     def test_static_dns_replaces_options_record_then_restores_dhcp(self):
         dhcp = self.path / "interface" / "eth0.dhclient"

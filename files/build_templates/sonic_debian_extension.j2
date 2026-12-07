@@ -652,6 +652,7 @@ sudo cp $IMAGE_CONFIGS/resolv-config/resolv.conf.j2 $FILESYSTEM_ROOT_USR_SHARE_S
 echo "resolv-config.service" | sudo tee -a $GENERATED_SERVICE_FILE
 sudo LANG=C chroot $FILESYSTEM_ROOT systemctl disable resolvconf.service
 sudo mkdir -p $FILESYSTEM_ROOT/etc/resolvconf/update-libc.d/
+sudo cp $IMAGE_CONFIGS/resolv-config/00-dns-search-precedence $FILESYSTEM_ROOT/etc/resolvconf/update-libc.d/
 sudo cp $IMAGE_CONFIGS/resolv-config/update-containers $FILESYSTEM_ROOT/etc/resolvconf/update-libc.d/
 
 # Copy initial interfaces configuration file, will be overwritten on first boot
