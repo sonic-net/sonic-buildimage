@@ -263,7 +263,7 @@ libgrpc-dev==1.51.1-3+b1
 libgrpc29==1.51.1-3+b1
 libgssapi-krb5-2==1.20.1-2+deb12u5
 libharfbuzz0b==6.0.0+dfsg-3
-libheif1==1.15.1-1+deb12u1
+libheif1==1.15.1-1+deb12u2
 libhwloc-dev==2.9.0-1
 libhwloc-plugins==2.9.0-1
 libhwloc15==2.9.0-1
@@ -414,7 +414,7 @@ libteam5==1.31-1
 libteamdctl0==1.31-1
 libthrift-0.17.0==0.17.0-2+b2
 libthrift-dev==0.17.0-2+b2
-libtiff6==4.5.0-6+deb12u4
+libtiff6==4.5.0-6+deb12u5
 libtinfo-dev==6.4-4
 libtirpc-common==1.3.3+ds-1
 libtirpc-dev==1.3.3+ds-1
