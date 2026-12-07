@@ -22,6 +22,9 @@ typedef int32_t nh_mdio_status_t;
 /*
  * MDIO register access for gearbox PHYs reached through the Nexthop FPGA's
  * MDIO masters.
+ *
+ * device_addr is ignored: the MDIO bus and PHY address are both taken from
+ * ctx ((phy_addr << 16) | bus), as NH-5010 has one PHY at address 31 per bus.
  */
 nh_mdio_status_t mdio_read(uint64_t ctx,
                            uint32_t device_addr,

@@ -133,6 +133,7 @@ nh_mdio_status_t mdio_read(uint64_t ctx, uint32_t device_addr,
         return NH_MDIO_STATUS_INVALID_PARAMETER;
     }
 
+    /* The MDIO address comes from ctx; device_addr from the caller is not used. */
     ctx_mdio_addr = (ctx >> 16) & 0xFFFF;
     mdio_bus = (uint16_t)(ctx & 0xFFFF);
 
@@ -199,6 +200,7 @@ nh_mdio_status_t mdio_write(uint64_t ctx, uint32_t device_addr,
         return NH_MDIO_STATUS_INVALID_PARAMETER;
     }
 
+    /* The MDIO address comes from ctx; device_addr from the caller is not used. */
     ctx_mdio_addr = (ctx >> 16) & 0xFFFF;
     mdio_bus = (uint16_t)(ctx & 0xFFFF);
 
