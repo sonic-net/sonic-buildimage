@@ -238,7 +238,7 @@ libxslt1-dev==1.1.39-0exp1ubuntu0.24.04.3
 libxslt1.1==1.1.39-0exp1ubuntu0.24.04.3
 libxtables12==1.8.10-3ubuntu2
 libyaml-0-2==0.2.5-1build1
-linux-libc-dev==6.8.0-151.151
+linux-libc-dev==6.8.0-155.155
 logrotate==3.21.0-2build1
 lsb-release==12.0-2
 lto-disabled-list==47
