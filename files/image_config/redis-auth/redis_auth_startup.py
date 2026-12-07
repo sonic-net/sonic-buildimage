@@ -67,12 +67,13 @@ def read_intent(path=INTENT):
         intent = {}
     if not isinstance(intent, dict):
         raise CredentialStateError('expected a Redis activation object')
+    mode = intent.get('mode', 'enforce')
     exceptions = intent.get('tcp_exceptions', [])
-    if (set(intent) - {'mode', 'tcp_exceptions'} or intent.get('mode', 'legacy') not in ('legacy', 'enforce')
+    if (set(intent) - {'mode', 'tcp_exceptions'} or mode not in ('legacy', 'enforce')
             or not isinstance(exceptions, list) or any(not isinstance(name, str) or not name for name in exceptions)
             or len(exceptions) != len(set(exceptions))):
         raise CredentialStateError('expected mode legacy or enforce and distinct TCP exception names')
-    return {'mode': intent.get('mode', 'legacy'), 'tcp_exceptions': sorted(exceptions)}
+    return {'mode': mode, 'tcp_exceptions': sorted(exceptions)}
 
 
 def platform_directory():

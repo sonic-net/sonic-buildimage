@@ -13,7 +13,7 @@ def boot(root_directory, monkeypatch):
     return root_directory / 'intent.json', root_directory / 'runtime'
 
 
-@pytest.mark.parametrize('setting,mode', [({}, 'legacy'), ({'mode': 'legacy'}, 'legacy'),
+@pytest.mark.parametrize('setting,mode', [({}, 'enforce'), ({'mode': 'legacy'}, 'legacy'),
     ({'mode': 'enforce'}, 'enforce')])
 def test_common_activation_preserves_stored_file(boot, setting, mode):
     intent, _ = boot

@@ -128,8 +128,13 @@ class StartupTest(unittest.TestCase):
         self.select(mode='enforce', **intent)
         return self.prepare()
 
-    def test_absent_or_legacy_is_inactive(self):
-        self.assertEqual(self.prepare(), [])
+    def test_missing_activation_file_enforces(self):
+        self.assertFalse(self.intent.exists())
+        self.assertEqual(self.prepare(), ['redis', 'redis_bmp'])
+        self.assertTrue(startup.runtime_required(runtime=self.runtime))
+        self.assertFalse(self.intent.exists())
+
+    def test_explicit_legacy_is_inactive(self):
         self.select(mode='legacy')
         self.assertEqual(self.prepare(), [])
         self.assertFalse(self.runtime.exists())
