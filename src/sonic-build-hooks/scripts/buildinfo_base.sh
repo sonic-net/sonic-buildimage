@@ -437,7 +437,9 @@ run_pip_command()
             pin=$(awk -F'==' -v name="$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]\+/-/g')" \
                 '{ n = tolower($1); gsub(/[-_.]+/, "-", n); if (n == name) print }' $tmp_version_file)
             [ -z "$pin" ] && continue
-            echo "pip build hook: the frozen $pin blocks the install, releasing it for the rest of this build" 1>&2
+            # A package pinned under two spellings matches two lines. Keep the message on one
+            # line, so a check that reads it, such as build_vs_configured_host.sh, sees it whole.
+            echo "pip build hook: the frozen ${pin//$'\n'/, } blocks the install, releasing it for the rest of this build" 1>&2
             drop_pip_pin $tmp_version_file $name
             newly_released+=" $name"
         done

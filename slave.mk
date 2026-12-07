@@ -1899,9 +1899,11 @@ $(addprefix $(TARGET_PATH)/, $(SONIC_INSTALLERS)) : $(TARGET_PATH)/% : \
 	export SONIC_BOOT_LAYER_GZIP_LEVEL="$(or $(SONIC_BOOT_LAYER_GZIP_LEVEL),6)"
 	export SONIC_SQUASHFS_ZSTD_LEVEL="$(SONIC_SQUASHFS_ZSTD_LEVEL)"
 	export SONIC_VS_BATCH_PACKAGES="$(or $(SONIC_VS_BATCH_PACKAGES),0)"
-	if [[ "$@" == "target/sonic-vs.bin" && "$${SONIC_VS_CONFIGURED_HOST_CACHE:-}" == y ]]; then
-		export SONIC_CONFIGURED_HOST_PACKAGES="$(filter %.deb %.whl,$^)"
-	fi
+	$(if $(filter target/sonic-vs.bin,$@),
+		if [[ "$${SONIC_VS_CONFIGURED_HOST_CACHE:-}" == y ]]; then
+			export SONIC_CONFIGURED_HOST_PACKAGES="$(filter %.deb %.whl,$^)"
+		fi
+	)
 	# The receipt is private; only the completed summary bypasses the target log.
 	unset SONIC_IMAGE_TIMING_FILE SONIC_IMAGE_TIMING_CONTEXT
 	if [[ "$@" = "target/sonic-vs.img.gz" || ( "$@" = "target/sonic-vs.bin" && "$${SONIC_VS_IMAGE_TIMINGS:-}" = 1 ) ]]; then
