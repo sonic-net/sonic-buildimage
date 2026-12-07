@@ -89,15 +89,15 @@ ifeq ($(CROSS_BUILD_ENVIRON),)
 	# from (out-of-tree build dir: build/). The module sources compile as
 	# C, the googletest cases as C++. Cross builds skip this: the test
 	# binary must run on the build host.
-	gcc -c -o /tmp/test_fpm_nhg_fpm.o zebra/fpm_nhg.c -Ibuild -I. -Ilib
-	gcc -c -o /tmp/test_fpm_nhg_stubs.o tests/sonic/stubs.c -Ibuild -I. -Ilib
-	g++ -std=gnu++17 -o /tmp/test_fpm_nhg \
+	gcc -c -o build/test_fpm_nhg_fpm.o zebra/fpm_nhg.c -Ibuild -I. -Ilib
+	gcc -c -o build/test_fpm_nhg_stubs.o tests/sonic/stubs.c -Ibuild -I. -Ilib
+	g++ -std=gnu++17 -o build/test_fpm_nhg \
 		tests/sonic/test_fpm_nhg_gtest.cpp tests/sonic/main.cpp \
-		/tmp/test_fpm_nhg_fpm.o /tmp/test_fpm_nhg_stubs.o \
+		build/test_fpm_nhg_fpm.o build/test_fpm_nhg_stubs.o \
 		-Ibuild -I. -Ilib \
 		-Lbuild/lib/.libs -lfrr -ljson-c -lnexthopgroup \
 		-lgtest -lpthread -lm
-	LD_LIBRARY_PATH=build/lib/.libs /tmp/test_fpm_nhg
+	LD_LIBRARY_PATH=build/lib/.libs build/test_fpm_nhg
 endif
 
 	popd
