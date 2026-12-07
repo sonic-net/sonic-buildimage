@@ -1,6 +1,6 @@
 load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("@rules_distroless//distroless:defs.bzl", "flatten")
 load("@rules_oci//oci:defs.bzl", "oci_image")
-load("@sonic_build_infra//oci:debug_symbols_layer.bzl", "debug_symbols_layer")
 load("@tar.bzl", "tar")
 load("//tools/bazel/oci:manifest_labels.bzl", "manifest_labels")
 load("//tools/bazel/oci:sonic_docker_archive.bzl", "sonic_docker_archive")
@@ -25,8 +25,10 @@ tar(
     srcs = [
         "supervisord.conf",
         ":tagged_rsyslog",
+        "//dockers/docker-gnmi-watchdog/watchdog:src/cmd_list.json",
     ],
     mtree = [
+        "cmd_list.json uid=0 gid=0 mode=0644 time=0 type=file content=$(location //dockers/docker-gnmi-watchdog/watchdog:src/cmd_list.json)",
         "etc/supervisor/conf.d/supervisord.conf uid=0 gid=0 mode=0644 time=0 type=file content=$(location supervisord.conf)",
         "etc/rsyslog.conf uid=0 gid=0 mode=0644 time=0 type=file content=$(location :tagged_rsyslog)",
     ],
@@ -44,7 +46,7 @@ manifest_labels(
 
 oci_image(
     name = "docker-gnmi-watchdog",
-    base = "//dockers/docker-config-engine-trixie:docker-config-engine-trixie",
+    base = "//dockers/docker-sonic-gnmi:docker-sonic-gnmi",
     entrypoint = ["/usr/local/bin/supervisord"],
     env = "//tools/bazel/image/vs/metadata:docker-gnmi-watchdog.environment",
     labels = ":labels",
@@ -55,10 +57,14 @@ oci_image(
     ],
 )
 
-# Collect inherited and service-owned symbols from the exact runtime graph.
-debug_symbols_layer(
+# The gNMI owner publishes the symbols for its flattened runtime layers.
+flatten(
     name = "docker-gnmi-watchdog.debug_symbols",
-    image = ":docker-gnmi-watchdog",
+    deduplicate = True,
+    tars = [
+        "//dockers/docker-sonic-gnmi:docker-sonic-gnmi.debug_symbols",
+        "//dockers/docker-gnmi-watchdog/watchdog:runtime.debug_symbols",
+    ],
 )
 
 oci_image(

@@ -30,8 +30,8 @@ use_repo(watchdog_crates, "bmp_watchdog_crates", "gnmi_watchdog_crates")
 include("//src/sonic-frr:deps.MODULE.bazel")
 
 # Cache Go module ZIPs by reviewed archive digests.
-bazel_dep(name = "gazelle", version = "0.54.0.sonic.1", repo_name = "bazel_gazelle")
-bazel_dep(name = "rules_go", version = "0.65.0.sonic.1", repo_name = "io_bazel_rules_go")
+bazel_dep(name = "gazelle", version = "0.54.0.sonic.2", repo_name = "bazel_gazelle")
+bazel_dep(name = "rules_go", version = "0.65.0.sonic.3", repo_name = "io_bazel_rules_go")
 go_deps = use_extension("@bazel_gazelle//:extensions.bzl", "go_deps")
 go_deps.zip_lock(file = "//tools/bazel/go:go.zip.sums.json")
 use_repo(go_deps, go_zip_lock_plan = "bazel_gazelle_go_repository_config")
@@ -43,32 +43,33 @@ bazel_dep(name = "googletest", version = "1.16.0")
 bazel_dep(name = "patchelf", version = "0.18.0.bcr.1")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "redis-dump-load", version = "1.1.sonic.2", repo_name = "redis_dump_load")
-bazel_dep(name = "sonic-linux-kernel", version = "0.0.6-966f3fa27cb8298fd6875fe7b538c9ecb392284f", repo_name = "sonic_linux_kernel")
+bazel_dep(name = "sonic-linux-kernel", version = "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f", repo_name = "sonic_linux_kernel")
 
 # PI, BMv2, P4C and DASH export their native Bazel outputs as installation TARs.
-bazel_dep(name = "p4lang-pi", version = "0.1.3.sonic.7", repo_name = "p4lang_pi")
-bazel_dep(name = "p4lang-bmv2", version = "1.15.0.sonic.6", repo_name = "p4lang_bmv2")
-bazel_dep(name = "p4c", version = "1.2.4.2.sonic.7")
+bazel_dep(name = "p4lang-pi", version = "0.1.3.sonic.8", repo_name = "p4lang_pi")
+bazel_dep(name = "p4lang-bmv2", version = "1.15.0.sonic.7", repo_name = "p4lang_bmv2")
+bazel_dep(name = "p4c", version = "1.2.4.2.sonic.8")
 
 single_version_override(
     module_name = "p4c",
-    version = "1.2.4.2.sonic.7",
+    version = "1.2.4.2.sonic.8",
 )
 bazel_dep(name = "sonic-dash", version = "0.0.1-d5c003dd7774c2b43f275c0233acc73a0ea28d2f", repo_name = "sonic_dash")
 
 # Use the source-owned Python binding metadata required by sonic-yang-mgmt.
-bazel_dep(name = "libyang-python", version = "3.1.0.sonic.6", repo_name = "libyang_python")
+bazel_dep(name = "libyang-python", version = "3.1.0.sonic.7", repo_name = "libyang_python")
 bazel_dep(name = "rules_cc", version = "0.2.22")
 bazel_dep(name = "rules_pkg", version = "1.1.0")
-bazel_dep(name = "net-snmp", version = "5.9.3.sonic.1", repo_name = "net_snmp")
+bazel_dep(name = "net-snmp", version = "5.9.3.sonic.2", repo_name = "net_snmp")
 
 # Share APT lock metadata across dependency sets.
-bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.26")
+bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.27")
+single_version_override(module_name = "rules_distroless", version = "0.9.4.sonic.27")
 # Preserve system and quote headers in the P4/DASH Make builds.
-bazel_dep(name = "rules_foreign_cc", version = "0.16.0.sonic.1")
+bazel_dep(name = "rules_foreign_cc", version = "0.16.0.sonic.2")
 bazel_dep(name = "rules_gzip", version = "1.0.0")
 bazel_dep(name = "rules_oci", version = "2.2.6")
-bazel_dep(name = "rules_python", version = "1.9.0.sonic.1")
+bazel_dep(name = "rules_python", version = "1.9.0.sonic.2")
 bazel_dep(name = "rules_rs", version = "0.1.0")
 bazel_dep(name = "rules_shell", version = "0.8.0")
 bazel_dep(name = "tar.bzl", version = "0.10.5.sonic.2")
@@ -81,7 +82,7 @@ register_toolchains("@sonic_build_infra//tools/gzip:toolchain")
 # submodules selected by the rest of the Make image build.
 bazel_dep(
     name = "sonic-build-infra",
-    version = "0.0.45-77ef625a4ddafc8cdc15f3cc6aee31eabac8a5de",
+    version = "0.0.46-be56281eb6c0a868f663ca0167e12c95d014e108",
     repo_name = "sonic_build_infra",
 )
 single_version_override(
@@ -89,7 +90,7 @@ single_version_override(
     patches = ["//tools/bazel/registry:elf-runtime-cache-links.patch"],
     patch_strip = 1,
 )
-bazel_dep(name = "grub", version = "2.12.sonic.1")
+bazel_dep(name = "grub", version = "2.12.sonic.2")
 bazel_dep(name = "sonic-dash-api", repo_name = "sonic_dash_api")
 local_path_override(module_name = "sonic-dash-api", path = "src/sonic-dash-api")
 bazel_dep(name = "sonic-sairedis", repo_name = "sonic_sairedis")
@@ -105,10 +106,10 @@ bazel_dep(name = "sonic-snmpagent", repo_name = "sonic_snmpagent")
 local_path_override(module_name = "sonic-snmpagent", path = "src/sonic-snmpagent")
 bazel_dep(name = "sonic-swss-common", repo_name = "sonic_swss_common")
 local_path_override(module_name = "sonic-swss-common", path = "src/sonic-swss-common")
-bazel_dep(name = "hsflowd", version = "2.1.26.sonic.1")
-bazel_dep(name = "sflowtool", version = "6.11.0.sonic.3")
-bazel_dep(name = "libpsample", version = "1.1.0.sonic.2")
-bazel_dep(name = "scapy", version = "2.6.1.sonic.2")
+bazel_dep(name = "hsflowd", version = "2.1.26.sonic.2")
+bazel_dep(name = "sflowtool", version = "6.11.0.sonic.4")
+bazel_dep(name = "libpsample", version = "1.1.0.sonic.3")
+bazel_dep(name = "scapy", version = "2.6.1.sonic.3")
 bazel_dep(
     name = "sonic-yang-mgmt",
     version = "1.0.0-9ab452d22773c41783092ae3bd6c206d6c257c8d",
@@ -116,7 +117,7 @@ bazel_dep(
 )
 bazel_dep(
     name = "sonic-yang-models",
-    version = "1.0.1-b0a9362a7a1b4b5e1b7188c019d256f7c8aaff9f",
+    version = "1.0.1-dd732f9512a84966487951250adae8e3e5c9943e",
     repo_name = "sonic_yang_models",
 )
 
@@ -135,7 +136,14 @@ local_path_override(
 # repair selected when another module requests the unpatched stable release.
 single_version_override(
     module_name = "rules_go",
-    version = "0.65.0.sonic.1",
+    version = "0.65.0.sonic.3",
+    registry = "https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main",
+)
+
+single_version_override(
+    module_name = "gazelle",
+    version = "0.54.0.sonic.2",
+    registry = "https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main",
 )
 
 single_version_override(
@@ -150,7 +158,7 @@ single_version_override(
 
 single_version_override(
     module_name = "libnl3",
-    version = "3.7.0.sonic.8",
+    version = "3.7.0.sonic.11",
 )
 
 single_version_override(
@@ -360,14 +368,14 @@ use_repo(pip, "database_pip")
 
 bazel_dep(name = "socat", version = "1.8.0.3.sonic.1")
 bazel_dep(name = "iproute2", version = "6.15.0.sonic.9")
-bazel_dep(name = "libnl3", version = "3.7.0.sonic.8")
+bazel_dep(name = "libnl3", version = "3.7.0.sonic.11")
 # Preserve the versions selected by the published SWSS dependency graph.
 bazel_dep(name = "libteam", version = "1.31.0.sonic.3")
 bazel_dep(name = "libyang", version = "3.12.2.sonic.10")
 
 single_version_override(
     module_name = "sonic-rust-deps",
-    version = "0.0.5-4064a814e8530300a7acbad4a9aff0621e2fb98e",
+    version = "0.0.6-d48d0ed89b439339c42fd6ff4c86087bba399f89",
 )
 
 bazel_dep(name = "sonic-fips", version = "1.11.0-2ed0920f2fea7940f4b2b7f5c37e51e225eb1ea6", repo_name = "sonic_fips")
@@ -504,7 +512,7 @@ local_path_override(
     path = "src/sonic-sysmgr",
 )
 
-bazel_dep(name = "protobuf-legacy", version = "3.21.12.sonic.2", repo_name = "sonic_protobuf")
+bazel_dep(name = "protobuf-legacy", version = "3.21.12.sonic.4", repo_name = "sonic_protobuf")
 
 use_repo(apt, "sysmgr_debian", "sysmgr_debug_debian", "sysmgr_test_debian")
 
@@ -530,8 +538,8 @@ bazel_dep(name = "sonic-gnmi", repo_name = "sonic_gnmi")
 local_path_override(module_name = "sonic-gnmi", path = "src/sonic-gnmi")
 bazel_dep(name = "sonic-mgmt-common", repo_name = "sonic_mgmt_common")
 local_path_override(module_name = "sonic-mgmt-common", path = "src/sonic-mgmt-common")
-bazel_dep(name = "openconfig_goyang", version = "0.0.0.sonic.1-20200309174518-a00bece872fc", repo_name = "com_github_openconfig_goyang")
-bazel_dep(name = "openconfig_ygot", version = "0.7.1.sonic.1", repo_name = "com_github_openconfig_ygot")
+bazel_dep(name = "openconfig_goyang", version = "0.0.0.sonic.2-20200309174518-a00bece872fc", repo_name = "com_github_openconfig_goyang")
+bazel_dep(name = "openconfig_ygot", version = "0.7.1.sonic.2", repo_name = "com_github_openconfig_ygot")
 
 go_sdk = use_extension("@io_bazel_rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.download(version = "1.26.7")
@@ -717,9 +725,27 @@ http_archive(
     build_file = "//tools/bazel/image/tar_split_json:upstream.BUILD.bazel",
 )
 
-bazel_dep(name = "otelcol-contrib", version = "0.144.0.sonic.1", repo_name = "otelcol_contrib")
+bazel_dep(name = "otelcol-contrib", version = "0.165.0.sonic.1", repo_name = "otelcol_contrib")
 
 otel_runtime_deps = use_extension("@otelcol_contrib//bazel:collector_deps.bzl", "go_deps")
+# Apply the release's Avro replacement from its locked Go module. OBI uses
+# upstream's generated BPF objects, which the ordinary Go module ZIP omits.
+otel_runtime_deps.zip_lock(file = "@otelcol_contrib//bazel:collector-go-zip-lock.json")
+otel_runtime_deps.from_file(go_mod = "@otelcol_contrib//distributions/otelcol-contrib:go.mod")
+otel_runtime_deps.archive_override(
+    path = "go.opentelemetry.io/obi",
+    patches = ["@otelcol_contrib//bazel:0003-obi-replacement-metadata.patch"],
+    patch_strip = 1,
+    sha256 = "d3cbec602e3ab7b357d2f4a57b29e502365f9098808418e8b4d96dec8fa9281f",
+    strip_prefix = "obi-v0.15.2-source-generated",
+    urls = ["https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/releases/download/v0.15.2/obi-v0.15.2-source-generated.tar.gz"],
+)
+
+otel_runtime_deps.module_override(
+    path = "github.com/hamba/avro/v2",
+    patches = ["@otelcol_contrib//bazel:0004-avro-replacement-metadata.patch"],
+    patch_strip = 1,
+)
 otel_runtime_deps.gazelle_default_attributes(
     build_file_generation = "clean",
     directives = ["gazelle:proto disable_global"],
@@ -739,7 +765,7 @@ otel_golden_deps.gazelle_default_attributes(
 use_repo(apt, "otel_debian")
 
 # Native nnpy is source-built for the BMv2 clients installed by its owner.
-bazel_dep(name = "nnpy", version = "1.4.2.sonic.1")
+bazel_dep(name = "nnpy", version = "1.4.2.sonic.2")
 
 use_repo(apt, "dash_engine_debian", "dash_engine_debug_debian", "nnpy_deps")
 use_repo(pip, "nnpy_tools")
@@ -760,7 +786,7 @@ source_modules(
 )
 
 # DHCP relay consumes native owner TARs and the shared locked runtime inputs.
-bazel_dep(name = "isc-dhcp", version = "4.4.3.sonic.1", repo_name = "isc_dhcp")
+bazel_dep(name = "isc-dhcp", version = "4.4.3.sonic.2", repo_name = "isc_dhcp")
 bazel_dep(name = "sonic-dhcpmon", repo_name = "sonic_dhcpmon")
 local_path_override(module_name = "sonic-dhcpmon", path = "src/dhcpmon")
 bazel_dep(name = "sonic-dhcp-relay", repo_name = "sonic_dhcp_relay")
@@ -796,7 +822,7 @@ use_repo(pip, "dhcp_relay_cli_test_pip")
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 http_file(
     name = "dhcp_relay_host_services_test_fixture",
-    urls = ["https://raw.githubusercontent.com/securely1g/sonic-host-services/b9cbca03cd08313438b742f3eff87a9416e70d14/tests/common/mock_configdb.py"],
+    urls = ["https://raw.githubusercontent.com/sonic-net/sonic-host-services/b9cbca03cd08313438b742f3eff87a9416e70d14/tests/common/mock_configdb.py"],
     sha256 = "08b4b525ead991783fd49c270c10a94aa7e07cfab0c3effb93940767aad38cd8",
     downloaded_file_path = "mock_configdb.py",
 )
@@ -813,7 +839,7 @@ apt_inputs(
 
 # Platform Daemons supplies the PMON service wheels. lm-sensors supplies the
 # native payloads and package metadata used by the installer and debug image.
-bazel_dep(name = "lm-sensors", version = "3.6.0.sonic.3", repo_name = "lm_sensors")
+bazel_dep(name = "lm-sensors", version = "3.6.0.sonic.4", repo_name = "lm_sensors")
 bazel_dep(name = "sonic-platform-daemons", repo_name = "sonic_platform_daemons")
 local_path_override(module_name = "sonic-platform-daemons", path = "src/sonic-platform-daemons")
 use_repo(apt, "pmon_runtime_debian")
@@ -879,20 +905,20 @@ local_path_override(module_name = "sonic-host-services", path = "src/sonic-host-
 
 # Native VS assembler inputs.
 use_repo(apt, "image_tools", "initramfs_runtime")
-bazel_dep(name = "bash", version = "5.2.37.sonic.1", repo_name = "sonic_bash")
-bazel_dep(name = "sedutil", version = "1.15.sonic.1", repo_name = "sedutil")
-bazel_dep(name = "libnss-tacplus", version = "1.0.4.sonic.1", repo_name = "libnss_tacplus")
-bazel_dep(name = "audisp-tacplus", version = "1.0.2.sonic.1", repo_name = "audisp_tacplus")
-bazel_dep(name = "ifupdown2", version = "3.0.0.sonic.1", repo_name = "ifupdown2")
-bazel_dep(name = "monit", version = "5.34.3.sonic.1", repo_name = "monit")
-bazel_dep(name = "makedumpfile", version = "1.7.7.sonic.1", repo_name = "makedumpfile")
-bazel_dep(name = "kdump-tools", version = "1.10.7.sonic.1", repo_name = "kdump_tools")
-bazel_dep(name = "pycairo", version = "1.26.1.sonic.1")
-bazel_dep(name = "blkinfo", version = "0.2.0.sonic.1", repo_name = "blkinfo")
-bazel_dep(name = "bitarray", version = "2.8.1.sonic.2", repo_name = "bitarray")
-bazel_dep(name = "rasdaemon", version = "0.6.8.sonic.1", repo_name = "rasdaemon")
-bazel_dep(name = "ipaddr", version = "2.2.0.sonic.1", repo_name = "ipaddr")
-bazel_dep(name = "www-authenticate", version = "0.9.2.sonic.1", repo_name = "www_authenticate")
+bazel_dep(name = "bash", version = "5.2.37.sonic.4", repo_name = "sonic_bash")
+bazel_dep(name = "sedutil", version = "1.15.sonic.3", repo_name = "sedutil")
+bazel_dep(name = "libnss-tacplus", version = "1.0.4.sonic.3", repo_name = "libnss_tacplus")
+bazel_dep(name = "audisp-tacplus", version = "1.0.2.sonic.3", repo_name = "audisp_tacplus")
+bazel_dep(name = "ifupdown2", version = "3.0.0.sonic.3", repo_name = "ifupdown2")
+bazel_dep(name = "monit", version = "5.34.3.sonic.3", repo_name = "monit")
+bazel_dep(name = "makedumpfile", version = "1.7.7.sonic.2", repo_name = "makedumpfile")
+bazel_dep(name = "kdump-tools", version = "1.10.7.sonic.2", repo_name = "kdump_tools")
+bazel_dep(name = "pycairo", version = "1.26.1.sonic.2")
+bazel_dep(name = "blkinfo", version = "0.2.0.sonic.2", repo_name = "blkinfo")
+bazel_dep(name = "bitarray", version = "2.8.1.sonic.3", repo_name = "bitarray")
+bazel_dep(name = "rasdaemon", version = "0.6.8.sonic.2", repo_name = "rasdaemon")
+bazel_dep(name = "ipaddr", version = "2.2.0.sonic.2", repo_name = "ipaddr")
+bazel_dep(name = "www-authenticate", version = "0.9.2.sonic.2", repo_name = "www_authenticate")
 
 http_archive(
     name = "initramfs_tools_src",
