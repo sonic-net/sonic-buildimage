@@ -873,6 +873,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
                 'DEVICE_METADATA': {
                     'localhost': {
                         'deployment_id': '0',
+                        'has_sonic_dhcpv4_relay': 'False',
                     },
                 },
                 'VLAN': {
