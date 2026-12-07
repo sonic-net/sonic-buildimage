@@ -26,10 +26,10 @@ RUN apt-get update      && \
 {{ install_debian_packages(docker_stp_debs.split(' ')) }}
 {%- endif %}
 
-COPY ["start.sh", "/usr/bin/"]
+COPY ["start.sh", "stp_cleanup.py", "/usr/bin/"]
 COPY ["supervisord.conf", "/etc/supervisor/conf.d/"]
 COPY ["critical_processes", "/etc/supervisor"]
-RUN chmod +x /usr/bin/start.sh
+RUN chmod +x /usr/bin/start.sh /usr/bin/stp_cleanup.py
 
 FROM $BASE
 
