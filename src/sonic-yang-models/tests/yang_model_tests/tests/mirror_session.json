@@ -169,6 +169,9 @@
             "Truncate size must be 64..9216"
         ]
     },
+    "MIRROR_HWSFLOW_TRUNCATE_SIZE_ACCEPTED": {
+        "desc": "Accept an HWSFLOW session with truncate_size=128."
+    },
     "MIRROR_ERSPAN_TRUNCATE_SIZE_REJECTED": {
         "desc": "Reject an ERSPAN session with truncate_size=128.",
         "eStr": [
