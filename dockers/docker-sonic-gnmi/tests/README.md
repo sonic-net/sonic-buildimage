@@ -1,4 +1,4 @@
-# gNMI and telemetry launcher tests
+# gNMI launcher tests
 
 Run from the repository root:
 
@@ -15,9 +15,9 @@ root access or sudo once these dependencies are installed.
   authentication modes, management/default VRF fallback, optional
   paths-blacklist and save-on-set forwarding, default ports and invalid-port
   rejection before telemetry starts.
-- `test_dialout_transport.bats` checks both images' TLS defaults, trust
+- `test_dialout_transport.bats` checks the dial-out launcher's TLS defaults, trust
   environment, argument isolation and client exit status.
-- `test_tls_fallbacks.bats` checks both launchers' configured/legacy
+- `test_tls_fallbacks.bats` checks native gNMI's configured/legacy
   credentials, rejection before telemetry starts, loopback fallback, and both
   DPU metadata forms' TLS and client-authentication behavior.
 
@@ -28,6 +28,4 @@ those paths change. ConfigDB and telemetry executables are stubs; the tests do
 not access devices, services or production paths.
 
 A failed assertion or fixture setup returns nonzero from Bats, which fails
-the pipeline step. The telemetry transport shell suite at
-`dockers/docker-sonic-telemetry/tests/test_telemetry_transport.sh` runs separately
-with Bash; it is not included in this Bats job.
+the pipeline step.

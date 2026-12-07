@@ -19,9 +19,8 @@ EOF
 }
 
 prepare_launcher() {
-    local image=$1
-    local script="${DOCKERS_DIR}/${image}/dialout.sh"
-    test_script="${TEST_ROOT}/${image}.sh"
+    local script="${DOCKERS_DIR}/docker-sonic-gnmi/dialout.sh"
+    test_script="${TEST_ROOT}/docker-sonic-gnmi.sh"
 
     # Redirect only the fixed executable; fail if the production invocation drifts.
     [[ "$(grep -c '^exec /usr/sbin/dialout_client_cli ' "${script}")" == 1 ]]
@@ -30,40 +29,34 @@ prepare_launcher() {
         "${script}" > "${test_script}"
 }
 
-@test "both dial-out launchers keep TLS defaults and ignore caller overrides" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        prepare_launcher "${image}"
-        run env -u SSL_CERT_FILE -u SSL_CERT_DIR -u DIALOUT_TEST_EXIT \
-            CVL_SCHEMA_PATH=unexpected bash "${test_script}" --insecure
-        [[ "${status}" == 0 ]]
-        mapfile -d '' -t args < "${DIALOUT_TEST_OUTPUT}.args"
-        mapfile -d '' -t env_values < "${DIALOUT_TEST_OUTPUT}.env"
-        [[ "${#args[@]}" == 3 && "${args[0]}" == -logtostderr && "${args[1]}" == -v && "${args[2]}" == 2 ]]
-        [[ "${env_values[0]}" == /usr/sbin/schema ]]
-        [[ "${env_values[1]}" == unset && "${env_values[2]}" == unset ]]
-    done
+@test "dial-out launcher keeps TLS defaults and ignores caller overrides" {
+    prepare_launcher
+    run env -u SSL_CERT_FILE -u SSL_CERT_DIR -u DIALOUT_TEST_EXIT \
+        CVL_SCHEMA_PATH=unexpected bash "${test_script}" --insecure
+    [[ "${status}" == 0 ]]
+    mapfile -d '' -t args < "${DIALOUT_TEST_OUTPUT}.args"
+    mapfile -d '' -t env_values < "${DIALOUT_TEST_OUTPUT}.env"
+    [[ "${#args[@]}" == 3 && "${args[0]}" == -logtostderr && "${args[1]}" == -v && "${args[2]}" == 2 ]]
+    [[ "${env_values[0]}" == /usr/sbin/schema ]]
+    [[ "${env_values[1]}" == unset && "${env_values[2]}" == unset ]]
 }
 
-@test "both dial-out launchers preserve custom trust paths including spaces" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        prepare_launcher "${image}"
-        run env -u DIALOUT_TEST_EXIT CVL_SCHEMA_PATH=unexpected \
-            SSL_CERT_FILE="${TEST_ROOT}/private CA.pem" \
-            SSL_CERT_DIR="${TEST_ROOT}/CA directory" bash "${test_script}" --insecure
-        [[ "${status}" == 0 ]]
-        mapfile -d '' -t args < "${DIALOUT_TEST_OUTPUT}.args"
-        mapfile -d '' -t env_values < "${DIALOUT_TEST_OUTPUT}.env"
-        [[ "${#args[@]}" == 3 && "${args[0]}" == -logtostderr && "${args[1]}" == -v && "${args[2]}" == 2 ]]
-        [[ "${env_values[0]}" == /usr/sbin/schema ]]
-        [[ "${env_values[1]}" == "${TEST_ROOT}/private CA.pem" ]]
-        [[ "${env_values[2]}" == "${TEST_ROOT}/CA directory" ]]
-    done
+@test "dial-out launcher preserves custom trust paths including spaces" {
+    prepare_launcher
+    run env -u DIALOUT_TEST_EXIT CVL_SCHEMA_PATH=unexpected \
+        SSL_CERT_FILE="${TEST_ROOT}/private CA.pem" \
+        SSL_CERT_DIR="${TEST_ROOT}/CA directory" bash "${test_script}" --insecure
+    [[ "${status}" == 0 ]]
+    mapfile -d '' -t args < "${DIALOUT_TEST_OUTPUT}.args"
+    mapfile -d '' -t env_values < "${DIALOUT_TEST_OUTPUT}.env"
+    [[ "${#args[@]}" == 3 && "${args[0]}" == -logtostderr && "${args[1]}" == -v && "${args[2]}" == 2 ]]
+    [[ "${env_values[0]}" == /usr/sbin/schema ]]
+    [[ "${env_values[1]}" == "${TEST_ROOT}/private CA.pem" ]]
+    [[ "${env_values[2]}" == "${TEST_ROOT}/CA directory" ]]
 }
 
-@test "both dial-out launchers propagate the client exit status" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        prepare_launcher "${image}"
-        run env DIALOUT_TEST_EXIT=37 bash "${test_script}"
-        [[ "${status}" == 37 ]]
-    done
+@test "dial-out launcher propagates the client exit status" {
+    prepare_launcher
+    run env DIALOUT_TEST_EXIT=37 bash "${test_script}"
+    [[ "${status}" == 37 ]]
 }

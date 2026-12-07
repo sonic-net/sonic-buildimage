@@ -60,7 +60,7 @@ variables:
 
 stages:
 - stage: LauncherTests
-  displayName: 'gNMI and telemetry launcher tests'
+  displayName: 'gNMI launcher tests'
   dependsOn: []
   condition: eq(variables['Build.Reason'], 'PullRequest')
   pool:
@@ -78,7 +78,7 @@ stages:
       displayName: 'Install Bats and jq'
     - script: |
         bats --tap dockers/docker-sonic-gnmi/tests
-      displayName: 'Run gNMI and telemetry launcher tests'
+      displayName: 'Run gNMI launcher tests'
 
 # Tier 1 - per-PR dpkg cache-key completeness gate. Static analysis (no build)
 # over rules/*.mk, rules/*.dep, slave.mk and Makefile.cache. In --base (diff)

@@ -1,5 +1,6 @@
 """Prove component selection, artifact identity and disabled-debug behavior for VS builds."""
 
+from contextlib import chdir
 import json
 from pathlib import Path
 import tempfile
@@ -8,10 +9,26 @@ import unittest
 from unittest.mock import patch
 
 from tools.bazel.ci import vs_component_artifacts as components
-from tools.bazel.ci.components import swss
+from tools.bazel.ci.components import otel, swss
 
 
 class ComponentHandoffTest(unittest.TestCase):
+    def test_otel_component_suite_receives_both_release_baselines(self):
+        with tempfile.TemporaryDirectory() as temporary, chdir(temporary):
+            bundle = Path(temporary)
+            for name in ("golden", "buildinfo", "package_test.py", "source_contract_test.py"):
+                (bundle / name).touch()
+            (bundle / "release-components.txt").write_text("receivers:\n")
+            (bundle / "release-buildinfo.json").write_text('{"Deps": []}')
+            # The released component suite reads the text inventory first and Go build info second.
+            (bundle / "components_output_test.py").write_text(
+                "import json, sys\nfrom pathlib import Path\n"
+                "inventory, buildinfo = map(Path, sys.argv[1:])\n"
+                "assert inventory.read_text() == 'receivers:\\n'\n"
+                "assert json.loads(buildinfo.read_bytes()) == {'Deps': []}\n"
+            )
+            otel.verify(bundle, debug=True)
+
     def test_swss_query_location(self):
         """Read Bazel's line, column and target fields without treating them as part of the source path."""
         with tempfile.TemporaryDirectory() as temporary:

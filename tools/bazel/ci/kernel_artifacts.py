@@ -131,8 +131,10 @@ def verified_summary(workspace, state, packages, verified, *, vs_handoff=False,
 
 def verify_make_handoff(workspace, packages, architecture, kernel_config, receipt_sha256):
     """Consume an immutable same-run VS artifact using the digest pinned by CI."""
+    # A cold runner must inspect the working trees of all initialized submodules.
+    # Allow five minutes for this full scan, including untracked submodule files.
     kernel.require(not kernel.git(workspace, "diff", "--no-ext-diff", "--name-only",
-                                  "--ignore-submodules=none", "HEAD", "--"),
+                                  "--ignore-submodules=none", "HEAD", "--", timeout=300),
                    "VS kernel handoff requires the original checkout")
     expected, debs = kernel.contract(workspace, architecture, kernel_config)
     for name in (*debs, kernel.MANIFEST, kernel.PROVENANCE):

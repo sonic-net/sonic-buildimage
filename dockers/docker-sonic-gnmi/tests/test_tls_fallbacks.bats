@@ -33,22 +33,20 @@ EOF
 
     chmod +x "${STUB_BIN}/sonic-cfggen" "${STUB_BIN}/sonic-db-cli" "${STUB_BIN}/telemetry"
 
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        script="${DOCKERS_DIR}/${image}/$([[ "${image}" == docker-sonic-gnmi ]] && printf gnmi-native.sh || printf telemetry.sh)"
-        test_script="${TEST_ROOT}/${image}.sh"
+    script="${DOCKERS_DIR}/docker-sonic-gnmi/gnmi-native.sh"
+    test_script="${TEST_ROOT}/docker-sonic-gnmi.sh"
 
-        [[ "$(grep -c '^TELEMETRY_VARS_FILE=' "${script}")" == 1 ]]
-        [[ "$(grep -c '^PATHS_BLACKLIST_FILE=' "${script}")" == 1 ]]
-        # shellcheck disable=SC2016
-        [[ "$(grep -c '^exec /usr/sbin/telemetry ${TELEMETRY_ARGS}$' "${script}")" == 1 ]]
-        # shellcheck disable=SC2016
-        sed \
-            -e "s|^TELEMETRY_VARS_FILE=.*$|TELEMETRY_VARS_FILE=${TEMPLATE_FILE}|" \
-            -e "s|^PATHS_BLACKLIST_FILE=.*$|PATHS_BLACKLIST_FILE=${BLACKLIST_FILE}|" \
-            -e 's|^exec /usr/sbin/telemetry ${TELEMETRY_ARGS}$|exec "${F050_TEST_TELEMETRY}" ${TELEMETRY_ARGS}|' \
-            "${script}" > "${test_script}"
-        chmod +x "${test_script}"
-    done
+    [[ "$(grep -c '^TELEMETRY_VARS_FILE=' "${script}")" == 1 ]]
+    [[ "$(grep -c '^PATHS_BLACKLIST_FILE=' "${script}")" == 1 ]]
+    # shellcheck disable=SC2016
+    [[ "$(grep -c '^exec /usr/sbin/telemetry ${TELEMETRY_ARGS}$' "${script}")" == 1 ]]
+    # shellcheck disable=SC2016
+    sed \
+        -e "s|^TELEMETRY_VARS_FILE=.*$|TELEMETRY_VARS_FILE=${TEMPLATE_FILE}|" \
+        -e "s|^PATHS_BLACKLIST_FILE=.*$|PATHS_BLACKLIST_FILE=${BLACKLIST_FILE}|" \
+        -e 's|^exec /usr/sbin/telemetry ${TELEMETRY_ARGS}$|exec "${F050_TEST_TELEMETRY}" ${TELEMETRY_ARGS}|' \
+        "${script}" > "${test_script}"
+    chmod +x "${test_script}"
     setup_configs
 }
 
@@ -69,8 +67,7 @@ run_launcher() {
     export F050_ARGS_FILE F050_INVOKED_FILE
     export F050_TEST_TELEMETRY="${STUB_BIN}/telemetry"
 
-    run --separate-stderr env TELEMETRY_WATCHDOG_SERIALNUMBER_PROBE_ENABLED=false \
-        PATH="${STUB_BIN}:${PATH}" "${test_script}"
+    run --separate-stderr env PATH="${STUB_BIN}:${PATH}" "${test_script}"
 }
 
 load_args() {
@@ -140,66 +137,52 @@ setup_configs() {
     no_tls_config="$(jq -cn '{certs: "", x509: "", gnmi: ""}')"
 }
 
-@test "both non-DPU launchers use complete configured certificates" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        run_launcher "${image}" "${valid_certs}"
-        assert_started
-        assert_has_arg --server_crt
-        assert_has_arg /server.crt
-        assert_has_arg --server_key
-        assert_has_arg /server.key
-        assert_no_arg --insecure
-        assert_no_arg --noTLS
-    done
+@test "non-DPU gNMI uses complete configured certificates" {
+    run_launcher docker-sonic-gnmi "${valid_certs}"
+    assert_started
+    assert_has_arg --server_crt
+    assert_has_arg /server.crt
+    assert_has_arg --server_key
+    assert_has_arg /server.key
+    assert_no_arg --insecure
+    assert_no_arg --noTLS
 }
 
-@test "both non-DPU launchers use complete legacy x509 credentials" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        run_launcher "${image}" "${valid_x509}"
-        assert_started
-        assert_has_arg /legacy.crt
-        assert_has_arg /legacy.key
-        assert_no_arg --insecure
-    done
+@test "non-DPU gNMI uses complete legacy x509 credentials" {
+    run_launcher docker-sonic-gnmi "${valid_x509}"
+    assert_started
+    assert_has_arg /legacy.crt
+    assert_has_arg /legacy.key
+    assert_no_arg --insecure
 }
 
-@test "both non-DPU launchers reject partial configured certificates" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        run_launcher "${image}" "${partial_certs}"
-        assert_failed_closed
-    done
+@test "non-DPU gNMI rejects partial configured certificates" {
+    run_launcher docker-sonic-gnmi "${partial_certs}"
+    assert_failed_closed
 }
 
-@test "both non-DPU launchers reject partial legacy x509 credentials" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        run_launcher "${image}" "${partial_x509}"
-        assert_failed_closed
-    done
+@test "non-DPU gNMI rejects partial legacy x509 credentials" {
+    run_launcher docker-sonic-gnmi "${partial_x509}"
+    assert_failed_closed
 }
 
-@test "both non-DPU launchers reject empty configured certificates" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        run_launcher "${image}" "${empty_certs}"
-        assert_failed_closed
-    done
+@test "non-DPU gNMI rejects empty configured certificates" {
+    run_launcher docker-sonic-gnmi "${empty_certs}"
+    assert_failed_closed
 }
 
-@test "both non-DPU launchers reject empty legacy x509 credentials" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        run_launcher "${image}" "${empty_x509}"
-        assert_failed_closed
-    done
+@test "non-DPU gNMI rejects empty legacy x509 credentials" {
+    run_launcher docker-sonic-gnmi "${empty_x509}"
+    assert_failed_closed
 }
 
-@test "both non-DPU launchers keep certificate-free fallback on loopback" {
-    for image in docker-sonic-gnmi docker-sonic-telemetry; do
-        run_launcher "${image}" "${no_tls_config}"
-        assert_started
-        assert_has_arg --noTLS
-        assert_has_arg --bind_address
-        assert_has_arg 127.0.0.1
-        assert_no_arg --insecure
-    done
+@test "non-DPU gNMI keeps certificate-free fallback on loopback" {
+    run_launcher docker-sonic-gnmi "${no_tls_config}"
+    assert_started
+    assert_has_arg --noTLS
+    assert_has_arg --bind_address
+    assert_has_arg 127.0.0.1
+    assert_no_arg --insecure
 }
 
 @test "both DPU metadata forms retain ephemeral TLS for absent or incomplete credentials" {

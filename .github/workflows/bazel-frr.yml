@@ -1,6 +1,26 @@
 name: Bazel FRR and sonic-fib
 
 on:
+  pull_request:
+    paths:
+      - tools/bazel/ci/resources.py
+      - '.github/actions/bazel-post-job-cleanup/**'
+      - 'tools/bazel/ci/cleanup_container_bazel.py'
+      - 'tools/bazel/tests/container_bazel_cleanup_test.py'
+      - 'tools/bazel/tests/migrated_job_cleanup_test.py'
+      - src/sonic-frr/**
+      - src/libraries/sonic-fib/**
+      - MODULE.bazel
+      - .bazelrc
+      - tools/bazel/common.bazelrc
+      - tools/bazel/ci/libteam_draft_bazel.sh
+      - tools/bazel/ci/prepare_image_submodules.sh
+      - tools/bazel/ci/preserve_setup_bazel_cache.py
+      - tools/bazel/ci/source_mirrors.py
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/ci/artifact_validation.py
+      - tools/bazel/oci/runtime_smoke.py
+      - .github/workflows/bazel-frr.yml
   workflow_dispatch:
 
 permissions:
@@ -44,7 +64,7 @@ jobs:
         run: bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
       - name: Align retained submodule checkouts
         run: bash tools/bazel/ci/prepare_image_submodules.sh --populated-only
-      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-version: 1.29.0
           bazelisk-cache: true
@@ -72,7 +92,7 @@ jobs:
           CI_CPU: ${{ matrix.cpu }}
           CI_DISTRIBUTION: ${{ matrix.distribution }}
           # Use the published dependencies from the maintained registry.
-          SONIC_BAZEL_REGISTRY: https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/main
+          SONIC_BAZEL_REGISTRY: https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -83,7 +103,6 @@ jobs:
           printf '%s\n' "$CI_HEAD_SHA" "$CI_BASE_SHA" "$CI_ARCHITECTURE" "$CI_DISTRIBUTION" "$SONIC_BAZEL_REGISTRY" > artifacts/inputs.txt
           options=(
             "--registry=$SONIC_BAZEL_REGISTRY"
-            --registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main
             --registry=https://bcr.bazel.build
             "--host_platform=@sonic_build_infra//platforms:${CI_CPU}_trixie"
             "--platforms=@sonic_build_infra//platforms:${CI_CPU}_${CI_DISTRIBUTION}"
@@ -161,7 +180,7 @@ jobs:
       - name: Upload source outputs and validation evidence
         id: runner_cleanup_upload_0
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frr-${{ matrix.architecture }}-${{ matrix.distribution }}
           path: artifacts
