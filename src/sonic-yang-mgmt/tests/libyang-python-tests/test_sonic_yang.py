@@ -173,6 +173,100 @@ class Test_SonicYang_UsesResolution(object):
         # Native leaf inside the nested grouping
         assert 'extra' in child_names
 
+class Test_SonicYang_ConfigFalse(object):
+    """Tests for config-false classification.
+
+    Verifies that modules are correctly classified into configFalseModules or confDbYangMap for different scenarios.
+    """
+
+    CF_MIXED = 'test-config-mixed'
+    CF_CONFIGFALSE = 'test-configfalse-only'
+    CF_NORMAL = 'test-normal-config'
+    CF_OVERLAP = 'test-overlap-configfalse'
+    CF_LEAF = 'test-configfalse-leaf'
+    CF_LIST = 'test-configfalse-list'
+    CF_COMBINED = 'test-cfgfalse-container-cfg-list'
+
+    @pytest.fixture(autouse=True, scope='class')
+    def yang_s(self):
+        data = _load_test_data()
+        yang_dir = str(data['yang_dir'])
+        yang_s = sy.SonicYang(yang_dir)
+        yang_s.loadYangModel()
+        return yang_s
+
+    def test_config_mixed(self, yang_s):
+        """some children config-true, some config-false -> module not in configFalseModules, only config-true table in confDbYangMap."""
+        assert self.CF_MIXED not in yang_s.configFalseModules
+        assert 'TEST_CONFIG_MIXED_CFG' in yang_s.confDbYangMap
+        assert yang_s.confDbYangMap['TEST_CONFIG_MIXED_CFG']['module'] == self.CF_MIXED
+        assert 'TEST_CONFIG_MIXED_INFO' not in yang_s.confDbYangMap
+
+    def test_configfalse_only(self, yang_s):
+        """all children config-false -> module in configFalseModules, not in confDbYangMap."""
+        assert self.CF_CONFIGFALSE in yang_s.configFalseModules
+        assert 'TEST_CONFIGFALSE_ONLY_STATE1' not in yang_s.confDbYangMap
+        assert 'TEST_CONFIGFALSE_ONLY_STATE2' not in yang_s.confDbYangMap
+
+    def test_normal_config(self, yang_s):
+        """top container is default config, all children config-true -> module not in configFalseModules, all tables in confDbYangMap."""
+        assert self.CF_NORMAL not in yang_s.configFalseModules
+        assert 'TEST_NORMAL_CONFIG' in yang_s.confDbYangMap
+        assert yang_s.confDbYangMap['TEST_NORMAL_CONFIG']['module'] == self.CF_NORMAL
+
+    def test_overlap_config(self, yang_s):
+        """top container with config false -> module in configFalseModules, not in confDbYangMap."""
+        assert self.CF_OVERLAP in yang_s.configFalseModules
+        assert 'TEST_OVERLAP_CONFIGFALSE' not in yang_s.confDbYangMap
+
+    def test_configfalse_leaf(self, yang_s):
+        """top container with config-false only contains leaf node -> module in configFalseModules."""
+        assert self.CF_LEAF in yang_s.configFalseModules
+
+    def test_configfalse_list(self, yang_s):
+        """top container with config-false only contains list node -> module in configFalseModules."""
+        assert self.CF_LIST in yang_s.configFalseModules
+
+    def test_combined_config(self, yang_s):
+        """top container with both config-true and config-false children -> module not in configFalseModules, not in confDbYangMap."""
+        assert self.CF_COMBINED not in yang_s.configFalseModules
+        assert 'TEST_NONCONFIG' not in yang_s.confDbYangMap
+
+    def test_validate_config_false_mechanism(self, yang_s):
+        """
+        Validates the non-config module filter formula
+        (NON_CONFIG_MODULES | configFalseModules) & yangFiles
+        with overlap scenarios using test YANG models.
+        """
+        yangFilesSet = set(yang_s.yangFiles)
+        BASE_NON_CONFIG_MODULES = {
+            'test-port', 'test-acl', 'test-vlan', 'test-interface', 'test-head',
+            'test-portchannel', 'test-grouping', 'test-yang-structure', 'test-cfgfalse-container-cfg-list',
+        }
+
+        # ConfigModules: test-normal-config, test-configfalse-only.yang
+        configData = {
+            "TEST_CONFIG_MIXED_CFG": {
+                "item1": {
+                    "name": "item1",
+                    "value": "val1",
+                },
+            },
+            "TEST_NORMAL_CONFIG": {
+                "item1": {
+                    "name": "item1",
+                    "value": "val1",
+                },
+            },
+        }
+
+        # testNonConfigModules includes test-overlap-configfalse.yang (also in configFalseModules)
+        testNonConfigModules = BASE_NON_CONFIG_MODULES | {self.CF_OVERLAP}
+        yang_s.loadData(dict(configData))
+
+        testNonConfigModules = (testNonConfigModules | yang_s.configFalseModules) & yangFilesSet
+        assert len(yang_s.xlateJson) == len(yang_s.yangFiles) - len(testNonConfigModules)
+        yang_s.validate_data_tree()
 
 class Test_SonicYang(object):
     """Tests that query or manipulate an already-loaded data tree.
@@ -400,8 +494,9 @@ class Test_SonicYang(object):
     """
     @pytest.fixture(autouse=True, scope='class')
     def sonic_yang_data(self):
-        sonic_yang_dir = "/usr/local/yang-models/"
-        sonic_yang_test_file = "../sonic-yang-models/tests/files/sample_config_db.json"
+        sonic_yang_dir = os.environ.get("SONIC_TEST_YANG_MODELS", "/usr/local/yang-models/")
+        sonic_yang_test_file = os.environ.get(
+            "SONIC_TEST_YANG_CONFIG", "../sonic-yang-models/tests/files/sample_config_db.json")
 
         syc = sy.SonicYang(sonic_yang_dir)
         syc.loadYangModel()
@@ -424,13 +519,18 @@ class Test_SonicYang(object):
         '''
         test_file = sonic_yang_data['test_file']
         syc = sonic_yang_data['syc']
-        # Currently only 3 YANG files are not directly related to config, along with event YANG models
-        # which are: sonic-extension.yang, sonic-types.yang, sonic-bgp-common.yang, sonic-event.yang
-        # and sonic-alarm.yang. Hard coding it right now.
-        # event YANG models do not map directly to config_db and are included to NON_CONFIG_YANG_FILES at run time
-        # If any more such helper yang files are added, we need to update here.
-        EVENT_YANG_FILES = sum(1 for yang_model in syc.yangFiles if 'sonic-events' in yang_model)
-        NON_CONFIG_YANG_FILES = 6 + EVENT_YANG_FILES
+        # YANG modules that do not map directly to Config DB tables.
+        # Helper/type modules:
+        #   sonic-extension, sonic-types, sonic-bgp-common, sonic-event, sonic-alarm, sonic-platform-node
+        # Event YANG modules (collected dynamically):
+        #   sonic-events-*  (e.g. sonic-events-bgp, sonic-events-host, ...)
+        # If any more such helper yang modules are added, update this set.
+        NON_CONFIG_MODULES = {
+            'sonic-extension', 'sonic-types', 'sonic-bgp-common',
+            'sonic-event', 'sonic-alarm', 'sonic-platform-node'
+        }
+        EVENT_MODULES = { m for m in syc.yangFiles if 'sonic-events' in m }
+        NON_CONFIG_MODULES |= EVENT_MODULES
         # read config
         jIn = self.readIjsonInput(test_file, 'SAMPLE_CONFIG_DB_JSON')
         jIn = json.loads(jIn)
@@ -441,7 +541,9 @@ class Test_SonicYang(object):
         # loaded in Data tree.
         assert len(syc.jIn) == numTables
         print("{}:{}".format(len(syc.xlateJson), len(syc.yangFiles)))
-        assert len(syc.xlateJson) == len(syc.yangFiles) - NON_CONFIG_YANG_FILES
+        # Union of non-config modules and config-false modules
+        nonConfigModules = (NON_CONFIG_MODULES | syc.configFalseModules) & set(syc.yangFiles)
+        assert len(syc.xlateJson) == len(syc.yangFiles) - len(nonConfigModules)
         # Validate data tree
         validTree = False
         try:
@@ -480,6 +582,162 @@ class Test_SonicYang(object):
             raise Exception("Xlate and Rev Xlate failed")
 
         return
+
+    @pytest.fixture
+    def dhcp_match_config(self):
+        return {
+            "VLAN": {
+                "Vlan100": {"vlanid": "100"},
+            },
+            "DHCP_SERVER_IPV4": {
+                "Vlan100": {
+                    "mode": "PORT",
+                    "lease_time": "900",
+                    "netmask": "255.255.255.0",
+                    "state": "enabled",
+                },
+            },
+            "DHCP_SERVER_IPV4_MATCH": {
+                "vendor": {"type": "option60", "value": " MAIA A "},
+            },
+            "DHCP_SERVER_IPV4_BINDING": {
+                "Vlan100|b1": {"matches": ["vendor"], "ips": ["192.0.2.20"]},
+            },
+        }
+
+    @pytest.fixture
+    def recovery_yang(self, sonic_yang_data):
+        syc = sy.SonicYang(sonic_yang_data["yang_dir"])
+        syc.loadYangModel()
+        return syc
+
+    @pytest.mark.parametrize("config", [
+        pytest.param({"PORT": {"Ethernet0|extra": {}}}, id="port-key"),
+        pytest.param({"PORT": {"Ethernet0": {"unknown-leaf": "bad"}}}, id="port-field"),
+        pytest.param(
+            {"DHCP_SERVER_IPV4_MATCH": {"vendor|extra": {"type": "option60", "value": "MAIA"}}},
+            id="match-key",
+        ),
+    ])
+    def test_translation_error_clears_element_path(self, recovery_yang, config):
+        with pytest.raises(sy.SonicYangException, match="All Keys are not parsed"):
+            recovery_yang.loadData(config)
+
+        assert recovery_yang.elementPath == []
+        assert recovery_yang.root is None
+
+    @pytest.mark.parametrize("table,error", [
+        ("DHCP_SERVER_IPV4_MATCH", "Match condition name must not have"),
+        ("DHCP_SERVER_IPV4_BINDING", "DHCP binding name must not have"),
+    ])
+    @pytest.mark.parametrize("leading", [True, False], ids=["leading", "trailing"])
+    def test_dhcp_key_rejected_after_translation_error(
+            self, recovery_yang, dhcp_match_config, table, error, leading):
+        with pytest.raises(sy.SonicYangException, match="All Keys are not parsed"):
+            recovery_yang.loadData({"PORT": {"Ethernet0|extra": {}}})
+
+        old_key = next(iter(dhcp_match_config[table]))
+        prefix, _, name = old_key.rpartition("|")
+        name = " " + name if leading else name + " "
+        key = prefix + "|" + name if prefix else name
+        config = {table: {key: dhcp_match_config[table][old_key]}}
+        if table == "DHCP_SERVER_IPV4_BINDING":
+            config.update({key: value for key, value in dhcp_match_config.items() if key != table})
+
+        with pytest.raises(sy.SonicYangException, match=error):
+            recovery_yang.loadData(config)
+
+        assert recovery_yang.elementPath == []
+        assert recovery_yang.root is None
+
+    @pytest.mark.parametrize("failed_table", ["PORT", "DHCP_SERVER_IPV4_MATCH"])
+    @pytest.mark.parametrize("first_table", ["PORT", "DHCP_SERVER_IPV4_MATCH", "DHCP_SERVER_IPV4_BINDING"])
+    def test_valid_config_after_translation_error(
+            self, recovery_yang, dhcp_match_config, failed_table, first_table):
+        invalid_key = "Ethernet0|extra" if failed_table == "PORT" else "vendor|extra"
+        with pytest.raises(sy.SonicYangException, match="All Keys are not parsed"):
+            recovery_yang.loadData({failed_table: {invalid_key: {}}})
+
+        port = {"lanes": "0", "speed": "1000"}
+        expected = dict(dhcp_match_config, PORT={"Ethernet0": port})
+        config = dict(dhcp_match_config, PORT={" Ethernet0 ": dict(port)})
+        first = config.pop(first_table)
+        config = {first_table: first, **config}
+
+        recovery_yang.loadData(config)
+        recovery_yang.validate_data_tree()
+        assert recovery_yang.getData() == expected
+        assert recovery_yang.elementPath == []
+
+    def test_load_after_reverse_translation_error(self, recovery_yang):
+        invalid_yang = {
+            "sonic-dhcp-server-ipv4:sonic-dhcp-server-ipv4": {
+                "DHCP_SERVER_IPV4_MATCH": {
+                    "DHCP_SERVER_IPV4_MATCH_LIST": [{"type": "option60", "value": "MAIA"}],
+                },
+            },
+        }
+        with pytest.raises(Exception, match="key name not found in entry"):
+            recovery_yang.XlateYangToConfigDB(invalid_yang)
+
+        port = {"lanes": "0", "speed": "1000"}
+        recovery_yang.loadData({"PORT": {" Ethernet0 ": port}})
+        recovery_yang.validate_data_tree()
+        assert recovery_yang.getData() == {"PORT": {"Ethernet0": port}}
+        assert recovery_yang.elementPath == []
+
+    @pytest.mark.parametrize("table,field,error", [
+        ("DHCP_SERVER_IPV4_MATCH", "name", "Match condition name must not have"),
+        ("DHCP_SERVER_IPV4_BINDING", "binding", "DHCP binding name must not have"),
+    ])
+    @pytest.mark.parametrize("whitespace", [
+        pytest.param(" ", id="space"),
+        pytest.param("\t", id="tab"),
+        pytest.param("\u00a0", id="NBSP"),
+        pytest.param("\u2003", id="em-space"),
+    ])
+    @pytest.mark.parametrize("leading", [True, False], ids=["leading", "trailing"])
+    def test_dhcp_match_reject_key_whitespace(
+            self, sonic_yang_data, dhcp_match_config, table, field, error, whitespace, leading):
+        config = dhcp_match_config
+        old_key = next(iter(config[table]))
+        prefix, _, name = old_key.rpartition("|")
+        name = whitespace + name if leading else name + whitespace
+        key = prefix + "|" + name if prefix else name
+        config[table][key] = config[table].pop(old_key)
+        if field == "name":
+            config["DHCP_SERVER_IPV4_BINDING"]["Vlan100|b1"]["matches"] = [name]
+
+        syc = sonic_yang_data["syc"]
+        with pytest.raises(sy.SonicYangException, match=error):
+            syc.loadData(config)
+
+    def test_dhcp_match_reject_key_collision(self, sonic_yang_data, dhcp_match_config):
+        bindings = dhcp_match_config["DHCP_SERVER_IPV4_BINDING"]
+        bindings["Vlan100|b1 "] = dict(bindings["Vlan100|b1"])
+        with pytest.raises(sy.SonicYangException, match="DHCP binding name must not have"):
+            sonic_yang_data["syc"].loadData(dhcp_match_config)
+
+    @pytest.mark.parametrize("match_name,binding_name", [
+        ("v", "b"),
+        ("vendor a", "binding a"),
+        ("vendor  a", "binding  a"),
+        ("rack-1.vendor_a:x", "rack-1.binding_a:x,1"),
+    ])
+    def test_dhcp_match_configdb_roundtrip(
+            self, sonic_yang_data, dhcp_match_config, match_name, binding_name):
+        config = dhcp_match_config
+        matches = config["DHCP_SERVER_IPV4_MATCH"]
+        matches[match_name] = matches.pop("vendor")
+        bindings = config["DHCP_SERVER_IPV4_BINDING"]
+        bindings["Vlan100|" + binding_name] = bindings.pop("Vlan100|b1")
+        bindings["Vlan100|" + binding_name]["matches"] = [match_name]
+        syc = sonic_yang_data["syc"]
+
+        syc.loadData(config)
+        syc.validate_data_tree()
+        assert syc.getData() == config
+        assert not syc.tablesWithOutYang
 
     def test_table_with_no_yang(self, sonic_yang_data):
         # in this test, tables with no YANG models must be stored seperately
@@ -631,6 +889,46 @@ class Test_SonicYang(object):
             "default quiet=False must log 'Try to load Data': {}".format(msgs)
 
         return
+
+    BGP_NEIGHBOR_XPATH = "/sonic-bgp-neighbor:sonic-bgp-neighbor/BGP_NEIGHBOR/BGP_NEIGHBOR_LIST"
+
+    def _leaf_type(self, syc, leaf):
+        snodes = list(syc.ctx.find_path("{}/{}".format(self.BGP_NEIGHBOR_XPATH, leaf)))
+        assert len(snodes) == 1
+        return snodes[0].type()
+
+    def test_union_member_types_keeps_trailing_leafrefs(self, sonic_yang_data):
+        # neighbor is a union of inet:ip-address (itself a union of ipv4 and
+        # ipv6) and four leafrefs; libyang compiles it flat into six members.
+        syc = sonic_yang_data['syc']
+        neighbor = self._leaf_type(syc, "neighbor")
+
+        members = sy.SonicYang.union_member_types(neighbor)
+        assert [m.basename() for m in members] == ['string', 'string'] + ['leafref'] * 4
+        assert 'VLAN_SUB_INTERFACE_LIST' in members[-1].leafref_path()
+        # union_types() pairs the six compiled members with the five parsed
+        # ones and drops the last.
+        assert len(list(neighbor.union_types())) == 5
+
+    def test_union_member_types_of_non_union(self, sonic_yang_data):
+        syc = sonic_yang_data['syc']
+        assert sy.SonicYang.union_member_types(self._leaf_type(syc, "peer_group_name")) == []
+
+    def test_yjson_union_keeps_trailing_leafrefs(self, sonic_yang_data):
+        syc = sonic_yang_data['syc']
+
+        def child(node, kind, name):
+            children = node[kind] if isinstance(node[kind], list) else [node[kind]]
+            return next(c for c in children if c['@name'] == name)
+
+        module = next(m['module'] for m in syc.yJson if m['module']['@name'] == 'sonic-bgp-neighbor')
+        node = child(module, 'container', 'sonic-bgp-neighbor')
+        node = child(node, 'container', 'BGP_NEIGHBOR')
+        node = child(node, 'list', 'BGP_NEIGHBOR_LIST')
+        node = child(node, 'leaf', 'neighbor')
+        members = node['type']['type']
+        assert len(members) == 6
+        assert 'VLAN_SUB_INTERFACE_LIST' in members[-1]['path']['@value']
 
     def teardown_class(self):
         pass

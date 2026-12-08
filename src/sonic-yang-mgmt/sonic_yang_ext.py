@@ -28,6 +28,13 @@ Type_1_list_maps_model = [
     'TC_TO_DSCP_MAP_LIST',
 ]
 
+DATA_NODE_TYPES = (
+    ly.SNode.CONTAINER,
+    ly.SNode.LIST,
+    ly.SNode.LEAF,
+    ly.SNode.LEAFLIST,
+)
+
 # Workaround for those fields who is defined as leaf-list in YANG model but have string value in config DB.
 # Dictinary structure key = (<table_name>, <field_name>), value = seperator
 LEAF_LIST_WITH_STRING_VALUE_DICT = {
@@ -135,12 +142,29 @@ class SonicYangExtMixin(SonicYangPathMixin):
             if top.name() != m.name():
                 raise SonicYangException("topLevelContainer mismatch {}:{}".format(
                     top.name(), m.name()))
-            for table in top.children(types=(ly.SNode.CONTAINER,)):
-                self.confDbYangMap[table.name()] = {
-                    'module': m.name(),
-                    'topLevelContainer': top.name(),
-                    'container': table,
-                }
+
+            if top.config_false():
+                self.configFalseModules.add(m.name())
+                continue
+
+            dataNodes = list(top.children(types=DATA_NODE_TYPES))
+            if not dataNodes:
+                continue
+
+            hasConfigChild = False
+            for node in dataNodes:
+                if node.config_false():
+                    continue
+                hasConfigChild = True
+                if isinstance(node, ly.SContainer):
+                    self.confDbYangMap[node.name()] = {
+                        'module': m.name(),
+                        'topLevelContainer': top.name(),
+                        'container': node,
+                    }
+
+            if not hasConfigChild:
+                self.configFalseModules.add(m.name())
 
     """
     Get module, topLevelContainer(TLC) and container SNode for a config DB table
@@ -202,8 +226,12 @@ class SonicYangExtMixin(SonicYangPathMixin):
             raise Exception("Value not found for {} in {}".format(keys, tableKey))
         # create the keyDict
         keyDict = dict()
+        # Let these new schemas validate the original keys. Trimming first hides
+        # forbidden whitespace and can change references or collapse distinct keys.
+        preserve_key = self.elementPath and self.elementPath[0] in (
+            "DHCP_SERVER_IPV4_MATCH", "DHCP_SERVER_IPV4_BINDING")
         for i in range(len(keyList)):
-            keyDict[keyList[i]] = value[i].strip()
+            keyDict[keyList[i]] = value[i] if preserve_key else value[i].strip()
 
         return keyDict
 
@@ -553,6 +581,7 @@ class SonicYangExtMixin(SonicYangPathMixin):
 
     """
     xlate ConfigDB json to Yang json
+    Scope traversal state to each table, including when translation fails.
     """
     def _xlateConfigDBtoYang(self, jIn, yangJ):
 
@@ -566,10 +595,12 @@ class SonicYangExtMixin(SonicYangPathMixin):
             yangJ[key] = dict() if yangJ.get(key) is None else yangJ[key]
             yangJ[key][subkey] = dict()
             self.sysLog(msg="xlateConfigDBtoYang {}:{}".format(key, subkey))
-            self.elementPath.append(table)
-            self._xlateContainer(cmap['container'], yangJ[key][subkey], \
-                                jIn[table], table)
-            self.elementPath = []
+            self.elementPath = [table]
+            try:
+                self._xlateContainer(
+                    cmap['container'], yangJ[key][subkey], jIn[table], table)
+            finally:
+                self.elementPath = []
 
         return
 
