@@ -407,37 +407,17 @@ class TestCfgGenPlatformJson(TestCase):
             ports, _, _ = get_port_config(source=(None, "test_platform.json", None))
             self.assertEqual(set(ports), {"Ethernet192", "Ethernet200"})
 
-        for field, interface in (("lanes", "Ethernet192"), ("index", "Ethernet192"), (None, "Port192")):
-            properties = {key: value for key, value in test_platform_json["interfaces"]["Ethernet192"].items()
-                          if key != field}
-            with self.subTest(field=field, interface=interface), \
-                    mock.patch.dict(test_platform_json["interfaces"], {interface: properties}, clear=True):
-                with self.assertRaisesRegex(RuntimeError, rf"{interface}.*Supported modes:.*1x100G"):
-                    get_child_ports(interface, "1x100G", "test_platform.json")
-
     def test_invalid_selection(self):
         mode_error = r"Ethernet20.*Supported modes:"
         with tempfile.TemporaryDirectory() as directory:
             selection = os.path.join(directory, 'hwsku.json')
             source = (None, self.platform_json, selection)
-            for interfaces, error in (
-                    ({'Ethernet20': {}}, mode_error),
-                    ({'Ethernet20': None}, mode_error),
-                    ({'Ethernet20': {'default_brkout_mode': None}}, mode_error),
-                    ({'Ethernet20': {'default_brkout_mode': 42}}, mode_error),
-                    ({'Ethernet20': {'default_brkout_mode': 'invalid'}}, mode_error),
-                    ({'Ethernet20': {'default_brkout_mode': '1xG[40G]'}}, mode_error),
-                    ({'Ethernet20': {'default_brkout_mode': '1x100G[40G] (4)\njunk'}}, mode_error),
-                    ({'Ethernet20': {'default_brkout_mode': '3x25G'}}, mode_error),
-                    ({'Ethernet20': {'default_brkout_mode': '1x100G[40G]'},
-                      'Ethernet999': {'default_brkout_mode': '1x100G'}}, r"Unknown interfaces.*Ethernet999")):
-                with self.subTest(interfaces=interfaces):
+            for mode in (None, 42, 'invalid', '1xG[40G]', '1x100G[40G] (4)\njunk', '3x25G'):
+                with self.subTest(mode=mode):
                     with open(selection, 'w') as config:
-                        json.dump({'interfaces': interfaces}, config)
-                    with self.assertRaisesRegex(RuntimeError, error):
+                        json.dump({'interfaces': {'Ethernet20': {'default_brkout_mode': mode}}}, config)
+                    with self.assertRaisesRegex(RuntimeError, mode_error):
                         get_port_config(hwsku_config_file=selection, source=source)
-                    if 'Ethernet999' in interfaces:
-                        self.assertEqual(set(get_port_config(source=source)[0]), {'Ethernet20'})
 
     def test_unsupported_port_config_filename(self):
         for filename in ('hwsku.json', 'ports.txt'):

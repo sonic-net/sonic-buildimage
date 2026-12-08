@@ -223,8 +223,7 @@ def get_port_config(hwsku=None, platform=None, port_config_file=None, hwsku_conf
     # Read from 'platform.json' file
     if Path(port_config_file).name.endswith(PLATFORM_JSON):
         ports, port_alias_map, port_alias_asic_map = parse_platform_json_file(
-            hwsku_json_file, port_config_file,
-            validate_interface_names=hwsku_config_file is not None)
+            hwsku_json_file, port_config_file)
         if asic_name is not None:
             # External minigraph links need alias -> ASIC port -> SONiC port.
             # Use the generated port name when no separate ASIC name is supplied.
@@ -571,16 +570,12 @@ select_minimum chooses the highest-speed single-port layout instead.
 """
 def get_child_ports(interface, breakout_mode, platform_json_file, select_minimum=False):
     port_dict = readJson(platform_json_file)
-    properties = port_dict[INTF_KEY][interface]
-    try:
-        mode_handler = BreakoutCfg(interface, breakout_mode, properties, select_minimum=select_minimum)
-        return mode_handler.get_config()
-    except (KeyError, ValueError) as error:
-        raise RuntimeError(f"Invalid platform data for interface '{interface}': {error}. "
-                           f"Supported modes: {', '.join(properties.get('breakout_modes', {}))}")
+    mode_handler = BreakoutCfg(interface, breakout_mode, port_dict[INTF_KEY][interface],
+                              select_minimum=select_minimum)
+    return mode_handler.get_config()
 
 
-def parse_platform_json_file(hwsku_json_file, platform_json_file, validate_interface_names=False):
+def parse_platform_json_file(hwsku_json_file, platform_json_file):
     ports = {}
     port_alias_map = {}
     port_alias_asic_map = {}
@@ -606,8 +601,7 @@ def parse_platform_json_file(hwsku_json_file, platform_json_file, validate_inter
             continue
 
         # take default_brkout_mode from hwsku.json
-        entry = hwsku_dict[INTF_KEY][intf]
-        brkout_mode = entry.get(BRKOUT_MODE) if isinstance(entry, dict) else None
+        brkout_mode = hwsku_dict[INTF_KEY][intf][BRKOUT_MODE]
 
         child_ports = get_child_ports(intf, brkout_mode, platform_json_file,
                                      select_minimum=not hwsku_json_file)
@@ -622,11 +616,6 @@ def parse_platform_json_file(hwsku_json_file, platform_json_file, validate_inter
                             child_ports.get(child)[key] = item
 
         ports.update(child_ports)
-
-    if validate_interface_names:
-        unknown_interfaces = set(hwsku_dict[INTF_KEY]) - set(port_dict[INTF_KEY]) - set(ports)
-        if unknown_interfaces:
-            raise RuntimeError(f"Unknown interfaces in '{hwsku_json_file}': {', '.join(sorted(unknown_interfaces))}")
 
     if ports is None:
         raise Exception("Ports dictionary is None")

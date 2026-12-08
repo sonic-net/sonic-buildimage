@@ -16,7 +16,8 @@
 Only selected platform cages or generated child ports are configured. Breakout
 modes supply port attributes; `fec`, `autoneg`, and `role` may be overridden.
 Modes accept whitespace between option groups, such as `4x25G (4) [10G,1G]`.
-Invalid or unreadable selections fail rather than fall back.
+Unreadable selections and invalid breakout modes fail rather than fall back.
+Unmatched interface entries are ignored.
 
 Generate ports directly:
 
