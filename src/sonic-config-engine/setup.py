@@ -12,7 +12,7 @@ sonic_dependencies = ['sonic-py-common']
 
 # Common dependencies for Python 2 and 3
 dependencies = [
-    'bitarray==2.8.1',
+    'bitarray==2.8.5',
     'lxml>=4.9.1',
     'netaddr==0.8.0',
 ]
@@ -50,7 +50,8 @@ py_modules = [
     'openconfig_acl',
     'portconfig',
     'smartswitch_config',
-    'asic_sensors_config'
+    'asic_sensors_config',
+    'gearbox_sensors_config'
 ]
 if os.path.isfile(os.path.join(os.path.dirname(__file__), 'minigraph_custom.py')):
     py_modules.append('minigraph_custom')

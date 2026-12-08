@@ -52,7 +52,7 @@ def resolution_fixture(registry, source):
         prefix = registry + "/modules/" + name + "/" + version + "/"
         files[prefix + "MODULE.bazel"] = f'module(name="{name}", version="{version}")\n'.encode()
         files[prefix + "source.json"] = json.dumps({
-            "url": f"https://github.com/securely1g/{name}/archive/{commit}.tar.gz",
+            "url": f"https://github.com/sonic-net/{name}/archive/{commit}.tar.gz",
             "strip_prefix": name + "-" + commit, "integrity": integrity,
         }).encode()
     prefix = identity.BCR + "/modules/patchelf/0.18.0.bcr.1/"
@@ -123,7 +123,7 @@ class IsolatedKernelTemplateTest(unittest.TestCase):
             identity._producer({"kernel_gitlink": gitlink, "modules": modules})
         source = ROOT / prepare.KERNEL_PATH
         if (source / "MODULE.bazel").is_file():
-            self.assertEqual(prepare.consumer_modules(ROOT, source, gitlink), modules)
+            self.assertEqual(prepare.consumer_modules(ROOT, source, gitlink)[0], modules)
 
 
 class KernelCacheIdentityTest(unittest.TestCase):
@@ -149,10 +149,7 @@ class KernelCacheIdentityTest(unittest.TestCase):
         _, files = resolution_fixture(self.registry, self.source)
         modules = {url: value for url, value in files.items() if url.endswith(("/MODULE.bazel", "/source.json"))}
         path = f"/modules/{name}/{version}/"
-        for filename in ("MODULE.bazel", "source.json"):
-            modules[identity.UPSTREAM_REGISTRY + path + filename] = modules.pop(self.registry + path + filename)
-        modules[self.registry + path + "MODULE.bazel"] = None
-        url = identity.UPSTREAM_REGISTRY + path + "source.json"
+        url = self.registry + path + "source.json"
         metadata = json.loads(modules[url])
         for owner, archive_commit, valid in (("sonic-net", commit, True), ("securely1g", commit, False),
                                              ("sonic-net", "e" * 40, False)):

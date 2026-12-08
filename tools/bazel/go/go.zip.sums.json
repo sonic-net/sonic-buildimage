@@ -47,7 +47,7 @@
   "github.com/pborman/getopt@v1.1.0": "5117f6054730754441809a2604fe00118686fbb2ed59f17274b5a1881d7133bf",
   "github.com/philopon/go-toposort@v0.0.0-20170620085441-9be86dbd762f": "4061ab73b5dbf316287ee294b7ed7f3f4167f57e56644bd3ff685e26c71ee595",
   "github.com/pkg/profile@v1.7.0": "57a65d6ca3ae5df11653052de9e74052feb2d802fd8c4cb10d9a56f0466cc85f",
-  "github.com/pkg/sftp@v1.13.12": "ff44bd0b698800c685fa062a8f9b02e5a74051e1cb88b1a0b12c4f0e4d0ab98a",
+  "github.com/pkg/sftp@v1.13.13": "83005cc2156ae435f0ba5b8a4125868467f6f0eab78c53e15b3ab5ee084c7fe5",
   "github.com/planetscale/vtprotobuf@v0.6.1-0.20240409071808-615f978279ca": "19e38fb1b826fb2f9c1d212670d6e5c1119797852f801d97f26722eeffc437b7",
   "github.com/pmezard/go-difflib@v1.0.0": "de04cecc1a4b8d53e4357051026794bcbc54f2e6a260cfac508ce69d5d6457a0",
   "github.com/redis/go-redis/v9@v9.23.0": "cf664fa3175005751b50bff2e50c799c9b12c2b2f11182b951f24a8986398ac0",
