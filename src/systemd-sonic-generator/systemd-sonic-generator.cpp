@@ -206,11 +206,11 @@ static bool is_devnull(const char* path)
     return strcmp(resolved_path, "/dev/null") == 0;
 }
 
-static char* strdup_or_exit(const char* line)
+static char* strdup_or_exit(const char* str)
 {
-    char* copy = strdup(line);
+    char* copy = strdup(str);
     if (copy == NULL) {
-        log_to_kmsg("Failed to duplicate generator configuration line: %s\n", strerror(errno));
+        log_to_kmsg("strdup failed: %s\n", strerror(errno));
         exit(EXIT_FAILURE);
     }
     return copy;

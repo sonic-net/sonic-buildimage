@@ -744,7 +744,7 @@ TEST_F(SsgFunctionTest, get_unit_files_strdup_failure) {
         strdup_calls_before_failure = 1;
         char* unit_files[NUM_UNIT_FILES] = {};
         get_unit_files(g_config_file, unit_files, NUM_UNIT_FILES);
-    }, ::testing::ExitedWithCode(EXIT_FAILURE), "Failed to duplicate generator configuration line");
+    }, ::testing::ExitedWithCode(EXIT_FAILURE), "strdup failed: Cannot allocate memory");
 }
 
 TEST_F(SsgFunctionTest, get_install_targets_strdup_failure) {
@@ -753,7 +753,7 @@ TEST_F(SsgFunctionTest, get_install_targets_strdup_failure) {
         strdup_calls_before_failure = 1;
         char* targets[NUM_UNIT_FILES] = {};
         get_install_targets("test.service", targets);
-    }, ::testing::ExitedWithCode(EXIT_FAILURE), "Failed to duplicate generator configuration line");
+    }, ::testing::ExitedWithCode(EXIT_FAILURE), "strdup failed: Cannot allocate memory");
 }
 
 TEST_F(SsgFunctionTest, get_unit_files) {
