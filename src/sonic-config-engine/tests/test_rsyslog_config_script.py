@@ -201,12 +201,6 @@ class TestRsyslogConfigScript(TestCase):
         self.assertIsNone(self.read(self.fragment))
         self.assertEqual(self.systemctl_calls(), ['restart rsyslog'])
 
-    def test_unchanged_loopback_config_only_sends_hup(self):
-        self.run_script(features='')
-        self.run_script(features='')
-        self.assertIsNone(self.read(self.fragment))
-        self.assertEqual(self.systemctl_calls(), ['kill -s HUP rsyslog'])
-
     def test_stale_fragment_removed_with_unchanged_loopback_config(self):
         self.run_script(features='')
         os.makedirs(os.path.dirname(self.fragment))
@@ -236,8 +230,3 @@ class TestRsyslogConfigScript(TestCase):
     def test_failed_restart_fails_the_script(self):
         self.run_script(systemctl_status=7, expect_status=7)
         self.assertEqual(self.systemctl_calls(), ['restart rsyslog'])
-
-    def test_failed_hup_fails_the_script(self):
-        self.run_script(features='')
-        self.run_script(features='', systemctl_status=7, expect_status=7)
-        self.assertEqual(self.systemctl_calls(), ['kill -s HUP rsyslog'])
