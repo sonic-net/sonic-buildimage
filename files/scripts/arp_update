@@ -38,18 +38,20 @@ run_with_retry_cmd() {
     return 1
 }
 
-run_arping_with_retry() {
+send_arping_refresh() {
     local ifname="$1"
     local ip="$2"
-    run_with_retry_cmd "arping on ${ifname} to ${ip}" \
-        arping -q -w 0 -c 1 -i "$ifname" "$ip" >/dev/null 2>&1
+    # Fire-and-forget refresh: with -w 0 arping exits before any reply arrives and
+    # returns non-zero even for reachable neighbors, so neither retry nor rc check is meaningful.
+    arping -q -w 0 -c 1 -i "$ifname" "$ip" >/dev/null 2>&1
 }
 
-run_ndisc6_with_retry() {
+send_ndisc6_refresh() {
     local ifname="$1"
     local ip="$2"
-    run_with_retry_cmd "ndisc6 on ${ifname} to ${ip}" \
-        ndisc6 -q -w 0 -1 "$ip" "$ifname" >/dev/null 2>&1
+    # Fire-and-forget refresh: with -w 0 ndisc6 exits before any advertisement arrives and
+    # returns non-zero even for reachable neighbors, so neither retry nor rc check is meaningful.
+    ndisc6 -q -w 0 -1 "$ip" "$ifname" >/dev/null 2>&1
 }
 
 run_ipv6_multicast_ping() {
@@ -205,8 +207,8 @@ while /bin/true; do
       #   ...
       while read -r ip ifname; do
           [ -z "$ip" ] && continue
-          run_arping_with_retry "$ifname" "$ip"
-      done < <(ip -4 neigh show | grep "$vlan" | awk '{print $1, $3}')
+          send_arping_refresh "$ifname" "$ip"
+      done < <(ip -4 neigh show | grep -v NOARP | grep "$vlan" | awk '{print $1, $3}')
 
       # send ipv6 multicast pings to Vlan interfaces to get/refresh link-local addrs
       run_ipv6_multicast_ping 1 "$vlan"
@@ -217,8 +219,8 @@ while /bin/true; do
       #   ...
       while read -r ip ifname; do
           [ -z "$ip" ] && continue
-          run_ndisc6_with_retry "$ifname" "$ip"
-      done < <(ip -6 neigh show | grep -v fe80 | grep "$vlan" | awk '{print $1, $3}')
+          send_ndisc6_refresh "$ifname" "$ip"
+      done < <(ip -6 neigh show | grep -v fe80 | grep -v NOARP | grep "$vlan" | awk '{print $1, $3}')
 
       if [[ $SUBTYPE == "dualtor" ]]; then
         # capture all current failed/incomplete IPv6 neighbors in the kernel to avoid situations where new neighbors are learned
