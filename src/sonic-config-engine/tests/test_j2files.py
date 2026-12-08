@@ -125,7 +125,7 @@ class TestBufferCableLength(TestCase):
             {'Ethernet0': '500m', 'Ethernet4': '500m'}
         )
 
-    def test_leaf_lowerspine_cable_length_primary_override_falls_back(self):
+    def test_leaf_lowerspine_cable_length_reverse_override_preserved(self):
         templates = {
             'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n',
             'buffers_config_organization.j2': (
@@ -135,15 +135,16 @@ class TestBufferCableLength(TestCase):
         }
         self.assertEqual(
             self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
-            {'Ethernet0': '300m', 'Ethernet4': '600m'}
+            {'Ethernet0': '600m', 'Ethernet4': '600m'}
         )
 
     def test_leaf_lowerspine_cable_length_override(self):
         templates = {
+            'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n',
             'buffers_config_organization.j2': (
                 "{% set _ = buffer_config_extensions.ports2cable.update("
                 "{'leafrouter_lowerspinerouter': '40m'}) %}"
-            )
+            ),
         }
         self.assertEqual(
             self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
