@@ -141,8 +141,13 @@ jobs:
           fi
           BUILD_OPTIONS="$BUILD_OPTIONS ENABLE_SOURCE_ARCHIVE=y"
           if [ $(secure_boot_enabled) == yes ]; then
-            openssl req -new -x509 -newkey rsa:4096 -subj "/CN=SONiC db certificate/dnQualifier=$(GROUP_NAME)/" -keyout db.key -out db.crt -days 1 -noenc -sha512
-            BUILD_OPTIONS="$BUILD_OPTIONS SECURE_UPGRADE_MODE=dev SECURE_UPGRADE_DEV_SIGNING_KEY=$(pwd)/db.key SECURE_UPGRADE_SIGNING_CERT=$(pwd)/db.crt"
+            mkdir target/secure-boot-certs
+            for i in db KEK PK; do
+              openssl req -new -x509 -newkey rsa:4096 -subj "/CN=SONiC ${i} certificate/dnQualifier=$(GROUP_NAME)/" -keyout target/secure-boot-certs/${i}.key -out target/secure-boot-certs/${i}.crt -days 1 -noenc -sha512
+            done
+            cert-to-efi-sig-list target/secure-boot-certs/db.crt target/secure-boot-certs/db.esl
+            sign-efi-sig-list -a -c target/secure-boot-certs/KEK.crt -k target/secure-boot-certs/KEK.key db target/secure-boot-certs/db.esl target/secure-boot-certs/db.auth
+            BUILD_OPTIONS="$BUILD_OPTIONS SECURE_UPGRADE_MODE=dev SECURE_UPGRADE_DEV_SIGNING_KEY=$(pwd)/target/secure-boot-certs/db.key SECURE_UPGRADE_SIGNING_CERT=$(pwd)/target/secure-boot-certs/db.crt SECURE_BOOT_DB_CERT=$(pwd)/target/secure-boot-certs/db.auth"
           fi
           if [ $(GROUP_NAME) == pensando ]; then
             make $BUILD_OPTIONS target/sonic-pensando.tar
@@ -173,6 +178,7 @@ jobs:
             fi
             make $BUILD_OPTIONS target/docker-sonic-vs.gz target/sonic-vs.img.gz
             make $BUILD_OPTIONS target/docker-ptf.gz
+            virt-fw-vars --inplace target/sonic-vs-uefi_sb-vars.fd -d KEK --set-pk 8c7f3d10-9b67-4e17-8d8a-73e6f9725b1d target/secure-boot-certs/PK.crt --add-kek 8c7f3d10-9b67-4e17-8d8a-73e6f9725b1d target/secure-boot-certs/KEK.crt
             if [ $(Build.Reason) != 'PullRequest' ];then
               gzip -kd target/sonic-vs.img.gz
               SONIC_RUN_CMDS="qemu-img convert target/sonic-vs.img -O vhdx -o subformat=dynamic target/sonic-vs.vhdx" make $BUILD_OPTIONS sonic-slave-run
