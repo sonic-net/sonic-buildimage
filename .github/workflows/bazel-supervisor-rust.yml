@@ -1,6 +1,47 @@
 name: Bazel Rust supervisor
 
 on:
+  pull_request:
+    paths:
+      - tools/bazel/ci/resources.py
+      - .github/actions/bazel-post-job-cleanup/**
+      - tools/bazel/ci/cleanup_container_bazel.py
+      - .github/workflows/bazel-supervisor-rust.yml
+      - .bazelrc
+      - .bazelversion
+      - MODULE.bazel
+      - tools/bazel/common.bazelrc
+      - tools/bazel/go-lock
+      - tools/bazel/go/**
+      - tools/bazel/tests/**
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/ci/libteam_draft_bazel.sh
+      - tools/bazel/ci/prepare_image_submodules.sh
+      - tools/bazel/ci/preserve_setup_bazel_cache.py
+      - tools/bazel/ci/repair_bazel_startup.py
+      - tools/bazel/ci/source_mirrors.py
+      - src/sonic-supervisord-utilities-rs/**
+  push:
+    branches: [master]
+    paths:
+      - tools/bazel/ci/resources.py
+      - .github/actions/bazel-post-job-cleanup/**
+      - tools/bazel/ci/cleanup_container_bazel.py
+      - .github/workflows/bazel-supervisor-rust.yml
+      - .bazelrc
+      - .bazelversion
+      - MODULE.bazel
+      - tools/bazel/common.bazelrc
+      - tools/bazel/go-lock
+      - tools/bazel/go/**
+      - tools/bazel/tests/**
+      - tools/bazel/debian_mirrors.cfg
+      - tools/bazel/ci/libteam_draft_bazel.sh
+      - tools/bazel/ci/prepare_image_submodules.sh
+      - tools/bazel/ci/preserve_setup_bazel_cache.py
+      - tools/bazel/ci/repair_bazel_startup.py
+      - tools/bazel/ci/source_mirrors.py
+      - src/sonic-supervisord-utilities-rs/**
   workflow_dispatch:
 
 permissions:
@@ -49,7 +90,7 @@ jobs:
         run: bash tools/bazel/ci/prepare_image_submodules.sh
       - uses: ./.github/actions/bazel-post-job-cleanup
         id: bazel_cleanup_register
-      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-version: 1.29.0
           bazelisk-cache: true
@@ -128,7 +169,7 @@ jobs:
       - name: Retain source and installed-package evidence
         id: bazel_upload_rust_packages
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: supervisor-rust-${{ matrix.arch }}
           path: artifacts/supervisor-rust/
