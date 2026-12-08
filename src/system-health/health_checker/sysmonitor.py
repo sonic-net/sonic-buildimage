@@ -148,6 +148,7 @@ class Sysmonitor(ThreadTaskBase):
         self.dnsrvs_name = set()
         self.state_db = None
         self.config_db = None
+        self._last_hwsku = None
         self.config = Config()
         self.myQ = queue.Queue()
 
@@ -252,7 +253,11 @@ class Sysmonitor(ThreadTaskBase):
                 device_config = {}
                 device_config['DEVICE_METADATA'] = self.config_db.get_table('DEVICE_METADATA')
                 localhost_metadata = device_config['DEVICE_METADATA'].get('localhost', {})
-                device_config.update(device_info.get_device_runtime_metadata(localhost_metadata=localhost_metadata))
+                # CONFIG_DB can briefly omit the HWSKU during a config reload.
+                self._last_hwsku = localhost_metadata.get('hwsku') or self._last_hwsku
+                device_config.update(device_info.get_device_runtime_metadata(
+                    hwsku=self._last_hwsku, localhost_metadata=localhost_metadata
+                ))
                 for srv, fields in feature_table.items():
                     if 'state' not in fields:
                         success = False
