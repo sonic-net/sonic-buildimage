@@ -1,7 +1,7 @@
 # Generated from source Requires-Dist for this target environment.
 Jinja2>=2.10
 PyYAML
-bitarray==2.8.1
+bitarray==2.8.5
 blkinfo==0.2.0
 enum34
 grpcio-tools==1.71.0
