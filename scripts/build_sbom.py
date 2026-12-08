@@ -68,6 +68,7 @@ import subprocess
 import sys
 import uuid
 from typing import Any, Optional
+from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -394,15 +395,73 @@ def find_post_versions(target_path: str, scope: str, kind: str,
 
 
 def read_deb_origins(target_path: str, scope: str) -> Optional[dict]:
-    """``{package: apt Origin}`` from a scope's `deb-origins`, or None."""
+    """``{package: (Origin, URL, suite/component)}`` from `deb-origins`."""
     path = os.path.join(target_path, "versions", scope, "post-versions",
                         "deb-origins")
     try:
         with open(path) as f:
-            rows = [line.rstrip("\n").split("\t", 1) for line in f]
+            rows = [line.rstrip("\n").split("\t") for line in f]
     except OSError:
         return None
-    return {r[0]: r[1] for r in rows if len(r) == 2 and r[0] and r[1]}
+    return {r[0]: tuple((r + ["", ""])[1:4])
+            for r in rows if len(r) >= 2 and r[0] and r[1]}
+
+
+def deb_sources(target_path: str, scopes: list, arch: str) -> tuple:
+    """``(listed, downloads)``: apt Origin and GitHub download of each deb."""
+    listed: dict = {}
+    downloads: dict = {}
+    for scope in sorted(scopes):
+        origins = read_deb_origins(target_path, scope) or {}
+        for vfile in find_post_versions(target_path, scope, "deb", arch):
+            for name, ver in parse_versions_file(vfile):
+                if name in origins:
+                    listed[(name, _strip_epoch(ver))] = origins[name]
+        try:
+            with open(os.path.join(target_path, "versions", scope,
+                                   "post-versions", "versions-web")) as f:
+                lines = f.readlines()
+        except OSError:
+            continue
+        for line in lines:
+            url = line.rsplit("==", 1)[0]
+            u = urlsplit(url)
+            fn = unquote(u.path).rsplit("/", 1)[-1]
+            if fn.endswith(".deb") and u.hostname == "github.com":
+                name, ver = (fn[:-4].split("_") + [""])[:2]
+                downloads[(name, _strip_epoch(ver))] = (
+                    u.path.split("/")[1], url, "")
+    return listed, downloads
+
+
+def deb_files_from_rootfs(fsroot: str) -> dict:
+    """``{path: {package}}`` from a rootfs's dpkg file lists."""
+    merged = {d for d in ("bin", "sbin", "lib", "lib32", "lib64", "libx32")
+              if os.path.islink(os.path.join(fsroot, d))}
+    out: dict = {}
+    for path in glob.glob(os.path.join(fsroot, "var/lib/dpkg/info/*.list")):
+        pkg = os.path.basename(path)[:-len(".list")].split(":")[0]
+        with open(path, errors="replace") as f:
+            for line in f:
+                p = line.rstrip("\n")
+                if p[1:].split("/")[0] in merged:
+                    p = "/usr" + p
+                out.setdefault(p, set()).add(pkg)
+    return out
+
+
+def read_deb_files(target_path: str, scope: str) -> dict:
+    """``{path: {package}}`` from the `deb-files` post_run_cleanup wrote."""
+    out: dict = {}
+    try:
+        with open(os.path.join(target_path, "versions", scope,
+                               "post-versions", "deb-files")) as f:
+            for line in f:
+                path, _, pkg = line.rstrip("\n").partition("\t")
+                out.setdefault(path, set()).add(pkg)
+    except OSError:
+        pass
+    return out
 
 
 def read_deb_sources(target_path: str) -> dict:
@@ -715,29 +774,38 @@ def local_debs(target_path: str, arch: str, components: list,
 
 def deb_origin(origins: Optional[dict], name: str, version: str,
                distro_ns: str, distro_supplier: str,
-               built: Optional[set] = None) -> tuple:
-    """``(namespace, supplier)`` for an installed deb, from its apt origin.
+               built: Optional[set], downloads: dict, listed: dict) -> tuple:
+    """``(namespace, supplier, URL, suite/component)`` for an installed deb.
 
     Another repository's package is named after its Origin
     (`pkg:deb/docker/docker-ce`, supplier Docker). One apt does not list
-    is SONiC's, with the supplier left to the recipe, if apt listed any
-    repository at all; where it listed none (missing file, or deleted
-    apt lists as in docker-base-trixie) only if ``built`` names it.
+    is, in order: its GitHub owner's if downloaded from GitHub, URL
+    included; SONiC's, with the supplier left to the recipe, if apt
+    listed any repository or ``built`` names it; as another shipped
+    scope's origin for that version (``listed``), where apt listed none
+    (missing file, or deleted apt lists as in docker-base-trixie); else
+    the distro's namespace with no supplier.
     """
-    origin = (origins or {}).get(name)
+    key = (name, _strip_epoch(version))
+    none = ("", "", "")
+    origin, url, dist = (origins or {}).get(name, none)
     if not origin:
-        if origins or (name, _strip_epoch(version)) in (built or ()):
-            return "sonic", ""
-        return distro_ns, distro_supplier
+        origin, url, dist = downloads.get(key, none)
+    if not origin:
+        if origins or key in (built or ()):
+            return "sonic", "", "", ""
+        origin, url, dist = listed.get(key, none)
+        if not origin:
+            return distro_ns, "", "", ""
     if origin.lower().startswith(distro_ns.lower()):
         # Debian, Debian Backports, Debian-Security ...
-        return distro_ns, distro_supplier
+        return distro_ns, distro_supplier, "", ""
     slug = re.sub(r"[^a-z0-9.+-]+", "-", origin.lower()).strip("-")
-    return (slug or distro_ns), origin
+    return (slug or distro_ns), origin, url, dist
 
 
 def observation_components_for_scope(
-    target_path: str, scope: str, arch: str, supplier: str,
+    target_path: str, scope: str, arch: str, supplier: str, sources: tuple,
     distro: Optional[tuple] = None, built: Optional[set] = None,
 ) -> list:
     """Emit observation-only components for everything in post-versions/.
@@ -759,6 +827,7 @@ def observation_components_for_scope(
         deb_distro = ""
         deb_supplier = supplier
     origins = read_deb_origins(target_path, scope)
+    listed, downloads = sources
 
     for vfile in find_post_versions(target_path, scope, "deb", arch):
         for name, ver in parse_versions_file(vfile):
@@ -774,8 +843,8 @@ def observation_components_for_scope(
             # publish a guess in place of the one value that was read off a
             # real filesystem. sonic:arch still records what the build was
             # configured for.
-            ns, who = deb_origin(origins, name, ver, deb_ns, deb_supplier,
-                                 built)
+            ns, who, url, dist = deb_origin(origins, name, ver, deb_ns,
+                                      deb_supplier, built, downloads, listed)
             deb_purl = sbom_purl.build(
                 "deb", name, ver, namespace=ns,
                 qualifiers={"distro": deb_distro},
@@ -787,6 +856,9 @@ def observation_components_for_scope(
                 "version": ver,
                 "purl": deb_purl,
                 **({"supplier": {"name": who}} if who else {}),
+                **({"externalReferences": [{
+                    "type": "distribution", "url": url,
+                    **({"comment": dist} if dist else {})}]} if url else {}),
                 "properties": [
                     {"name": "sonic:fragment_kind", "value": "observation"},
                     {"name": "sonic:scope", "value": scope},
@@ -795,6 +867,13 @@ def observation_components_for_scope(
             }
             components.append(comp)
 
+    located = {}
+    base = os.path.join(target_path, "versions", scope, "post-versions")
+    for lfile in glob.glob(os.path.join(base, f"py3-locations-*-{arch}")):
+        with open(lfile) as f:
+            for row in f:
+                name, ver, path = row.rstrip("\n").split("\t")
+                located[(name.replace("_", "-").lower(), ver)] = path
     for vfile in find_post_versions(target_path, scope, "py3", arch):
         for name, ver in parse_versions_file(vfile):
             norm = name.replace("_", "-").lower()
@@ -815,6 +894,9 @@ def observation_components_for_scope(
                     {"name": "sonic:scope", "value": scope},
                 ],
             }
+            if (norm, ver) in located:
+                _add_multi(comp, "sonic:located_in",
+                           f"{scope}:{located[(norm, ver)]}")
             components.append(comp)
 
     return components
@@ -1043,12 +1125,16 @@ def run_scanner(scanner_bin: str, tool: str, scan_target: str,
 
 
 def _scoped(comps: list, scope: str) -> list:
-    """Stamp sonic:scope, and the program the code was compiled into,
-    onto every component in a scan result."""
+    """Stamp sonic:scope, the program the code was compiled into, and a
+    Python package's metadata file onto every component in a scan result."""
     if scope:
         for c in comps:
             _add_scope(c, scope)
             _add_found_in(c, scope)
+            path = _property(c, "syft:location:0:path")
+            if path and c.get("purl", "").startswith("pkg:pypi/") and \
+                    not path.startswith(_CONTAINER_OVERLAY_PREFIX):
+                _add_multi(c, "sonic:located_in", f"{scope}:{path}")
     return comps
 
 
@@ -1543,7 +1629,7 @@ def _add_found_in(c: dict, scope: str) -> None:
     _add_multi(c, "sonic:found_in", binary_ref(scope, path))
 
 
-def binary_components(components: list) -> list:
+def binary_components(components: list, deb_files: dict) -> list:
     """Give code compiled into a program somewhere to hang from.
 
     A Go module is not something an image contains; it is compiled into a
@@ -1555,18 +1641,19 @@ def binary_components(components: list) -> list:
     filesystem we assembled, and nothing was reversing the second attribution.
 
     Scanning finds the program but names no component for it, so one is
-    synthesized per program per scope. The path is the name because it is what
+    synthesized per program per scope, or one across the scopes of the .deb
+    that installed it. The path is the name because it is what
     makes the answer usable: two programs can share a basename, and the
     question being answered is which file to rebuild.
 
-    It stops at the program deliberately. Which package ships that file is a
-    better answer still, and it is not in the document — syft is run with file
-    metadata off, so no component carries a file list, and guessing from the
-    name would attach a component to a package nobody observed shipping it.
+    ``deb_files`` (``{scope: {path: {package}}}``) names the .deb that
+    installed a program or a Python package, recorded on it as
+    `sonic:installed_by` where one .deb alone owns its path in every scope it
+    is in and is in no other. Such a program is one node across those scopes.
 
     Returns the synthesized components. The components they own were stamped
     at scan time by `_add_found_in` and carried across the dedupe by
-    `_promote_found_in`; this only names the programs they point at.
+    `_promote_found_in`.
     """
     found: dict = {}
     for c in components:
@@ -1576,21 +1663,66 @@ def binary_components(components: list) -> list:
             scope, path = _split_binary_ref(owner)
             if scope and path:
                 found.setdefault(owner, (scope, path))
-    return [
-        {
-            "bom-ref": owner,
-            "type": "application",
-            "name": path,
-            "description": (
-                "A program in the image, carrying code compiled into it"
-            ),
-            "properties": [
-                {"name": "sonic:scope", "value": scope},
-                {"name": "sonic:binary_path", "value": path},
-            ],
-        }
-        for owner, (scope, path) in sorted(found.items())
-    ]
+    debs: dict = {}
+    deb_scopes: dict = {}
+    for c in components:
+        if c.get("purl", "").startswith("pkg:deb/"):
+            deb_scopes[c["bom-ref"]] = _scope_values(c)
+            for scope in deb_scopes[c["bom-ref"]]:
+                debs.setdefault((scope, c.get("name")), []).append(
+                    c["bom-ref"])
+
+    def deb_for(scope: str, path: str) -> str:
+        pkgs = deb_files[scope].get(path, set())
+        refs = (debs.get((scope, next(iter(pkgs))), [])
+                if len(pkgs) == 1 else [])
+        return refs[0] if len(refs) == 1 else ""
+
+    def installed_by(locs: dict) -> list:
+        # One .deb alone owns the path in each scope, and is in no other.
+        owners = {deb_for(scope, path) for scope, path in locs.items()}
+        deb = owners.pop() if len(owners) == 1 else ""
+        return ([{"name": "sonic:installed_by", "value": deb}]
+                if deb and deb_scopes[deb] == set(locs) else [])
+
+    for c in components:
+        located = _multi_values(c, "sonic:located_in")
+        locs = dict(loc.partition(":")[::2] for loc in located)
+        if located and len(locs) == len(located) and \
+                set(locs) == _scope_values(c):
+            c["properties"] += installed_by(locs)
+
+    # One program node per path across every scope its .deb is in, so the
+    # .deb reaches no program another container holds.
+    groups: dict = {}
+    for owner, (scope, path) in found.items():
+        key = (path, deb_for(scope, path) or owner)
+        groups.setdefault(key, []).append(scope)
+    out = []
+    rename = {}
+    for (path, _), scopes in sorted(groups.items()):
+        by = installed_by({scope: path for scope in scopes})
+        for group in ([sorted(scopes)] if by else [[s] for s in scopes]):
+            ref = binary_ref("+".join(group), path)
+            rename.update({binary_ref(s, path): ref for s in group})
+            out.append({
+                "bom-ref": ref,
+                "type": "application",
+                "name": path,
+                "description": (
+                    "A program in the image, carrying code compiled into it"
+                ),
+                "properties": [
+                    {"name": "sonic:scope", "value": " ".join(group)},
+                    {"name": "sonic:binary_path", "value": path},
+                ] + by,
+            })
+    for c in components:
+        for p in c.get("properties") or []:
+            if p.get("name") == "sonic:found_in":
+                p["value"] = " ".join(sorted(
+                    {rename.get(v, v) for v in p["value"].split()}))
+    return out
 
 
 def build_dependency_graph(components: list, root_ref: str = "",
@@ -1815,6 +1947,11 @@ def build_dependency_graph(components: list, root_ref: str = "",
         info(f"Lockfile dependencies attributed to what was built beside "
              f"them: {placed_from_lockfile}")
 
+    # (7) a program or Python package belongs to the .deb that installed it.
+    for c in components:
+        if deb := _property(c, "sonic:installed_by"):
+            edges.setdefault(deb, set()).add(c["bom-ref"])
+
     # (4) containment: image -> containers -> packages
     if root_ref:
         container_ref_for: dict = {}
@@ -1838,12 +1975,15 @@ def build_dependency_graph(components: list, root_ref: str = "",
             ref = c.get("bom-ref")
             if not ref or ref == root_ref or c.get("type") == "container":
                 continue
+            if _property(c, "sonic:installed_by"):
+                continue
             if root_contains_all:
                 # Except what class (6) already hung off the program it was
-                # compiled into — the program itself is rooted here instead,
-                # so the module stays reachable. Keeping both would say the
-                # container holds the module directly *and* through the
-                # program, which is the restatement this attribution replaces.
+                # compiled into — the program itself is rooted here, or under
+                # the .deb that installed it, so the module stays reachable.
+                # Keeping both would say the container holds the module
+                # directly *and* through the program, which is the
+                # restatement this attribution replaces.
                 if not _multi_values(c, "sonic:found_in"):
                     edges.setdefault(root_ref, set()).add(ref)
                 continue
@@ -1863,8 +2003,9 @@ def build_dependency_graph(components: list, root_ref: str = "",
             # and a single flag would drop the second container's containment
             # edge on the strength of the first container's observation.
             compiled_in_scopes = {
-                _split_binary_ref(owner)[0]
+                scope
                 for owner in _multi_values(c, "sonic:found_in")
+                for scope in _split_binary_ref(owner)[0].split("+")
             }
             # Scopes where this was only ever seen inside a container layer.
             # The container's own scan places it; the filesystem that layer
@@ -2212,7 +2353,7 @@ def _promote_lockfiles(winner: dict, loser: dict) -> None:
 
 
 def _promote_found_in(winner: dict, loser: dict) -> None:
-    """Carry a deduped-out record's programs onto the winner.
+    """Carry a deduped-out record's programs and locations onto the winner.
 
     The same reason scopes and lockfiles are promoted, by the scanner's route
     rather than the lockfile's: syft emits one record per (module, program)
@@ -2225,6 +2366,8 @@ def _promote_found_in(winner: dict, loser: dict) -> None:
         _add_multi(winner, "sonic:found_in", owner)
     for scope in _multi_values(loser, "sonic:layer_scope"):
         _add_multi(winner, "sonic:layer_scope", scope)
+    for loc in _multi_values(loser, "sonic:located_in"):
+        _add_multi(winner, "sonic:located_in", loc)
 
 
 def _promote_source_debs(winner: dict, loser: dict) -> None:
@@ -2526,7 +2669,8 @@ def _container_main(container_filename: str) -> int:
     # Observation: only this container's scope.
     scope = f"dockers/{cname}"
     obs = keep_installed(observation_components_for_scope(
-        target_path, scope, arch, "Debian", distro=distro,
+        target_path, scope, arch, "Debian",
+        deb_sources(target_path, [scope], arch), distro=distro,
         built=local_debs(target_path, arch, fragments.all),
     ), shipped_from_list(target_path, scope), scope)
     warn_unlisted(obs, fragments.all, scope)
@@ -2635,7 +2779,8 @@ def _container_main(container_filename: str) -> int:
     # Everything in a per-container document is in that container by
     # construction, so the root contains all of it.
     container_root = container_comp.get("bom-ref", cname)
-    sbom["components"].extend(binary_components(sbom["components"]))
+    sbom["components"].extend(binary_components(
+        sbom["components"], {scope: read_deb_files(target_path, scope)}))
     sbom["components"].sort(key=lambda c: c.get("bom-ref", ""))
     deps = build_dependency_graph(
         sbom["components"],
@@ -2794,8 +2939,11 @@ def main() -> int:
     host_status = os.path.join(fsroot, "var/lib/dpkg/status")
     built_debs = local_debs(target_path, arch, recipe_components,
                             host_status)
+    sources = deb_sources(target_path, ["host-image"] + [
+        f"dockers/{container_name(d)}" for d in installer_dockers], arch)
     obs_host = keep_installed(observation_components_for_scope(
-        target_path, "host-image", arch, "Debian", distro=host_distro,
+        target_path, "host-image", arch, "Debian", sources,
+        distro=host_distro,
         built=built_debs,
     ), shipped_from_dpkg_status(host_status), "host-image")
     warn_unlisted(obs_host, recipe_components, "host-image")
@@ -2837,7 +2985,7 @@ def main() -> int:
         # In-container observation set.
         scope = f"dockers/{cname}"
         scope_obs = keep_installed(observation_components_for_scope(
-            target_path, scope, arch, "Debian",
+            target_path, scope, arch, "Debian", sources,
             distro=sbom_os_release.read(os.path.join(
                 target_path, "versions", scope, "os-release")),
             built=built_debs,
@@ -3000,7 +3148,12 @@ def main() -> int:
     installed = {container_name(d) for d in installer_dockers}
     # Before the graph, so the programs it attributes to are components the
     # document actually holds rather than dangling references.
-    sbom["components"].extend(binary_components(sbom["components"]))
+    deb_files = {"host-image": deb_files_from_rootfs(fsroot)}
+    for name in installed:
+        deb_files[f"dockers/{name}"] = read_deb_files(
+            target_path, f"dockers/{name}")
+    sbom["components"].extend(binary_components(sbom["components"],
+                                                deb_files))
     # Sorted in place rather than rebound: the list in the document and the
     # list the graph is built from have to stay the same object, which is the
     # failure the previous pass on this fixed.
