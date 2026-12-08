@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import click
+import copy
 import json
 import os
 import sys
@@ -19,6 +20,8 @@ PDDF_FOLDER = "/usr/share/sonic/platform/pddf"
 
 DEFAULT_PCIE_VARS_FILEPATH = f"{PLATFORM_FOLDER}/pcie-variables.yaml"
 DEFAULT_PLATFORM_JSON_FILEPATH = f"{PLATFORM_FOLDER}/platform.json"
+JSON_INDENT = 4
+FIRMWARE_BUNDLE_SUBDIR = "firmware/fwpackage"
 
 DEFAULT_PDDF_DEVICE_JSON_TEMPLATE_FILEPATH = f"{PDDF_FOLDER}/pddf-device.json.j2"
 DEFAULT_PDDF_DEVICE_JSON_OUTPUT_FILEPATH = f"{PDDF_FOLDER}/pddf-device.json.base"
@@ -62,9 +65,57 @@ def get_model_name(platform_json_filepath):
         return None
 
 
+def single_chassis(data: dict) -> dict:
+    chassis = data["chassis"]
+    if len(chassis) != 1:
+        raise ValueError(f"expected exactly one chassis entry, found {len(chassis)}")
+    return next(iter(chassis.values()))
+
+
+def set_installed_firmware(platform_dir: str) -> None:
+    path = os.path.join(platform_dir, "platform_components.json")
+    firmware_dir = os.path.join(platform_dir, FIRMWARE_BUNDLE_SUBDIR)
+    bundle_path = os.path.join(firmware_dir, "platform_components.json")
+    if not os.path.isfile(path):
+        return
+    try:
+        with open(path) as f:
+            shipped = json.load(f)
+        bundle_components = {}
+        if os.path.isfile(bundle_path):
+            with open(bundle_path) as f:
+                bundle_components = single_chassis(json.load(f)).get("component", {})
+        data = copy.deepcopy(shipped)
+        for name, component in single_chassis(data).get("component", {}).items():
+            bundle_component = bundle_components.get(name, {})
+            if "firmware" in bundle_component:
+                component["firmware"] = os.path.join(firmware_dir, bundle_component["firmware"])
+                component["version"] = bundle_component["version"]
+            elif component.get("firmware", "").startswith(firmware_dir + os.sep):
+                del component["firmware"]
+                component.pop("version", None)
+        if data == shipped:
+            return
+        gen_lib.write_atomically(json.dumps(data, indent=JSON_INDENT) + "\n", path)
+        syslog.syslog(syslog.LOG_INFO, f"Updated firmware entries in {path} from {bundle_path}")
+    except Exception as e:  # noqa: BLE001
+        syslog.syslog(syslog.LOG_ERR, f"Failed to set installed firmware in {path}: {e}")
+
+
 @click.group()
 def cli():
     pass
+
+
+@cli.command("platform_components_json")
+@click.option(
+    "--platform_dir",
+    type=click.Path(exists=False),
+    default=PLATFORM_FOLDER,
+    help="The platform directory holding platform_components.json and, optionally, firmware/.",
+)
+def platform_components_json(platform_dir):
+    set_installed_firmware(os.path.realpath(platform_dir))
 
 
 # Computes variables from pcie-variables.yaml and feeds them to

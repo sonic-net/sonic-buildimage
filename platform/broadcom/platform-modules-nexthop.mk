@@ -70,3 +70,25 @@ $(eval $(call add_extra_package,$(NEXTHOP_COMMON_PLATFORM_MODULE),$(NEXTHOP_5010
 NEXTHOP_5010_R0_PLATFORM_MODULE = sonic-platform-nexthop-5010-r0_1.0_amd64.deb
 $(NEXTHOP_5010_R0_PLATFORM_MODULE)_PLATFORM = x86_64-nexthop_5010-r0
 $(eval $(call add_extra_package,$(NEXTHOP_COMMON_PLATFORM_MODULE),$(NEXTHOP_5010_R0_PLATFORM_MODULE)))
+
+# Optional NH-5010 firmware package, installed on first boot for fwutil.
+# It is not included unless a version is set. To include it, set
+# NEXTHOP_5010_FIRMWARE_VERSION below (or in
+# platform-modules-nexthop.organization.mk) to the targeted firmware version
+# and place sonic-platform-nexthop-5010-firmware_<version>_all.deb in
+# $(PLATFORM_PATH)/extra-debs.
+NEXTHOP_5010_FIRMWARE_VERSION =
+-include $(PLATFORM_PATH)/platform-modules-nexthop.organization.mk
+ifneq (,$(strip $(NEXTHOP_5010_FIRMWARE_VERSION)))
+NEXTHOP_5010_FIRMWARE ?= sonic-platform-nexthop-5010-firmware_$(NEXTHOP_5010_FIRMWARE_VERSION)_all.deb
+endif
+
+ifneq (,$(strip $(NEXTHOP_5010_FIRMWARE)))
+$(NEXTHOP_5010_FIRMWARE)_PATH = $(PLATFORM_PATH)/extra-debs
+$(NEXTHOP_5010_FIRMWARE)_PLATFORM = x86_64-nexthop_5010-r0
+
+ifneq (,$(wildcard $($(NEXTHOP_5010_FIRMWARE)_PATH)/$(NEXTHOP_5010_FIRMWARE)))
+SONIC_COPY_DEBS += $(NEXTHOP_5010_FIRMWARE)
+INSTALL_NEXTHOP_5010_FIRMWARE = y
+endif
+endif

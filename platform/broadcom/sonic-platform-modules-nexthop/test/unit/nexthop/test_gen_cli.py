@@ -695,3 +695,94 @@ def test_generate_pcie_yaml_raises_when_user_input_vars_not_found(gen_cli_module
         # Then
         assert result.exit_code == click.BadParameter.exit_code
         assert not os.path.exists(output_path)
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+@pytest.fixture
+def firmware_platform_dir(tmp_path):
+    (tmp_path / "platform_components.json").write_text(
+        json.dumps({"chassis": {"NH-5010-F-O64": {"component": {"BIOS": {}, "DPM2": {}, "MGMT_SWITCH": {}}}}}, indent=4)
+        + "\n"
+    )
+    yield tmp_path
+
+
+def install_bundle(platform_dir, components):
+    bundle_dir = platform_dir / "firmware" / "fwpackage"
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    (bundle_dir / "platform_components.json").write_text(
+        json.dumps({"chassis": {"NH-5010-F": {"component": components}}})
+    )
+    return bundle_dir
+
+
+def platform_components_json(gen_cli, platform_dir):
+    return CliRunner().invoke(gen_cli.cli, ["platform_components_json", "--platform_dir", str(platform_dir)])
+
+
+def components(platform_dir):
+    return read_json(platform_dir / "platform_components.json")["chassis"]["NH-5010-F-O64"]["component"]
+
+
+def test_platform_components_json_points_at_the_installed_bundle(gen_cli_module, firmware_platform_dir):
+    bundle_dir = install_bundle(
+        firmware_platform_dir,
+        {"BIOS": {}, "DPM2": {"firmware": "dpm.tar", "version": "cfg0.7"}, "NOT_IN_IMAGE": {"firmware": "x", "version": "1"}},
+    )
+
+    assert platform_components_json(gen_cli_module, firmware_platform_dir).exit_code == 0
+    assert components(firmware_platform_dir) == {
+        "BIOS": {},
+        "DPM2": {"firmware": os.path.join(os.path.realpath(bundle_dir), "dpm.tar"), "version": "cfg0.7"},
+        "MGMT_SWITCH": {},
+    }
+
+
+def test_platform_components_json_follows_the_platform_symlink(gen_cli_module, firmware_platform_dir, tmp_path_factory):
+    install_bundle(firmware_platform_dir, {"DPM2": {"firmware": "dpm.tar", "version": "cfg0.7"}})
+    link = tmp_path_factory.mktemp("link") / "platform"
+    os.symlink(firmware_platform_dir, link)
+
+    assert platform_components_json(gen_cli_module, link).exit_code == 0
+    assert components(firmware_platform_dir)["DPM2"]["firmware"] == os.path.join(
+        os.path.realpath(firmware_platform_dir), "firmware", "fwpackage", "dpm.tar"
+    )
+
+
+def test_platform_components_json_without_a_bundle_leaves_the_file_untouched(gen_cli_module, firmware_platform_dir):
+    before = (firmware_platform_dir / "platform_components.json").read_text()
+
+    assert platform_components_json(gen_cli_module, firmware_platform_dir).exit_code == 0
+    assert (firmware_platform_dir / "platform_components.json").read_text() == before
+
+
+def test_platform_components_json_clears_entries_after_the_bundle_is_removed(gen_cli_module, firmware_platform_dir):
+    bundle_dir = install_bundle(firmware_platform_dir, {"DPM2": {"firmware": "dpm.tar", "version": "cfg0.7"}})
+    platform_components_json(gen_cli_module, firmware_platform_dir)
+    (bundle_dir / "platform_components.json").unlink()
+
+    assert platform_components_json(gen_cli_module, firmware_platform_dir).exit_code == 0
+    assert components(firmware_platform_dir) == {"BIOS": {}, "DPM2": {}, "MGMT_SWITCH": {}}
+
+
+def test_platform_components_json_follows_a_bundle_upgrade(gen_cli_module, firmware_platform_dir):
+    install_bundle(firmware_platform_dir, {"DPM2": {"firmware": "dpm.tar", "version": "cfg0.5"}})
+    platform_components_json(gen_cli_module, firmware_platform_dir)
+    install_bundle(firmware_platform_dir, {"BIOS": {"firmware": "bios.bin", "version": "7.5"}})
+
+    assert platform_components_json(gen_cli_module, firmware_platform_dir).exit_code == 0
+    result = components(firmware_platform_dir)
+    assert result["DPM2"] == {}
+    assert result["BIOS"]["version"] == "7.5"
+
+
+def test_platform_components_json_malformed_bundle_leaves_the_file_untouched(gen_cli_module, firmware_platform_dir):
+    bundle_dir = install_bundle(firmware_platform_dir, {})
+    (bundle_dir / "platform_components.json").write_text("{")
+    before = (firmware_platform_dir / "platform_components.json").read_text()
+
+    assert platform_components_json(gen_cli_module, firmware_platform_dir).exit_code == 0
+    assert (firmware_platform_dir / "platform_components.json").read_text() == before
