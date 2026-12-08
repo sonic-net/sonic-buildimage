@@ -51,9 +51,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 #     && if apt-cache show librtpi-dev >/dev/null 2>&1; then apt-get install -y librtpi-dev; fi \
 #     && rm -rf /var/lib/apt/lists/*
 
+COPY patches/linuxptp/ /linuxptp-patches/
+
 WORKDIR /src
 RUN curl -fsSL https://github.com/richardcochran/linuxptp/archive/refs/tags/v4.4.tar.gz | tar xz \
     && cd linuxptp-4.4 \
+    && patch -p1 --fuzz=0 < /linuxptp-patches/0001-downgrade-uds-socket-removal-log.patch \
     && make -j"$(nproc)" \
     && make install DESTDIR=/install prefix=/usr \
     && cd / && rm -rf /src
