@@ -31,6 +31,11 @@ interface {{ pc }}
 link-detect
 !
 {% endfor %}
+{% from "zebra/zebra.nd.macros.j2" import render_nd_interfaces %}
+{{ render_nd_interfaces(INTERFACE | default({}), INTERFACE_ND_PREFIX | default({})) -}}
+{{ render_nd_interfaces(PORTCHANNEL_INTERFACE | default({}), PORTCHANNEL_INTERFACE_ND_PREFIX | default({})) -}}
+{{ render_nd_interfaces(VLAN_INTERFACE | default({}), VLAN_INTERFACE_ND_PREFIX | default({})) -}}
+{{ render_nd_interfaces(VLAN_SUB_INTERFACE | default({}), VLAN_SUB_INTERFACE_ND_PREFIX | default({})) -}}
 {% if (DEVICE_METADATA is defined) and ('localhost' in DEVICE_METADATA) and ('subtype' in DEVICE_METADATA['localhost']) and (DEVICE_METADATA['localhost']['subtype'].lower() == 'dualtor') %}
 ! Disable link-detect on VLAN interfaces for dualtor
 {% for (name, prefix) in VLAN_INTERFACE|pfx_filter|unique(attribute=0) %}

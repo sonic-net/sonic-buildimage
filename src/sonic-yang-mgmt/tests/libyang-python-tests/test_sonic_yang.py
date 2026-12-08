@@ -521,13 +521,15 @@ class Test_SonicYang(object):
         syc = sonic_yang_data['syc']
         # YANG modules that do not map directly to Config DB tables.
         # Helper/type modules:
-        #   sonic-extension, sonic-types, sonic-bgp-common, sonic-event, sonic-alarm, sonic-platform-node
+        #   sonic-extension, sonic-types, sonic-bgp-common, sonic-event, sonic-alarm, sonic-platform-node,
+        #   sonic-ipv6-nd-common
         # Event YANG modules (collected dynamically):
         #   sonic-events-*  (e.g. sonic-events-bgp, sonic-events-host, ...)
         # If any more such helper yang modules are added, update this set.
         NON_CONFIG_MODULES = {
             'sonic-extension', 'sonic-types', 'sonic-bgp-common',
-            'sonic-event', 'sonic-alarm', 'sonic-platform-node'
+            'sonic-event', 'sonic-alarm', 'sonic-platform-node',
+            'sonic-ipv6-nd-common'
         }
         EVENT_MODULES = { m for m in syc.yangFiles if 'sonic-events' in m }
         NON_CONFIG_MODULES |= EVENT_MODULES
