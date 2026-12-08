@@ -163,5 +163,12 @@
         "eStr": [
             "Configuration allowed in MST mode only"
         ]
+    },
+    "PVST_VLAN_VALID": {
+        "desc": "An STP_VLAN row naming an existing VLAN is accepted."
+    },
+    "PVST_VLAN_MISSING_VLAN": {
+        "desc": "An STP_VLAN row naming a VLAN that does not exist is refused.",
+        "eStrKey": "LeafRef"
     }
 }
