@@ -1,7 +1,11 @@
+import json
+import os
+import shutil
 import sys
+import tempfile
 from unittest import TestCase
 
-from portconfig import get_hwsku_file_name
+from portconfig import get_breakout_mode, get_hwsku_file_name
 
 if sys.version_info.major == 3:
     from unittest import mock
@@ -56,3 +60,47 @@ class TestHwskuFileDiscovery(TestCase):
     @mock.patch('portconfig.os.path.isfile', return_value=False)
     def test_no_matching_file(self, isfile):
         self.assertIsNone(get_hwsku_file_name('test-hwsku', 'test-platform', '0'))
+
+
+class TestBreakoutHwskuConfig(TestCase):
+    def setUp(self):
+        self.directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.directory)
+        self.explicit = os.path.join(self.directory, 'custom-hwsku.json')
+        self.installed = os.path.join(self.directory, 'installed-hwsku.json')
+        for path, mode in ((self.explicit, '4x25G'), (self.installed, '1x100G')):
+            with open(path, 'w') as stream:
+                json.dump({'interfaces': {'Ethernet0': {'default_brkout_mode': mode}}}, stream)
+
+    @mock.patch('portconfig.get_hwsku_file_name')
+    def test_explicit_hwsku_config_overrides_discovery(self, find_hwsku):
+        find_hwsku.return_value = self.installed
+        for asic in (None, '0'):
+            table = get_breakout_mode('test-hwsku', 'test-platform', 'platform.json', asic,
+                                     hwsku_config_file=self.explicit)
+            self.assertEqual(table, {'Ethernet0': {'brkout_mode': '4x25G'}})
+        find_hwsku.assert_not_called()
+
+    @mock.patch('portconfig.get_hwsku_file_name')
+    def test_without_override_uses_automatic_asic_lookup(self, find_hwsku):
+        find_hwsku.return_value = self.installed
+        table = get_breakout_mode('test-hwsku', 'test-platform', 'platform.json', '0')
+        self.assertEqual(table, {'Ethernet0': {'brkout_mode': '1x100G'}})
+        find_hwsku.assert_called_once_with('test-hwsku', 'test-platform', '0')
+
+    @mock.patch('portconfig.get_hwsku_file_name')
+    def test_invalid_explicit_file_does_not_fall_back(self, find_hwsku):
+        find_hwsku.return_value = self.installed
+        with open(self.explicit, 'w') as stream:
+            json.dump({}, stream)
+        with self.assertRaises(Exception) as raised:
+            get_breakout_mode('test-hwsku', 'test-platform', 'platform.json', '0',
+                              hwsku_config_file=self.explicit)
+        self.assertEqual(str(raised.exception), 'hwsku_dict is empty')
+        find_hwsku.assert_not_called()
+
+    @mock.patch('portconfig.get_hwsku_file_name')
+    def test_ini_port_config_does_not_generate_breakout_table(self, find_hwsku):
+        self.assertIsNone(get_breakout_mode('test-hwsku', 'test-platform', 'port_config.ini', '0',
+                                           hwsku_config_file=self.explicit))
+        find_hwsku.assert_not_called()
