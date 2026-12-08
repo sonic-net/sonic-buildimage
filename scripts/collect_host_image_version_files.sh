@@ -24,7 +24,7 @@ cp -r $FILESYSTEM_ROOT/usr/local/share/buildinfo/pre-versions $VERSIONS_PATH/
 cp -r $FILESYSTEM_ROOT/usr/local/share/buildinfo/post-versions $VERSIONS_PATH/
 # The SBOM inputs are copied out above; they need not ship in the image.
 (cd $FILESYSTEM_ROOT/usr/local/share/buildinfo/post-versions && \
-	sudo rm -f copyrights.tar.gz lockfiles.tar.gz sbom-pkgs-*.tsv deb-origins)
+	sudo rm -f copyrights.tar.gz lockfiles.tar.gz sbom-pkgs-*.tsv deb-origins py3-locations-*)
 
 sudo LANG=C chroot $FILESYSTEM_ROOT post_run_cleanup ${IMAGENAME}
 
