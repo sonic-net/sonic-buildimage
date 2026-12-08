@@ -124,7 +124,7 @@
         /* Larch Networks boards, see platform_arm64.conf */
         kernel_larch_ac5x {
             description = "Linux Kernel for AC5x";
-            data = /incbin/("/boot/vmlinuz-6.12.41+deb13-sonic-arm64");
+            data = /incbin/("/boot/vmlinuz-6.12.94+deb13-sonic-arm64");
             type = "kernel";
             arch = "arm64";
             os = "linux";
@@ -137,7 +137,7 @@
         };
         kernel_larch_octeon {
             description = "Linux Kernel for Octeon proccesors";
-            data = /incbin/("/boot/vmlinuz-6.12.41+deb13-sonic-arm64");
+            data = /incbin/("/boot/vmlinuz-6.12.94+deb13-sonic-arm64");
             type = "kernel";
             arch = "arm64";
             os = "linux";
@@ -150,7 +150,7 @@
         };
         ramdisk_larch {
             description = "ramdisk for all devices";
-            data = /incbin/("/boot/initrd.img-6.12.41+deb13-sonic-arm64");
+            data = /incbin/("/boot/initrd.img-6.12.94+deb13-sonic-arm64");
             type = "ramdisk";
             arch = "arm64";
             os = "linux";

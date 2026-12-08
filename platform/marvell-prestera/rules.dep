@@ -11,3 +11,6 @@ include $(PLATFORM_PATH)/platform-nokia.dep
 include $(PLATFORM_PATH)/platform-larch.dep
 endif
 include $(PLATFORM_PATH)/sai.dep
+
+# rules.mk swaps $(LIBTHRIFT_DEV) for $(LIBSAITHRIFT_DEV) in $(SYNCD)_DEPENDS when ENABLE_SYNCD_RPC=y
+$(SYNCD)_DEP_FLAGS += $(ENABLE_SYNCD_RPC)
