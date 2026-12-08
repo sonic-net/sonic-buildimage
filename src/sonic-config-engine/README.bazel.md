@@ -11,7 +11,7 @@ the registered `sonic-yang-mgmt` library and its libyang binding, and pinned
 Python packages. These targets use Python 3.13 on native AMD64 and ARM64
 with a Debian Trixie execution environment for the native dependencies.
 Install `build-essential` for the native GCC/G++ execution tools: the pinned
-bitarray 2.8.1 dependency builds a Python 3.13 wheel from source, and the pip
+bitarray 2.8.5 dependency builds a Python 3.13 wheel from source, and the pip
 hub explicitly selects these compilers.
 `//src/sonic-config-engine:templates` exposes the existing `data/*` templates.
 
