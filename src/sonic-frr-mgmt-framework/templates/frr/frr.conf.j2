@@ -22,10 +22,14 @@ no fpm use-next-hop-groups
 ! Add fpm address for zebra
 fpm address 127.0.0.1
 !
-{% if ( ('localhost' in DEVICE_METADATA) and ('zebra_nexthop' in DEVICE_METADATA['localhost']) and
-        (DEVICE_METADATA['localhost']['zebra_nexthop'] == 'enabled') ) %}
+{% if ( ('localhost' in DEVICE_METADATA) and ('zebra_nexthop' in DEVICE_METADATA['localhost']) ) %}
+{% if DEVICE_METADATA['localhost']['zebra_nexthop'] == 'enabled' %}
 ! enable kernel nexthop group programming
 zebra nexthop kernel enable
+{% elif DEVICE_METADATA['localhost']['zebra_nexthop'] == 'disabled' %}
+! disable kernel nexthop group programming
+no zebra nexthop kernel enable
+{% endif %}
 {% endif %}
 {% if ( ('localhost' in DEVICE_METADATA) and ('nexthop_group_keep_time' in DEVICE_METADATA['localhost']) ) %}
 ! seconds to retain an unused nexthop group (unset => FRR default of 180)
