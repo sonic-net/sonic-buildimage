@@ -8,6 +8,7 @@ from . import swsscommon_test
 import sys
 sys.modules["swsscommon"] = swsscommon_test
 
+from bgpcfgd import manager as manager_mod  # noqa: E402
 from bgpcfgd.managers_nht import NhtMgr  # noqa: E402
 
 TEMPLATE_PATH = os.path.abspath('../../dockers/docker-fpm-frr/frr')
@@ -115,6 +116,14 @@ def test_del_ipv6_platform_default():
     assert pushed_lines(m) == ['no ipv6 nht resolve-via-default']
 
 
+def test_set_waits_for_device_metadata():
+    m = constructor()
+    m.handler("default|ipv4", manager_mod.swsscommon.SET_COMMAND, {"NULL": "NULL"})
+    m.cfg_mgr.push.assert_not_called()
+    m.directory.put("CONFIG_DB", "DEVICE_METADATA", "localhost", {"cloudtype": "Public"})
+    assert pushed_lines(m) == ['no ip nht resolve-via-default']
+
+
 # ---------------------------------------------------------------------------
 # User VRFs: commands wrapped in 'vrf X' / 'exit-vrf'
 # ---------------------------------------------------------------------------
@@ -175,6 +184,19 @@ def test_del_invalid_keys(mocked_log_err):
         assert m.del_handler(key)
     m.cfg_mgr.push.assert_not_called()
     assert mocked_log_err.call_count == 3
+
+
+INVALID_VRF_NAMES = ("Vrf blue", "Vrf_blue\nip route 0.0.0.0/0 Null0", "-Vrf", "Vrf_name_too_long")
+
+
+@patch('bgpcfgd.managers_nht.log_err')
+def test_invalid_vrf_name_rejected(mocked_log_err):
+    m = constructor()
+    for vrf in INVALID_VRF_NAMES:
+        assert m.set_handler("%s|ipv4" % vrf, {"resolve_via_default": "true"})
+        assert m.del_handler("%s|ipv4" % vrf)
+    m.cfg_mgr.push.assert_not_called()
+    assert mocked_log_err.call_count == 2 * len(INVALID_VRF_NAMES)
 
 
 @patch('bgpcfgd.managers_nht.log_err')

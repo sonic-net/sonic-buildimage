@@ -26,9 +26,10 @@ class NhtMgr(Manager):
         :param db: name of the db
         :param table: name of the table in the db
         """
+        # platform_default() reads cloudtype, so hold SETs until DEVICE_METADATA is loaded.
         super(NhtMgr, self).__init__(
             common_objs,
-            [],
+            [("CONFIG_DB", swsscommon.CFG_DEVICE_METADATA_TABLE_NAME, "localhost")],
             db,
             table,
         )
@@ -59,8 +60,8 @@ class NhtMgr(Manager):
             log_err("NhtMgr: invalid key format '%s' on %s, expected 'vrf_name|afi'" % (key, what))
             return None, None
         vrf_name, afi = key_parts
-        if not vrf_name:
-            log_err("NhtMgr: empty vrf_name in key '%s' on %s" % (key, what))
+        if not swsscommon.isVrfNameValid(vrf_name):
+            log_err("NhtMgr: invalid vrf_name in key '%s' on %s" % (key, what))
             return None, None
         if afi not in self.AFIS:
             log_err("NhtMgr: invalid AFI '%s' in key '%s' on %s" % (afi, key, what))

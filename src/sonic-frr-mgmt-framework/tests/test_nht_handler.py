@@ -4,11 +4,19 @@ Covers:
   - vtysh command construction for the default VRF and user VRFs, both AFIs
   - explicit resolve_via_default values
   - absent field and delete applying the platform default (cloudtype aware)
-  - invalid key, AFI and value rejection
+  - invalid key, VRF name, AFI and value rejection
 """
+import re
 from unittest.mock import MagicMock, NonCallableMagicMock, patch
 
-swsscommon_module_mock = MagicMock(ConfigDBConnector=NonCallableMagicMock)
+
+def mock_is_vrf_name_valid(name):
+    return (isinstance(name, str) and name not in ('.', '..') and
+            re.fullmatch(r'[A-Za-z0-9_.][A-Za-z0-9_.-]{0,14}', name) is not None)
+
+
+swsscommon_module_mock = MagicMock(ConfigDBConnector=NonCallableMagicMock,
+                                   isVrfNameValid=mock_is_vrf_name_valid)
 mockmapping = {'swsscommon.swsscommon': swsscommon_module_mock}
 
 with patch.dict('sys.modules', **mockmapping):
@@ -146,9 +154,11 @@ def test_invalid_key_format_does_not_run():
     daemon._BGPConfigDaemon__run_command.assert_not_called()
 
 
-def test_empty_vrf_name_does_not_run():
+def test_invalid_vrf_name_does_not_run():
     daemon = _make_daemon()
-    daemon.nht_handler("NEXTHOP_TRACKING", "|ipv4", {"resolve_via_default": "true"})
+    for vrf in ("", "Vrf blue", "Vrf_blue\nip route 0.0.0.0/0 Null0", "-Vrf", "Vrf_name_too_long"):
+        daemon.nht_handler("NEXTHOP_TRACKING", "{}|ipv4".format(vrf), {"resolve_via_default": "true"})
+        daemon.nht_handler("NEXTHOP_TRACKING", "{}|ipv4".format(vrf), None)
     daemon._BGPConfigDaemon__run_command.assert_not_called()
 
 

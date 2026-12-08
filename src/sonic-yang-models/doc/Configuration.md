@@ -2141,8 +2141,8 @@ is `default` or a name from the **VRF** table and `afi` is `ipv4` or `ipv6`.
 through the default route (`0.0.0.0/0` or `::/0`). It maps to the FRR zebra
 commands `ip nht resolve-via-default` and `ipv6 nht resolve-via-default`; a
 value of `false` renders the `no` form. `sonic-cfggen` renders the value into
-the zebra startup configuration, and `bgpcfgd` (default VRF) or `frrcfgd`
-(default and user VRFs) applies changes at runtime.
+the zebra startup configuration, and `bgpcfgd` or `frrcfgd` applies changes at
+runtime for the default VRF and user VRFs.
 
 When the field or the whole entry is absent, the platform default applies.
 Deleting an entry restores the platform default at runtime.

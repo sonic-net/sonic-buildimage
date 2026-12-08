@@ -2673,8 +2673,8 @@ class BGPConfigDaemon:
             syslog.syslog(syslog.LOG_ERR, '[bgp cfgd](nht) invalid key format: {}'.format(key))
             return
         vrf_name, afi = key_parts
-        if not vrf_name:
-            syslog.syslog(syslog.LOG_ERR, '[bgp cfgd](nht) empty vrf_name in key: {}'.format(key))
+        if not isVrfNameValid(vrf_name):
+            syslog.syslog(syslog.LOG_ERR, '[bgp cfgd](nht) invalid vrf_name in key: {!r}'.format(key))
             return
         if afi not in ('ipv4', 'ipv6'):
             syslog.syslog(syslog.LOG_ERR, '[bgp cfgd](nht) unknown AFI {} in key: {}'.format(afi, key))
