@@ -88,19 +88,17 @@ def db_connect_configdb(namespace=None):
     return config_db
 
 def get_hwsku_file_name(hwsku=None, platform=None, asic=None):
-    hwsku_candidates_Json = []
-    hwsku_candidates_Json.append(os.path.join(HWSKU_ROOT_PATH, HWSKU_JSON))
+    hwsku_dirs = []
     if hwsku:
         if platform:
-            if asic:
-                hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH, platform, hwsku, asic, HWSKU_JSON))
-            hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH, platform, hwsku, HWSKU_JSON))
-        if asic:
-            hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, hwsku, asic, HWSKU_JSON))
-            hwsku_candidates_Json.append(os.path.join(SONIC_ROOT_PATH, hwsku, asic, HWSKU_JSON))
-        hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, hwsku, HWSKU_JSON))
-        hwsku_candidates_Json.append(os.path.join(SONIC_ROOT_PATH, hwsku, HWSKU_JSON))
-    for candidate in hwsku_candidates_Json:
+            hwsku_dirs.append(os.path.join(PLATFORM_ROOT_PATH, platform, hwsku))
+        hwsku_dirs.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, hwsku))
+        hwsku_dirs.append(os.path.join(SONIC_ROOT_PATH, hwsku))
+    hwsku_candidates = []
+    if asic:
+        hwsku_candidates.extend(os.path.join(directory, asic, HWSKU_JSON) for directory in hwsku_dirs)
+    hwsku_candidates.extend(os.path.join(directory, HWSKU_JSON) for directory in [HWSKU_ROOT_PATH] + hwsku_dirs)
+    for candidate in hwsku_candidates:
         if os.path.isfile(candidate):
             return candidate
     return None
