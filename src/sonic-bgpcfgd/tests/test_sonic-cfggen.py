@@ -146,14 +146,13 @@ def test_zebra_interfaces_public_cloudtype():
              "zebra/interfaces_public.json",
              "zebra/interfaces_public.conf")
 
-def test_zebra_interfaces_nd_evpn_vrf():
-    """IPv6 ND scalars and prefixes on Ethernet, PortChannel and VLAN
-    sub-interfaces, EVPN Ethernet Segments (TYPE_0 with and without df_pref;
-    TYPE_3 is left to frrcfgd) and VRF vni outside unified frrcfgd mode."""
-    run_test("zebra.interfaces.conf.j2 (ND, EVPN ES, VRF vni)",
+def test_zebra_interfaces_evpn_vrf():
+    """EVPN Ethernet Segments (TYPE_0 with and without df_pref; TYPE_3 is
+    left to frrcfgd) and VRF vni outside unified frrcfgd mode."""
+    run_test("zebra.interfaces.conf.j2 (EVPN ES, VRF vni)",
              "zebra/zebra.interfaces.conf.j2",
-             "zebra/interfaces_nd_evpn_vrf.json",
-             "zebra/interfaces_nd_evpn_vrf.conf")
+             "zebra/interfaces_evpn_vrf.json",
+             "zebra/interfaces_evpn_vrf.conf")
 
 def test_zebra_interfaces_vrf_unified():
     """In unified frrcfgd mode the VRF vni block is left to frrcfgd."""

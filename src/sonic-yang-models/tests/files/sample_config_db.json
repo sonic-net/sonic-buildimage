@@ -160,7 +160,6 @@
                     "mac_addr": "02:26:9b:73:c1:1a"
                 },
                 "PortChannel0004": {"vrf_name": "Vrf_blue"},
-                "PortChannel42": {},
                 "PortChannel42|10.1.0.1/31": {},
                 "PortChannel42|2603:10e2:400:1::2/126": {}
         },
@@ -178,9 +177,6 @@
                 "loopback_action": "forward",
                 "ipv6_use_link_local_only": "disable",
                 "mac_addr": "02:ab:cd:ef:12:34",
-                "nd_managed_config_flag": "true",
-                "nd_other_config_flag": "false",
-                "nd_suppress_ra": "false",
                 "send_redirects": "false"
             },
             "Vlan777": {},
@@ -1347,9 +1343,7 @@
                 "admin_status": "up",
                 "loopback_action": "drop",
                 "ipv6_use_link_local_only": "enable",
-                "send_redirects": "true",
-                "nd_suppress_ra": "false",
-                "nd_ra_interval": "600"
+                "send_redirects": "true"
             },
             "Ethernet12.10|10.0.1.56/31": {},
             "Ethernet12.10|fc00::1:71/126": {},
@@ -3445,34 +3439,6 @@
             "Ethernet1": {"mh_uplink": "true"},
             "Ethernet2": {"bypass": "true"},
             "PortChannel42": {"mh_uplink": "true"}
-        },
-        "VLAN_INTERFACE_ND_PREFIX": {
-            "Vlan111|2001:db8::/64": {"disable_autoconfiguration": "true"},
-            "Vlan777|2001:db8:1::/64": {"disable_autoconfiguration": "false"}
-        },
-        "INTERFACE_ND_PREFIX": {
-            "Ethernet18|2001:db8:a::/64": {
-                "nd_prefix_valid_lifetime": "3600",
-                "nd_prefix_preferred_lifetime": "1800",
-                "nd_prefix_router_address": "true",
-                "nd_prefix_off_link": "true",
-                "disable_autoconfiguration": "true"
-            },
-            "Ethernet18|2001:db8:b::/64": {"nd_prefix_no_advertise": "true"}
-        },
-        "PORTCHANNEL_INTERFACE_ND_PREFIX": {
-            "PortChannel42|2001:db8:c::/64": {
-                "nd_prefix_valid_lifetime": "7200",
-                "nd_prefix_preferred_lifetime": "3600"
-            },
-            "PortChannel42|2001:db8:d::/64": {"nd_prefix_no_advertise": "true"}
-        },
-        "VLAN_SUB_INTERFACE_ND_PREFIX": {
-            "Ethernet12.10|2001:db8:e::/64": {
-                "nd_prefix_valid_lifetime": "3600",
-                "nd_prefix_preferred_lifetime": "1800"
-            },
-            "Eth120.10|2001:db8:f::/64": {"nd_prefix_no_advertise": "true"}
         }
     },
     "SAMPLE_CONFIG_DB_UNKNOWN": {

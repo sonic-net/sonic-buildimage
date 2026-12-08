@@ -146,7 +146,6 @@ yang_files = [
     'sonic-heartbeat.yang',
     'sonic-high-frequency-telemetry.yang',
     'sonic-interface.yang',
-    'sonic-ipv6-nd-common.yang',
     'sonic-kdump.yang',
     'sonic-kubernetes_master.yang',
     'sonic-leak-control.yang',
