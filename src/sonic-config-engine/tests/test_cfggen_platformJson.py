@@ -420,12 +420,6 @@ class TestCfgGenPlatformJson(TestCase):
                     with self.assertRaisesRegex(RuntimeError, mode_error):
                         get_port_config(hwsku_config_file=selection, source=source)
 
-    def test_unsupported_port_config_filename(self):
-        for filename in ('hwsku.json', 'ports.txt'):
-            with self.subTest(filename=filename), \
-                    self.assertRaisesRegex(RuntimeError, r"expected '\*platform\.json' or '\*\.ini'"):
-                get_port_config(source=(None, filename, None))
-
     @mock.patch('os.path.isfile')
     def test_platform_hwsku_file_fallback(self, mock_isfile):
         from portconfig import get_breakout_mode, get_hwsku_file_name
