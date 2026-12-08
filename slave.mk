@@ -33,7 +33,27 @@ FILES_PATH = $(TARGET_PATH)/files/$(BLDENV)
 PHONY_PATH = $(TARGET_PATH)/phony/$(BLDENV)
 PYTHON_DEBS_PATH = $(TARGET_PATH)/python-debs/$(BLDENV)
 PYTHON_WHEELS_PATH = $(TARGET_PATH)/python-wheels/$(BLDENV)
+# Recipes change into package directories; keep the shared environment lock absolute.
+PYTHON_ENV_LOCK = $(abspath $(PYTHON_WHEELS_PATH)/pip_lock.lk)
 PROJECT_ROOT := $(shell pwd)
+
+# Install dependencies and remove the project under one exclusive environment lock.
+# Explicit exits preserve failures even when the caller uses this before &&.
+define INSTALL_PYTHON_DEPENDENCIES
+( \
+    flock -x 9 || exit $$?; \
+    pip$(1) install "$(2)" || exit $$?; \
+    if ! NAME=$$(python$(1) -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['name'])" 2>/dev/null); then \
+        OUTPUT=$$(python$(1) setup.py --name) || exit $$?; \
+        NAME=$$(printf '%s\n' "$$OUTPUT" | tail -n 1); \
+    fi; \
+    if [ -z "$$NAME" ]; then \
+        echo "Cannot uninstall project: empty package name" >&2; \
+        exit 1; \
+    fi; \
+    pip$(1) uninstall --yes "$$NAME"; \
+) 9>"$(PYTHON_ENV_LOCK)"
+endef
 BULLSEYE_DEBS_PATH = $(TARGET_PATH)/debs/bullseye
 BULLSEYE_FILES_PATH = $(TARGET_PATH)/files/bullseye
 BOOKWORM_DEBS_PATH = $(TARGET_PATH)/debs/bookworm
@@ -1161,7 +1181,7 @@ $(addprefix $(PYTHON_DEBS_PATH)/, $(SONIC_PYTHON_STDEB_DEBS)) : $(PYTHON_DEBS_PA
 		# Build project
 		pushd $($*_SRC_PATH) $(LOG_SIMPLE)
 		rm -rf deb_dist/* $(LOG)
-		python setup.py --command-packages=stdeb.command bdist_deb $(LOG)
+		flock -s $(PYTHON_ENV_LOCK) python setup.py --command-packages=stdeb.command bdist_deb $(LOG)
 		popd $(LOG_SIMPLE)
 		# Archive patched source for static analysis (patches still applied)
 		$(call ARCHIVE_PATCHED_SOURCE,$*)
@@ -1205,33 +1225,27 @@ $(addprefix $(PYTHON_WHEELS_PATH)/, $(SONIC_PYTHON_WHEELS)) : $(PYTHON_WHEELS_PA
 		if [ -f ../$(notdir $($*_SRC_PATH)).patch/series ]; then ( quilt pop -a -f 1>/dev/null 2>&1 || true ) && QUILT_PATCHES=../$(notdir $($*_SRC_PATH)).patch quilt push -a; fi $(LOG)
 ifneq ($(CROSS_BUILD_ENVIRON),y)
 		# Use pip instead of later setup.py to install dependencies into user home, but uninstall self
-		{ pip$($*_PYTHON_VERSION) install . &&
-		NAME=$$(python$($*_PYTHON_VERSION) -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['name'])" 2>/dev/null \
-		  || python$($*_PYTHON_VERSION) setup.py --name | tail -n 1) && \
-		pip$($*_PYTHON_VERSION) uninstall --yes "$$NAME"; } $(LOG)
+		$(call INSTALL_PYTHON_DEPENDENCIES,$($*_PYTHON_VERSION),.) $(LOG)
 ifneq ($(filter bookworm trixie,$(BLDENV)),)
 		{ \
 		echo "Building Wheels package $@"; \
 		if case "$@" in *trixie*sonic_chassisd*) true;; *) false;; esac; then \
 		    echo "Skipping tests for sonic_chassisd on trixie ($@)"; \
 		elif [ ! "$($*_TEST)" = "n" ] && [ ! "$(BUILD_SKIP_TEST)" = "y" ]; then \
-		    pip$($*_PYTHON_VERSION) install ".[testing]" && \
-		    NAME=$$(python$($*_PYTHON_VERSION) -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['name'])" 2>/dev/null \
-		      || python$($*_PYTHON_VERSION) setup.py --name | tail -n 1) && \
-		    pip$($*_PYTHON_VERSION) uninstall --yes "$$NAME" && \
-		    timeout --preserve-status -s 9 -k 10 $(BUILD_PROCESS_TIMEOUT) python$($*_PYTHON_VERSION) -m pytest; \
+		    $(call INSTALL_PYTHON_DEPENDENCIES,$($*_PYTHON_VERSION),.[testing]) && \
+		    flock -s $(PYTHON_ENV_LOCK) timeout --preserve-status -s 9 -k 10 $(BUILD_PROCESS_TIMEOUT) python$($*_PYTHON_VERSION) -m pytest; \
 		fi; } $(LOG)
-		python$($*_PYTHON_VERSION) -m build -n $(LOG)
+		flock -s $(PYTHON_ENV_LOCK) python$($*_PYTHON_VERSION) -m build -n $(LOG)
 else
-		if [ ! "$($*_TEST)" = "n" ] && [ ! "$(BUILD_SKIP_TEST)" = "y" ]; then timeout --preserve-status -s 9 -k 10 $(BUILD_PROCESS_TIMEOUT) python$($*_PYTHON_VERSION) setup.py test $(LOG); fi
-		python$($*_PYTHON_VERSION) setup.py bdist_wheel $(LOG)
+		if [ ! "$($*_TEST)" = "n" ] && [ ! "$(BUILD_SKIP_TEST)" = "y" ]; then flock -s $(PYTHON_ENV_LOCK) timeout --preserve-status -s 9 -k 10 $(BUILD_PROCESS_TIMEOUT) python$($*_PYTHON_VERSION) setup.py test $(LOG); fi
+		flock -s $(PYTHON_ENV_LOCK) python$($*_PYTHON_VERSION) setup.py bdist_wheel $(LOG)
 endif
 else
 		{
 			export PATH=$(VIRTENV_BIN_CROSS_PYTHON$($*_PYTHON_VERSION)):${PATH}
-			python$($*_PYTHON_VERSION) setup.py build $(LOG)
-			if [ ! "$($*_TEST)" = "n" ] && [ ! "$(BUILD_SKIP_TEST)" = "y" ]; then timeout --preserve-status -s 9 -k 10 $(BUILD_PROCESS_TIMEOUT) python$($*_PYTHON_VERSION) setup.py test $(LOG); fi
-			python$($*_PYTHON_VERSION) setup.py bdist_wheel $(LOG)
+			flock -s $(PYTHON_ENV_LOCK) python$($*_PYTHON_VERSION) setup.py build $(LOG)
+			if [ ! "$($*_TEST)" = "n" ] && [ ! "$(BUILD_SKIP_TEST)" = "y" ]; then flock -s $(PYTHON_ENV_LOCK) timeout --preserve-status -s 9 -k 10 $(BUILD_PROCESS_TIMEOUT) python$($*_PYTHON_VERSION) setup.py test $(LOG); fi
+			flock -s $(PYTHON_ENV_LOCK) python$($*_PYTHON_VERSION) setup.py bdist_wheel $(LOG)
 		}
 endif
 		# Archive patched source for static analysis (patches still applied)
@@ -1266,10 +1280,10 @@ $(SONIC_INSTALL_WHEELS) : $(PYTHON_WHEELS_PATH)/%-install : .platform $$(addsuff
 	# Use flock for serialized pip install - eliminates busy-wait polling from the
 	# previous mkdir lock. Waiters block in the kernel until the lock is released.
 ifneq ($(CROSS_BUILD_ENVIRON),y)
-	flock $(PYTHON_WHEELS_PATH)/pip_lock.lk sudo -E SKIP_BUILD_HOOK=Y pip$($*_PYTHON_VERSION) install $(PYTHON_WHEELS_PATH)/$* $(LOG)
+	flock $(PYTHON_ENV_LOCK) sudo -E SKIP_BUILD_HOOK=Y pip$($*_PYTHON_VERSION) install $(PYTHON_WHEELS_PATH)/$* $(LOG)
 else
 	# Link python script and data expected location to the cross python virtual env installation locations
-	flock $(PYTHON_WHEELS_PATH)/pip_lock.lk bash -c '\
+	flock $(PYTHON_ENV_LOCK) bash -c '\
 		PATH=$(VIRTENV_BIN_CROSS_PYTHON$($*_PYTHON_VERSION)):$${PATH} sudo -E $(VIRTENV_BIN_CROSS_PYTHON$($*_PYTHON_VERSION))/pip$($*_PYTHON_VERSION) install $(PYTHON_WHEELS_PATH)/$* $(LOG) && \
 		$(if $(findstring $(SONIC_CONFIG_ENGINE_PY3),$*),(sudo ln -s $(VIRTENV_BIN_CROSS_PYTHON$($*_PYTHON_VERSION))/sonic-cfggen /usr/local/bin/sonic-cfggen 2>/dev/null || true), true ) && \
 		$(if $(findstring $(SONIC_YANG_MODELS_PY3),$*),(sudo ln -s $(VIRTENV_BASE_CROSS_PYTHON3)/yang-models /usr/local/yang-models 2>/dev/null || true), true ) \
