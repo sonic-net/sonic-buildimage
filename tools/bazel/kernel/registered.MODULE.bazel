@@ -1,0 +1,22 @@
+module(
+    name = "sonic-linux-kernel",
+    version = "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f",
+)
+
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "patchelf", version = "0.18.0.bcr.1")
+bazel_dep(name = "rules_python", version = "1.9.0.sonic.2")
+bazel_dep(name = "sonic-build-infra", version = "0.0.46-be56281eb6c0a868f663ca0167e12c95d014e108", repo_name = "sonic_build_infra")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(python_version = "3.13")
+
+sources = use_extension("//tools/bazel:sources.bzl", "kernel_sources")
+use_repo(sources, "kernel_debian", "kernel_debian_prepared", "kernel_dsc", "kernel_orig", "kernel_prepared")
+
+# Installation archives and source-built kbuild tools use the existing shared lock.
+bazel_dep(name = "tar.bzl", version = "0.10.5.sonic.2")
+bazel_dep(name = "rules_cc", version = "0.2.20")
+bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.27")
+apt = use_extension("@rules_distroless//apt:extensions.bzl", "apt")
+use_repo(apt, "build_tools")
