@@ -12,7 +12,7 @@ from sonic_py_common.general import getstatusoutput_noshell, getstatusoutput_nos
 
 
 class TestBufferCableLength(TestCase):
-    def render_cable_lengths(self, role, neighbor_role, templates, ports=None):
+    def render_cable_lengths(self, role, neighbor_role, templates, ports=None, **extra):
         common_dir = os.path.join(
             os.path.dirname(__file__), '..', '..', '..', 'files', 'build_templates'
         )
@@ -37,6 +37,7 @@ class TestBufferCableLength(TestCase):
         }
         if ports is not None:
             context['PORT'] = ports
+        context.update(extra)
         rendered = environment.get_template('buffers_config.j2').render(**context)
         return json.loads(rendered)['CABLE_LENGTH']['AZURE']
 
@@ -107,6 +108,35 @@ class TestBufferCableLength(TestCase):
                     self.render_cable_lengths(role, neighbor_role, {}),
                     {'Ethernet0': expected, 'Ethernet4': expected}
                 )
+
+    def test_leaf_lowerspine_cable_length_dynamic_mode(self):
+        templates = {'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n'}
+        self.assertEqual(
+            self.render_cable_lengths(
+                'LeafRouter', 'LowerSpineRouter', templates, dynamic_mode='true'
+            ),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_lowerspine_leaf_cable_length_keeps_500m(self):
+        templates = {'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n'}
+        self.assertEqual(
+            self.render_cable_lengths('LowerSpineRouter', 'LeafRouter', templates),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_primary_override_falls_back(self):
+        templates = {
+            'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n',
+            'buffers_config_organization.j2': (
+                "{% set _ = buffer_config_extensions.ports2cable.update("
+                "{'lowerspinerouter_leafrouter': '600m'}) %}"
+            ),
+        }
+        self.assertEqual(
+            self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
+            {'Ethernet0': '300m', 'Ethernet4': '600m'}
+        )
 
     def test_leaf_lowerspine_cable_length_override(self):
         templates = {
