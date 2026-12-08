@@ -41,8 +41,9 @@ module sonic-route-map {
 
     revision 2026-12-08 {
         description
-            "Added match_large_community, set_large_community_inline/ref, and the
-             additive flags for set community and set large-community.";
+            "Added match_large_community, set_large_community_inline/ref,
+             set_community_additive and set_large_community_additive.
+             'none' must be the only value of a community inline list.";
     }
 
     revision 2026-11-19 {
@@ -357,6 +358,9 @@ module sonic-route-map {
                 leaf-list set_community_inline {
                     type string;
                     ordered-by user;
+                    must "current() != 'none' or count(../set_community_inline) = 1" {
+                        error-message "'none' must be the only set_community_inline value";
+                    }
                     description "Set community string. Use 'none' as the only value to clear all communities.";
                 }
 
@@ -370,6 +374,9 @@ module sonic-route-map {
                 leaf-list set_ext_community_inline {
                     type string;
                     ordered-by user;
+                    must "current() != 'none' or count(../set_ext_community_inline) = 1" {
+                        error-message "'none' must be the only set_ext_community_inline value";
+                    }
                     description "Set extended community string (format: 'route-target:ASN:VALUE'
                     or 'route-origin:ASN:VALUE'). Use 'none' as the only value to clear all extended communities.
                     Note: Extended community is always additive unless cleared first with 'none'.";
@@ -383,9 +390,19 @@ module sonic-route-map {
                 }
 
                 leaf-list set_large_community_inline {
-                    type string;
+                    type union {
+                        type rpolsets:large-community;
+                        type string {
+                            pattern 'none';
+                        }
+                    }
                     ordered-by user;
-                    description "Set large community string. Use 'none' as the only value to clear all large-communities.";
+                    must "current() != 'none' or count(../set_large_community_inline) = 1" {
+                        error-message "'none' must be the only set_large_community_inline value";
+                    }
+                    description
+                        "Set large community values, each GLOBAL:LOCAL1:LOCAL2.
+                         Use 'none' as the only value to clear all large communities.";
                 }
 
                 leaf set_large_community_ref {
@@ -396,13 +413,29 @@ module sonic-route-map {
                 }
 
                 leaf set_community_additive {
-                    when "../set_community_inline or ../set_community_ref or ../set_large_community_inline or ../set_large_community_ref";
+                    when "../set_community_inline or ../set_community_ref";
+                    must "current() = 'false' or not(../set_community_inline = 'none')" {
+                        error-message "set_community_additive cannot be combined with set_community_inline 'none'";
+                    }
                     type boolean;
                     default false;
                     description
-                        "When true, append to existing communities instead of replacing them.
-                         Applies to both standard community and large-community.
-                         Note: Extended community is always additive in FRR.";
+                        "When true, set community adds to the route's existing communities
+                         instead of replacing them. Applies to set_community_inline and
+                         set_community_ref. Extended communities are always additive in FRR.";
+                }
+
+                leaf set_large_community_additive {
+                    when "../set_large_community_inline or ../set_large_community_ref";
+                    must "current() = 'false' or not(../set_large_community_inline = 'none')" {
+                        error-message "set_large_community_additive cannot be combined with set_large_community_inline 'none'";
+                    }
+                    type boolean;
+                    default false;
+                    description
+                        "When true, set large-community adds to the route's existing large
+                         communities instead of replacing them. Applies to
+                         set_large_community_inline and set_large_community_ref.";
                 }
 
                 leaf set_tag {

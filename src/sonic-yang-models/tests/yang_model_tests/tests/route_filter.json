@@ -156,6 +156,67 @@
     },
     "ROUTE_MAP_COMMUNITY_ADDITIVE_VALID": {
         "desc": "Configure route map set community inline with additive flag."
+    },
+    "BGP_LARGE_COMMUNITY_INVALID_STANDARD_MEMBER": {
+        "desc": "STANDARD large community member that is not GLOBAL:LOCAL1:LOCAL2 is refused.",
+        "eStr": [
+            "A STANDARD large community member must be GLOBAL:LOCAL1:LOCAL2"
+        ]
+    },
+    "BGP_LARGE_COMMUNITY_EXPANDED_VALID": {
+        "desc": "EXPANDED large community members are regular expressions."
+    },
+    "ROUTE_MAP_INVALID_LARGE_COMMUNITY_VALUE": {
+        "desc": "set_large_community_inline value with two parts is refused.",
+        "eStrKey": "InvalidValue"
+    },
+    "ROUTE_MAP_INVALID_LARGE_COMMUNITY_KEYWORD": {
+        "desc": "set_large_community_inline value carrying the additive keyword is refused.",
+        "eStrKey": "InvalidValue"
+    },
+    "ROUTE_MAP_INVALID_LARGE_COMMUNITY_RANGE": {
+        "desc": "set_large_community_inline part above 4294967295 is refused.",
+        "eStrKey": "InvalidValue"
+    },
+    "ROUTE_MAP_LARGE_COMMUNITY_NONE_VALID": {
+        "desc": "set_large_community_inline 'none' alone is accepted."
+    },
+    "ROUTE_MAP_COMMUNITY_NONE_WITH_VALUE": {
+        "desc": "set_community_inline mixing 'none' with a community is refused.",
+        "eStr": [
+            "'none' must be the only set_community_inline value"
+        ]
+    },
+    "ROUTE_MAP_EXT_COMMUNITY_NONE_WITH_VALUE": {
+        "desc": "set_ext_community_inline mixing 'none' with a route target is refused.",
+        "eStr": [
+            "'none' must be the only set_ext_community_inline value"
+        ]
+    },
+    "ROUTE_MAP_LARGE_COMMUNITY_NONE_WITH_VALUE": {
+        "desc": "set_large_community_inline mixing 'none' with a large community is refused.",
+        "eStr": [
+            "'none' must be the only set_large_community_inline value"
+        ]
+    },
+    "ROUTE_MAP_COMMUNITY_NONE_ADDITIVE": {
+        "desc": "set_community_additive true with set_community_inline 'none' is refused.",
+        "eStr": [
+            "set_community_additive cannot be combined with set_community_inline 'none'"
+        ]
+    },
+    "ROUTE_MAP_LARGE_COMMUNITY_NONE_ADDITIVE": {
+        "desc": "set_large_community_additive true with set_large_community_inline 'none' is refused.",
+        "eStr": [
+            "set_large_community_additive cannot be combined with set_large_community_inline 'none'"
+        ]
+    },
+    "ROUTE_MAP_COMMUNITY_ADDITIVE_WITHOUT_COMMUNITY": {
+        "desc": "set_community_additive without set_community_inline or set_community_ref is refused.",
+        "eStrKey": "When"
+    },
+    "ROUTE_MAP_LARGE_COMMUNITY_ADDITIVE_WITHOUT_LARGE_COMMUNITY": {
+        "desc": "set_large_community_additive with only a standard community set is refused.",
+        "eStrKey": "When"
     }
 }
-

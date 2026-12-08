@@ -95,10 +95,10 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
 {# ---------------set community - End-------------------------- #}
 {# ---------------set extcommunity - Start--------------------- #}
 {# Note: FRR always assumes additive for extended community #}
-{# Special handling: if first element is 'none', render 'set extcommunity none' #}
+{# 'none' as the only element renders 'set extcommunity none', as frrcfgd does #}
 {% if 'set_ext_community_inline' in rm_val or 'set_ext_community_inline@' in rm_val %}
 {% set ext_comm_list = rm_val['set_ext_community_inline'] if 'set_ext_community_inline' in rm_val else rm_val['set_ext_community_inline@'].split(',') %}
-{% if ext_comm_list[0] == 'none' %}
+{% if ext_comm_list|length == 1 and ext_comm_list[0] == 'none' %}
  set extcommunity none
 {% else %}
 {% set ec_ns = namespace(rt_str='', soo_str='') %}
@@ -131,15 +131,19 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
 {% set lc_ns.lcomms = lc_ns.lcomms + ' ' + lc %}
 {% endfor %}
  set large-community{{lc_ns.lcomms}}
-{%- if lc_ns.lcomms|trim != 'none' and 'set_community_additive' in rm_val and rm_val['set_community_additive'] == 'true' %} additive
+{%- if lc_ns.lcomms|trim != 'none' and 'set_large_community_additive' in rm_val and rm_val['set_large_community_additive'] == 'true' %} additive
 {%- endif %}
 
 {% endif %}
-{% if 'set_large_community_ref' in rm_val %}
- set large-community {{rm_val['set_large_community_ref']}}
-{%- if 'set_community_additive' in rm_val and rm_val['set_community_additive'] == 'true' %} additive
+{# set large-community takes values, so expand the referenced list's members #}
+{% if 'set_large_community_ref' in rm_val and LARGE_COMMUNITY_SET is defined and rm_val['set_large_community_ref'] in LARGE_COMMUNITY_SET %}
+{% set lc_ref = LARGE_COMMUNITY_SET[rm_val['set_large_community_ref']] %}
+{% if 'community_member' in lc_ref %}
+ set large-community {{lc_ref['community_member']|join(' ')}}
+{%- if 'set_large_community_additive' in rm_val and rm_val['set_large_community_additive'] == 'true' %} additive
 {%- endif %}
 
+{% endif %}
 {% endif %}
 {# ---------------set large-community - End-------------------- #}
 {% if 'set_next_hop' in rm_val %}
