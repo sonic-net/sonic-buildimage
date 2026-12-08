@@ -95,15 +95,3 @@ interface {{ name }}
 {{ render_suppress_ra(vlan_attrs) }}{{ render_nd_scalars(vlan_attrs) }}{{ ns.prefix_lines }}!
 {% endif %}
 {% endfor %}
-{% if NHT %}
-{% for (vrf_name), config in NHT.items() %}
-{% if vrf_name == 'default' %}
-{% if config['ipv4_resolve_via_default'] is defined and config['ipv4_resolve_via_default'] == 'true' %}
-ip nht resolve-via-default
-{% endif %}
-{% if config['ipv6_resolve_via_default'] is defined and config['ipv6_resolve_via_default'] == 'true' %}
-ipv6 nht resolve-via-default
-{% endif %}
-{% endif %}
-{% endfor %}
-{% endif %}

@@ -129,7 +129,6 @@ class BgpdClientMgr(threading.Thread):
             'OSPFV2_INTERFACE': ['ospfd'],
             'OSPFV2_ROUTER_PASSIVE_INTERFACE': ['ospfd'],
             'STATIC_ROUTE': ['mgmtd'],
-            'NHT': ['zebra'],
             'PIM_GLOBALS': ['pimd'],
             'PIM_INTERFACE': ['pimd'],
             'IGMP_INTERFACE': ['pimd'],
@@ -1964,7 +1963,7 @@ class BGPConfigDaemon:
                          (['dad-max-moves',
                             'dad-time'],                                 '{no:no-prefix}dup-addr-detection max-moves {} time {}'),
                          ('dad-freeze',                                   '{no:no-prefix}dup-addr-detection freeze {}'),
-                         ('use_es_l3nhg',                               '{no:no-prefix}use-es-l3nhg', ['true', 'false', True]),
+                         ('route-distinguisher',                         '{no:no-prefix}rd {}'),
                          ('import-rts',                                  '{no:no-prefix}route-target import {}', hdl_import_list),
                          ('export-rts',                                  '{no:no-prefix}route-target export {}', hdl_export_list),
                          ('import_vrf',                                 '{no:no-prefix}import vrf {}'),
@@ -2189,9 +2188,6 @@ class BGPConfigDaemon:
                         (['ip_prefix|ipv6', '++blackhole', '++nexthop', '++ifname', '++track', '++tag', '++distance', '++nexthop-vrf', '++bfd'],
                          '{no:no-prefix}ipv6 route {} {:blackhole} {} {} {:track} {:nh-tag} {} {:nh-vrf} {:bfd}', hdl_static_route, socket.AF_INET6)]
 
-    nht_key_map = [('ipv4_resolve_via_default', '{no:no-prefix}ip nht resolve-via-default', ['true', 'false']),
-                   ('ipv6_resolve_via_default', '{no:no-prefix}ipv6 nht resolve-via-default', ['true', 'false'])]
-
     evpn_mh_global_key_map = [('startup_delay', '{no:no-prefix}evpn mh startup-delay {}'),
                               ('mac_holdtime', '{no:no-prefix}evpn mh mac-holdtime {}'),
                               ('neigh_holdtime', '{no:no-prefix}evpn mh neigh-holdtime {}')]
@@ -2270,7 +2266,6 @@ class BGPConfigDaemon:
                       'OSPFV2_ROUTER_AREA_POLICY_ADDRESS_RANGE':ospfv2_area_range_key_map,
                       'OSPFV2_INTERFACE':               ospfv2_interface_key_map,
                       'STATIC_ROUTE':                   static_route_map,
-                      'NHT':                            nht_key_map,
                       'EVPN_MH_GLOBAL':                 evpn_mh_global_key_map,
                       'EVPN_MH_INTERFACE':              evpn_mh_interface_key_map,
                       'PIM_GLOBALS':                    pim_global_key_map,
@@ -2492,8 +2487,7 @@ class BGPConfigDaemon:
             self.__update_cache_data(table_key, data1)
 
     def __init__(self):
-        self.config_db = ExtConfigDBConnector({'STATIC_ROUTE': {'nexthop', 'ifname', 'distance', 'nexthop-vrf', 'blackhole', 'track', 'bfd'},
-                                               'NHT': {'ipv4_resolve_via_default', 'ipv6_resolve_via_default'}})
+        self.config_db = ExtConfigDBConnector({'STATIC_ROUTE': {'nexthop', 'ifname', 'distance', 'nexthop-vrf', 'blackhole', 'track', 'bfd'}})
         try:
             self.config_db.connect()
         except Exception as e:
@@ -2716,7 +2710,6 @@ class BGPConfigDaemon:
             ('OSPFV2_INTERFACE', self.bgp_table_handler_common),
             ('OSPFV2_ROUTER_PASSIVE_INTERFACE', self.bgp_table_handler_common),
             ('STATIC_ROUTE', self.bgp_table_handler_common),
-            ('NHT', self.bgp_table_handler_common),
             ('EVPN_MH_GLOBAL', self.evpn_mh_global_handler),
             ('EVPN_MH_INTERFACE', self.evpn_mh_interface_handler),
             ('EVPN_ETHERNET_SEGMENT', self.evpn_ethernet_segment_handler),
@@ -3453,8 +3446,7 @@ class BGPConfigDaemon:
 
     def __reconcile_policy_action(self, table, row_key, data, cmd_prefix):
         """Resolve shared FRR actions once using the complete desired row."""
-        fields = (('set_next_hop', 'set_next_hop_unchanged') if table == 'ROUTE_MAP'
-                  else ('route-distinguisher', 'evpn_rd'))
+        fields = ('set_next_hop', 'set_next_hop_unchanged')
         cache_key = ExtConfigDBConnector.get_table_key(table, row_key)
         cached = self.table_data_cache.get(cache_key, {})
         previous = {field: cached[field] for field in fields if field in cached}
@@ -3466,41 +3458,29 @@ class BGPConfigDaemon:
             return True
 
         commands = []
-        if table == 'BGP_GLOBALS_AF':
-            old_rd = previous.get('evpn_rd', previous.get('route-distinguisher'))
-            new_rd = desired.get('evpn_rd', desired.get('route-distinguisher'))
-            # A replacement overwrites the effective RD directly. Deleting an
-            # inactive alias first is rejected by FRR's value-matching CLI.
-            if new_rd is not None:
-                if new_rd != old_rd or any(field in data and
-                        data[field].op == CachedDataWithOp.OP_ADD for field in fields):
-                    commands.append(('rd {}'.format(new_rd), None))
-            elif old_rd is not None:
-                commands.append(('no rd {}'.format(old_rd), None))
-        else:
-            old_ip = previous.get('set_next_hop')
-            new_ip = desired.get('set_next_hop')
-            old_unchanged = previous.get('set_next_hop_unchanged') in ('true', True)
-            new_unchanged = desired.get('set_next_hop_unchanged') in ('true', True)
-            # Failed multi-command/multi-daemon updates may have applied an
-            # address without advancing the cache. Remember it until the full
-            # action succeeds, including when the next event reverts the row.
-            possible_ips = set(pending or ())
-            if old_ip is not None:
-                possible_ips.add(old_ip)
-            if new_ip is None:
-                commands.extend(('no set ip next-hop {}'.format(ip), None)
-                                for ip in sorted(possible_ips))
-            if not new_unchanged and (old_unchanged or pending is not None):
-                commands.append(('no set ip next-hop unchanged', ['bgpd']))
-            if new_ip is not None:
-                commands.append(('set ip next-hop {}'.format(new_ip), None))
-                possible_ips.add(new_ip)
-            # Match boot rendering: bgpd's unchanged action wins, while the
-            # other route-map daemons retain the explicit address if present.
-            if new_unchanged:
-                commands.append(('set ip next-hop unchanged', ['bgpd']))
-            self.pending_next_hop[cache_key] = possible_ips
+        old_ip = previous.get('set_next_hop')
+        new_ip = desired.get('set_next_hop')
+        old_unchanged = previous.get('set_next_hop_unchanged') in ('true', True)
+        new_unchanged = desired.get('set_next_hop_unchanged') in ('true', True)
+        # Failed multi-command/multi-daemon updates may have applied an
+        # address without advancing the cache. Remember it until the full
+        # action succeeds, including when the next event reverts the row.
+        possible_ips = set(pending or ())
+        if old_ip is not None:
+            possible_ips.add(old_ip)
+        if new_ip is None:
+            commands.extend(('no set ip next-hop {}'.format(ip), None)
+                            for ip in sorted(possible_ips))
+        if not new_unchanged and (old_unchanged or pending is not None):
+            commands.append(('no set ip next-hop unchanged', ['bgpd']))
+        if new_ip is not None:
+            commands.append(('set ip next-hop {}'.format(new_ip), None))
+            possible_ips.add(new_ip)
+        # Match boot rendering: bgpd's unchanged action wins, while the
+        # other route-map daemons retain the explicit address if present.
+        if new_unchanged:
+            commands.append(('set ip next-hop unchanged', ['bgpd']))
+        self.pending_next_hop[cache_key] = possible_ips
 
         for action, daemons in commands:
             command = ['vtysh']
@@ -3660,8 +3640,6 @@ class BGPConfigDaemon:
                 cmd_prefix = ['configure terminal',
                               'router bgp {} vrf {}'.format(local_asn, vrf),
                               'address-family {} {}'.format(af, ip_type)]
-                if not self.__reconcile_policy_action(table, row_key, data, cmd_prefix):
-                    continue
                 if not key_map.run_command(self, table, data, cmd_prefix):
                     syslog.syslog(syslog.LOG_ERR, 'failed running BGP global AF config command')
                     continue
@@ -4083,7 +4061,7 @@ class BGPConfigDaemon:
                        '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
                        '-c', 'address-family {} {}'.format(af, ip_type),
                        '-c', '{}route-target {} {}'.format(nostr, data['route-target-type'].data, rt)]
-                cache_tbl_key = 'BGP_GLOBALS_EVPN_RT&&{}|{}|{}'.format(vrf, af_type, rt)
+                cache_tbl_key = 'BGP_GLOBALS_EVPN_RT&&{}|L2VPN_EVPN|{}'.format(vrf, rt)
                 if not del_table and cache_tbl_key in self.table_data_cache.keys():
                     new_rttype = data['route-target-type'].data
                     cache_tbl_data = self.table_data_cache[cache_tbl_key]
@@ -4110,7 +4088,7 @@ class BGPConfigDaemon:
                        '-c', 'address-family {} {}'.format(af, ip_type),
                        '-c', 'vni {}'.format(vni),
                        '-c', '{}route-target {} {}'.format(nostr, data['route-target-type'].data, rt)]
-                cache_tbl_key = 'BGP_GLOBALS_EVPN_VNI_RT&&{}|{}|{}|{}'.format(vrf, af_type, vni, rt)
+                cache_tbl_key = 'BGP_GLOBALS_EVPN_VNI_RT&&{}|L2VPN_EVPN|{}|{}'.format(vrf, vni, rt)
                 if not del_table and cache_tbl_key in self.table_data_cache.keys():
                     new_rttype = data['route-target-type'].data
                     cache_tbl_data = self.table_data_cache[cache_tbl_key]
@@ -4906,7 +4884,7 @@ class BGPConfigDaemon:
                     continue
 
             else:
-                # Generic handler for tables without specific handling (e.g., NHT).
+                # Generic handler for tables without specific handling (e.g., EVPN_MH_GLOBAL).
                 if key_map is not None:
                     syslog.syslog(syslog.LOG_INFO, 'Generic handler for table {} prefix {} key {}'.format(table, prefix, key))
                     cmd_prefix = ['configure terminal']
@@ -5115,12 +5093,6 @@ class BGPConfigDaemon:
                           'failed setting ipv6 nd prefix on {} for {}'.format(if_name, addr))
 
     def bgp_af_handler(self, table, key, data):
-        if isinstance(data, dict) and 'route-distinguisher' in data and 'evpn_rd' in data:
-            syslog.syslog(syslog.LOG_WARNING,
-                          "BGP_GLOBALS_AF[{}]: both 'route-distinguisher' and 'evpn_rd' set; "
-                          "using 'evpn_rd' as the effective RD. The legacy value is ignored "
-                          "while 'evpn_rd' is configured."
-                          .format(key))
         self.bgp_table_handler_common(table, key, data, [{'ebgp_route_distance', 'ibgp_route_distance', 'local_route_distance'},
                                         {'route_flap_dampen_reuse_threshold', 'route_flap_dampen_suppress_threshold', 'route_flap_dampen_max_suppress'}])
 

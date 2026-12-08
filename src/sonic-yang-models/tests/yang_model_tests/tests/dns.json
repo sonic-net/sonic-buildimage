@@ -11,25 +11,12 @@
         "eStr": "Too many elements."
     },
     "DNS_OPTIONS_NO_NAMESERVER" : {
-        "desc": "DNS options remain valid without a static nameserver."
-    },
-    "DNS_NAMESERVER_INVALID_SEQUENCE" : {
-        "desc": "DNS nameserver resolver sequence must be one-based.",
-        "eStrKey": "Range"
-    },
-    "DNS_OPTIONS_DOMAIN" : {
-        "desc": "DNS domain suffix without a search list."
-    },
-    "DNS_OPTIONS_DOMAIN_NO_NAMESERVER" : {
-        "desc": "DNS domain suffix with no static nameserver."
+        "desc": "DNS options specified without nameserver.",
+        "eStrKey": "When"
     },
     "DNS_OPTIONS_INVALID_SEARCH" : {
         "desc": "DNS nameserver search invalid.",
         "eStrKey": "InvalidValue"
-    },
-    "DNS_OPTIONS_INVALID_DOMAIN" : {
-        "desc": "DNS domain suffix invalid.",
-        "eStrKey": "Pattern"
     },
     "DNS_OPTIONS_INVALID_NDOTS" : {
         "desc": "DNS ndots invalid.",

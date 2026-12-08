@@ -167,7 +167,6 @@ yang_files = [
     'sonic-mux-linkmgr.yang',
     'sonic-nat.yang',
     'sonic-neigh.yang',
-    'sonic-nht.yang',
     'sonic-ntp.yang',
     'sonic-nvgre-tunnel.yang',
     'sonic-passwh.yang',

@@ -1380,54 +1380,7 @@ def test_vtysh_command_rejects_multiline_argument():
     manager._BgpdClientMgr__proc_command.assert_not_called()
 
 
-@patch.dict('sys.modules', **mockmapping)
-@patch('frrcfgd.frrcfgd.g_run_command')
-def test_evpn_rt_type_change_removes_old_direction(run_cmd):
-    from frrcfgd.frrcfgd import BGPConfigDaemon
-    run_cmd.return_value = True
-    daemon = BGPConfigDaemon()
-    daemon.bgp_global_handler('BGP_GLOBALS', 'default', {'local_asn': '65000'})
-    rt_hdlr = [h for t, h in daemon.table_handler_list if t == 'BGP_GLOBALS_EVPN_RT'][0]
-    vni_rt_hdlr = [h for t, h in daemon.table_handler_list if t == 'BGP_GLOBALS_EVPN_VNI_RT'][0]
-
-    rt_hdlr('BGP_GLOBALS_EVPN_RT', 'default|l2vpn_evpn|65000:100',
-            {'route-target-type': 'both'})
-    run_cmd.reset_mock()
-    rt_hdlr('BGP_GLOBALS_EVPN_RT', 'default|l2vpn_evpn|65000:100',
-            {'route-target-type': 'import'})
-    run_cmd.assert_called_once_with(
-        'BGP_GLOBALS_EVPN_RT',
-        CmdMapTestInfo.compose_vtysh_cmd(['configure terminal', 'router bgp 65000 vrf default',
-                                          'address-family l2vpn evpn',
-                                          'route-target import 65000:100',
-                                          'no route-target export 65000:100']),
-        True, None)
-
-    vni_rt_hdlr('BGP_GLOBALS_EVPN_VNI_RT', 'default|l2vpn_evpn|100|65000:200',
-                {'route-target-type': 'both'})
-    run_cmd.reset_mock()
-    vni_rt_hdlr('BGP_GLOBALS_EVPN_VNI_RT', 'default|l2vpn_evpn|100|65000:200',
-                {'route-target-type': 'export'})
-    run_cmd.assert_called_once_with(
-        'BGP_GLOBALS_EVPN_VNI_RT',
-        CmdMapTestInfo.compose_vtysh_cmd(['configure terminal', 'router bgp 65000 vrf default',
-                                          'address-family l2vpn evpn', 'vni 100',
-                                          'route-target export 65000:200',
-                                          'no route-target import 65000:200']),
-        True, None)
-
 conf_rmap_cmd = lambda name, op, seq: [conf_cmd, 'route-map %s %s %s' % (name, op, seq)]
-
-evpn_af_data = [
-        CmdMapTestInfo('BGP_GLOBALS', 'default', {'local_asn': 100},
-                       conf_bgp_dft_cmd('default', 100), False, conf_no_bgp_cmd('default', 100), None, None, None),
-        CmdMapTestInfo('BGP_GLOBALS_AF', 'default|l2vpn_evpn', {'use_es_l3nhg': 'false'},
-                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['no use-es-l3nhg'],
-                       False,
-                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['use-es-l3nhg']),
-        CmdMapTestInfo('BGP_GLOBALS_AF', 'default|l2vpn_evpn', {'evpn_rd': '10.0.0.1:101'},
-                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['{}rd 10.0.0.1:101']),
-]
 
 evpn_route_map_data = [
         CmdMapTestInfo('BGP_GLOBALS', 'default', {'local_asn': 100},
@@ -1447,66 +1400,8 @@ evpn_route_map_data = [
                        False, None, None, ['bgpd']),
 ]
 
-def test_evpn_af():
-    data_set_del_test(evpn_af_data)
-
-evpn_use_es_l3nhg_true_data = [
-        CmdMapTestInfo('BGP_GLOBALS', 'default', {'local_asn': 100},
-                       conf_bgp_dft_cmd('default', 100), False, conf_no_bgp_cmd('default', 100), None, None, None),
-        CmdMapTestInfo('BGP_GLOBALS_AF', 'default|l2vpn_evpn', {'use_es_l3nhg': 'true'},
-                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['use-es-l3nhg'],
-                       False,
-                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['use-es-l3nhg']),
-]
-
-def test_evpn_use_es_l3nhg_true():
-    data_set_del_test(evpn_use_es_l3nhg_true_data)
-
 def test_evpn_route_map():
     data_set_del_test(evpn_route_map_data, skip_del=True)
-
-@patch.dict('sys.modules', **mockmapping)
-@patch('frrcfgd.frrcfgd.syslog.syslog')
-@patch('frrcfgd.frrcfgd.g_run_command')
-def test_evpn_rd_and_route_distinguisher_conflict_warning(run_cmd, mock_syslog):
-    """When both 'route-distinguisher' and 'evpn_rd' are set on the same
-    BGP_GLOBALS_AF row, frrcfgd must log a LOG_WARNING and 'evpn_rd' value
-    must be the one retained by the shared RD handler."""
-    import syslog as _syslog
-    from frrcfgd.frrcfgd import BGPConfigDaemon
-
-    daemon = BGPConfigDaemon()
-    bgp_globals_hdlr = [h for t, h in daemon.table_handler_list
-                        if t == 'BGP_GLOBALS'][0]
-    bgp_globals_hdlr('BGP_GLOBALS', 'default', {'local_asn': 100})
-
-    af_hdlr = [h for t, h in daemon.table_handler_list
-               if t == 'BGP_GLOBALS_AF'][0]
-    run_cmd.reset_mock()
-    af_hdlr('BGP_GLOBALS_AF', 'default|l2vpn_evpn',
-            {'route-distinguisher': '10.0.0.1:101',
-             'evpn_rd': '10.0.0.2:202'})
-
-    warn_calls = [c for c in mock_syslog.call_args_list
-                  if c[0] and c[0][0] == _syslog.LOG_WARNING
-                  and 'evpn_rd' in c[0][1]
-                  and 'route-distinguisher' in c[0][1]]
-    assert len(warn_calls) == 1, (
-        "expected exactly one LOG_WARNING about the dual-RD conflict, "
-        "got: {}".format(mock_syslog.call_args_list))
-
-    issued = [str(call[0][1]) for call in run_cmd.call_args_list]
-    rd_cmds = [c for c in issued if 'rd ' in c]
-    assert any('10.0.0.2:202' in c for c in rd_cmds), (
-        "expected FRR 'rd 10.0.0.2:202' (evpn_rd wins) in: {}".format(rd_cmds))
-    rd_positions = {val: max(i for i, c in enumerate(issued) if val in c)
-                    for val in ('10.0.0.1:101', '10.0.0.2:202')
-                    if any(val in c for c in issued)}
-    if '10.0.0.1:101' in rd_positions and '10.0.0.2:202' in rd_positions:
-        assert rd_positions['10.0.0.2:202'] > rd_positions['10.0.0.1:101'], (
-            "evpn_rd must be applied after route-distinguisher; ordering: {}"
-            .format(rd_positions))
-
 
 def _policy_test_commands(run_cmd):
     commands = []
@@ -1589,83 +1484,6 @@ def test_route_map_next_hop_transition_retries_failure(run_cmd, fail_at):
     assert daemon.table_data_cache['ROUTE_MAP&&TRANSITION|10'] == replacement
 
 
-@pytest.mark.parametrize('initial,replacement,expected', [
-    ({'route-distinguisher': '10.0.0.1:101', 'evpn_rd': '10.0.0.2:202'},
-     {'route-distinguisher': '10.0.0.3:303', 'evpn_rd': '10.0.0.2:202'}, []),
-    ({'route-distinguisher': '10.0.0.1:101', 'evpn_rd': '10.0.0.2:202'},
-     {'evpn_rd': '10.0.0.2:202'}, []),
-    ({'route-distinguisher': '10.0.0.1:101', 'evpn_rd': '10.0.0.2:202'},
-     {'route-distinguisher': '10.0.0.1:101'}, ['rd 10.0.0.1:101']),
-    ({'route-distinguisher': '10.0.0.1:101', 'evpn_rd': '10.0.0.2:202'},
-     {'route-distinguisher': '10.0.0.1:101', 'evpn_rd': '10.0.0.3:303'},
-     ['rd 10.0.0.3:303']),
-    ({'route-distinguisher': '10.0.0.1:101', 'evpn_rd': '10.0.0.2:202'}, {},
-     ['no rd 10.0.0.2:202']),
-    ({'route-distinguisher': '10.0.0.1:101'}, {'evpn_rd': '10.0.0.2:202'},
-     ['rd 10.0.0.2:202']),
-    ({'evpn_rd': '10.0.0.2:202'}, {'route-distinguisher': '10.0.0.1:101'},
-     ['rd 10.0.0.1:101']),
-])
-@patch.dict('sys.modules', **mockmapping)
-@patch('frrcfgd.frrcfgd.g_run_command', return_value=True)
-def test_evpn_rd_alias_transition(run_cmd, initial, replacement, expected):
-    from frrcfgd.frrcfgd import BGPConfigDaemon
-    daemon = BGPConfigDaemon()
-    handlers = dict(daemon.table_handler_list)
-    handlers['BGP_GLOBALS']('BGP_GLOBALS', 'default', {'local_asn': 100})
-    handler = handlers['BGP_GLOBALS_AF']
-    handler('BGP_GLOBALS_AF', 'default|l2vpn_evpn', initial.copy())
-    run_cmd.reset_mock()
-    handler('BGP_GLOBALS_AF', 'default|l2vpn_evpn', replacement.copy())
-    assert [command for command, _ in _policy_test_commands(run_cmd)] == expected
-    assert daemon.table_data_cache.get('BGP_GLOBALS_AF&&default|l2vpn_evpn', {}) == replacement
-
-
-@pytest.mark.parametrize('replacement', [{'route-distinguisher': '10.0.0.1:101'}, {}])
-@patch.dict('sys.modules', **mockmapping)
-@patch('frrcfgd.frrcfgd.g_run_command', return_value=True)
-def test_evpn_rd_alias_transition_retries_failure(run_cmd, replacement):
-    from frrcfgd.frrcfgd import BGPConfigDaemon
-    daemon = BGPConfigDaemon()
-    handlers = dict(daemon.table_handler_list)
-    handlers['BGP_GLOBALS']('BGP_GLOBALS', 'default', {'local_asn': 100})
-    handler = handlers['BGP_GLOBALS_AF']
-    initial = {'route-distinguisher': '10.0.0.1:101', 'evpn_rd': '10.0.0.2:202'}
-    handler('BGP_GLOBALS_AF', 'default|l2vpn_evpn', initial.copy())
-    run_cmd.reset_mock()
-    run_cmd.return_value = False
-    handler('BGP_GLOBALS_AF', 'default|l2vpn_evpn', replacement.copy())
-    expected = ['rd 10.0.0.1:101'] if replacement else ['no rd 10.0.0.2:202']
-    assert [command for command, _ in _policy_test_commands(run_cmd)] == expected
-    assert daemon.table_data_cache['BGP_GLOBALS_AF&&default|l2vpn_evpn'] == initial
-
-    run_cmd.reset_mock()
-    run_cmd.return_value = True
-    handler('BGP_GLOBALS_AF', 'default|l2vpn_evpn', replacement.copy())
-    assert [command for command, _ in _policy_test_commands(run_cmd)] == expected
-    assert daemon.table_data_cache.get('BGP_GLOBALS_AF&&default|l2vpn_evpn', {}) == replacement
-
-
-@pytest.mark.parametrize('replacement', [
-    {'evpn_rd': '10.0.0.3:303'},
-    {'route-distinguisher': '10.0.0.3:303'},
-])
-@patch.dict('sys.modules', **mockmapping)
-@patch('frrcfgd.frrcfgd.g_run_command', return_value=True)
-def test_evpn_rd_mixed_alias_update(run_cmd, replacement):
-    from frrcfgd.frrcfgd import BGPConfigDaemon
-    daemon = BGPConfigDaemon()
-    handlers = dict(daemon.table_handler_list)
-    handlers['BGP_GLOBALS']('BGP_GLOBALS', 'default', {'local_asn': 100})
-    handler = handlers['BGP_GLOBALS_AF']
-    handler('BGP_GLOBALS_AF', 'default|l2vpn_evpn',
-            {'route-distinguisher': '10.0.0.1:101', 'evpn_rd': '10.0.0.2:202'})
-    run_cmd.reset_mock()
-    handler('BGP_GLOBALS_AF', 'default|l2vpn_evpn', replacement.copy())
-    assert _policy_test_commands(run_cmd) == [('rd 10.0.0.3:303', None)]
-    assert daemon.table_data_cache['BGP_GLOBALS_AF&&default|l2vpn_evpn'] == replacement
-
-
 @pytest.mark.parametrize('final', [
     {'set_next_hop_unchanged': 'true'},
     {},
@@ -1719,13 +1537,6 @@ def test_route_map_failed_update_then_new_desired_state(run_cmd, final, fail_at)
      {'route_operation': 'permit', 'set_next_hop': '192.0.2.1', 'match_community': 'COMMUNITY'},
      {'route_operation': 'permit'},
      'no set ip next-hop 192.0.2.1', 'no match community COMMUNITY'),
-    ('BGP_GLOBALS_AF', 'default|l2vpn_evpn',
-     {'evpn_rd': '10.0.0.1:101', 'advertise-all-vni': 'true'},
-     {'evpn_rd': '10.0.0.2:202'},
-     'rd 10.0.0.2:202', 'no advertise-all-vni'),
-    ('BGP_GLOBALS_AF', 'default|l2vpn_evpn',
-     {'evpn_rd': '10.0.0.1:101', 'advertise-all-vni': 'true'},
-     {}, 'no rd 10.0.0.1:101', 'no advertise-all-vni'),
 ])
 @pytest.mark.parametrize('failure', ['reconciliation', 'deletion'])
 @patch.dict('sys.modules', **mockmapping)
@@ -1734,10 +1545,7 @@ def test_policy_action_retains_failed_or_skipped_deletions(
         run_cmd, table, row_key, initial, replacement, group_command, delete_command, failure):
     from frrcfgd.frrcfgd import BGPConfigDaemon
     daemon = BGPConfigDaemon()
-    handlers = dict(daemon.table_handler_list)
-    if table == 'BGP_GLOBALS_AF':
-        handlers['BGP_GLOBALS']('BGP_GLOBALS', 'default', {'local_asn': 100})
-    handler = handlers[table]
+    handler = dict(daemon.table_handler_list)[table]
     handler(table, row_key, initial.copy())
     run_cmd.reset_mock()
     blocked = group_command if failure == 'reconciliation' else delete_command
@@ -1752,7 +1560,7 @@ def test_policy_action_retains_failed_or_skipped_deletions(
     commands = [command for command, _ in _policy_test_commands(run_cmd)]
     assert group_command in commands
     assert (delete_command in commands) == (failure == 'deletion')
-    removed_field = 'match_community' if table == 'ROUTE_MAP' else 'advertise-all-vni'
+    removed_field = 'match_community'
     cache_key = '{}&&{}'.format(table, row_key)
     assert daemon.table_data_cache[cache_key][removed_field] == initial[removed_field]
     if failure == 'reconciliation':
@@ -1822,7 +1630,7 @@ def test_bgp_parent_removal_reapplies_af(run_cmd, vrf, af_delete, remove_asn_onl
     af = handlers['BGP_GLOBALS_AF']
     parent('BGP_GLOBALS', vrf, {'local_asn': '65001'})
     af_config = {
-        'l2vpn_evpn': {'evpn_rd': '10.0.0.1:101', 'advertise-all-vni': 'true'},
+        'l2vpn_evpn': {'route-distinguisher': '10.0.0.1:101', 'advertise-all-vni': 'true'},
         'ipv4_unicast': {'redistribute_connected': 'true'},
         'ipv6_unicast': {'redistribute_connected': 'true'},
     }
@@ -1831,7 +1639,7 @@ def test_bgp_parent_removal_reapplies_af(run_cmd, vrf, af_delete, remove_asn_onl
     # A neighboring VRF name must not match the removed VRF's cache prefix.
     other_prefix = 'BGP_GLOBALS_AF&&{}2|'.format(vrf)
     other_key = other_prefix + 'l2vpn_evpn'
-    daemon.table_data_cache[other_key] = {'evpn_rd': '10.0.0.2:202'}
+    daemon.table_data_cache[other_key] = {'route-distinguisher': '10.0.0.2:202'}
     # Global route-map cache entries are independent of BGP instance lifetime.
     daemon.table_data_cache['ROUTE_MAP&&PARENT_TEST|10'] = {'route_operation': 'permit'}
     if af_delete == 'before_parent':
@@ -1840,7 +1648,7 @@ def test_bgp_parent_removal_reapplies_af(run_cmd, vrf, af_delete, remove_asn_onl
     parent('BGP_GLOBALS', vrf, {} if remove_asn_only else None)
     prefix = 'BGP_GLOBALS_AF&&{}|'.format(vrf)
     assert not any(key.startswith(prefix) for key in daemon.table_data_cache)
-    assert daemon.table_data_cache[other_key] == {'evpn_rd': '10.0.0.2:202'}
+    assert daemon.table_data_cache[other_key] == {'route-distinguisher': '10.0.0.2:202'}
     assert daemon.table_data_cache['ROUTE_MAP&&PARENT_TEST|10'] == {'route_operation': 'permit'}
     if af_delete == 'after_parent':
         run_cmd.reset_mock()
@@ -1853,7 +1661,7 @@ def test_bgp_parent_removal_reapplies_af(run_cmd, vrf, af_delete, remove_asn_onl
         run_cmd.reset_mock()
         af('BGP_GLOBALS_AF', '{}|{}'.format(vrf, family), config.copy())
         commands = [command for command, _ in _policy_test_commands(run_cmd)]
-        expected = (['rd 10.0.0.1:101', 'advertise-all-vni'] if family == 'l2vpn_evpn'
+        expected = (['advertise-all-vni', 'rd 10.0.0.1:101'] if family == 'l2vpn_evpn'
                     else ['redistribute connected'])
         assert commands == expected
         assert daemon.table_data_cache[prefix + family] == config
@@ -1869,7 +1677,7 @@ def test_failed_bgp_parent_delete_preserves_af_cache(run_cmd):
     af = handlers['BGP_GLOBALS_AF']
     parent('BGP_GLOBALS', 'Vrf1', {'local_asn': '65001'})
     row_key = 'Vrf1|l2vpn_evpn'
-    config = {'evpn_rd': '10.0.0.1:101', 'advertise-all-vni': 'true'}
+    config = {'route-distinguisher': '10.0.0.1:101', 'advertise-all-vni': 'true'}
     af('BGP_GLOBALS_AF', row_key, config.copy())
     run_cmd.return_value = False
     parent('BGP_GLOBALS', 'Vrf1', None)

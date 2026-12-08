@@ -4,18 +4,15 @@
             "sonic-dns:DNS_NAMESERVER": {
                 "DNS_NAMESERVER_LIST": [
                     {
-                        "ip": "192.168.1.1",
-                        "sequence": 2
+                        "ip": "192.168.1.1"
                     },
                     {
-                        "ip": "fe80:1000:2000:3000::1",
-                        "sequence": 1
+                        "ip": "fe80:1000:2000:3000::1"
                     }
                 ]
             },
             "sonic-dns:DNS_OPTIONS": {
                 "GLOBAL": {
-                    "domain": "example.com",
                     "search": [ "d1.example.com", "d2.example.com", "d3.example.com" ],
                     "ndots": 0,
                     "timeout": 1,
@@ -67,43 +64,6 @@
             }
         }
     },
-    "DNS_NAMESERVER_INVALID_SEQUENCE": {
-        "sonic-dns:sonic-dns": {
-            "sonic-dns:DNS_NAMESERVER": {
-                "DNS_NAMESERVER_LIST": [
-                    {
-                        "ip": "192.168.1.1",
-                        "sequence": 0
-                    }
-                ]
-            }
-        }
-    },
-    "DNS_OPTIONS_DOMAIN": {
-        "sonic-dns:sonic-dns": {
-            "sonic-dns:DNS_NAMESERVER": {
-                "DNS_NAMESERVER_LIST": [
-                    {
-                        "ip": "192.168.1.1"
-                    }
-                ]
-            },
-            "sonic-dns:DNS_OPTIONS": {
-                "GLOBAL": {
-                    "domain": "example.com"
-                }
-            }
-        }
-    },
-    "DNS_OPTIONS_DOMAIN_NO_NAMESERVER": {
-        "sonic-dns:sonic-dns": {
-            "sonic-dns:DNS_OPTIONS": {
-                "GLOBAL": {
-                    "domain": "example.com"
-                }
-            }
-        }
-    },
     "DNS_OPTIONS_INVALID_SEARCH": {
         "sonic-dns:sonic-dns": {
             "sonic-dns:DNS_NAMESERVER": {
@@ -116,22 +76,6 @@
             "sonic-dns:DNS_OPTIONS": {
                 "GLOBAL": {
                     "search": [ "d1*.example.com" ]
-                }
-            }
-        }
-    },
-    "DNS_OPTIONS_INVALID_DOMAIN": {
-        "sonic-dns:sonic-dns": {
-            "sonic-dns:DNS_NAMESERVER": {
-                "DNS_NAMESERVER_LIST": [
-                    {
-                        "ip": "192.168.1.1"
-                    }
-                ]
-            },
-            "sonic-dns:DNS_OPTIONS": {
-                "GLOBAL": {
-                    "domain": "d1*.example.com"
                 }
             }
         }
