@@ -99,7 +99,7 @@ class BgpdClientMgr(threading.Thread):
             'ROUTE_REDISTRIBUTE': ['bgpd'],
             'BGP_GLOBALS_AF_AGGREGATE_ADDR': ['bgpd'],
             'BGP_GLOBALS_AF_NETWORK': ['bgpd'],
-            'VRF': ['zebra'],
+            'VRF': ['mgmtd'],
             'BGP_GLOBALS_EVPN_VNI': ['bgpd'],
             'BGP_GLOBALS_EVPN_RT': ['bgpd'],
             'BGP_GLOBALS_EVPN_VNI_RT': ['bgpd'],
@@ -2610,32 +2610,28 @@ class BGPConfigDaemon:
 
     def vrf_handler(self, table, key, data):
         syslog.syslog(syslog.LOG_INFO, '[bgp cfgd](vrf) value for {} changed to {}'.format(key, data))
-        #get vrf key
-        key_params = key.split('|')
-        cmd = 'vrf {}'.format(key_params[0])
-        if not data:
-            #VRF is deleted
-            command = ['vtysh', '-c', 'configure terminal', '-c', '{}'.format(cmd)]
-            if key_params[0] in self.vrf_vni_map:
-                command += ['-c', 'no vni {}'.format(self.vrf_vni_map[key_params[0]])]
-                del self.vrf_vni_map[key_params[0]]
-                self.__run_command(table, command)
+        vrf_name = key.split('|', 1)[0]
+        vni = data.get('vni') if data else '0'
+        if vni is None:
+            return
+
+        if vni == '0':
+            old_vni = self.vrf_vni_map.get(vrf_name)
+            if old_vni is None:
+                return
+            vni_command = 'no vni {}'.format(old_vni)
         else:
-            #create/update case
-            command = ['vtysh', '-c', 'configure terminal', '-c', '{}'.format(cmd)]
-            positive_execute = False
-            for param in data:
-                if param == 'vni':
-                    if data[param] != '0':
-                        command += ['-c', 'vni {}'.format(data[param])]
-                        self.vrf_vni_map[key_params[0]] = data[param]
-                        positive_execute = True
-                    elif key_params[0] in self.vrf_vni_map:
-                        command += ['-c', 'no vni {}'.format(self.vrf_vni_map[key_params[0]])]
-                        del self.vrf_vni_map[key_params[0]]
-                        positive_execute = True
-            if positive_execute == True:
-                self.__run_command(table, command)
+            vni_command = 'vni {}'.format(vni)
+
+        command = ['vtysh', '-c', 'configure terminal', '-c', 'vrf {}'.format(vrf_name),
+                   '-c', vni_command]
+        if not self.__run_command(table, command):
+            return
+
+        if vni == '0':
+            del self.vrf_vni_map[vrf_name]
+        else:
+            self.vrf_vni_map[vrf_name] = vni
 
     def __get_vrf_asn(self, vrf):
         if vrf in self.bgp_asn:
