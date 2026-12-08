@@ -12,6 +12,7 @@
   * [BGP BBR](#bgp-bbr)
   * [ASIC SDK health event](#asic-sdk-health-event)
   * [BGP Device Global](#bgp-device-global)
+  * [BGP EVPN](#bgp-evpn)
   * [BGP Sessions](#bgp-sessions)
   * [BUFFER_PG](#buffer_pg)
   * [Buffer pool](#buffer-pool)
@@ -554,6 +555,61 @@ The **CONFED** object contains BGP confederation configuration for disaggregated
         "peers": "66000;63000"
     }
 }
+}
+```
+
+### BGP EVPN
+
+EVPN for BGP is configured in the `l2vpn_evpn` row of **BGP_GLOBALS_AF** and in the
+**BGP_GLOBALS_EVPN_VNI**, **BGP_GLOBALS_EVPN_RT** and **BGP_GLOBALS_EVPN_VNI_RT** tables.
+
+`l2vpn_evpn` attributes of **BGP_GLOBALS_AF** (key `vrf_name|l2vpn_evpn`):
+ * `advertise-all-vni`: enable EVPN for all local VNIs. Only one VRF can have it set to `true`.
+ * `advertise-svi-ip`, `advertise-default-gw`, `use_es_l3nhg`, `dad-enabled`: when `true`, require `advertise-all-vni` to be `true` on the same row.
+ * `dad-max-moves` and `dad-time` (set together), `dad-freeze` (`30..3600` or `permanent`): duplicate address detection; require `advertise-all-vni` and `dad-enabled` = `true`.
+ * `advertise-ipv4-unicast`, `advertise-ipv6-unicast`, `default-originate-ipv4`, `default-originate-ipv6`, `autort`, `flooding`.
+ * `evpn_rd` or `route-distinguisher`: the route distinguisher (`ASN:N` or `IP:N`); only one of the two can be set.
+ * `import-rts`, `export-rts`: route-targets.
+
+**BGP_GLOBALS_EVPN_VNI** (key `vrf_name|l2vpn_evpn|vni`) holds per-VNI settings: `advertise-default-gw`,
+`route-distinguisher`, `import-rts` and `export-rts`. The VNI must be mapped to a VLAN in
+**VXLAN_TUNNEL_MAP**, and the VRF's `l2vpn_evpn` row must have `advertise-all-vni` set to `true`.
+
+**BGP_GLOBALS_EVPN_RT** (key `vrf_name|l2vpn_evpn|rt`) and **BGP_GLOBALS_EVPN_VNI_RT**
+(key `vrf_name|l2vpn_evpn|vni|rt`) hold one route-target per row with `route-target-type`
+`import`, `export` or `both`. A route-target can be set either in these rows or in the
+`import-rts`/`export-rts` of the matching **BGP_GLOBALS_AF** or **BGP_GLOBALS_EVPN_VNI** row, not both.
+
+```json
+{
+    "BGP_GLOBALS_AF": {
+        "default|l2vpn_evpn": {
+            "advertise-all-vni": "true",
+            "advertise-svi-ip": "true",
+            "route-distinguisher": "10.0.0.1:100",
+            "import-rts": ["65001:300"],
+            "dad-enabled": "true",
+            "dad-max-moves": "5",
+            "dad-time": "180"
+        }
+    },
+    "BGP_GLOBALS_EVPN_VNI": {
+        "default|l2vpn_evpn|100": {
+            "advertise-default-gw": "true",
+            "route-distinguisher": "10.0.0.2:100",
+            "import-rts": ["65001:100"]
+        }
+    },
+    "BGP_GLOBALS_EVPN_RT": {
+        "default|l2vpn_evpn|65001:200": {
+            "route-target-type": "export"
+        }
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT": {
+        "default|l2vpn_evpn|100|65001:150": {
+            "route-target-type": "both"
+        }
+    }
 }
 ```
 

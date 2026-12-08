@@ -361,5 +361,463 @@
         "eStr": [
             "Vlan4095 is reserved"
         ]
+    },
+    "BGP_GLOBAL_AF_NEG_EVPN_RD_WRONG_AF": {
+        "desc": "evpn_rd must only be set on l2vpn_evpn address family.",
+        "eStr": [
+            "evpn_rd is only applicable to l2vpn_evpn address family"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_EVPN_RD_INVALID_FORMAT": {
+        "desc": "Invalid evpn_rd format.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "evpn_rd"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_USE_ES_L3NHG_WRONG_AF": {
+        "desc": "use_es_l3nhg must only be set on l2vpn_evpn address family.",
+        "eStr": [
+            "use_es_l3nhg is only applicable to l2vpn_evpn address family"
+        ]
+    },
+    "BGP_GLOBALS_AF_ADVERTISE_DEFAULT_GW_TRUE": {
+        "desc": "advertise-default-gw is permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBAL_AF_NEG_ADVERTISE_DEFAULT_GW_WRONG_AF": {
+        "desc": "advertise-default-gw must only be set on l2vpn_evpn.",
+        "eStr": [
+            "advertise-default-gw is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBALS_AF_ADVERTISE_IPV4_UNICAST_TRUE": {
+        "desc": "advertise-ipv4-unicast is permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBAL_AF_NEG_ADVERTISE_IPV4_UNICAST_WRONG_AF": {
+        "desc": "advertise-ipv4-unicast must only be set on l2vpn_evpn.",
+        "eStr": [
+            "advertise-ipv4-unicast is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBALS_AF_ADVERTISE_IPV6_UNICAST_TRUE": {
+        "desc": "advertise-ipv6-unicast is permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBALS_AF_DEFAULT_ORIGINATE_IPV4_TRUE": {
+        "desc": "default-originate-ipv4 is permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBALS_AF_DEFAULT_ORIGINATE_IPV6_TRUE": {
+        "desc": "default-originate-ipv6 is permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBAL_AF_NEG_AUTORT_INVALID": {
+        "desc": "autort must be one of the defined enum values.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "autort"
+        ]
+    },
+    "BGP_GLOBALS_AF_FLOODING_DISABLE": {
+        "desc": "flooding=disable is permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBALS_AF_FLOODING_HER": {
+        "desc": "flooding=head-end-replication is permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBAL_AF_NEG_FLOODING_INVALID": {
+        "desc": "flooding must be one of the defined enum values.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "flooding"
+        ]
+    },
+    "BGP_GLOBALS_AF_DAD_GROUP_VALID": {
+        "desc": "dad-enabled + dad-max-moves + dad-time + dad-freeze coherent."
+    },
+    "BGP_GLOBALS_AF_DAD_FREEZE_PERMANENT": {
+        "desc": "dad-freeze accepts the 'permanent' enum."
+    },
+    "BGP_GLOBAL_AF_NEG_DAD_MAX_MOVES_RANGE_LOW": {
+        "desc": "dad-max-moves below 2 is rejected.",
+        "eStrKey": "Range"
+    },
+    "BGP_GLOBAL_AF_NEG_DAD_MAX_MOVES_RANGE_HIGH": {
+        "desc": "dad-max-moves above 1000 is rejected.",
+        "eStrKey": "Range"
+    },
+    "BGP_GLOBAL_AF_NEG_DAD_TIME_RANGE_LOW": {
+        "desc": "dad-time below 2 is rejected.",
+        "eStrKey": "Range"
+    },
+    "BGP_GLOBAL_AF_NEG_DAD_TIME_RANGE_HIGH": {
+        "desc": "dad-time above 1800 is rejected.",
+        "eStrKey": "Range"
+    },
+    "BGP_GLOBAL_AF_NEG_DAD_MAX_MOVES_REQUIRES_DAD_TIME": {
+        "desc": "dad-max-moves cannot be configured without dad-time.",
+        "eStr": [
+            "dad-max-moves and dad-time must be configured together"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_DAD_TIME_REQUIRES_DAD_MAX_MOVES": {
+        "desc": "dad-time cannot be configured without dad-max-moves.",
+        "eStr": [
+            "dad-time and dad-max-moves must be configured together"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_DAD_FREEZE_RANGE_LOW": {
+        "desc": "dad-freeze numeric below 30 is rejected (and 'permanent' is the only enum).",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "dad-freeze"
+        ]
+    },
+    "BGP_GLOBALS_AF_ROUTE_DISTINGUISHER_VALID": {
+        "desc": "route-distinguisher is permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBAL_AF_NEG_ROUTE_DISTINGUISHER_WRONG_AF": {
+        "desc": "route-distinguisher must only be set on l2vpn_evpn.",
+        "eStr": [
+            "route-distinguisher is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_ROUTE_DISTINGUISHER_INVALID_FORMAT": {
+        "desc": "Invalid format for route-distinguisher.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "route-distinguisher"
+        ]
+    },
+    "BGP_GLOBALS_AF_IMPORT_EXPORT_RTS_VALID": {
+        "desc": "import-rts and export-rts lists are permitted under l2vpn_evpn."
+    },
+    "BGP_GLOBAL_AF_NEG_IMPORT_RTS_WRONG_AF": {
+        "desc": "import-rts must only be set on l2vpn_evpn.",
+        "eStr": [
+            "import-rts is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_EXPORT_RTS_INVALID_FORMAT": {
+        "desc": "Invalid RT format in export-rts.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "export-rts"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_ADVERTISE_ALL_VNI_WRONG_AF": {
+        "desc": "advertise-all-vni must only be set on l2vpn_evpn.",
+        "eStr": [
+            "advertise-all-vni is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_ADVERTISE_SVI_IP_WRONG_AF": {
+        "desc": "advertise-svi-ip must only be set on l2vpn_evpn (202405c local tightening over upstream).",
+        "eStr": [
+            "advertise-svi-ip is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_VNI_VALID": {
+        "desc": "BGP_GLOBALS_EVPN_VNI row with rd, import/export RTs and advertise-default-gw."
+    },
+    "BGP_GLOBALS_EVPN_VNI_VALID_MIN": {
+        "desc": "Minimal BGP_GLOBALS_EVPN_VNI row (just key)."
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_VNI_NOT_MAPPED": {
+        "desc": "BGP_GLOBALS_EVPN_VNI with a VNI that is not mapped in VXLAN_TUNNEL_MAP.",
+        "eStrKey": "LeafRef"
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_VNI_RANGE_LOW": {
+        "desc": "vni below 1 is rejected.",
+        "eStrKey": "Range"
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_VNI_RANGE_HIGH": {
+        "desc": "vni above 16777215 is rejected.",
+        "eStrKey": "Range"
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_AFI_SAFI_INVALID": {
+        "desc": "afi_safi must be exactly 'l2vpn_evpn'.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "afi_safi"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_RD_INVALID_FORMAT": {
+        "desc": "route-distinguisher must match IP:N or ASN:N.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "route-distinguisher"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_IMPORT_RT_INVALID_FORMAT": {
+        "desc": "import-rts entries must match IP:N or ASN:N.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "import-rts"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_VRF_NOT_EXIST": {
+        "desc": "vrf_name must leafref to an existing BGP_GLOBALS entry.",
+        "eStrKey": "LeafRef"
+    },
+    "BGP_GLOBALS_EVPN_RT_VALID_IMPORT": {
+        "desc": "BGP_GLOBALS_EVPN_RT row with route-target-type=import."
+    },
+    "BGP_GLOBALS_EVPN_RT_VALID_EXPORT": {
+        "desc": "BGP_GLOBALS_EVPN_RT row with route-target-type=export."
+    },
+    "BGP_GLOBALS_EVPN_RT_VALID_BOTH": {
+        "desc": "BGP_GLOBALS_EVPN_RT row with route-target-type=both."
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_TYPE_INVALID": {
+        "desc": "route-target-type must be one of import|export|both.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "route-target-type"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_TYPE_MISSING": {
+        "desc": "route-target-type is mandatory.",
+        "eStrKey": "Mandatory",
+        "eStr": [
+            "route-target-type"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_VALUE_INVALID_FORMAT": {
+        "desc": "rt must match IP:N or ASN:N.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "rt"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_VALID_RT_FORMAT_LIMITS": {
+        "desc": "rt accepts ASN:NN, IPv4:NN and 4-byte-ASN:NN values at their range limits."
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_IPV4_NN_OUT_OF_RANGE": {
+        "desc": "IPv4:NN rt with NN above 65535 is rejected.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "rt"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_INVALID_IPV4": {
+        "desc": "IPv4:NN rt with an IPv4 octet above 255 is rejected.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "rt"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_4BYTE_ASN_NN_OUT_OF_RANGE": {
+        "desc": "4-byte-ASN:NN rt with NN above 65535 is rejected.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "rt"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_NN_OUT_OF_RANGE": {
+        "desc": "ASN:NN rt with NN above 4294967295 is rejected.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "rt"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_VRF_NOT_EXIST": {
+        "desc": "vrf_name must leafref to an existing BGP_GLOBALS entry.",
+        "eStrKey": "LeafRef"
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_AFI_SAFI_INVALID": {
+        "desc": "afi_safi must be exactly 'l2vpn_evpn'.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "afi_safi"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT_VALID": {
+        "desc": "BGP_GLOBALS_EVPN_VNI_RT row referencing a real VNI."
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT_NEG_VNI_NOT_EXIST": {
+        "desc": "vni must leafref to an existing BGP_GLOBALS_EVPN_VNI entry.",
+        "eStrKey": "LeafRef"
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT_NEG_RT_TYPE_MISSING": {
+        "desc": "route-target-type is mandatory on BGP_GLOBALS_EVPN_VNI_RT.",
+        "eStrKey": "Mandatory",
+        "eStr": [
+            "route-target-type"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT_NEG_RT_VALUE_INVALID_FORMAT": {
+        "desc": "rt on BGP_GLOBALS_EVPN_VNI_RT must match IP:N or ASN:N.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "rt"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_MUST_ADVERTISE_IPV6_UNICAST_WRONG_AF": {
+        "desc": "advertise-ipv6-unicast must only be set on l2vpn_evpn (parity with v4).",
+        "eStr": [
+            "advertise-ipv6-unicast is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_MUST_DEFAULT_ORIGINATE_IPV4_WRONG_AF": {
+        "desc": "default-originate-ipv4 must only be set on l2vpn_evpn.",
+        "eStr": [
+            "default-originate-ipv4 is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_MUST_AUTORT_WRONG_AF": {
+        "desc": "autort must only be set on l2vpn_evpn (enum-typed must-gated leaf).",
+        "eStr": [
+            "autort is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_MUST_FLOODING_WRONG_AF": {
+        "desc": "flooding must only be set on l2vpn_evpn (enum-typed must-gated leaf).",
+        "eStr": [
+            "flooding is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_MUST_DAD_ENABLED_WRONG_AF": {
+        "desc": "dad-enabled must only be set on l2vpn_evpn (head of dup-addr-detection group).",
+        "eStr": [
+            "dad-enabled is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_MUST_DAD_FREEZE_WRONG_AF": {
+        "desc": "dad-freeze must only be set on l2vpn_evpn.",
+        "eStr": [
+            "dad-freeze is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_NEG_MUST_EXPORT_RTS_WRONG_AF": {
+        "desc": "export-rts must only be set on l2vpn_evpn (parity with import-rts).",
+        "eStr": [
+            "export-rts is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBAL_AF_EVPN_RD_VALID": {
+        "desc": "Configure evpn_rd on l2vpn_evpn address-family."
+    },
+    "BGP_GLOBAL_AF_USE_ES_L3NHG_VALID": {
+        "desc": "Configure use_es_l3nhg on l2vpn_evpn address-family."
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_ADVERTISE_ALL_VNI_FALSE": {
+        "desc": "VNI entry rejected when advertise-all-vni is explicitly false.",
+        "eStr": [
+            "advertise-all-vni must be enabled"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_VNI_NEG_NO_AF_ROW": {
+        "desc": "VNI entry rejected when no BGP_GLOBALS_AF row exists at all.",
+        "eStr": [
+            "advertise-all-vni must be enabled"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_VALID_DISTINCT_FROM_AF": {
+        "desc": "BGP_GLOBALS_EVPN_RT rt different from the AF import-rts is valid."
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_IN_AF_IMPORT_RTS": {
+        "desc": "BGP_GLOBALS_EVPN_RT rt cannot also be in the AF import-rts.",
+        "eStr": [
+            "rt is already in import-rts or export-rts of BGP_GLOBALS_AF"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_RT_NEG_RT_IN_AF_EXPORT_RTS": {
+        "desc": "BGP_GLOBALS_EVPN_RT rt cannot also be in the AF export-rts.",
+        "eStr": [
+            "rt is already in import-rts or export-rts of BGP_GLOBALS_AF"
+        ]
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT_VALID_DISTINCT_FROM_VNI": {
+        "desc": "BGP_GLOBALS_EVPN_VNI_RT rt different from the VNI export-rts is valid."
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT_NEG_RT_IN_VNI_IMPORT_RTS": {
+        "desc": "BGP_GLOBALS_EVPN_VNI_RT rt cannot also be in the VNI import-rts.",
+        "eStr": [
+            "rt is already in import-rts or export-rts of BGP_GLOBALS_EVPN_VNI"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_EVPN_RD_AND_ROUTE_DISTINGUISHER": {
+        "desc": "evpn_rd and route-distinguisher cannot both be set.",
+        "eStr": [
+            "set evpn_rd or route-distinguisher, not both"
+        ]
+    },
+    "BGP_GLOBALS_AF_ROUTE_DISTINGUISHER_ONLY_VALID": {
+        "desc": "route-distinguisher alone is valid."
+    },
+    "BGP_GLOBALS_AF_NEG_EVPN_TWO_VRFS": {
+        "desc": "advertise-all-vni can be enabled in only one VRF.",
+        "eStr": [
+            "Only one EVPN VRF is allowed system-wide"
+        ]
+    },
+    "BGP_GLOBALS_AF_EVPN_OTHER_VRF_ALL_VNI_FALSE": {
+        "desc": "advertise-all-vni false in another VRF does not conflict with the EVPN VRF."
+    },
+    "BGP_GLOBALS_AF_NEG_ADVERTISE_SVI_IP_WITHOUT_ALL_VNI": {
+        "desc": "advertise-svi-ip true requires advertise-all-vni.",
+        "eStr": [
+            "advertise-svi-ip requires advertise-all-vni"
+        ]
+    },
+    "BGP_GLOBALS_AF_FALSE_LEAVES_WITHOUT_ALL_VNI": {
+        "desc": "EVPN boolean leaves set to false do not require advertise-all-vni."
+    },
+    "BGP_GLOBALS_AF_NEG_USE_ES_L3NHG_WITHOUT_ALL_VNI": {
+        "desc": "use_es_l3nhg true requires advertise-all-vni.",
+        "eStr": [
+            "use_es_l3nhg requires advertise-all-vni"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_ADVERTISE_DEFAULT_GW_WITHOUT_ALL_VNI": {
+        "desc": "advertise-default-gw true requires advertise-all-vni.",
+        "eStr": [
+            "advertise-default-gw requires advertise-all-vni"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_DAD_ENABLED_WITHOUT_ALL_VNI": {
+        "desc": "dad-enabled true requires advertise-all-vni.",
+        "eStr": [
+            "dad-enabled requires advertise-all-vni"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_DAD_TIMERS_WITHOUT_ALL_VNI": {
+        "desc": "dad-max-moves and dad-time require advertise-all-vni.",
+        "eStr": [
+            "requires advertise-all-vni to be enabled on this VRF"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_DAD_FREEZE_WITHOUT_ALL_VNI": {
+        "desc": "dad-freeze requires advertise-all-vni.",
+        "eStr": [
+            "dad-freeze requires advertise-all-vni"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_DAD_MAX_MOVES_WITHOUT_TIME": {
+        "desc": "dad-max-moves requires dad-time.",
+        "eStr": [
+            "dad-max-moves and dad-time must be configured together"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_DAD_TIMERS_WITHOUT_DAD_ENABLED": {
+        "desc": "dad-max-moves and dad-time require dad-enabled.",
+        "eStr": [
+            "requires dad-enabled to be true"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_DAD_TIMERS_WITH_DAD_DISABLED": {
+        "desc": "dad-max-moves and dad-time are refused when dad-enabled is false.",
+        "eStr": [
+            "requires dad-enabled to be true"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_DAD_FREEZE_WITHOUT_DAD_ENABLED": {
+        "desc": "dad-freeze requires dad-enabled.",
+        "eStr": [
+            "dad-freeze requires dad-enabled to be true"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_DEFAULT_ORIGINATE_IPV6_WRONG_AF": {
+        "desc": "default-originate-ipv6 is only valid under l2vpn_evpn.",
+        "eStr": [
+            "default-originate-ipv6 is only valid under l2vpn_evpn"
+        ]
     }
 }

@@ -652,3 +652,113 @@ def test_bgp_confederation_template():
         BGP_GLOBALS={'default': {'local_asn': '65100'}}
     )
     assert 'bgp confederation' not in result
+
+
+evpn_af_data = [
+        CmdMapTestInfo('BGP_GLOBALS', 'default', {'local_asn': 100},
+                       conf_bgp_dft_cmd('default', 100), False, conf_no_bgp_cmd('default', 100), None, None, None),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'default|l2vpn_evpn', {'use_es_l3nhg': 'false'},
+                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['no use-es-l3nhg'], False,
+                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['use-es-l3nhg']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'default|l2vpn_evpn', {'evpn_rd': '10.0.0.1:101'},
+                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['{}rd 10.0.0.1:101'], ignore_tail=None),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'default|l2vpn_evpn', {'flooding': 'disable'},
+                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['{}flooding disable']),
+]
+
+def test_bgp_evpn_af():
+    data_set_del_test(evpn_af_data)
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+@pytest.mark.parametrize('steps', [
+    # evpn_rd takes priority over route-distinguisher, as in the boot template.
+    [({'route-distinguisher': '10.0.0.1:1'}, 'rd 10.0.0.1:1'),
+     ({'route-distinguisher': '10.0.0.1:1', 'evpn_rd': '10.0.0.2:2'}, 'rd 10.0.0.2:2'),
+     ({'route-distinguisher': '10.0.0.1:1'}, 'rd 10.0.0.1:1'),
+     ({}, 'no rd 10.0.0.1:1')],
+    [({'evpn_rd': '10.0.0.2:2'}, 'rd 10.0.0.2:2'),
+     ({'evpn_rd': '10.0.0.2:2', 'route-distinguisher': '10.0.0.1:1'}, None),
+     ({}, 'no rd 10.0.0.2:2')],
+    [({'evpn_rd': '10.0.0.2:2'}, 'rd 10.0.0.2:2'),
+     ({'route-distinguisher': '10.0.0.1:1'}, 'rd 10.0.0.1:1'),
+     ({'evpn_rd': '10.0.0.3:3'}, 'rd 10.0.0.3:3')],
+])
+def test_bgp_evpn_rd_transitions(run_cmd, steps):
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    run_cmd.return_value = True
+    daemon = BGPConfigDaemon()
+    hdlr = dict(daemon.table_handler_list)
+    hdlr['BGP_GLOBALS']('BGP_GLOBALS', 'default', {'local_asn': '100'})
+    for row, expected in steps:
+        run_cmd.reset_mock()
+        hdlr['BGP_GLOBALS_AF']('BGP_GLOBALS_AF', 'default|l2vpn_evpn', dict(row) or None)
+        rd_cmds = [call[0][1][-1] for call in run_cmd.call_args_list
+                   if call[0][1][-1].startswith(('rd ', 'no rd '))]
+        assert rd_cmds == ([expected] if expected else []), (row, rd_cmds)
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_bgp_evpn_rd_failure_keeps_other_fields(run_cmd):
+    """A rejected rd doesn't stop the other fields of the same row."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    run_cmd.side_effect = lambda table, cmd, *args, **kwargs: not cmd[-1].startswith('rd ')
+    daemon = BGPConfigDaemon()
+    hdlr = dict(daemon.table_handler_list)
+    hdlr['BGP_GLOBALS']('BGP_GLOBALS', 'default', {'local_asn': '100'})
+    run_cmd.reset_mock()
+    hdlr['BGP_GLOBALS_AF']('BGP_GLOBALS_AF', 'default|l2vpn_evpn',
+                           {'evpn_rd': '10.0.0.1:1', 'advertise-all-vni': 'true'})
+    last = [call[0][1][-1] for call in run_cmd.call_args_list]
+    assert 'rd 10.0.0.1:1' in last and 'advertise-all-vni' in last
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_bgp_rd_ignored_outside_evpn(run_cmd):
+    """RD fields on a non-EVPN row (YANG refuses them) send no rd command."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    run_cmd.return_value = True
+    daemon = BGPConfigDaemon()
+    hdlr = dict(daemon.table_handler_list)
+    hdlr['BGP_GLOBALS']('BGP_GLOBALS', 'default', {'local_asn': '100'})
+    run_cmd.reset_mock()
+    hdlr['BGP_GLOBALS_AF']('BGP_GLOBALS_AF', 'default|ipv4_unicast', {'evpn_rd': '10.0.0.1:1'})
+    assert not [c for c in run_cmd.call_args_list if c[0][1][-1].startswith(('rd ', 'no rd '))]
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+@pytest.mark.parametrize('table, key, prefix', [
+    ('BGP_GLOBALS_EVPN_RT', 'default|l2vpn_evpn|65001:100', []),
+    ('BGP_GLOBALS_EVPN_VNI_RT', 'default|l2vpn_evpn|100|65001:100', ['vni 100']),
+])
+def test_bgp_evpn_rt_type_change(run_cmd, table, key, prefix):
+    """Changing route-target-type removes the direction that is no longer set."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    run_cmd.return_value = True
+    daemon = BGPConfigDaemon()
+    hdlr = dict(daemon.table_handler_list)
+    hdlr['BGP_GLOBALS']('BGP_GLOBALS', 'default', {'local_asn': '100'})
+    hdlr[table](table, key, {'route-target-type': 'both'})
+    run_cmd.reset_mock()
+    hdlr[table](table, key, {'route-target-type': 'export'})
+    cmds = [arg for c in run_cmd.call_args_list for arg in c[0][1][1:] if arg != '-c']
+    assert cmds == (['configure terminal', 'router bgp 100 vrf default', 'address-family l2vpn evpn'] + prefix +
+                    ['route-target export 65001:100', 'no route-target import 65001:100'])
+
+@pytest.mark.parametrize('af_val, expected, unexpected', [
+    ({'evpn_rd': '10.0.0.2:2', 'route-distinguisher': '10.0.0.1:1'}, ['rd 10.0.0.2:2'], ['rd 10.0.0.1:1']),
+    ({'route-distinguisher': '10.0.0.1:1'}, ['rd 10.0.0.1:1'], []),
+    ({'use_es_l3nhg': 'false', 'flooding': 'disable'}, ['no use-es-l3nhg', 'flooding disable'], []),
+    ({'use_es_l3nhg': 'true'}, [], ['use-es-l3nhg']),
+])
+def test_bgp_evpn_template(af_val, expected, unexpected):
+    import os
+    from jinja2 import Environment, FileSystemLoader
+    template_dir = os.path.join(os.path.dirname(__file__), '..', 'templates', 'bgpd')
+    env = Environment(loader=FileSystemLoader(template_dir))
+    out = env.get_template('bgpd.conf.db.addr_family.evpn.j2').render(af_val=af_val)
+    lines = [l.strip() for l in out.splitlines() if l.strip()]
+    for line in expected:
+        assert line in lines, out
+    for line in unexpected:
+        assert line not in lines, out
