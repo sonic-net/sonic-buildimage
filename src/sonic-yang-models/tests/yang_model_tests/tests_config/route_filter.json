@@ -831,8 +831,9 @@
                     "stmt_name": 1,
                     "route_operation": "permit",
                     "match_large_community": "lc1",
+                    "set_community_inline": ["65000:100"],
                     "set_large_community_inline": ["65000:3:3", "65000:4:4"],
-                    "set_community_additive": true
+                    "set_large_community_additive": true
                 }
                 ]
             }
@@ -896,6 +897,310 @@
                     "set_community_inline": ["5:6", "10:20"],
                     "set_community_additive": true
                 }
+                ]
+            }
+        }
+    },
+
+    "BGP_LARGE_COMMUNITY_INVALID_STANDARD_MEMBER": {
+        "sonic-routing-policy-sets:sonic-routing-policy-sets": {
+            "sonic-routing-policy-sets:LARGE_COMMUNITY_SET": {
+                "LARGE_COMMUNITY_SET_LIST": [
+                    {
+                        "name": "lc1",
+                        "set_type": "STANDARD",
+                        "match_action": "ANY",
+                        "action": "permit",
+                        "community_member": [
+                            "65000:1"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "BGP_LARGE_COMMUNITY_EXPANDED_VALID": {
+        "sonic-routing-policy-sets:sonic-routing-policy-sets": {
+            "sonic-routing-policy-sets:LARGE_COMMUNITY_SET": {
+                "LARGE_COMMUNITY_SET_LIST": [
+                    {
+                        "name": "lc1",
+                        "set_type": "EXPANDED",
+                        "match_action": "ANY",
+                        "action": "permit",
+                        "community_member": [
+                            "^65000:.*:100$"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_INVALID_LARGE_COMMUNITY_VALUE": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_large_community_inline": [
+                            "65000:1"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_INVALID_LARGE_COMMUNITY_KEYWORD": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_large_community_inline": [
+                            "65000:1:1 additive"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_INVALID_LARGE_COMMUNITY_RANGE": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_large_community_inline": [
+                            "4294967296:1:1"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_LARGE_COMMUNITY_NONE_VALID": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_large_community_inline": [
+                            "none"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_COMMUNITY_NONE_WITH_VALUE": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_community_inline": [
+                            "none",
+                            "1:1"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_EXT_COMMUNITY_NONE_WITH_VALUE": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_ext_community_inline": [
+                            "none",
+                            "route-target:1:1"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_LARGE_COMMUNITY_NONE_WITH_VALUE": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_large_community_inline": [
+                            "none",
+                            "65000:1:1"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_COMMUNITY_NONE_ADDITIVE": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_community_inline": [
+                            "none"
+                        ],
+                        "set_community_additive": true
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_LARGE_COMMUNITY_NONE_ADDITIVE": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_large_community_inline": [
+                            "none"
+                        ],
+                        "set_large_community_additive": true
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_COMMUNITY_ADDITIVE_WITHOUT_COMMUNITY": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_community_additive": true
+                    }
+                ]
+            }
+        }
+    },
+
+    "ROUTE_MAP_LARGE_COMMUNITY_ADDITIVE_WITHOUT_LARGE_COMMUNITY": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP_SET": {
+                "ROUTE_MAP_SET_LIST": [
+                    {
+                        "name": "map1"
+                    }
+                ]
+            },
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "stmt_name": 1,
+                        "route_operation": "permit",
+                        "set_community_inline": [
+                            "5:6"
+                        ],
+                        "set_large_community_additive": true
+                    }
                 ]
             }
         }

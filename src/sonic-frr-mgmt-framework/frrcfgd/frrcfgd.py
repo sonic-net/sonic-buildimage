@@ -429,11 +429,12 @@ def hdl_set_extcomm(daemon, cmd_str, op, st_idx, args, is_inline):
             return None
         com_list = com_set.mbr_list
 
-    # Special handling for 'none' keyword
+    # FRR keeps 'set extcommunity none', 'rt' and 'soo' as separate set actions,
+    # so setting one of them must clear the others.
     if len(com_list) == 1 and com_list[0] == 'none':
         if op == CachedDataWithOp.OP_DELETE:
-            return []
-        return ['set extcommunity none']
+            return ['no set extcommunity none']
+        return [('no set extcommunity rt', True), ('no set extcommunity soo', True), 'set extcommunity none']
 
     rt_cnt = soo_cnt = 0
     for comm in com_list:
@@ -443,7 +444,7 @@ def hdl_set_extcomm(daemon, cmd_str, op, st_idx, args, is_inline):
             soo_cnt += 1
     cmd_list = []
     if op != CachedDataWithOp.OP_DELETE:
-        for comm_type in ['rt', 'soo']:
+        for comm_type in ['none', 'rt', 'soo']:
             cmd_list.append(('no set extcommunity %s' % comm_type, True))
     if rt_cnt > 0:
         new_args = ((args[0], True),) + args[1:]
@@ -475,33 +476,26 @@ def hdl_set_pim_hello_parms (daemon, cmd_str, op, st_idx, args, data):
     return get_command_cmn(daemon, cmd_str, op, st_idx, args, data)
 
 def hdl_set_community_additive(daemon, cmd_str, op, st_idx, args, data):
-    # args[0] is a dict like {0: (community_value, changed), 1: (additive_flag, changed)}
+    # args[0] is {0: (community_value, changed), 1: (additive_flag, changed)}
     community_dict = args[0]
+    if 0 not in community_dict:
+        return None
+    community_value, community_changed = community_dict[0]
 
-    # Extract only the community value (index 0) for command generation
-    # community_dict[0] is a tuple (value, changed_flag), we need just the value
-    if 0 in community_dict:
-        community_value = community_dict[0][0]
-        cmd_list = get_command_cmn(daemon, cmd_str, op, st_idx, (community_value,), data)
+    if op == CachedDataWithOp.OP_DELETE:
+        if community_changed:
+            return get_command_cmn(daemon, cmd_str, op, st_idx, (community_value,), data)
+        # Only the additive flag was removed: set the community again without it
+        op = CachedDataWithOp.OP_UPDATE
+        additive = False
     else:
-        cmd_list = get_command_cmn(daemon, cmd_str, op, st_idx, ('',), data)
+        additive = 1 in community_dict and community_dict[1][0] == 'true'
 
-    if op == CachedDataWithOp.OP_DELETE or not cmd_list:
+    cmd_list = get_command_cmn(daemon, cmd_str, op, st_idx, (community_value,), data)
+    # FRR rejects 'set community none additive'
+    if not cmd_list or not additive or community_value in ('none', ['none']):
         return cmd_list
-
-    # Check if additive flag is set to 'true'
-    if 1 not in community_dict or community_dict[1][0] != 'true':
-        return cmd_list
-
-    # Append ' additive' to set community/large-community commands
-    modified_cmd_list = []
-    for cmd_item in cmd_list:
-        cmd, flag = (cmd_item, None) if not isinstance(cmd_item, tuple) else cmd_item
-        if not cmd.startswith('no ') and cmd.startswith('set ') and ('community' in cmd or 'large-community' in cmd):
-            cmd = cmd + ' additive'
-        modified_cmd_list.append((cmd, flag) if flag is not None else cmd)
-
-    return modified_cmd_list
+    return [cmd + ' additive' for cmd in cmd_list]
 
 def handle_rmap_set_metric(daemon, cmd_str, op, st_idx, args, data):
     cmd_list = []
@@ -873,6 +867,10 @@ class CommandArgument(object):
             com_set = self.daemon.comm_set_list.get(self.value, None)
             if com_set is not None and com_set.is_configurable():
                 return ' '.join(com_set.mbr_list)
+        elif format == 'large-com-ref':
+            com_set = self.daemon.large_comm_set_list.get(self.value, None)
+            if com_set is not None and com_set.is_configurable():
+                return ' '.join(com_set.mbr_list)
         elif format == 'ext-com-list':
             if type(self.value) is tuple:
                 com_val, is_rt = self.value
@@ -1045,18 +1043,19 @@ def hdl_com_set(daemon, cmd_str, op, st_idx, args, extended):
     else:
         com_set_list = daemon.comm_set_list
 
+    # action (index 3) is optional. When it is the only field removed, keep the
+    # list and re-add it with the default action instead of deleting it.
+    if op == CachedDataWithOp.OP_DELETE and not any(args[1][idx][1] for idx in (0, 1, 2)):
+        op = CachedDataWithOp.OP_UPDATE
+        action = 'permit'
+    else:
+        action = args[1][3][0].lower() if 3 in args[1] else 'permit'
+
     if com_name in com_set_list and com_set_list[com_name].is_configurable():
         cmd_list.append(cmd_str.format(CommandArgument(daemon, True, arg_str), no = CommandArgument(daemon, False)))
     if op != CachedDataWithOp.OP_DELETE:
         match_action = args[1][1][0].lower()
         member_list = args[1][2][0]
-
-        # Extract action field (permit/deny) - default to 'permit' if not provided
-        action = 'permit'
-        if len(args[1]) > 3 and 3 in args[1] and len(args[1][3]) > 0:
-            action = args[1][3][0].lower()
-        elif com_name in com_set_list:
-            action = com_set_list[com_name].action
 
         if match_action == 'all':
             if is_extended and set_type == 'standard':
@@ -2011,6 +2010,7 @@ class BGPConfigDaemon:
                          ('match_local_pref',               '[bgpd]{no:no-prefix}match local-preference {}'),
                          ('match_community',                '[bgpd]{no:no-prefix}match community {}'),
                          ('match_ext_community',            '[bgpd]{no:no-prefix}match extcommunity {}'),
+                         ('match_large_community',          '[bgpd]{no:no-prefix}match large-community {}'),
                          ('match_as_path',                  '[bgpd]{no:no-prefix}match as-path {}'),
                          ('match_src_vrf',                  '[bgpd]{no:no-prefix}match source-vrf {}'),
                          ('call_route_map',                 '{no:no-prefix}call {:enable-only}'),
@@ -2027,8 +2027,8 @@ class BGPConfigDaemon:
                          (('set_community_ref', '+set_community_additive'), '[bgpd]{no:no-prefix}set community {:com-ref}', hdl_set_community_additive),
                          ('set_ext_community_inline',       '[bgpd]{no:no-prefix}set extcommunity {:ext-com-list}', hdl_set_extcomm, True),
                          ('set_ext_community_ref',          '[bgpd]{no:no-prefix}set extcommunity {:ext-com-ref}', hdl_set_extcomm, False),
-                         (('set_large_community_inline', '+set_community_additive'), '[bgpd]{no:no-prefix}set large-community {}', hdl_set_community_additive),
-                         (('set_large_community_ref', '+set_community_additive'), '[bgpd]{no:no-prefix}set large-community {}', hdl_set_community_additive)
+                         (('set_large_community_inline', '+set_large_community_additive'), '[bgpd]{no:no-prefix}set large-community {}', hdl_set_community_additive),
+                         (('set_large_community_ref', '+set_large_community_additive'), '[bgpd]{no:no-prefix}set large-community {:large-com-ref}', hdl_set_community_additive)
     ]
 
     bfd_peer_shop_key_map = [('enabled',                        '{no:no-prefix}shutdown', ['false', 'true']),
@@ -3086,11 +3086,6 @@ class BGPConfigDaemon:
                                 syslog.syslog(syslog.LOG_ERR, 'failed to create peer-group %s for VRF %s' % (key, vrf))
                                 continue
                             self.bgp_peer_group[vrf][key] = BGPPeerGroup(vrf)
-                            # add attributes to be applied when peer-group is created for the first time
-                            for dkey, dval in data.items():
-                                if isinstance(dval, CachedDataWithOp) and dval.op == CachedDataWithOp.OP_NONE:
-                                    syslog.syslog(syslog.LOG_DEBUG, 'Force apply attribute %s for new peer-group %s' % (dkey, key))
-                                    dval.op = CachedDataWithOp.OP_ADD
                     elif not self.__peer_is_ip(key):
                         if key not in self.bgp_intf_nbr.setdefault(vrf, set()):
                             command = ['vtysh', '-c', 'configure terminal',

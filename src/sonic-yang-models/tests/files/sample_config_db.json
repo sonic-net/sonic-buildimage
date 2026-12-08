@@ -2067,7 +2067,20 @@
         },
         "ROUTE_MAP": {
             "map1|1": {
-                "match_med" : "100"
+                "match_med" : "100",
+                "match_large_community": "lc1",
+                "set_community_inline": ["65000:100"],
+                "set_community_additive": "true",
+                "set_large_community_inline": ["65000:1:1", "65000:2:2"],
+                "set_large_community_additive": "true"
+            }
+        },
+        "LARGE_COMMUNITY_SET": {
+            "lc1": {
+                "set_type": "STANDARD",
+                "match_action": "ANY",
+                "action": "permit",
+                "community_member": ["65000:1:1"]
             }
         },
         "ROUTE_REDISTRIBUTE": {

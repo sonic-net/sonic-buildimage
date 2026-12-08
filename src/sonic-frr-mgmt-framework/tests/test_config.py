@@ -725,7 +725,7 @@ route_map_community_data = [
                    {'set_community_inline': ['none']},
                    conf_rm_cmd('RMAP2', 'permit', '10') + ['{}set community none'],
                    False, None, None, ['bgpd']),
-    # --- RMAP3: set extcommunity none (delete emits empty list, skip del) ---
+    # --- RMAP3: set extcommunity none ---
     CmdMapTestInfo('ROUTE_MAP', 'RMAP3|10',
                    {'route_operation': 'permit'},
                    conf_rm_cmd('RMAP3', 'permit', '10'),
@@ -734,7 +734,9 @@ route_map_community_data = [
     CmdMapTestInfo('ROUTE_MAP', 'RMAP3|10',
                    {'set_ext_community_inline': ['none']},
                    conf_rm_cmd('RMAP3', 'permit', '10') + ['set extcommunity none'],
-                   True, None, None, ['bgpd']),
+                   False,
+                   conf_rm_cmd('RMAP3', 'permit', '10') + ['no set extcommunity none'],
+                   None, ['bgpd']),
     # --- RMAP4: set large-community additive ---
     CmdMapTestInfo('ROUTE_MAP', 'RMAP4|10',
                    {'route_operation': 'permit'},
@@ -743,13 +745,201 @@ route_map_community_data = [
                    None, None, None),
     CmdMapTestInfo('ROUTE_MAP', 'RMAP4|10',
                    {'set_large_community_inline': ['65000:1:1', '65000:2:2'],
-                    'set_community_additive': 'true'},
+                    'set_large_community_additive': 'true'},
                    conf_rm_cmd('RMAP4', 'permit', '10') + ['{}set large-community 65000:1:1 65000:2:2 additive'],
                    False,
                    conf_rm_cmd('RMAP4', 'permit', '10') + ['no set large-community 65000:1:1 65000:2:2'],
                    None, ['bgpd']),
+    # --- RMAP5: match large-community and set large-community from a list ---
+    CmdMapTestInfo('LARGE_COMMUNITY_SET', 'lc_ref',
+                   {'set_type': 'STANDARD', 'match_action': 'ALL',
+                    'community_member': ['65000:5:5', '65000:6:6']},
+                   [conf_cmd, 'bgp large-community-list standard lc_ref permit 65000:5:5 65000:6:6'],
+                   False,
+                   [conf_cmd, 'no bgp large-community-list standard lc_ref']),
+    CmdMapTestInfo('ROUTE_MAP', 'RMAP5|10',
+                   {'route_operation': 'permit'},
+                   conf_rm_cmd('RMAP5', 'permit', '10'),
+                   False, [conf_cmd, 'no route-map RMAP5 permit 10'],
+                   None, None, None),
+    CmdMapTestInfo('ROUTE_MAP', 'RMAP5|10',
+                   {'match_large_community': 'lc_ref'},
+                   conf_rm_cmd('RMAP5', 'permit', '10') + ['{}match large-community lc_ref'],
+                   False, None, None, ['bgpd']),
+    CmdMapTestInfo('ROUTE_MAP', 'RMAP5|10',
+                   {'set_large_community_ref': 'lc_ref'},
+                   conf_rm_cmd('RMAP5', 'permit', '10') + ['{}set large-community 65000:5:5 65000:6:6'],
+                   False, None, None, ['bgpd']),
 ]
 
 
 def test_route_map_community():
     data_set_del_test(route_map_community_data)
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def run_config_steps(steps, run_cmd):
+    """Apply (table, key, row) CONFIG_DB states in order on one daemon.
+
+    row is the whole row after the change, or None for a row delete. Returns
+    the FRR commands (last '-c' argument) each step sent."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    daemon = BGPConfigDaemon()
+    handlers = dict(daemon.table_handler_list)
+    sent = []
+    for table, key, row in steps:
+        run_cmd.reset_mock()
+        handlers[table](table, key, copy.deepcopy(row))
+        sent.append([call[0][1][-1] for call in run_cmd.call_args_list])
+    return sent
+
+
+def rmap_row(**fields):
+    return dict({'route_operation': 'permit'}, **fields)
+
+
+@pytest.mark.parametrize('inline, additive, frr_cmd', [
+    ('set_community_inline', 'set_community_additive', 'set community 5:6 10:20'),
+    ('set_large_community_inline', 'set_large_community_additive', 'set large-community 5:6:7 10:20:30'),
+])
+def test_route_map_additive_flag_removed(inline, additive, frr_cmd):
+    values = frr_cmd.split()[2:]
+    sent = run_config_steps([
+        ('ROUTE_MAP', 'RMAP|10', rmap_row(**{inline: values, additive: 'true'})),
+        ('ROUTE_MAP', 'RMAP|10', rmap_row(**{inline: values})),
+    ])
+    assert sent[0][-1] == frr_cmd + ' additive'
+    # Removing only the flag sets the same values again, now replacing
+    assert sent[1] == [frr_cmd]
+
+
+def test_route_map_none_ignores_additive():
+    sent = run_config_steps([
+        ('ROUTE_MAP', 'RMAP|10', rmap_row(set_community_inline=['none'],
+                                          set_community_additive='true',
+                                          set_large_community_inline=['none'],
+                                          set_large_community_additive='true')),
+    ])
+    assert 'set community none' in sent[0]
+    assert 'set large-community none' in sent[0]
+    assert not any(cmd.endswith('additive') for cmd in sent[0])
+
+
+def test_route_map_set_large_community_is_independent_of_set_community():
+    sent = run_config_steps([
+        ('ROUTE_MAP', 'RMAP|10', rmap_row(set_community_inline=['65000:100'],
+                                          set_large_community_inline=['65000:1:1'],
+                                          set_large_community_additive='true')),
+    ])
+    assert 'set community 65000:100' in sent[0]
+    assert 'set large-community 65000:1:1 additive' in sent[0]
+
+
+def test_route_map_extcommunity_none_clears_rt_and_soo():
+    rt = rmap_row(set_ext_community_inline=['route-target:1:1'])
+    sent = run_config_steps([
+        ('ROUTE_MAP', 'RMAP|10', rt),
+        ('ROUTE_MAP', 'RMAP|10', rmap_row(set_ext_community_inline=['none'])),
+        ('ROUTE_MAP', 'RMAP|10', rt),
+        ('ROUTE_MAP', 'RMAP|10', rmap_row(set_ext_community_inline=['none'])),
+        ('ROUTE_MAP', 'RMAP|10', rmap_row()),
+    ])
+    assert sent[1] == ['no set extcommunity rt', 'no set extcommunity soo', 'set extcommunity none']
+    assert sent[2] == ['no set extcommunity none', 'no set extcommunity rt',
+                       'no set extcommunity soo', 'set extcommunity rt 1:1']
+    assert sent[4] == ['no set extcommunity none']
+
+
+@pytest.mark.parametrize('table, member, frr_list', [
+    ('COMMUNITY_SET', '1:1', 'bgp community-list standard c1 {} 1:1'),
+    ('EXTENDED_COMMUNITY_SET', 'route-target:1:1', 'bgp extcommunity-list standard c1 {} rt 1:1'),
+    ('LARGE_COMMUNITY_SET', '1:1:1', 'bgp large-community-list standard c1 {} 1:1:1'),
+])
+def test_community_set_action_change_and_removal(table, member, frr_list):
+    row = {'set_type': 'STANDARD', 'match_action': 'ANY', 'community_member': [member]}
+    no_list = 'no ' + frr_list.split(' c1 ')[0] + ' c1'
+    sent = run_config_steps([
+        (table, 'c1', dict(row, action='permit')),
+        (table, 'c1', dict(row, action='deny')),
+        (table, 'c1', row),
+        (table, 'c1', None),
+    ])
+    assert sent[0] == [frr_list.format('permit')]
+    assert sent[1] == [no_list, frr_list.format('deny')]
+    # Removing only action keeps the list in FRR with the default permit
+    assert sent[2] == [no_list, frr_list.format('permit')]
+    assert sent[3] == [no_list]
+
+
+def bgpd_template_env():
+    from jinja2 import Environment, FileSystemLoader
+    import os
+
+    template_dir = os.path.join(os.path.dirname(__file__), '..', 'templates', 'bgpd')
+    return Environment(loader=FileSystemLoader(template_dir))
+
+
+def rendered_lines(text):
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def test_route_map_template_communities():
+    template = bgpd_template_env().get_template('bgpd.conf.db.route_map.j2')
+    lines = rendered_lines(template.render(
+        LARGE_COMMUNITY_SET={'lc1': {'set_type': 'STANDARD', 'match_action': 'ANY',
+                                     'community_member': ['65000:5:5', '65000:6:6']}},
+        ROUTE_MAP={
+            ('RM1', '10'): {'route_operation': 'permit',
+                            'match_large_community': 'lc1',
+                            'set_community_inline': ['65000:100'],
+                            'set_large_community_inline': ['65000:1:1'],
+                            'set_large_community_additive': 'true',
+                            'set_ext_community_inline': ['route-target:1:1', 'route-origin:2:2']},
+            ('RM2', '10'): {'route_operation': 'permit',
+                            'set_community_inline': ['none'],
+                            'set_community_additive': 'true',
+                            'set_ext_community_inline': ['none'],
+                            'set_large_community_ref': 'lc1',
+                            'set_large_community_additive': 'true'},
+            ('RM3', '10'): {'route_operation': 'permit',
+                            'set_community_inline': ['1:1'],
+                            'set_community_additive': 'true',
+                            'set_large_community_inline': ['none']},
+        }))
+    rm1 = lines[lines.index('route-map RM1 permit 10'):lines.index('route-map RM2 permit 10')]
+    rm2 = lines[lines.index('route-map RM2 permit 10'):lines.index('route-map RM3 permit 10')]
+    rm3 = lines[lines.index('route-map RM3 permit 10'):]
+    assert 'match large-community lc1' in rm1
+    assert 'set community 65000:100' in rm1
+    assert 'set large-community 65000:1:1 additive' in rm1
+    assert 'set extcommunity rt 1:1' in rm1
+    assert 'set extcommunity soo 2:2' in rm1
+    assert 'set community none' in rm2
+    assert 'set extcommunity none' in rm2
+    assert 'set large-community 65000:5:5 65000:6:6 additive' in rm2
+    assert 'set community 1:1 additive' in rm3
+    assert 'set large-community none' in rm3
+
+
+def test_comm_list_template():
+    template = bgpd_template_env().get_template('bgpd.conf.db.comm_list.j2')
+    lines = rendered_lines(template.render(
+        COMMUNITY_SET={'c1': {'set_type': 'STANDARD', 'match_action': 'ALL', 'action': 'deny',
+                              'community_member': ['1:1', '2:2']}},
+        EXTENDED_COMMUNITY_SET={'e1': {'set_type': 'STANDARD', 'match_action': 'ANY',
+                                       'community_member': ['route-target:1:1']}},
+        LARGE_COMMUNITY_SET={'l1': {'set_type': 'STANDARD', 'match_action': 'ANY', 'action': 'deny',
+                                    'community_member': ['65000:1:1', '65000:1:2']},
+                             'l2': {'set_type': 'EXPANDED', 'match_action': 'ALL', 'action': 'permit',
+                                    'community_member': ['^65000:.*$']}}))
+    assert 'bgp community-list standard c1 deny 1:1 2:2' in lines
+    assert 'bgp extcommunity-list standard e1 permit rt 1:1' in lines
+    assert 'bgp large-community-list standard l1 deny 65000:1:1' in lines
+    assert 'bgp large-community-list standard l1 deny 65000:1:2' in lines
+    assert 'bgp large-community-list expanded l2 permit ^65000:.*$' in lines
+
+    # Large community lists alone still open the section
+    lines = rendered_lines(template.render(LARGE_COMMUNITY_SET={'l1': {
+        'set_type': 'STANDARD', 'match_action': 'ALL', 'community_member': ['1:2:3']}}))
+    assert lines == ['!', 'bgp large-community-list standard l1 permit 1:2:3']
