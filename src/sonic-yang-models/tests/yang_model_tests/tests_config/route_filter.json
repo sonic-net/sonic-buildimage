@@ -792,8 +792,34 @@
                 ]
             }
         }
+    },
+    "ROUTE_MAP_ON_MATCH_NEXT_VALID": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map17",
+                        "stmt_name": 10,
+                        "route_operation": "permit",
+                        "set_on_match_action": "ON_MATCH_NEXT"
+                    }
+                ]
+            }
+        }
+    },
+    "ROUTE_MAP_ON_MATCH_NEXT_WITH_GOTO": {
+        "sonic-route-map:sonic-route-map": {
+            "sonic-route-map:ROUTE_MAP": {
+                "ROUTE_MAP_LIST": [
+                    {
+                        "name": "map17",
+                        "stmt_name": 10,
+                        "route_operation": "permit",
+                        "set_on_match_action": "ON_MATCH_NEXT",
+                        "set_on_match_goto": 20
+                    }
+                ]
+            }
+        }
     }
 }
-
-
-
