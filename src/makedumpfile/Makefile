@@ -3,15 +3,13 @@ SHELL = /bin/bash
 .SHELLFLAGS += -e
 
 MAIN_TARGET = $(MAKEDUMPFILE)
-# Preserve revision 2 after it leaves Debian's rolling source pool.
-MAKEDUMPFILE_SOURCE_URL = https://snapshot.debian.org/archive/debian/20261106T203421Z/pool/main/m/makedumpfile
 
 $(addprefix $(DEST)/, $(MAIN_TARGET)): $(DEST)/% :
 	# Remove any stale files
 	rm -rf makedumpfile-$(MAKEDUMPFILE_VERSION)*
 
 	# Get makedumpfile release
-	dget $(MAKEDUMPFILE_SOURCE_URL)/makedumpfile_$(MAKEDUMPFILE_VERSION)-$(MAKEDUMPFILE_DEB_REVISION).dsc
+	dget https://deb.debian.org/debian/pool/main/m/makedumpfile/makedumpfile_$(MAKEDUMPFILE_VERSION)-$(MAKEDUMPFILE_DEB_REVISION).dsc
 	pushd makedumpfile-$(MAKEDUMPFILE_VERSION)
 
 	git init
