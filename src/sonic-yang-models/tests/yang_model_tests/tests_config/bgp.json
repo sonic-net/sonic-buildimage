@@ -5315,5 +5315,45 @@
                 ]
             }
         }
+    },
+    "BGP_GLOBALS_AF_NEG_USE_ES_L3NHG_TWO_VRFS": {
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "local_asn": 65001
+                    }
+                ]
+            },
+            "sonic-bgp-global:BGP_GLOBALS_AF": {
+                "BGP_GLOBALS_AF_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "afi_safi": "l2vpn_evpn",
+                        "advertise-all-vni": true,
+                        "use_es_l3nhg": true
+                    },
+                    {
+                        "vrf_name": "Vrf1",
+                        "afi_safi": "l2vpn_evpn",
+                        "use_es_l3nhg": false
+                    }
+                ]
+            }
+        },
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        }
     }
 }

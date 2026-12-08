@@ -503,12 +503,17 @@ module sonic-bgp-global {
                         error-message
                             "use_es_l3nhg requires advertise-all-vni to be enabled on this VRF";
                     }
+                    must "not(../../BGP_GLOBALS_AF_LIST[afi_safi='l2vpn_evpn'][vrf_name != current()/../vrf_name]/use_es_l3nhg)" {
+                        error-message
+                            "use_es_l3nhg is a global FRR setting; set it on one VRF only";
+                    }
                     type boolean;
                     description
                         "Use an L3 next-hop group for host (Type-2 MAC/IP) routes with an
                          Ethernet Segment destination (FRR 'use-es-l3nhg'). Applicable only
                          to the l2vpn_evpn address family. FRR keeps this setting globally,
-                         not per VRF. When absent, FRR's default (enabled) applies.";
+                         not per VRF, so it can be set on one VRF only. When absent, FRR's
+                         default (enabled) applies.";
                 }
 
                 leaf evpn_rd {
@@ -644,7 +649,7 @@ module sonic-bgp-global {
                     type boolean;
                     description
                         "Enable EVPN duplicate-address detection (MAC/IP
-                         mobility loop guard).";
+                         mobility loop guard). FRR's default is enabled.";
                 }
 
                 leaf dad-max-moves {

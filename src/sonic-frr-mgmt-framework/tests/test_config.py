@@ -750,6 +750,9 @@ def test_bgp_evpn_rt_type_change(run_cmd, table, key, prefix):
     ({'route-distinguisher': '10.0.0.1:1'}, ['rd 10.0.0.1:1'], []),
     ({'use_es_l3nhg': 'false', 'flooding': 'disable'}, ['no use-es-l3nhg', 'flooding disable'], []),
     ({'use_es_l3nhg': 'true'}, [], ['use-es-l3nhg']),
+    ({'dad-enabled': 'false'}, ['no dup-addr-detection'], []),
+    ({'dad-enabled': 'true', 'dad-max-moves': '5', 'dad-time': '180'},
+     ['dup-addr-detection max-moves 5 time 180'], ['no dup-addr-detection']),
 ])
 def test_bgp_evpn_template(af_val, expected, unexpected):
     import os

@@ -508,7 +508,7 @@
         ]
     },
     "BGP_GLOBAL_AF_NEG_ADVERTISE_SVI_IP_WRONG_AF": {
-        "desc": "advertise-svi-ip must only be set on l2vpn_evpn (202405c local tightening over upstream).",
+        "desc": "advertise-svi-ip must only be set on l2vpn_evpn.",
         "eStr": [
             "advertise-svi-ip is only valid under l2vpn_evpn"
         ]
@@ -818,6 +818,12 @@
         "desc": "default-originate-ipv6 is only valid under l2vpn_evpn.",
         "eStr": [
             "default-originate-ipv6 is only valid under l2vpn_evpn"
+        ]
+    },
+    "BGP_GLOBALS_AF_NEG_USE_ES_L3NHG_TWO_VRFS": {
+        "desc": "use_es_l3nhg is a global FRR setting and can be set on one VRF only.",
+        "eStr": [
+            "use_es_l3nhg is a global FRR setting; set it on one VRF only"
         ]
     }
 }
