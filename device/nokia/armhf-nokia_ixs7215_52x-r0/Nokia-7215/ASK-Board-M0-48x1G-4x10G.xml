@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" version="2026-06-24-1.15" profile="Askboard" dsig="md5" sid="983c1d40-342f-4023-b84b-9b466a083159">
+<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" version="2026-07-05-1.16" profile="Askboard" dsig="md5" sid="32a688c8-8143-4683-9b12-7507ddc11f5d">
   <askboardplt:ASK-Board xmlns:askboardplt="urn:marvell:askboard:yang">
     <askboardplt:typedefs>
       <askboardplt:typedef>

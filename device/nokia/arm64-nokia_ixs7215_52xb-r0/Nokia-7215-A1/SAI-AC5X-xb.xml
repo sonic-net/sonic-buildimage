@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" version="2026-07-02-1.15" profile="SAI" sid="51df116b-fced-42b6-ab31-d88cde9cd7cc">
+<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" version="2026-08-07-1.16" profile="SAI" sid="51df116b-fced-42b6-ab31-d88cde9cd7cc">
   <SAIplt:SAI xmlns:SAIplt="urn:marvell:SAI:yang">
     <SAIplt:typedefs>
       <SAIplt:typedef>
