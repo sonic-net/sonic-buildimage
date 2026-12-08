@@ -10,6 +10,7 @@
 * [<strong>Redis and Json Schema</strong>](#redis-and-json-schema)
   * [ACL and Mirroring](#acl-and-mirroring)
   * [BGP Globals (frr_mgmt_framework)](#bgp-globals-frr_mgmt_framework)
+  * [Device-wide routing knobs (frr_mgmt_framework)](#device-wide-routing-knobs-frr_mgmt_framework)
   * [Route Map (frr_mgmt_framework)](#route-map-frr_mgmt_framework)
   * [BGP BBR](#bgp-bbr)
   * [ASIC SDK health event](#asic-sdk-health-event)
@@ -483,7 +484,7 @@ applies, so an upgrade changes no existing installation.
 | Field | Effect | When unset |
 |---|---|---|
 | **nexthop_group_keep_time** | Seconds (1-3600) to retain an unused nexthop group before deleting it. | Routing stack default (180 seconds) |
-| **zebra_nexthop** | `enabled` programs nexthop groups into the kernel. | Routing stack default |
+| **zebra_nexthop** | `enabled` programs nexthop groups into the kernel; `disabled` turns that off. | Routing stack default |
 | **suppress-fib-pending** | `enabled` makes BGP wait for FIB installation before announcing routes. | Routing stack default |
 
 **nexthop_group_keep_time** is only supported when `frr_mgmt_framework_config` is true; on
@@ -492,8 +493,9 @@ shared with the bgpcfgd path — **suppress-fib-pending** is also what `config
 suppress-fib-pending` writes and what `route_check.py` reads, so it stays the single source
 of truth regardless of which daemon renders the routing config.
 
-Each field applies both at boot (template render) and at runtime, so a CONFIG_DB write takes
-effect without a `config reload`.
+**nexthop_group_keep_time** and **suppress-fib-pending** apply both at boot (template render)
+and at runtime, so a CONFIG_DB write takes effect without a `config reload`.
+**zebra_nexthop** only takes effect at boot, as its model describes.
 
 ```
 {
@@ -516,7 +518,7 @@ supported:
 
 - **set_on_match_action** — route-map continue-flow action after a match: `ON_MATCH_NEXT`
   (fall through to the next entry) or `ON_MATCH_GOTO` (jump to **set_on_match_goto**).
-- **set_on_match_goto** — target entry sequence number for `ON_MATCH_GOTO` (uint16, 1..65535).
+- **set_on_match_goto** — target entry sequence number for `ON_MATCH_GOTO` (uint16, 1..65535). It must be greater than this entry's `stmt_name`, is required when **set_on_match_action** is `ON_MATCH_GOTO`, and is refused otherwise.
 
 ```
 {

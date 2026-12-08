@@ -136,8 +136,13 @@ def test_zebra_nexthop_kernel_enable_rendered():
     assert 'zebra nexthop kernel enable' in out
 
 
-def test_zebra_nexthop_kernel_disabled_emits_nothing():
+def test_zebra_nexthop_kernel_disabled_renders_no():
     out = frr_conf(**device_metadata(zebra_nexthop='disabled'))
+    assert 'no zebra nexthop kernel enable' in out
+
+
+def test_zebra_nexthop_kernel_unset_emits_nothing():
+    out = frr_conf(**device_metadata())
     assert not any('nexthop kernel' in line for line in out)
 
 

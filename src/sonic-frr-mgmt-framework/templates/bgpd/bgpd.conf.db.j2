@@ -37,9 +37,9 @@ router bgp {{ bgp_sess['local_asn']}} vrf {{ vrf }}
  no bgp ebgp-requires-policy
 {% endif %}
 {% endif %}
-{# suppress-fib-pending is device-wide (DEVICE_METADATA), not per-VRF, but the FRR command
-   is a router-bgp sub-command, so it is rendered here for every BGP instance. Absent =>
-   nothing emitted, leaving FRR's default. #}
+{# suppress-fib-pending is device-wide (DEVICE_METADATA). It is rendered in the default
+   instance only, as bgpcfgd does; FRR's top-level 'bgp suppress-fib-pending' would also
+   apply it to every VRF instance, which bgpcfgd does not. Absent => nothing emitted. #}
 {% if vrf == 'default' and DEVICE_METADATA is defined and 'localhost' in DEVICE_METADATA and
       'suppress-fib-pending' in DEVICE_METADATA['localhost'] %}
 {% if DEVICE_METADATA['localhost']['suppress-fib-pending'] == 'enabled' %}

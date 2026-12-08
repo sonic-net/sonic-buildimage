@@ -661,6 +661,14 @@ def test_bgp_ebgp_requires_policy(run_cmd):
     _handler(daemon, 'BGP_GLOBALS')('BGP_GLOBALS', 'default',
                                     {'local_asn': '100', 'ebgp_requires_policy': 'true'})
     assert 'bgp ebgp-requires-policy' in _collect_vtysh_lines(run_cmd), _collect_vtysh_lines(run_cmd)
+    # Field false, then removed -> back to the YANG/FRR default (true), as after a restart
+    _handler(daemon, 'BGP_GLOBALS')('BGP_GLOBALS', 'default',
+                                    {'local_asn': '100', 'ebgp_requires_policy': 'false'})
+    run_cmd.reset_mock()
+    _handler(daemon, 'BGP_GLOBALS')('BGP_GLOBALS', 'default', {'local_asn': '100'})
+    lines = _collect_vtysh_lines(run_cmd)
+    assert 'bgp ebgp-requires-policy' in lines, lines
+    assert 'no bgp ebgp-requires-policy' not in lines, lines
 
 
 @patch.dict('sys.modules', **mockmapping)
@@ -681,6 +689,15 @@ def test_route_map_on_match(run_cmd):
              'set_on_match_goto': '20'})
     lines = _collect_vtysh_lines(run_cmd)
     assert any(line.strip() == 'on-match goto 20' for line in lines), lines
+    # removing the action -> the matching 'no' form
+    run_cmd.reset_mock()
+    rm_hdlr('ROUTE_MAP', 'RM_OMG|10', {'route_operation': 'permit'})
+    lines = _collect_vtysh_lines(run_cmd)
+    assert any(line.strip() == 'no on-match goto 20' for line in lines), lines
+    run_cmd.reset_mock()
+    rm_hdlr('ROUTE_MAP', 'RM_OMN|10', {'route_operation': 'permit'})
+    lines = _collect_vtysh_lines(run_cmd)
+    assert any(line.strip() == 'no on-match next' for line in lines), lines
 
 
 @patch.dict('sys.modules', **mockmapping)
@@ -762,10 +779,11 @@ def test_neighbor_af_cache_cleared_on_delete(run_cmd):
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
 def test_peer_type_readd_reapplies_neighbor_af(run_cmd):
-    """A neighbor re-created via peer_type (no asn) must re-apply its BGP_NEIGHBOR_AF rows."""
+    """A neighbor re-created via peer_type (no asn) must re-apply its BGP_NEIGHBOR_AF rows,
+    l2vpn_evpn included (not only ipv4/ipv6 unicast)."""
     daemon = _make_daemon()
     _fake_config_db(daemon, {'BGP_NEIGHBOR_AF': {
-        ('default', '10.0.0.1', 'ipv4_unicast'): {'admin_status': 'true'}}})
+        ('default', '10.0.0.1', 'l2vpn_evpn'): {'admin_status': 'true'}}})
     _seed_bgp_asn(daemon, '100')
     nbr_hdlr = _handler(daemon, 'BGP_NEIGHBOR')
     nbr_hdlr('BGP_NEIGHBOR', 'default|10.0.0.1', {'peer_type': 'external'})
@@ -775,6 +793,7 @@ def test_peer_type_readd_reapplies_neighbor_af(run_cmd):
     nbr_hdlr('BGP_NEIGHBOR', 'default|10.0.0.1', {'peer_type': 'external'})
     lines = _collect_vtysh_lines(run_cmd)
     assert 'neighbor 10.0.0.1 remote-as external' in lines, lines
+    assert 'address-family l2vpn evpn' in lines, lines
     assert 'neighbor 10.0.0.1 activate' in lines, lines
 
 
@@ -809,6 +828,37 @@ def test_remote_as_swap_recreates(run_cmd):
         assert 'neighbor 10.0.0.1 update-source 1.1.1.1' in lines, (old, lines)
         assert 'neighbor 10.0.0.1 activate' in lines, (old, lines)
         assert daemon.table_data_cache['BGP_NEIGHBOR&&default|10.0.0.1'] == new_row, old
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_peer_drop_recreates_remaining_row(run_cmd):
+    """'no neighbor X peer-group' and 'no neighbor X remote-as' make bgpd drop the peer, so a
+    row that still names a remote-as, type or group must be rendered again."""
+    for peer, old, new, expect in [
+            ('10.0.0.1', {'asn': '300', 'peer_group_name': 'PG1'}, {'asn': '300'},
+             ['neighbor 10.0.0.1 remote-as 300']),
+            ('10.0.0.1', {'asn': '300', 'peer_group_name': 'PG1'}, {'peer_group_name': 'PG1'},
+             ['neighbor 10.0.0.1 peer-group PG1']),
+            ('Ethernet0', {'peer_group_name': 'PG1'}, {'peer_type': 'external'},
+             ['neighbor Ethernet0 interface', 'neighbor Ethernet0 remote-as external'])]:
+        run_cmd.reset_mock()
+        daemon = _make_daemon()
+        old_row, new_row = dict(old, local_addr='1.1.1.1'), dict(new, local_addr='1.1.1.1')
+        db = {'BGP_NEIGHBOR': {('default', peer): old_row}}
+        _fake_config_db(daemon, db)
+        _seed_bgp_asn(daemon, '100')
+        _handler(daemon, 'BGP_PEER_GROUP')('BGP_PEER_GROUP', 'default|PG1', {'asn': '200'})
+        nbr_hdlr = _handler(daemon, 'BGP_NEIGHBOR')
+        nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, dict(old_row))
+
+        run_cmd.reset_mock()
+        db['BGP_NEIGHBOR'][('default', peer)] = new_row
+        nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, dict(new_row))
+        lines = _collect_vtysh_lines(run_cmd)
+        for line in expect + ['neighbor {} update-source 1.1.1.1'.format(peer)]:
+            assert line in lines, (peer, old, new, lines)
+        assert daemon.table_data_cache['BGP_NEIGHBOR&&default|' + peer] == new_row, (peer, old)
 
 
 @patch.dict('sys.modules', **mockmapping)
@@ -878,8 +928,8 @@ def test_neighbor_before_peer_group_without_remote_as(run_cmd):
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
 def test_device_metadata_zebra_knobs(run_cmd):
-    """The device-wide zebra knobs bgpcfgd renders must apply at runtime, not only via the
-    boot-time template render -- a CONFIG_DB write should reach FRR without a config reload.
+    """nexthop_group_keep_time must apply at runtime, not only via the boot-time template
+    render -- a CONFIG_DB write should reach FRR without a config reload.
 
     Each is opt-in: absent emits nothing and leaves FRR's own default (180s retention for
     nexthop groups), so upgrading changes no existing installation. See
@@ -900,26 +950,20 @@ def test_device_metadata_zebra_knobs(run_cmd):
     lines = _collect_vtysh_lines(run_cmd)
     assert any(line.strip() == 'zebra nexthop-group keep 1' for line in lines), lines
 
-    # zebra_nexthop enabled/disabled -> the enable line and its 'no' form
-    run_cmd.reset_mock()
-    md_hdlr('DEVICE_METADATA', 'localhost',
-            {'bgp_asn': '100', 'zebra_nexthop': 'enabled'})
-    lines = _collect_vtysh_lines(run_cmd)
-    assert any(line.strip() == 'zebra nexthop kernel enable' for line in lines), lines
-
+    # zebra_nexthop only takes effect at boot (its YANG says so; bgpcfgd likewise renders
+    # it from the template only), so a runtime write must not toggle it live.
     run_cmd.reset_mock()
     md_hdlr('DEVICE_METADATA', 'localhost',
             {'bgp_asn': '100', 'zebra_nexthop': 'disabled'})
     lines = _collect_vtysh_lines(run_cmd)
-    assert any(line.strip() == 'no zebra nexthop kernel enable' for line in lines), lines
+    assert not any('nexthop kernel' in line for line in lines), lines
 
 
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
 def test_device_metadata_suppress_fib_pending(run_cmd):
-    """suppress-fib-pending is a 'router bgp <asn>' sub-command, so it is emitted with an
-    explicit router-bgp prefix rather than through device_metadata_key_map (which has no ASN
-    context and would emit at top level, where FRR rejects it).
+    """suppress-fib-pending is rendered in the default BGP instance only, framed with that
+    instance's local_asn as the startup template does.
 
     DEVICE_METADATA stays the single source of truth: it is what `config
     suppress-fib-pending` writes and what route_check.py reads."""
@@ -930,27 +974,33 @@ def test_device_metadata_suppress_fib_pending(run_cmd):
     md_hdlr('DEVICE_METADATA', 'localhost', {'bgp_asn': '100'})
     assert not any('suppress-fib-pending' in line for line in _collect_vtysh_lines(run_cmd))
 
-    # enabled -> the line, framed inside 'router bgp <asn>'
+    # No default BGP instance yet -> defer.
     run_cmd.reset_mock()
     md_hdlr('DEVICE_METADATA', 'localhost',
             {'bgp_asn': '100', 'suppress-fib-pending': 'enabled'})
+    assert not any('suppress-fib-pending' in line for line in _collect_vtysh_lines(run_cmd))
+
+    # Creating the default instance applies it, under that instance's own ASN.
+    run_cmd.reset_mock()
+    _seed_bgp_asn(daemon, '200')
     lines = _collect_vtysh_lines(run_cmd)
-    assert 'router bgp 100' in lines, lines
-    assert any(line.strip() == 'bgp suppress-fib-pending' for line in lines), lines
+    assert 'router bgp 200 vrf default' in lines, lines
+    assert 'bgp suppress-fib-pending' in [line.strip() for line in lines], lines
 
     # disabled -> the 'no' form
     run_cmd.reset_mock()
     md_hdlr('DEVICE_METADATA', 'localhost',
             {'bgp_asn': '100', 'suppress-fib-pending': 'disabled'})
-    lines = _collect_vtysh_lines(run_cmd)
-    assert any(line.strip() == 'no bgp suppress-fib-pending' for line in lines), lines
+    lines = [line.strip() for line in _collect_vtysh_lines(run_cmd)]
+    assert 'no bgp suppress-fib-pending' in lines, lines
 
-    # No ASN known yet -> defer rather than emit a malformed 'router bgp None'.
+    # enabled, then removed -> back to the default (disabled), as after a restart
+    md_hdlr('DEVICE_METADATA', 'localhost',
+            {'bgp_asn': '100', 'suppress-fib-pending': 'enabled'})
     run_cmd.reset_mock()
-    daemon.metadata_asn = None
-    md_hdlr('DEVICE_METADATA', 'localhost', {'suppress-fib-pending': 'enabled'})
-    lines = _collect_vtysh_lines(run_cmd)
-    assert not any('suppress-fib-pending' in line for line in lines), lines
+    md_hdlr('DEVICE_METADATA', 'localhost', {'bgp_asn': '100'})
+    lines = [line.strip() for line in _collect_vtysh_lines(run_cmd)]
+    assert 'no bgp suppress-fib-pending' in lines, lines
 
 
 def test_bgp_confederation_template():

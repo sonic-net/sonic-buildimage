@@ -1819,7 +1819,7 @@ class BGPConfigDaemon:
                       ('disable_ebgp_connected_rt_check',               '{no:no-prefix}bgp disable-ebgp-connected-route-check', ['true', 'false']),
                       ('fast_external_failover',                        '{no:no-prefix}bgp fast-external-failover', ['true', 'false', True]),
                       ('network_import_check',                          '{no:no-prefix}bgp network import-check', ['true', 'false']),
-                      ('ebgp_requires_policy',                          '{no:no-prefix}bgp ebgp-requires-policy', ['true', 'false']),
+                      ('ebgp_requires_policy',                          '{no:no-prefix}bgp ebgp-requires-policy', ['true', 'false', True]),
                       ('graceful_shutdown',                             '{no:no-prefix}bgp graceful-shutdown', ['true', 'false']),
                       ('rr_clnt_to_clnt_reflection',                    '{no:no-prefix}bgp client-to-client reflection', ['true', 'false', True]),
                       ('max_dynamic_neighbors',                         '{no:no-prefix}bgp listen limit {}'),
@@ -2135,13 +2135,12 @@ class BGPConfigDaemon:
     # place, so upgrading changes no existing installation. Only an explicit value -- set by
     # an operator or by the sonic-mgmt config migrator -- alters behaviour.
     #
-    # 'bgp suppress-fib-pending' is deliberately NOT here: it is a 'router bgp <asn>'
-    # sub-command rather than a top-level one, and this map has no ASN context to frame it
-    # with, so metadata_handler() emits it with an explicit router-bgp prefix instead.
+    # 'bgp suppress-fib-pending' is deliberately NOT here: it is rendered in the default
+    # BGP instance only, as bgpcfgd does, so metadata_handler() frames it with that
+    # instance's 'router bgp <asn>'. 'zebra_nexthop' is not here either: its YANG model
+    # says it only takes effect at boot, so it is rendered by the startup template alone.
     device_metadata_key_map = [
             ('nexthop_group_keep_time', '[zebra]{no:no-prefix}zebra nexthop-group keep {}'),
-            ('zebra_nexthop',           '[zebra]{no:no-prefix}zebra nexthop kernel enable',
-             ['enabled', 'disabled']),
     ]
 
 
@@ -2395,6 +2394,8 @@ class BGPConfigDaemon:
             self.metadata_asn = db_entry['bgp_asn']
         else:
             self.metadata_asn = None
+        self.suppress_fib_pending = (db_entry['suppress-fib-pending']
+                                     if 'suppress-fib-pending' in db_entry else None)
         if 'docker_routing_config_mode' in db_entry:
             self.config_mode = db_entry['docker_routing_config_mode']
         else:
@@ -2620,28 +2621,37 @@ class BGPConfigDaemon:
     def __update_suppress_fib_pending(self, data):
         """Apply DEVICE_METADATA|localhost:suppress-fib-pending to FRR.
 
-        Kept out of device_metadata_key_map because 'bgp suppress-fib-pending' is a
-        'router bgp <asn>' sub-command: the generic key_map path emits at top level, where
-        FRR rejects it. DEVICE_METADATA stays the single source of truth -- it is what
-        `config suppress-fib-pending` writes and what route_check.py reads -- so this reads
-        it from there rather than duplicating the setting into BGP_GLOBALS.
+        Rendered in the default BGP instance only, as bgpcfgd does; FRR's top-level
+        'bgp suppress-fib-pending' would also apply it to every VRF instance, which
+        bgpcfgd does not. DEVICE_METADATA stays the single source of truth -- it is what
+        `config suppress-fib-pending` writes and what route_check.py reads.
 
-        Opt-in like the rest: an absent field emits nothing and leaves FRR's default alone.
+        Absent from the start emits nothing; removing the field restores the default
+        (disabled), matching what the startup template renders after a restart.
         """
         state = (data or {}).get('suppress-fib-pending')
+        if state is None and self.suppress_fib_pending is not None:
+            state = 'disabled'
+        self.suppress_fib_pending = state
+        self.__apply_suppress_fib_pending()
+
+    def __apply_suppress_fib_pending(self):
+        state = self.suppress_fib_pending
         if state is None:
             return
         if state not in ('enabled', 'disabled'):
             syslog.syslog(syslog.LOG_ERR,
                           '[bgp cfgd] invalid suppress-fib-pending value {}'.format(state))
             return
-        if self.metadata_asn is None:
+        local_asn = self.bgp_asn.get(self.DEFAULT_VRF)
+        if local_asn is None:
+            # applied when BGP_GLOBALS|default creates the instance
             syslog.syslog(syslog.LOG_DEBUG,
-                          '[bgp cfgd] no bgp_asn yet; deferring suppress-fib-pending')
+                          '[bgp cfgd] no default BGP instance yet; deferring suppress-fib-pending')
             return
         no_prefix = '' if state == 'enabled' else 'no '
         command = ['vtysh', '-c', 'configure terminal',
-                   '-c', 'router bgp {}'.format(self.metadata_asn),
+                   '-c', 'router bgp {} vrf {}'.format(local_asn, self.DEFAULT_VRF),
                    '-c', '{}bgp suppress-fib-pending'.format(no_prefix)]
         self.__run_command('DEVICE_METADATA', command, ['bgpd'])
 
@@ -2828,7 +2838,11 @@ class BGPConfigDaemon:
             chk_attrs = ['peer_group_name']
         ops = {data[attr].op for attr in chk_attrs if attr in data}
         if CachedDataWithOp.OP_DELETE in ops:
-            return 'recreate' if CachedDataWithOp.OP_ADD in ops else 'delete'
+            # 'no neighbor X remote-as' and 'no neighbor X peer-group' both make bgpd drop
+            # the peer: if the row still names a remote-as, type or group, render it again
+            keep_attrs = ['asn', 'peer_type'] if is_pg else ['asn', 'peer_type', 'peer_group_name']
+            kept = {data[attr].op for attr in keep_attrs if attr in data} - {CachedDataWithOp.OP_DELETE}
+            return 'recreate' if kept else 'delete'
         if CachedDataWithOp.OP_ADD in ops:
             return 'apply'
         return None
@@ -2975,6 +2989,8 @@ class BGPConfigDaemon:
                             if self.__run_command(table, command):
                                 syslog.syslog(syslog.LOG_DEBUG, 'set local_asn %s to VRF %s, re-apply all VRF related tables' % (dval.data, vrf))
                                 self.bgp_asn[vrf] = dval.data
+                                if vrf == self.DEFAULT_VRF:
+                                    self.__apply_suppress_fib_pending()
                                 self.__apply_dep_vrf_table(vrf, 'ROUTE_REDISTRIBUTE')
                                 dval.status = CachedDataWithOp.STAT_SUCC
                             else:
@@ -3121,8 +3137,8 @@ class BGPConfigDaemon:
                         # neighbors may have been rejected before the group existed
                         nbr_action = 'apply'
                     if nbr_action == 'delete':
-                        if not is_peer_group and self.__peer_is_ip(key):
-                            # delete asn or peer_group will delete all neighbor
+                        if not is_peer_group:
+                            # bgpd dropped the peer; forget it, interface neighbors included
                             self.__delete_vrf_neighbor(vrf, key, data, False)
                         elif is_peer_group:
                             # clear associated neighbor list in cache
@@ -4097,8 +4113,8 @@ class BGPConfigDaemon:
             elif table == 'DEVICE_METADATA':
                 # Device-wide zebra knobs (device_metadata_key_map). These are top-level FRR
                 # commands, so the prefix is just 'configure terminal' -- no VRF or router-bgp
-                # framing. suppress-fib-pending is NOT handled here; it is a router-bgp
-                # sub-command and metadata_handler() emits it separately.
+                # framing. suppress-fib-pending is NOT handled here; it is rendered in the
+                # default BGP instance only, so metadata_handler() emits it separately.
                 if not key_map.run_command(self, table, data, ['configure terminal']):
                     syslog.syslog(syslog.LOG_ERR, 'failed running DEVICE_METADATA config command')
                     continue
