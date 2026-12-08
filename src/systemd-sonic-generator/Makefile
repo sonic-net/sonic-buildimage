@@ -23,7 +23,7 @@ test: ssg_test
 	./ssg_test
 
 ssg_test: ssg-test.cc systemd-sonic-generator.o
-	$(CXX) $(CXXFLAGS) -ggdb -o $@ $^ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -ggdb -o $@ $^ $(LDFLAGS) -Wl,--wrap=strdup
 
 systemd-sonic-generator.o: systemd-sonic-generator.cpp
 	$(CXX) $(CXXFLAGS) -ggdb -D_SSG_UNITTEST -o $@ -c $^

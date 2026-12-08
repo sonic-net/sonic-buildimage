@@ -6,6 +6,8 @@
  * Copyright (c) 2021 by Cisco Systems, Inc.
  *------------------------------------------------------------------
  */
+#include <cerrno>
+#include <cstdlib>
 #include <fstream>
 #include <mutex>
 #include <string>
@@ -16,6 +18,17 @@
 #include <boost/format.hpp>
 #include <nlohmann/json.hpp>
 #include "systemd-sonic-generator.h"
+
+static int strdup_calls_before_failure = -1;
+
+extern "C" char* __real_strdup(const char*);
+extern "C" char* __wrap_strdup(const char* value) {
+    if (strdup_calls_before_failure >= 0 && strdup_calls_before_failure-- == 0) {
+        errno = ENOMEM;
+        return nullptr;
+    }
+    return __real_strdup(value);
+}
 
 namespace fs = boost::filesystem;
 
@@ -725,6 +738,24 @@ TEST_F(SsgFunctionTest, get_num_of_asic) {
 }
 
 /* TEST get_unit_files()*/
+TEST_F(SsgFunctionTest, get_unit_files_strdup_failure) {
+    g_config_file = TEST_CONFIG_FILE.c_str();
+    EXPECT_EXIT({
+        strdup_calls_before_failure = 1;
+        char* unit_files[NUM_UNIT_FILES] = {};
+        get_unit_files(g_config_file, unit_files, NUM_UNIT_FILES);
+    }, ::testing::ExitedWithCode(EXIT_FAILURE), "Failed to duplicate generator configuration line");
+}
+
+TEST_F(SsgFunctionTest, get_install_targets_strdup_failure) {
+    g_unit_file_prefix = TEST_UNIT_FILE_PREFIX.c_str();
+    EXPECT_EXIT({
+        strdup_calls_before_failure = 1;
+        char* targets[NUM_UNIT_FILES] = {};
+        get_install_targets("test.service", targets);
+    }, ::testing::ExitedWithCode(EXIT_FAILURE), "Failed to duplicate generator configuration line");
+}
+
 TEST_F(SsgFunctionTest, get_unit_files) {
     g_unit_file_prefix = TEST_UNIT_FILE_PREFIX.c_str();
     g_lib_systemd = TEST_UNIT_FILE_PREFIX.c_str();

@@ -206,6 +206,16 @@ static bool is_devnull(const char* path)
     return strcmp(resolved_path, "/dev/null") == 0;
 }
 
+static char* duplicate_line(const char* line)
+{
+    char* copy = strdup(line);
+    if (copy == NULL) {
+        log_to_kmsg("Failed to duplicate generator configuration line: %s\n", strerror(errno));
+        exit(EXIT_FAILURE);
+    }
+    return copy;
+}
+
 
 static int get_target_lines(const char* unit_file, char* target_lines[]) {
     /***
@@ -242,7 +252,7 @@ static int get_target_lines(const char* unit_file, char* target_lines[]) {
                 log_to_kmsg("Extra [Install] lines will be ignored\n");
                 break;
             }
-            target_lines[num_target_lines] = strdup(line);
+            target_lines[num_target_lines] = duplicate_line(line);
             num_target_lines++;
         }
     }
@@ -574,7 +584,7 @@ int get_unit_files(const char* config_file, char* unit_files[], int unit_files_s
             continue;
         }
 
-        unit_files[num_unit_files] = strdup(line);
+        unit_files[num_unit_files] = duplicate_line(line);
         num_unit_files++;
     }
 
