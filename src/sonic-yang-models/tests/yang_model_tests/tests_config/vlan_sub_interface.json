@@ -833,5 +833,411 @@
                 ]
             }
         }
+    },
+    "VLAN_SUB_INTERFACE_VALID_IPV6_RA_CONFIG": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "nd_reachable_time": 3600000,
+                        "nd_managed_config_flag": true,
+                        "nd_other_config_flag": false,
+                        "nd_ra_interval": 600,
+                        "nd_ra_lifetime": 1800,
+                        "nd_ra_hop_limit": 64,
+                        "nd_ra_retrans_interval": 1000,
+                        "nd_router_preference": "high",
+                        "nd_mtu": 1500,
+                        "nd_adv_interval_option": true,
+                        "nd_ra_fast_retrans": false
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_REACHABLE_TIME": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "nd_reachable_time": 3600001
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_INTERVAL_RANGE": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "nd_ra_interval": 1801
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_MTU_RANGE": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "nd_mtu": 65536
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_VALID_IPV6_RA_PREFIX_KEYS_ONLY": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10"
+                    }
+                ]
+            },
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE_ND_PREFIX": {
+                "VLAN_SUB_INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "ip-prefix": "2001:db8::1/64"
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_VALID_IPV6_RA_PREFIX_CONFIG": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10"
+                    }
+                ]
+            },
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE_ND_PREFIX": {
+                "VLAN_SUB_INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "ip-prefix": "2001:db8::1/64",
+                        "nd_prefix_no_advertise": true
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_VALID_IPV6_RA_PREFIX_EXT_CONFIG": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10"
+                    }
+                ]
+            },
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE_ND_PREFIX": {
+                "VLAN_SUB_INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "ip-prefix": "fc02:2000::1/64",
+                        "nd_prefix_valid_lifetime": 3600,
+                        "nd_prefix_preferred_lifetime": 1800,
+                        "nd_prefix_router_address": true,
+                        "nd_prefix_off_link": false,
+                        "disable_autoconfiguration": false
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_ON_IPV4": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10"
+                    }
+                ]
+            },
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE_ND_PREFIX": {
+                "VLAN_SUB_INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "ip-prefix": "10.0.0.1/30",
+                        "nd_prefix_no_advertise": true
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_NO_ADVERTISE_WITH_VALID_LIFETIME": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10"
+                    }
+                ]
+            },
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE_ND_PREFIX": {
+                "VLAN_SUB_INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "ip-prefix": "fc02:2000::1/64",
+                        "nd_prefix_no_advertise": true,
+                        "nd_prefix_valid_lifetime": 3600,
+                        "nd_prefix_preferred_lifetime": 3600
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_PREFERRED_EXCEEDS_VALID": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10"
+                    }
+                ]
+            },
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE_ND_PREFIX": {
+                "VLAN_SUB_INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "ip-prefix": "fc02:2000::1/64",
+                        "nd_prefix_valid_lifetime": 1800,
+                        "nd_prefix_preferred_lifetime": 3600
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_VALID_WITHOUT_PREFERRED": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10"
+                    }
+                ]
+            },
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE_ND_PREFIX": {
+                "VLAN_SUB_INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8.10",
+                        "ip-prefix": "fc02:2000::1/64",
+                        "nd_prefix_valid_lifetime": 3600,
+                        "nd_prefix_router_address": true,
+                        "nd_prefix_off_link": false,
+                        "disable_autoconfiguration": false
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_NO_SUBINTF_ENTRY": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "Ethernet8/1",
+                        "description": "Ethernet8",
+                        "lanes": "45,46,47,48",
+                        "mtu": 9000,
+                        "speed": 100000
+                    }
+                ]
+            }
+        },
+        "sonic-vlan-sub-interface:sonic-vlan-sub-interface": {
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE": {
+                "VLAN_SUB_INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8.10"
+                    }
+                ]
+            },
+            "sonic-vlan-sub-interface:VLAN_SUB_INTERFACE_ND_PREFIX": {
+                "VLAN_SUB_INTERFACE_ND_PREFIX_LIST": [
+                    {
+                        "name": "Ethernet8.20",
+                        "ip-prefix": "2001:db8::/64"
+                    }
+                ]
+            }
+        }
     }
 }

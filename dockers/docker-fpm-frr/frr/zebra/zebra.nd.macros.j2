@@ -1,0 +1,77 @@
+{% macro render_nd_scalars(attrs) %}
+{% if attrs.get('nd_reachable_time') is not none %}
+ ipv6 nd reachable-time {{ attrs.get('nd_reachable_time') }}
+{% endif %}
+{% if attrs.get('nd_managed_config_flag', 'false') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd managed-config-flag
+{% endif %}
+{% if attrs.get('nd_other_config_flag', 'false') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd other-config-flag
+{% endif %}
+{% if attrs.get('nd_ra_interval_msec') is not none %}
+ ipv6 nd ra-interval msec {{ attrs.get('nd_ra_interval_msec') }}
+{% elif attrs.get('nd_ra_interval') is not none %}
+ ipv6 nd ra-interval {{ attrs.get('nd_ra_interval') }}
+{% endif %}
+{% if attrs.get('nd_ra_lifetime') is not none %}
+ ipv6 nd ra-lifetime {{ attrs.get('nd_ra_lifetime') }}
+{% endif %}
+{% if attrs.get('nd_ra_hop_limit') is not none %}
+ ipv6 nd ra-hop-limit {{ attrs.get('nd_ra_hop_limit') }}
+{% endif %}
+{% if attrs.get('nd_ra_retrans_interval') is not none %}
+ ipv6 nd ra-retrans-interval {{ attrs.get('nd_ra_retrans_interval') }}
+{% endif %}
+{% if attrs.get('nd_router_preference') is not none %}
+ ipv6 nd router-preference {{ attrs.get('nd_router_preference') }}
+{% endif %}
+{% if attrs.get('nd_mtu') is not none %}
+ ipv6 nd mtu {{ attrs.get('nd_mtu') }}
+{% endif %}
+{% if attrs.get('nd_adv_interval_option', 'false') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd adv-interval-option
+{% endif %}
+{% if attrs.get('nd_ra_fast_retrans', 'true') | lower in ['false', 'off', 'disabled', '0'] %}
+ no ipv6 nd ra-fast-retrans
+{% endif %}
+{% endmacro %}
+{% macro has_nd_scalars(attrs) %}{{ (attrs.get('nd_reachable_time') is not none) or (attrs.get('nd_managed_config_flag') is not none) or (attrs.get('nd_other_config_flag') is not none) or (attrs.get('nd_ra_interval') is not none) or (attrs.get('nd_ra_interval_msec') is not none) or (attrs.get('nd_ra_lifetime') is not none) or (attrs.get('nd_ra_hop_limit') is not none) or (attrs.get('nd_ra_retrans_interval') is not none) or (attrs.get('nd_router_preference') is not none) or (attrs.get('nd_mtu') is not none) or (attrs.get('nd_adv_interval_option') is not none) or (attrs.get('nd_ra_fast_retrans') is not none) }}{% endmacro %}
+{% macro render_nd_prefix(pattrs, ip_prefix) %}
+{% if ':' in ip_prefix %}
+{% set net_addr = (ip_prefix | ip_network) ~ '/' ~ (ip_prefix | prefixlen) %}
+{% if pattrs.get('nd_prefix_no_advertise', 'false') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd prefix {{ net_addr }} no-advertise
+{% else %}
+ ipv6 nd prefix {{ net_addr }}{% if pattrs.get('nd_prefix_valid_lifetime') is not none and pattrs.get('nd_prefix_preferred_lifetime') is not none %} {{ pattrs.get('nd_prefix_valid_lifetime') }} {{ pattrs.get('nd_prefix_preferred_lifetime') }}{% endif %}{% if pattrs.get('nd_prefix_router_address', 'false') | lower in ['true', 'on', 'enabled', '1'] %} router-address{% endif %}{% if pattrs.get('nd_prefix_off_link', 'false') | lower in ['true', 'on', 'enabled', '1'] %} off-link{% endif %}{% if pattrs.get('disable_autoconfiguration', 'false') | lower in ['true', 'on', 'enabled', '1'] %} no-autoconfig{% endif %}
+
+{% endif %}
+{% endif %}
+{% endmacro %}
+{% macro render_suppress_ra(attrs) %}
+{% if attrs.get('nd_suppress_ra', 'true') | lower in ['true', 'on', 'enabled', '1'] %}
+ ipv6 nd suppress-ra
+{% else %}
+ no ipv6 nd suppress-ra
+{% endif %}
+{% endmacro %}
+{# Render one "interface" block per entry of an L3 interface table that has
+   ND attributes or rows in its *_ND_PREFIX table. #}
+{% macro render_nd_interfaces(intf_table, prefix_table) %}
+{% for name in intf_table %}
+{% if name is string and '|' not in name %}
+{% set attrs = intf_table[name] %}
+{% set ns = namespace(prefix_lines='') %}
+{% for pkey in prefix_table %}
+{% if pkey is not string and pkey[0] == name %}
+{% set ns.prefix_lines = ns.prefix_lines ~ render_nd_prefix(prefix_table[pkey], pkey[1]) %}
+{% elif pkey is string and pkey.split('|')[0] == name and '|' in pkey %}
+{% set ns.prefix_lines = ns.prefix_lines ~ render_nd_prefix(prefix_table[pkey], pkey.split('|', 1)[1]) %}
+{% endif %}
+{% endfor %}
+{% if (has_nd_scalars(attrs) | trim == 'True') or (ns.prefix_lines | trim != '') or (attrs.get('nd_suppress_ra') is not none) %}
+interface {{ name }}
+{{ render_suppress_ra(attrs) }}{{ render_nd_scalars(attrs) }}{{ ns.prefix_lines }}!
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endmacro %}

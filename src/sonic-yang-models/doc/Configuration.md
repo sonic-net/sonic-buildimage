@@ -1896,6 +1896,50 @@ These tables have a number of shared attributes as described below:
 }
 ```
 
+#### IPv6 Router Advertisement
+
+All four tables support IPv6 Neighbor Discovery Router Advertisement (RA) attributes:
+ * `nd_suppress_ra`: do not send RAs. Default `true`.
+ * `nd_managed_config_flag`, `nd_other_config_flag`: the M and O flags. Default `false`.
+ * `nd_ra_interval` (`1..1800` seconds) or `nd_ra_interval_msec` (`70..1800000` ms); only one can be set.
+ * `nd_ra_lifetime` (`0..9000` seconds): `0`, or at least the RA interval (600 seconds when no interval is set).
+ * `nd_router_preference` (`high`, `medium`, `low`). Default `medium`.
+ * `nd_adv_interval_option` (default `false`) and `nd_ra_fast_retrans` (default `true`).
+ * `nd_reachable_time`, `nd_ra_hop_limit`, `nd_ra_retrans_interval`, `nd_mtu`.
+
+These attributes are rendered into FRR zebra. Changes take effect at runtime only when frrcfgd is enabled (`DEVICE_METADATA|localhost` `frr_mgmt_framework_config: true`); otherwise they are applied when the bgp container starts.
+
+On VLAN interfaces, radvd also sends RAs while the `radv` feature is enabled, so set `nd_suppress_ra` to `false` there only when radvd is disabled.
+
+Prefixes to advertise are set per interface in **INTERFACE_ND_PREFIX**, **VLAN_INTERFACE_ND_PREFIX**,
+**PORTCHANNEL_INTERFACE_ND_PREFIX** and **VLAN_SUB_INTERFACE_ND_PREFIX**, keyed by
+`interface|ipv6-prefix`. The interface must have an entry in its L3 interface table. Attributes:
+ * `nd_prefix_valid_lifetime` and `nd_prefix_preferred_lifetime` (seconds, `4294967295` = infinite): set both or neither; preferred must not exceed valid.
+ * `nd_prefix_router_address`, `nd_prefix_off_link`, `disable_autoconfiguration`: prefix flags. Default `false`.
+ * `nd_prefix_no_advertise`: do not advertise the prefix; cannot be combined with lifetimes or with the flags above set to `true`.
+
+```json
+{
+    "INTERFACE": {
+        "Ethernet8": {
+            "nd_suppress_ra": "false",
+            "nd_ra_interval": "30",
+            "nd_ra_lifetime": "1800",
+            "nd_managed_config_flag": "true"
+        }
+    },
+    "INTERFACE_ND_PREFIX": {
+        "Ethernet8|2001:db8:100::/64": {
+            "nd_prefix_valid_lifetime": "3600",
+            "nd_prefix_preferred_lifetime": "1800"
+        },
+        "Ethernet8|2001:db8:200::/64": {
+            "nd_prefix_no_advertise": "true"
+        }
+    }
+}
+```
+
 #### Assigning IP addresses to L3 Interfaces
 
 The interface name and IP prefix act as multi-level key for the interface
