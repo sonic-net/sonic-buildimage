@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import re
 import tempfile
+import types
 
 from unittest import TestCase
 from jinja2 import ChoiceLoader, DictLoader, Environment, FileSystemLoader
@@ -122,6 +123,35 @@ class TestBufferCableLength(TestCase):
         templates = {'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n'}
         self.assertEqual(
             self.render_cable_lengths('LowerSpineRouter', 'LeafRouter', templates),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_explicit_500m_preserved(self):
+        templates = {
+            'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n',
+            'buffers_config_organization.j2': (
+                "{% set _ = buffer_config_extensions.ports2cable.update("
+                "{'lowerspinerouter_leafrouter': '500m'}) %}"
+            ),
+        }
+        self.assertEqual(
+            self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_platform_mapping_preserved(self):
+        defs = types.SimpleNamespace(
+            default_cable='300m',
+            ports2cable={
+                'lowerspinerouter_leafrouter': '500m',
+                'leafrouter_lowerspinerouter_fallback': '300m',
+            },
+        )
+        templates = {'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n'}
+        self.assertEqual(
+            self.render_cable_lengths(
+                'LeafRouter', 'LowerSpineRouter', templates, defs=defs
+            ),
             {'Ethernet0': '500m', 'Ethernet4': '500m'}
         )
 

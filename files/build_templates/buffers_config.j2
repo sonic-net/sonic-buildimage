@@ -111,13 +111,15 @@ def
                          {%- set roles1 = roles1.replace('backend', '') %}
                          {%- set roles2 = roles2.replace('backend', '') %}
                 {%- endif %}
-                {%- set cable = ports2cable[roles1] if roles1 in ports2cable
-                                else ports2cable.get(roles2) %}
+                {%- set cable_key = roles1 if roles1 in ports2cable else roles2 %}
+                {%- set cable = ports2cable.get(cable_key) %}
                 {%- set fallback = ports2cable.get(roles1 + '_fallback') %}
                 {%- set speed = (PORT | default({})).get(port_name, {}).get('speed', '') | string %}
-                {#- Only the default 500m is replaced; explicit overrides are kept. The dynamic buffer model
-                    computes headroom for any cable length and ignores the lookup table. #}
-                {%- if dynamic_mode is not defined and cable == '500m' and fallback and speed and pg_profiles and
+                {#- Replace only the shipped default: keep overridden keys and platform-defined mappings.
+                    The dynamic buffer model computes headroom for any cable length and ignores the lookup table. #}
+                {%- if dynamic_mode is not defined and defs.ports2cable is not defined and
+                       cable and fallback and speed and pg_profiles and
+                       cable_key not in buffer_config_extensions.ports2cable and
                        (speed, cable) not in pg_profiles and (speed, fallback) in pg_profiles %}
                     {%- set cable = fallback %}
                 {%- endif %}
