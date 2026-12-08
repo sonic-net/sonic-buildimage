@@ -38,6 +38,8 @@ with usable JSON preferred to INI within each location. When neither profile
 exists, minimum generation is used. Eligible CONFIG_DB data can still be
 reused.
 `-S` bypasses saved `PORT` but does not override INI discovery; use `-p` to force JSON.
+Explicit `-p` filenames ending in `.json` are parsed as platform capabilities;
+other filenames use legacy INI parsing.
 
 **Minimum means one logical port per cage at the highest supported default speed.**
 Cages without a one-port mode require an explicit selection. This fallback also
