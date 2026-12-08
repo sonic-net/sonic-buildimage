@@ -1079,21 +1079,22 @@ assert config == original, 'Rendering mutated the ConfigDB input'
                     self.assertNotIn(control, output)
 
     def test_snmpd_trap_normalized_vrf_sentinel(self):
-        traps = {
-            'v{}TrapDest'.format(version): {
-                'DestIp': '192.0.2.1', 'DestPort': '162',
-                'vrf': ' N\ton\ne ', 'Community': 'public',
+        for vrf in (None, ' N\ton\ne '):
+            traps = {
+                'v{}TrapDest'.format(version): {
+                    'DestIp': '192.0.2.1', 'DestPort': '162',
+                    'vrf': vrf, 'Community': 'public',
+                }
+                for version in (1, 2, 3)
             }
-            for version in (1, 2, 3)
-        }
-        output = self.render_snmpd_trap_conf(traps)
-        trap_lines = [line for line in output.splitlines()
-                      if line.startswith(('trapsink ', 'trap2sink '))]
-        self.assertEqual(trap_lines, [
-            'trapsink 192.0.2.1:162 public',
-            'trap2sink 192.0.2.1:162 public',
-            'trapsink 192.0.2.1:162 public',
-        ])
+            output = self.render_snmpd_trap_conf(traps)
+            trap_lines = [line for line in output.splitlines()
+                          if line.startswith(('trapsink ', 'trap2sink '))]
+            self.assertEqual(trap_lines, [
+                'trapsink 192.0.2.1:162 public',
+                'trap2sink 192.0.2.1:162 public',
+                'trapsink 192.0.2.1:162 public',
+            ])
 
     def test_snmpd_community_rendering(self):
         communities = {
