@@ -112,6 +112,7 @@ class TestCfgGenPlatformJson(TestCase):
         expected = ast.literal_eval(json.dumps(fh_data))
         self.assertDictEqual(output_dict, expected)
 
+    @mock.patch('portconfig.device_info.get_platform', mock.MagicMock(return_value=None))
     @mock.patch('portconfig.readJson', mock.MagicMock(return_value={INTF_KEY:{}}))
     @mock.patch('os.path.isfile', mock.MagicMock(return_value=True))
     def test_platform_json_no_interfaces(self):
