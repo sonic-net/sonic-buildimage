@@ -2437,7 +2437,7 @@ static void fpm_srv6_route_reset(struct event *t)
 			if (re == NULL)
 				continue;
 
-			ALL_NEXTHOPS_PTR(&re->nhe->nhg, nexthop) {
+			for (ALL_NEXTHOPS_PTR(&re->nhe->nhg, nexthop)) {
 				if (nexthop->nh_srv6 &&
 				    nexthop->nh_srv6->seg6_segs &&
 				    nexthop->nh_srv6->seg6_segs->num_segs &&
