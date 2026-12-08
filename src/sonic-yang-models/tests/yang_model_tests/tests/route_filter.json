@@ -143,6 +143,12 @@
         "eStr": [
             "Vlan4095 is reserved"
         ]
+    },
+    "ROUTE_MAP_ON_MATCH_NEXT_VALID": {
+        "desc": "Configure route map table with set_on_match_action ON_MATCH_NEXT."
+    },
+    "ROUTE_MAP_ON_MATCH_NEXT_WITH_GOTO": {
+        "desc": "Configure route map table with a set_on_match_goto target while set_on_match_action is ON_MATCH_NEXT.",
+        "eStrKey": "When"
     }
 }
-
