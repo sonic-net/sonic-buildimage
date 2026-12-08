@@ -116,6 +116,7 @@ class BgpdClientMgr(threading.Thread):
             'OSPFV2_INTERFACE': ['ospfd'],
             'OSPFV2_ROUTER_PASSIVE_INTERFACE': ['ospfd'],
             'STATIC_ROUTE': ['mgmtd'],
+            'NEXTHOP_TRACKING': ['mgmtd'],
             'PIM_GLOBALS': ['pimd'],
             'PIM_INTERFACE': ['pimd'],
             'IGMP_INTERFACE': ['pimd'],
@@ -1455,6 +1456,23 @@ def hdl_static_route(daemon, cmd_str, op, st_idx, args, data):
     daemon.upd_nh_set = ip_nh_set
     return cmd_list
 
+def hdl_nht_resolve(daemon, cmd_str, op, st_idx, args, data):
+    vrf, value = args[0], args[1]
+    if op == CachedDataWithOp.OP_DELETE:
+        # Same defaults as zebra.interfaces.conf.j2 renders at boot; other VRFs keep zebra's default.
+        if vrf != daemon.DEFAULT_VRF:
+            enable = True
+        elif data == 'ipv4':
+            enable = getattr(daemon, 'metadata_cloudtype', '') != 'public'
+        else:
+            enable = False
+    elif value in ('true', 'false'):
+        enable = value == 'true'
+    else:
+        syslog.syslog(syslog.LOG_ERR, 'invalid {}_resolve_via_default value {}'.format(data, value))
+        return None
+    return [cmd_str.format(no = CommandArgument(daemon, enable))]
+
 def hdl_admin_status(daemon, cmd_str, op, st_idx, args, data):
     if len(args) < 1:
         return None
@@ -2058,6 +2076,9 @@ class BGPConfigDaemon:
                          '{no:no-prefix}ip route {} {:blackhole} {} {} {:track} {:nh-tag} {} {:nh-vrf}', hdl_static_route, socket.AF_INET),
                         (['ip_prefix|ipv6', '++blackhole', '++nexthop', '++ifname', '++track', '++tag', '++distance', '++nexthop-vrf'],
                          '{no:no-prefix}ipv6 route {} {:blackhole} {} {} {:track} {:nh-tag} {} {:nh-vrf} ', hdl_static_route, socket.AF_INET6)]
+    nht_key_map = [('ipv4_resolve_via_default', '{no:no-prefix}ip nht resolve-via-default', hdl_nht_resolve, 'ipv4'),
+                   ('ipv6_resolve_via_default', '{no:no-prefix}ipv6 nht resolve-via-default', hdl_nht_resolve, 'ipv6')]
+
     pim_interface_key_map = [('mode', '{no:no-prefix}ip pim', ['sm','']),
                              ('dr-priority', '{no:no-prefix}ip pim drpriority {}'),
                              ('hello-interval', '{no:no-prefix}ip pim hello {:pim_hello_parms}',
@@ -2129,6 +2150,7 @@ class BGPConfigDaemon:
                       'OSPFV2_ROUTER_AREA_POLICY_ADDRESS_RANGE':ospfv2_area_range_key_map,
                       'OSPFV2_INTERFACE':               ospfv2_interface_key_map,
                       'STATIC_ROUTE':                   static_route_map,
+                      'NEXTHOP_TRACKING':               nht_key_map,
                       'PIM_GLOBALS':                    pim_global_key_map,
                       'PIM_INTERFACE':                  pim_interface_key_map,
                       'IGMP_INTERFACE':                 igmp_mcast_grp_key_map,
@@ -2354,6 +2376,7 @@ class BGPConfigDaemon:
             self.metadata_asn = db_entry['bgp_asn']
         else:
             self.metadata_asn = None
+        self.metadata_cloudtype = (db_entry.get('cloudtype') or '').lower()
         if 'docker_routing_config_mode' in db_entry:
             self.config_mode = db_entry['docker_routing_config_mode']
         else:
@@ -2531,6 +2554,7 @@ class BGPConfigDaemon:
             ('OSPFV2_INTERFACE', self.bgp_table_handler_common),
             ('OSPFV2_ROUTER_PASSIVE_INTERFACE', self.bgp_table_handler_common),
             ('STATIC_ROUTE', self.bgp_table_handler_common),
+            ('NEXTHOP_TRACKING', self.bgp_table_handler_common),
             ('PIM_GLOBALS', self.bgp_table_handler_common),
             ('PIM_INTERFACE', self.bgp_table_handler_common),
             ('IGMP_INTERFACE', self.bgp_table_handler_common),
@@ -2563,6 +2587,7 @@ class BGPConfigDaemon:
         if key != 'localhost':
             syslog.syslog(syslog.LOG_DEBUG, 'not localhost data update')
             return
+        self.metadata_cloudtype = ((data or {}).get('cloudtype') or '').lower()
         if data is None or 'bgp_asn' not in data:
             self.metadata_asn = None
         elif self.__bgp_asn_is_valid(data['bgp_asn']):
@@ -3974,6 +3999,15 @@ class BGPConfigDaemon:
                     syslog.syslog(syslog.LOG_ERR, 'failed running static route config command')
                     continue
                 self.static_route_list.setdefault(vrf, {})[key] = self.upd_nh_set
+            elif table == 'NEXTHOP_TRACKING':
+                vrf = prefix
+                cmd_prefix = ['configure terminal']
+                if vrf != self.DEFAULT_VRF:
+                    cmd_prefix.append('vrf {}'.format(vrf))
+                syslog.syslog(syslog.LOG_INFO, 'Set next-hop tracking resolve-via-default for VRF {}'.format(vrf))
+                if not key_map.run_command(self, table, data, cmd_prefix, vrf):
+                    syslog.syslog(syslog.LOG_ERR, 'failed running NHT config command')
+                    continue
             elif table == 'PIM_INTERFACE':
 
                 vrf = prefix

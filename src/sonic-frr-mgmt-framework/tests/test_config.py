@@ -652,3 +652,61 @@ def test_bgp_confederation_template():
         BGP_GLOBALS={'default': {'local_asn': '65100'}}
     )
     assert 'bgp confederation' not in result
+
+
+def _nht_vtysh_args(run_cmd):
+    """vtysh commands of each call, without the 'vtysh' and '-c' tokens."""
+    return [[arg for arg in call[0][1][1:] if arg != '-c'] for call in run_cmd.call_args_list]
+
+def _nht_handler(daemon):
+    return [h for t, h in daemon.table_handler_list if t == 'NEXTHOP_TRACKING'][0]
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_nht_resolve_via_default(run_cmd):
+    """Both forms are sent, and a delete restores the boot default."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon, BgpdClientMgr
+    run_cmd.return_value = True
+    assert BgpdClientMgr.TABLE_DAEMON['NEXTHOP_TRACKING'] == ['mgmtd']
+
+    for cloudtype, v4_default in (('', 'ip nht resolve-via-default'),
+                                  ('Public', 'no ip nht resolve-via-default')):
+        daemon = BGPConfigDaemon()
+        daemon.metadata_handler('DEVICE_METADATA', 'localhost', {'cloudtype': cloudtype})
+        hdlr = _nht_handler(daemon)
+
+        run_cmd.reset_mock()
+        hdlr('NEXTHOP_TRACKING', 'default', {'ipv4_resolve_via_default': 'false',
+                                             'ipv6_resolve_via_default': 'true'})
+        assert sorted(_nht_vtysh_args(run_cmd)) == [
+            ['configure terminal', 'ipv6 nht resolve-via-default'],
+            ['configure terminal', 'no ip nht resolve-via-default']]
+
+        run_cmd.reset_mock()
+        hdlr('NEXTHOP_TRACKING', 'default', None)
+        assert sorted(_nht_vtysh_args(run_cmd)) == sorted([
+            ['configure terminal', v4_default],
+            ['configure terminal', 'no ipv6 nht resolve-via-default']])
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_nht_user_vrf(run_cmd):
+    """A user VRF runs under "vrf <name>", and a delete restores zebra's default (enabled)."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    run_cmd.return_value = True
+    daemon = BGPConfigDaemon()
+    daemon.metadata_handler('DEVICE_METADATA', 'localhost', {'cloudtype': 'Public'})
+    hdlr = _nht_handler(daemon)
+
+    run_cmd.reset_mock()
+    hdlr('NEXTHOP_TRACKING', 'Vrf_blue', {'ipv4_resolve_via_default': 'false',
+                                          'ipv6_resolve_via_default': 'false'})
+    assert sorted(_nht_vtysh_args(run_cmd)) == [
+        ['configure terminal', 'vrf Vrf_blue', 'no ip nht resolve-via-default'],
+        ['configure terminal', 'vrf Vrf_blue', 'no ipv6 nht resolve-via-default']]
+
+    run_cmd.reset_mock()
+    hdlr('NEXTHOP_TRACKING', 'Vrf_blue', None)
+    assert sorted(_nht_vtysh_args(run_cmd)) == [
+        ['configure terminal', 'vrf Vrf_blue', 'ip nht resolve-via-default'],
+        ['configure terminal', 'vrf Vrf_blue', 'ipv6 nht resolve-via-default']]
