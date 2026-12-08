@@ -2767,5 +2767,31 @@
                 ]
             }
         }
+    },
+    "BGP_GLOBALS_EBGP_REQUIRES_POLICY_FALSE": {
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001,
+                        "ebgp_requires_policy": false
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_EBGP_REQUIRES_POLICY_INVALID": {
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001,
+                        "ebgp_requires_policy": "maybe"
+                    }
+                ]
+            }
+        }
     }
 }

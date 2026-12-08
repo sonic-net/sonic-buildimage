@@ -440,6 +440,8 @@
         "DEVICE_METADATA": {
             "localhost": {
                 "buffer_model": "dynamic",
+                "frr_mgmt_framework_config": "true",
+                "nexthop_group_keep_time": "180",
                 "type": "ToRRouter",
                 "asic_id": "06:00.0",
                 "mac": "00:11:22:33:dd:5a",
@@ -1910,7 +1912,8 @@
         "BGP_GLOBALS": {
             "default": {
                 "router_id": "5.5.5.5",
-                "local_asn": "65001"
+                "local_asn": "65001",
+                "ebgp_requires_policy": "false"
             }
         },
         "BGP_GLOBALS_AF": {
@@ -2067,7 +2070,12 @@
         },
         "ROUTE_MAP": {
             "map1|1": {
-                "match_med" : "100"
+                "match_med" : "100",
+                "set_on_match_action": "ON_MATCH_GOTO",
+                "set_on_match_goto": "2"
+            },
+            "map1|2": {
+                "set_on_match_action": "ON_MATCH_NEXT"
             }
         },
         "ROUTE_REDISTRIBUTE": {

@@ -965,5 +965,43 @@
                 }
             }
         }
+    },
+    "DEVICE_METADATA_VALID_NEXTHOP_GROUP_KEEP_TIME": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "bgp_asn": "65000",
+                    "hostname": "DUT-ASW",
+                    "platform": "Stone-DX010",
+                    "frr_mgmt_framework_config": true,
+                    "nexthop_group_keep_time": 1
+                }
+            }
+        }
+    },
+    "DEVICE_METADATA_NEXTHOP_GROUP_KEEP_TIME_NO_FRR_MGMT": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "bgp_asn": "65000",
+                    "hostname": "DUT-ASW",
+                    "platform": "Stone-DX010",
+                    "nexthop_group_keep_time": 1
+                }
+            }
+        }
+    },
+    "DEVICE_METADATA_NEXTHOP_GROUP_KEEP_TIME_OUT_OF_RANGE": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "bgp_asn": "65000",
+                    "hostname": "DUT-ASW",
+                    "platform": "Stone-DX010",
+                    "frr_mgmt_framework_config": true,
+                    "nexthop_group_keep_time": 3601
+                }
+            }
+        }
     }
 }
