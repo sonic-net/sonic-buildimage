@@ -540,11 +540,13 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             ("INTERFACE", "Ethernet0", ("203.0.113.1/24", "2001:db8:3::1/64")),
             ("PORTCHANNEL_INTERFACE", "PortChannel01", ("10.0.0.1/31", "2001:db8:4::1/64")),
         ]
-        for sonic_backend in (False, True):
+        for flag in (None, "False", "True"):
+            sonic_backend = flag != "False"
+            metadata = {} if flag is None else {"has_sonic_dhcpv4_relay": flag}
             for families in (("ipv4",), ("ipv6",), ("ipv4", "ipv6")):
-                case = "sonic_backend={}, families={}".format(sonic_backend, families)
+                case = "has_sonic_dhcpv4_relay={}, families={}".format(flag, families)
                 data = {
-                    "DEVICE_METADATA": {"localhost": {"has_sonic_dhcpv4_relay": str(sonic_backend)}},
+                    "DEVICE_METADATA": {"localhost": metadata},
                     "VLAN": {},
                     "VLAN_INTERFACE": {},
                     "INTERFACE": {},

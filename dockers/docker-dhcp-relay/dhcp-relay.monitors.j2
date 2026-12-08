@@ -1,3 +1,4 @@
+{% set sonic_dhcpv4_relay = DEVICE_METADATA['localhost'].get('has_sonic_dhcpv4_relay', 'True') == 'True' %}
 [group:dhcpmon]
 programs=
 {%- set add_preceding_comma = { 'flag': False } %}
