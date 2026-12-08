@@ -1,0 +1,49 @@
+name: Bazel Go ZIP lock
+
+# No path filter: a submodule bump can change the Go modules Bazel resolves
+# without touching tools/bazel, and a required check must report on every PR.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bazel-go-lock-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  go-lock:
+    name: Go ZIP lock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the pinned Bazel module sources
+        run: bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-version: 1.29.0
+          bazelisk-cache: true
+          repository-cache: true
+      - name: Configure shared source download mirrors
+        run: |
+          python3 -B tools/bazel/ci/source_mirrors.py \
+            --output "$RUNNER_TEMP/sonic-source-mirrors.cfg"
+          # common.bazelrc imports this ignored file.
+          printf 'common --downloader_config=%s\n' "$RUNNER_TEMP/sonic-source-mirrors.cfg" >> .bazelrc.user
+      - name: Check the root Go ZIP lock
+        run: |
+          set +e
+          tools/bazel/go-lock --check 2>&1 | tee "$RUNNER_TEMP/go-lock.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ] && grep -q 'ZIP lock needs updating' "$RUNNER_TEMP/go-lock.log"; then
+            echo "::error file=tools/bazel/go/go.zip.sums.json::The Go ZIP lock does not match the Go modules Bazel resolves. Run ./tools/bazel/go-lock with network access and commit tools/bazel/go/go.zip.sums.json."
+          fi
+          exit "$status"
