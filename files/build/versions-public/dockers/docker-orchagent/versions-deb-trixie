@@ -42,12 +42,14 @@ python3-netifaces==0.11.0-2+b6
 python3-protobuf==3.21.12-11+deb13u1
 python3-swsscommon-dbgsym==1.0.0
 sensible-utils==0.0.25
+sonic-containercfgd-rs-dbgsym==1.0.0
 sonic-db-cli-dbgsym==1.0.0
 sonic-eventd-dbgsym==1.0.0-0
+sonic-supervisord-utilities-rs-dbgsym==1.0.0
 sshpass==1.10-0.1
 strace==6.13+ds-1
 swss-dbg==1.0.0
 tcpdump==4.99.5-2
 ucf==3.0052
-vim==2:9.1.1230-2+deb13u1
-vim-runtime==2:9.1.1230-2+deb13u1
+vim==2:9.1.1230-2+deb13u2
+vim-runtime==2:9.1.1230-2+deb13u2
