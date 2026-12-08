@@ -6,6 +6,7 @@
 
 try:
     import os
+    import subprocess
     import sys
     import redis
     from sonic_platform_base.chassis_base import ChassisBase
@@ -49,7 +50,7 @@ class Chassis(ChassisBase):
     reset_reason_dict[0x08] = ChassisBase.REBOOT_CAUSE_THERMAL_OVERLOAD_CPU
     reset_reason_dict[0x10] = ChassisBase.REBOOT_CAUSE_WATCHDOG
 
-    HOST_CHK_CMD = "docker > /dev/null 2>&1"
+    HOST_CHK_CMD = ["docker"]
 
     def __init__(self):
         ChassisBase.__init__(self)
@@ -115,8 +116,15 @@ class Chassis(ChassisBase):
             psu = Psu(i)
             self._psu_list.append(psu)
 
+    def __docker_present(self):
+        try:
+            return subprocess.call(self.HOST_CHK_CMD, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL) == 0
+        except OSError:
+            return False
+
     def __is_host(self):
-        return os.system(self.HOST_CHK_CMD) == 0
+        return self.__docker_present()
 
     def is_modular_chassis(self):
         """

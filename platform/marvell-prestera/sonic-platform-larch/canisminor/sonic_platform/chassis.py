@@ -6,6 +6,7 @@
 
 try:
     import os
+    import subprocess
     import sys
     from sonic_platform_base.chassis_base import ChassisBase
     from sonic_platform.sfp import Sfp
@@ -58,7 +59,7 @@ class Chassis(ChassisBase):
     """
     PLATFORM_ROOT_PATH = "/usr/share/sonic/device"
     PMON_HWSKU_PATH = "/usr/share/sonic/hwsku"
-    HOST_CHK_CMD = "docker > /dev/null 2>&1"
+    HOST_CHK_CMD = ["docker"]
     PLATFORM = "arm64-larch_canisminor"
     HWSKU = "canisminor"
 
@@ -130,8 +131,15 @@ class Chassis(ChassisBase):
 
         self.sfp_event_initialized = False
 
+    def __docker_present(self):
+        try:
+            return subprocess.call(self.HOST_CHK_CMD, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL) == 0
+        except OSError:
+            return False
+
     def __is_host(self):
-        return os.system(self.HOST_CHK_CMD) == 0
+        return self.__docker_present()
 
     def get_sfp(self, index):
         """
