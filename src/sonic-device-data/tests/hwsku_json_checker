@@ -27,6 +27,9 @@ def check_port_attr(port_attr):
         if not isinstance(port_attr[each_key], str):
             print("Error:value type of  " + each_key + " must be string.")
             return False
+        if each_key == "link_training" and port_attr[each_key] not in ("on", "off"):
+            print("Error: link_training must be on or off.")
+            return False
     return True
 
 def check_file(hwsku_json_file):
