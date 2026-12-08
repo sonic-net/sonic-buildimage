@@ -899,10 +899,16 @@ if [[ $SECURE_UPGRADE_MODE == 'dev' || $SECURE_UPGRADE_MODE == "prod" ]]; then
                                          -o $OUTPUT_SEC_BOOT_DIR \
                                          $SECURE_UPGRADE_PROD_TOOL_ARGS
 
-        # verifying all EFI files and kernel modules in $OUTPUT_SEC_BOOT_DIR
+        # verifying all EFI files and kernel modules in $OUTPUT_SEC_BOOT_DIR; optionally also the
+        # modules in the platform packages, and that they're signed by a key the kernel was built to trust
+        verify_module_args=()
+        if [[ $SECURE_UPGRADE_VERIFY_MODULE_SIGNATURES == y ]]; then
+            verify_module_args=(-d "${FILESYSTEM_ROOT}/${PLATFORM_DIR}" -m "$SECURE_UPGRADE_KERNEL_CAFILE")
+        fi
         sudo ./scripts/secure_boot_signature_verification.sh -e $OUTPUT_SEC_BOOT_DIR \
                                                              -c $SECURE_UPGRADE_SIGNING_CERT \
-                                                             -k ${FILESYSTEM_ROOT}/usr/lib/modules
+                                                             -k ${FILESYSTEM_ROOT}/usr/lib/modules \
+                                                             "${verify_module_args[@]}"
 
         # verifying vmlinuz file.
         sudo ./scripts/secure_boot_signature_verification.sh -e $FILESYSTEM_ROOT/boot/vmlinuz-${LINUX_KERNEL_VERSION}-sonic-${CONFIGURED_ARCH} \
