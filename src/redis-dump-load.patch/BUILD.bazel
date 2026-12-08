@@ -1,1 +1,4 @@
-exports_files(["0001-Use-pipelines-when-dumping-52.patch"])
+exports_files([
+    "0001-Use-pipelines-when-dumping-52.patch",
+    "0003-Handle-current-client-arguments-and-TTL-results.patch",
+])
