@@ -649,6 +649,17 @@ int sonic_i2c_get_mod_rxlos(struct i2c_client *client, XCVR_ATTR *info, struct x
             sfp_dbg(KERN_INFO "\nModule RxLOS :0x%x, reg_value = 0x%x, devaddr=0x%x, mask=0x%x, offset=0x%x\n", modpres, status, info->devaddr, info->mask, info->offset);
         }
     }
+    else if (strcmp(info->devtype, "multifpgapci") == 0)
+    {
+        int output;
+
+        status = xcvr_multifpgapci_read(info, &output);
+        if (status)
+            return status;
+
+        rxlos = ((output & BIT_INDEX(info->mask)) == info->cmpval) ? 1 : 0;
+        sfp_dbg(KERN_INFO "\nModule RxLOS :0x%x, reg_val = 0x%x, mask=0x%x, offset=0x%x\n", rxlos, output, info->mask, info->offset);
+    }
     data->rxlos = rxlos;
 
     return 0;
@@ -681,6 +692,17 @@ int sonic_i2c_get_mod_txdisable(struct i2c_client *client, XCVR_ATTR *info, stru
             txdis = ((status & BIT_INDEX(info->mask)) == info->cmpval) ? 1 : 0;
             sfp_dbg(KERN_INFO "\nModule TxDisable :0x%x, reg_value = 0x%x, devaddr=0x%x, mask=0x%x, offset=0x%x\n", modpres, status, info->devaddr, info->mask, info->offset);
         }
+    }
+    else if (strcmp(info->devtype, "multifpgapci") == 0)
+    {
+        int output;
+
+        status = xcvr_multifpgapci_read(info, &output);
+        if (status)
+            return status;
+
+        txdis = ((output & BIT_INDEX(info->mask)) == info->cmpval) ? 1 : 0;
+        sfp_dbg(KERN_INFO "\nModule TxDisable :0x%x, reg_val = 0x%x, mask=0x%x, offset=0x%x\n", txdis, output, info->mask, info->offset);
     }
     data->txdisable = txdis;
 
@@ -715,6 +737,17 @@ int sonic_i2c_get_mod_txfault(struct i2c_client *client, XCVR_ATTR *info, struct
             txflt = ((status & BIT_INDEX(info->mask)) == info->cmpval) ? 1 : 0;
             sfp_dbg(KERN_INFO "\nModule Txfault :0x%x, reg_value = 0x%x, devaddr=0x%x, mask=0x%x, offset=0x%x\n", modpres, status, info->devaddr, info->mask, info->offset);
         }
+    }
+    else if (strcmp(info->devtype, "multifpgapci") == 0)
+    {
+        int output;
+
+        status = xcvr_multifpgapci_read(info, &output);
+        if (status)
+            return status;
+
+        txflt = ((output & BIT_INDEX(info->mask)) == info->cmpval) ? 1 : 0;
+        sfp_dbg(KERN_INFO "\nModule TxFault :0x%x, reg_val = 0x%x, mask=0x%x, offset=0x%x\n", txflt, output, info->mask, info->offset);
     }
     data->txfault = txflt;
 
@@ -793,6 +826,10 @@ int sonic_i2c_set_mod_txdisable(struct i2c_client *client, XCVR_ATTR *info, stru
     else if (strcmp(info->devtype, "fpgai2c") == 0)
     {
         status = xcvr_i2c_fpga_write(info, data->txdisable);
+    }
+    else if (strcmp(info->devtype, "multifpgapci") == 0)
+    {
+        status = xcvr_multifpgapci_write(info, data->txdisable);
     }
     else
     {
