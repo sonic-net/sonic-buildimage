@@ -10,3 +10,6 @@ $(SONIC_P4RT)_DEP_FLAGS   := $(SONIC_COMMON_FLAGS_LIST)
 $(SONIC_P4RT)_DEP_FILES   := $(DEP_FILES)
 $(SONIC_P4RT)_SMDEP_FILES := $(SMDEP_FILES)
 $(SONIC_P4RT)_SMDEP_PATHS := $(SMDEP_PATH)
+# Honor SONIC_DPKG_CACHE_METHOD_OVERRIDE like the kernel headers and p4lang, so
+# that builds that only write the cache can restore this hours-long Bazel build.
+$(SONIC_P4RT)_CACHE_OVERRIDE := $(SONIC_DPKG_CACHE_METHOD_OVERRIDE)
