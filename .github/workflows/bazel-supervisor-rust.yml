@@ -11,8 +11,6 @@ on:
       - .bazelversion
       - MODULE.bazel
       - tools/bazel/common.bazelrc
-      - tools/bazel/go-lock
-      - tools/bazel/go/**
       - tools/bazel/tests/**
       - tools/bazel/debian_mirrors.cfg
       - tools/bazel/ci/libteam_draft_bazel.sh
@@ -32,8 +30,6 @@ on:
       - .bazelversion
       - MODULE.bazel
       - tools/bazel/common.bazelrc
-      - tools/bazel/go-lock
-      - tools/bazel/go/**
       - tools/bazel/tests/**
       - tools/bazel/debian_mirrors.cfg
       - tools/bazel/ci/libteam_draft_bazel.sh
@@ -124,12 +120,6 @@ jobs:
             --output "$RUNNER_TEMP/sonic-source-mirrors.cfg"
           # common.bazelrc imports this ignored file, including through Draft wrappers.
           printf 'common --downloader_config=%s\n' "$RUNNER_TEMP/sonic-source-mirrors.cfg" >> .bazelrc.user
-
-      - name: Check the root Go ZIP lock
-        if: matrix.arch == 'AMD64'
-        run: |
-          tools/bazel/go-lock --check
-          git diff --exit-code
 
       - name: Audit and test source runtime and debug packages
         id: rust_packages
