@@ -31,9 +31,106 @@ stages:
   - template: .azure-pipelines/azure-pipelines-repd-build-variables.yml@buildimage
   - template: .azure-pipelines/template-variables.yml@buildimage
   jobs:
-  - template: azure-pipelines-build.yml
+  # This pipeline only refreshes /nfs/dpkg_cache for PR builds. It builds the
+  # packages, wheels, files and docker images that slave.mk saves to the cache,
+  # but no rootfs or installer image, because no build loads those from the
+  # cache (see cache-only.mk). It publishes no artifacts.
+  - template: azure-pipelines-job-groups.yml
     parameters:
-      buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) ${{ variables.VERSION_CONTROL_OPTIONS }}'
+      jobVariables:
+        PLATFORM_AZP: $(GROUP_NAME)
+        PLATFORM_ARCH: amd64
+        BUILD_NUMBER: $(Build.BuildId)
+        BUILD_OPTIONS: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) ${{ variables.VERSION_CONTROL_OPTIONS }}'
+        DOCKER_DATA_ROOT_FOR_MULTIARCH: /data/march/docker
+        swi_image: no
+        docker_syncd_rpc_image: no
+        platform_rpc: no
+      # Same setup as azure-pipelines-image-template.yml.
+      preSteps:
+        - template: .azure-pipelines/cleanup.yml@buildimage
+        - script: |
+            [ -n "$OVERRIDE_BUILD_OPTIONS" ] && OVERRIDE_BUILD_OPTIONS=$(OVERRIDE_BUILD_OPTIONS)
+            BUILD_OPTIONS="$(BUILD_OPTIONS) $OVERRIDE_BUILD_OPTIONS"
+            if [ -n "$(CACHE_MODE)" ] && echo $(PLATFORM_AZP) | grep -E -q "^(vs|broadcom|mellanox|marvell-prestera-armhf|marvell-prestera-arm64|vpp|nvidia-bluefield|alpinevs)$"; then
+              CACHE_OPTIONS="SONIC_DPKG_CACHE_METHOD=$(CACHE_MODE) SONIC_DPKG_CACHE_SOURCE=/nfs/dpkg_cache/$(PLATFORM_AZP)"
+              BUILD_OPTIONS="$BUILD_OPTIONS $CACHE_OPTIONS"
+            fi
+            echo $BUILD_OPTIONS
+            echo "##vso[task.setvariable variable=BUILD_OPTIONS]$BUILD_OPTIONS"
+          displayName: "Set cache options"
+        - checkout: self
+          submodules: recursive
+          fetchDepth: 0
+          condition: and(succeeded(), eq(variables.SKIP_CHECKOUT, ''))
+          displayName: 'Checkout code'
+        - script: |
+            set -ex
+            sudo apt-get update
+            sudo apt-get install -y acl
+            sudo setfacl -R -b $(Agent.BuildDirectory)
+          displayName: 'setfacl'
+        - script: |
+            set -ex
+            BRANCH_NAME=$(Build.SourceBranchName)
+            [ -n "$SYSTEM_PULLREQUEST_PULLREQUESTID" ] && BRANCH_NAME="$SYSTEM_PULLREQUEST_TARGETBRANCH-$SYSTEM_PULLREQUEST_PULLREQUESTNUMBER"
+            git checkout -b $BRANCH_NAME
+            sudo modprobe overlay
+            sudo bash -c "echo 1 > /proc/sys/vm/compact_memory"
+            [ -z "$PLATFORM_NAME" ] && PLATFORM_NAME=$(PLATFORM_AZP)
+            ENABLE_DOCKER_BASE_PULL=y make PLATFORM=$PLATFORM_NAME PLATFORM_ARCH=$(PLATFORM_ARCH) $(BUILD_OPTIONS) configure
+          displayName: 'Make configure'
+      buildSteps:
+        - template: .azure-pipelines/template-daemon.yml@buildimage
+        - bash: |
+            set -ex
+            if echo $(GROUP_NAME) | grep mellanox; then
+              BUILD_OPTIONS="$BUILD_OPTIONS INCLUDE_DHCP_SERVER=y"
+            fi
+            # Keep ENABLE_SBOM as in azure-pipelines-build.yml. It changes the
+            # content of cached docker images, but not their cache keys.
+            if [ "$(PLATFORM_ARCH)" != "armhf" ]; then
+              BUILD_OPTIONS="$BUILD_OPTIONS ENABLE_SBOM=y"
+            fi
+            # Every build below loads cache-only.mk. It skips only rootfs and
+            # installer assembly, whose outputs no build loads from the cache.
+            BUILD_OPTIONS="$BUILD_OPTIONS SONIC_BUILD_VARS=--file=.azure-pipelines/cache-only.mk"
+            if [ $(GROUP_NAME) == vs ]; then
+              make $BUILD_OPTIONS target/docker-sonic-vs.gz target/sonic-vs.img.gz
+              make $BUILD_OPTIONS target/docker-ptf.gz
+            else
+              # Build the RPC images first, in the clean workspace. Then remove the
+              # RPC outputs that share names with non-RPC outputs, so the non-RPC
+              # builds below neither reuse them nor save them under non-RPC keys.
+              if [ $(docker_syncd_rpc_image) == yes ]; then
+                # workaround for issue in rules/sairedis.dep, git ls-files will list un-exist files for cache
+                make $BUILD_OPTIONS ENABLE_SYNCD_RPC=y target/docker-syncd-$(platform_rpc)-rpc.gz
+                pushd ./src/sonic-sairedis/SAI
+                git stash
+                popd
+                if [ $(GROUP_NAME) == broadcom ]; then
+                  make $BUILD_OPTIONS ENABLE_SYNCD_RPC=y target/docker-syncd-$(platform_rpc)-dnx-rpc.gz
+                  pushd ./src/sonic-sairedis/SAI
+                  git stash
+                  popd
+                fi
+                rm -f target/debs/*/syncd_*.deb target/debs/*/syncd-dbgsym_*.deb target/docker-gbsyncd-*.gz
+                rm -rf target/versions/dockers/docker-gbsyncd-*
+                for f in target/docker-syncd-*.gz; do
+                  case "$f" in *-rpc.gz) ;; *) rm -f "$f" ;; esac
+                done
+                for d in target/versions/dockers/docker-syncd-*; do
+                  case "$d" in *-rpc) ;; *) rm -rf "$d" ;; esac
+                done
+              fi
+              if [ $(swi_image) == yes ]; then
+                make $BUILD_OPTIONS ENABLE_IMAGE_SIGNATURE=y target/sonic-aboot-$(GROUP_NAME).swi
+              fi
+              make $BUILD_OPTIONS target/sonic-$(GROUP_NAME).bin
+            fi
+          displayName: "Build cached packages and docker images"
+      postSteps:
+        - template: .azure-pipelines/cleanup.yml@buildimage
       jobGroups:
         - name: vs
         - name: broadcom
