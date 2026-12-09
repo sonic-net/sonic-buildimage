@@ -32,16 +32,18 @@ RUN dpkg_apt() { [ -f $1 ] && { dpkg -i $1 || apt-get -y install -f; } || return
 dpkg_apt debs/{{ deb }}{{'; '}}
 {%- endfor %}
 
-RUN wget https://github.com/nanomsg/nanomsg/archive/1.0.0.tar.gz \
-    && tar xvfz 1.0.0.tar.gz \
-    && cd nanomsg-1.0.0    \
+# Renovate updates NANOMSG_VERSION from the nanomsg tags
+ARG NANOMSG_VERSION=1.0.0
+RUN wget https://github.com/nanomsg/nanomsg/archive/${NANOMSG_VERSION}.tar.gz \
+    && tar xvfz ${NANOMSG_VERSION}.tar.gz \
+    && cd nanomsg-${NANOMSG_VERSION}    \
     && mkdir -p build      \
     && cmake .             \
     && make install        \
     && ldconfig            \
     && cd ..               \
-    && rm -fr nanomsg-1.0.0 \
-    && rm -f 1.0.0.tar.gz  \
+    && rm -fr nanomsg-${NANOMSG_VERSION} \
+    && rm -f ${NANOMSG_VERSION}.tar.gz  \
     && pip2 install cffi==1.7.0    \
     && pip2 install --upgrade cffi==1.7.0 \
     && pip2 install wheel  \
