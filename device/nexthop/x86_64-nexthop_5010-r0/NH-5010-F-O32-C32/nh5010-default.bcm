@@ -2027,7 +2027,7 @@ ucode_port_387.BCM8887X=CPU.28:core_5.207
 #special ports
 ucode_port_330.BCM8887X=EVENTOR:core_0.230
 
-#ucode_port_231.BCM8887X=EVENTOR:core_4.231
+ucode_port_331.BCM8887X=EVENTOR:core_4.231
 ucode_port_340.BCM8887X=OLP0:core_0.240
 ucode_port_341.BCM8887X=OLP1:core_0.241
 ucode_port_342.BCM8887X=OLP0:core_4.242
@@ -2060,8 +2060,11 @@ sai_instru_stat_accum_enable=1
 
 #RCY ports
 sai_recycle_port_lane_base=300
+sai_eventor_port_lane_base=1000
 ucode_port_321.BCM8887X=RCY.21:core_0.221
 tm_port_header_type_in_321.BCM8887X=IBCH1_MODE
+ucode_port_322.BCM8887X=RCY.22:core_4.222
+tm_port_header_type_in_322.BCM8887X=IBCH1_MODE
 
 # SAT
 ## Enable SAT Interface. 0 - Disable, 1 - Enable (Default)
@@ -2160,7 +2163,8 @@ tm_port_header_type_in_387.BCM8887X=INJECTED
 tm_port_header_type_out_387.BCM8887X=ETH
 
 # set EVENTOR port to work with PTCHoITMH
-tm_port_header_type_in_330.BCM8887X=INJECTED
+tm_port_header_type_in_330.BCM8887X=INJECTED_2
+tm_port_header_type_in_331.BCM8887X=INJECTED_2
 
 
 #OAMP
@@ -2269,7 +2273,11 @@ macsec_fips_enable=1
 xflow_macsec_secure_chan_to_num_secure_assoc=4
 xflow_macsec_secure_chan_to_num_secure_assoc_encrypt=2
 xflow_macsec_secure_chan_to_num_secure_assoc_decrypt=4
+
 sai_ecmp_group_members_increment=8
 
 #Disable hardware PFC watchdog
 sai_pfc_dlr_init_capability=0
+
+#reduce the chance of stuck-clear interrupt
+appl_param_clear_fail_threshold=5

@@ -50,6 +50,8 @@ chassis_backend_role = 'ChassisBackendRouter'
 
 backend_device_types = ['BackEndToRRouter', 'BackEndLeafRouter']
 console_device_types = ['MgmtTsToR']
+# The console feature default for these comes from the platform init_cfg.json
+platform_console_device_types = ['NetworkBmc']
 dhcp_server_enabled_device_types = ['BmcMgmtToRRouter']
 mgmt_device_types = ['BmcMgmtToRRouter', 'MgmtToRRouter', 'MgmtTsToR']
 leafrouter_device_types = ['LeafRouter']
@@ -1533,6 +1535,8 @@ def parse_meta(meta, hname):
                     kube_data["enable"] = value
                 elif name == "KubernetesServerIp":
                     kube_data["ip"] = value
+                elif name == "KubernetesServerPort":
+                    kube_data["port"] = value
                 elif name == 'MacSecProfile':
                     macsec_profile = parse_macsec_profile(value)
                 elif name == "RedundancyType":
@@ -1965,7 +1969,7 @@ def update_forced_mgmt_route(mgmt_intf, mgmt_routes):
 #
 ###############################################################################
 def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hwsku_config_file=None, fabric_port_config_file=None ):
-    """ Parse minigraph xml file.
+    """ Parse minigraph XML without entity substitution or network access.
 
     Keyword arguments:
     filename -- minigraph file name
@@ -1976,7 +1980,8 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
     fabric_port_config_file -- fabric port config file name
      """
 
-    root = ET.parse(filename).getroot()
+    parser = ET.XMLParser(resolve_entities=False, no_network=True)
+    root = ET.parse(filename, parser=parser).getroot()
 
     u_neighbors = None
     u_devices = None
@@ -2182,6 +2187,8 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
                 'ip': kube_data.get('ip', '')
             }
         }
+        if kube_data.get('port'):
+            results['KUBERNETES_MASTER']['SERVER']['port'] = kube_data['port']
 
     results['PEER_SWITCH'], mux_tunnel_name, peer_switch_ip = get_peer_switch_info(linkmetas, devices)
 
@@ -2661,11 +2668,14 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
             dns_conf = "/usr/share/sonic/templates/dns.j2"
         if os.path.isfile(dns_conf):
             text = ""
-            with open(dns_conf) as template_file:
-                # Semgrep does not allow to use jinja2 directly, but we do need jinja2 for SONiC
-                environment = jinja2.Environment(trim_blocks=True) # nosemgrep
-                dns_template = environment.from_string(template_file.read())
-                text = dns_template.render(results)
+            # A filesystem loader allows dns.j2 to include an optional
+            # organization template from the same directory.
+            environment = jinja2.Environment(  # nosemgrep
+                loader=jinja2.FileSystemLoader(os.path.dirname(dns_conf)),
+                trim_blocks=True
+            )
+            dns_template = environment.get_template(os.path.basename(dns_conf))
+            text = dns_template.render(results)
             try:
                 dns_res = json.loads(text)
             except ValueError as e:
@@ -2678,23 +2688,21 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
     if len(acl_table_types) > 0:
         results['ACL_TABLE_TYPE'] = acl_table_types
     results['ACL_TABLE'] = filter_acl_table_bindings(acls, neighbors, pcs, pc_members, sub_role, current_device['type'] if current_device else None, is_storage_device, vlan_members)
-    results['FEATURE'] = {
-        'telemetry': {
-            'state': 'disabled'
+    # A DPU's gnmi must keep its ephemeral-TLS listener on 8080, which the NPU's
+    # DPU proxy dials; GNMI|certs would move it to 50051 with certs a DPU lacks.
+    if switch_type != 'dpu' and device_type != 'SmartSwitchDPU':
+        results['GNMI'] = {
+            'gnmi': {
+                'client_auth': 'true',
+                'port': '50051',
+                'log_level': '2'
+            },
+            'certs': {
+                'server_crt': '/etc/sonic/telemetry/streamingtelemetryserver.cer',
+                'server_key': '/etc/sonic/telemetry/streamingtelemetryserver.key',
+                'ca_crt': '/etc/sonic/telemetry/dsmsroot.cer'
+            }
         }
-    }
-    results['TELEMETRY'] = {
-        'gnmi': {
-            'client_auth': 'true',
-            'port': '50051',
-            'log_level': '2'
-        },
-        'certs': {
-            'server_crt': '/etc/sonic/telemetry/streamingtelemetryserver.cer',
-            'server_key': '/etc/sonic/telemetry/streamingtelemetryserver.key',
-            'ca_crt': '/etc/sonic/telemetry/dsmsroot.cer'
-        }
-    }
     results['RESTAPI'] = {
         'config': {
             'client_auth': 'true',
@@ -2733,12 +2741,14 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
     if current_device and current_device['type'] == spine_chassis_frontend_role:
         parse_spine_chassis_fe(results, vni, lo_intfs, phyport_intfs, pc_intfs, pc_members, devices)
 
-    # Enable console management feature for console swtich
-    results['CONSOLE_SWITCH'] = {
-        'console_mgmt' : {
-            'enabled' : 'yes' if current_device and current_device['type'] in console_device_types else 'no'
+    # Enable console management feature for console switch. Leave it out for a
+    # BMC, so the platform default from init_cfg.json is not overridden.
+    if not (current_device and current_device['type'] in platform_console_device_types):
+        results['CONSOLE_SWITCH'] = {
+            'console_mgmt' : {
+                'enabled' : 'yes' if current_device and current_device['type'] in console_device_types else 'no'
+            }
         }
-    }
 
     # Enable DHCP Server feature for specific device type
     if current_device and current_device['type'] in dhcp_server_enabled_device_types:
@@ -2899,7 +2909,8 @@ def parse_hostname(filename):
     hostName = None
     if not os.path.isfile(filename):
         return None
-    root = ET.parse(filename).getroot()
+    parser = ET.XMLParser(resolve_entities=False, no_network=True)
+    root = ET.parse(filename, parser=parser).getroot()
     hostname_qn = QName(ns, "Hostname")
     for child in root:
         if child.tag == str(hostname_qn):
@@ -2911,7 +2922,8 @@ def parse_hostname(filename):
 def parse_asic_sub_role(filename, asic_name):
     if not os.path.isfile(filename):
         return None
-    root = ET.parse(filename).getroot()
+    parser = ET.XMLParser(resolve_entities=False, no_network=True)
+    root = ET.parse(filename, parser=parser).getroot()
     for child in root:
         if child.tag == str(QName(ns, "MetadataDeclaration")):
             sub_role, _, _, _, _, _= parse_asic_meta(child, asic_name)
@@ -2919,7 +2931,8 @@ def parse_asic_sub_role(filename, asic_name):
 
 def parse_asic_switch_type(filename, asic_name, hostname):
     if os.path.isfile(filename):
-        root = ET.parse(filename).getroot()
+        parser = ET.XMLParser(resolve_entities=False, no_network=True)
+        root = ET.parse(filename, parser=parser).getroot()
         switch_type, _ = get_chassis_type_and_hostname(root, hostname)
         if switch_type:
             return switch_type
