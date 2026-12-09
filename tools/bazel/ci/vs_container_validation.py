@@ -24,7 +24,7 @@ ENTRYPOINTS = {
     "docker-database": "/usr/local/bin/docker-database-init.sh", "docker-eventd": SUPERVISORD,
     "docker-dhcp-relay": "/usr/bin/docker_init.sh",
     "docker-fpm-frr": "/usr/bin/docker_init.sh", "docker-gbsyncd-vs": SUPERVISORD,
-    "docker-hft": "/usr/bin/docker_init.sh",
+    "docker-hft": "/usr/bin/docker_init.sh", "docker-iccpd": SUPERVISORD,
     "docker-lldp": "/usr/bin/docker-lldp-init.sh", "docker-macsec": SUPERVISORD,
     "docker-mux": "/usr/bin/docker-init.sh", "docker-nat": SUPERVISORD,
     "docker-orchagent": "/usr/bin/docker-init.sh", PMON: "/usr/bin/docker_init.sh",

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "packages": {
+    "iccpd": {
+      "required_paths": [
+        "usr/bin/iccpd",
+        "usr/bin/mclagdctl"
+      ]
+    }
+  }
+}

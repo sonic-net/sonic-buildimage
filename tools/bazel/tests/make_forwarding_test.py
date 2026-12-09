@@ -37,6 +37,8 @@ ARTIFACTS = (
     "target/docker-hft-dbg.gz",
     "target/docker-restapi-watchdog.gz",
     "target/docker-restapi-watchdog-dbg.gz",
+    "target/docker-iccpd.gz",
+    "target/docker-iccpd-dbg.gz",
     "target/sonic-vs.bin",
     "target/sonic-vs.img.gz",
     "target/sonic-vs.raw",
