@@ -113,7 +113,7 @@
       "datasourceTemplate": "git-refs"
     },
     {
-      "description": "Go modules that docker-ptf raises with go get <module>@<version> when it builds grpcurl, gnmic and gobgp, to clear CVEs in the versions those projects lock",
+      "description": "Go modules that docker-ptf raises with go get <module>@<version> above what grpcurl, gnmic and gobgp lock. They follow the latest release, as the @latest golang.org/x/* modules in the grpcurl and gnmic builds do. On master they are on the go datasource, so they join the repository's go patch, minor and security pull requests rather than opening their own",
       "customType": "regex",
       "managerFilePatterns": ["/^dockers/docker-ptf/Dockerfile\\.j2$/"],
       "matchStrings": ["(?<depName>(?:github\\.com|golang\\.org|google\\.golang\\.org)/[\\w./-]+)@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
@@ -155,6 +155,13 @@
       "matchDepNames": ["rust-lang/rust", "cargo-tarpaulin", "cargo-auditable", "rust-audit-info"],
       "groupName": "rust in the bookworm and bullseye build containers",
       "separateMinorPatch": false
+    },
+    {
+      "description": "The bullseye build container stays on CMake 3. CMake 4 removed compatibility with cmake_minimum_required below 3.5, and on amd64 the container configures /usr/src/gtest from libgtest-dev 1.10, which declares 2.6.4, with the installer's cmake. bookworm's libgtest-dev 1.12 declares 3.5 and configures with CMake 4",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["sonic-slave-bullseye/Dockerfile.j2"],
+      "matchDepNames": ["Kitware/CMake"],
+      "allowedVersions": "<4.0.0"
     },
     {
       "description": "Docker in each build container lands in one pull request per container, patch and minor updates together, so docker-ce and docker-ce-cli stay at the same version. Majors still get their own, which carries a docker-ce major, the containerd.io major it needs, and any plugin major together",
