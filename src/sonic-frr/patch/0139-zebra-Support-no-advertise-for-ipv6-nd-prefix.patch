@@ -14,6 +14,10 @@ leaves under a YANG case (valid-lifetime, preferred-lifetime,
 on-link-flag, autonomous-flag, router-address-flag), resetting each to
 its default when removed.
 
+The same feature is proposed upstream in
+https://github.com/FRRouting/frr/pull/24769. Drop this patch once it is
+in the pinned FRR release.
+
 Signed-off-by: Aakash Tiwari <aaktiwar@cisco.com>
 ---
  yang/frr-zebra.yang     |   8 ---
