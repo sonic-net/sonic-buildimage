@@ -536,6 +536,29 @@ def test_nd_ra_interval_lifetime_order(run_cmd, before, after, interval_ms, life
 
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
+@pytest.mark.parametrize('row,interval_ms,lifetime', [
+    ({'nd_ra_interval': '10', 'nd_ra_lifetime': '20'}, 10000, 20),
+    ({'nd_ra_interval_msec': '4000', 'nd_ra_lifetime': '5'}, 4000, 5),
+    ({'nd_ra_interval': '1000', 'nd_ra_lifetime': '3000'}, 1000000, 3000),
+])
+def test_nd_ra_interval_lifetime_order_on_replay(run_cmd, row, interval_ms, lifetime):
+    """Startup replay (unified, use_template_render_for_restore false) starts with
+    the cache already holding the row while FRR is at its defaults."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    frr = _FrrRaState()
+    run_cmd.side_effect = frr
+    daemon = BGPConfigDaemon()
+    daemon.config_db.serialize_key.side_effect = lambda key: key
+    daemon.table_data_cache = {'INTERFACE&&Ethernet8': dict(row)}
+
+    daemon._BGPConfigDaemon__replay_table_entry('INTERFACE', 'Ethernet8', dict(row))
+
+    assert frr.rejected == []
+    assert (frr.interval_ms, frr.lifetime) == (interval_ms, lifetime)
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
 @pytest.mark.parametrize('table,key', [
     ('INTERFACE', 'Ethernet8|2001:db8::1/64'),
     ('VLAN_SUB_INTERFACE', 'Ethernet12.10|fc00::1:71/126'),
