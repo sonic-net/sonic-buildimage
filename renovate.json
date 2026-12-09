@@ -29,12 +29,95 @@
       "extractVersionTemplate": "^(?<version>.+)~trixie$"
     },
     {
-      "description": "Rust toolchain in the trixie build container, and in the watchdog containers' builder stage, which install their own. Both move in one pull request",
+      "description": "Rust toolchain in the build containers, and in the watchdog containers' builder stage, which install their own. The trixie container and the watchdogs move in one pull request; bookworm and bullseye move in their own, see packageRules",
       "customType": "regex",
-      "managerFilePatterns": ["/^sonic-slave-trixie/Dockerfile\\.j2$/", "/^dockers/docker-[a-z]+-watchdog/Dockerfile\\.j2$/"],
+      "managerFilePatterns": ["/^sonic-slave-(trixie|bookworm|bullseye)/Dockerfile\\.j2$/", "/^dockers/docker-[a-z]+-watchdog/Dockerfile\\.j2$/"],
       "matchStrings": ["--default-toolchain (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "rust-lang/rust",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "Cargo tools in the build containers, installed with cargo install --locked <crate>@<version>. The version is exact, so it is compared as semver rather than as a Cargo range",
+      "customType": "regex",
+      "managerFilePatterns": ["/^sonic-slave-(trixie|bookworm|bullseye)/Dockerfile\\.j2$/"],
+      "matchStrings": ["cargo install --locked (?<depName>[a-z0-9_-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "crate",
+      "versioningTemplate": "semver"
+    },
+    {
+      "description": "Docker in the trixie build container. The pins name the apt index's version string whole, distribution suffix included, so Renovate writes the suffix back with the new version",
+      "customType": "regex",
+      "managerFilePatterns": ["/^sonic-slave-trixie/Dockerfile\\.j2$/"],
+      "matchStrings": ["(?<depName>docker-ce|docker-ce-cli|containerd\\.io|docker-buildx-plugin|docker-compose-plugin)=(?<currentValue>\\S+)"],
+      "datasourceTemplate": "deb",
+      "registryUrlTemplate": "https://download.docker.com/linux/debian?suite=trixie&components=stable&binaryArch=amd64"
+    },
+    {
+      "description": "Docker in the bookworm build container, as for trixie. Its containerd.io 1.6.21-1 predates the ~debian.12~bookworm suffix, which is why the suffix is not stripped",
+      "customType": "regex",
+      "managerFilePatterns": ["/^sonic-slave-bookworm/Dockerfile\\.j2$/"],
+      "matchStrings": ["(?<depName>docker-ce|docker-ce-cli|containerd\\.io|docker-buildx-plugin|docker-compose-plugin)=(?<currentValue>\\S+)"],
+      "datasourceTemplate": "deb",
+      "registryUrlTemplate": "https://download.docker.com/linux/debian?suite=bookworm&components=stable&binaryArch=amd64"
+    },
+    {
+      "description": "Docker in the bullseye build container, as for bookworm",
+      "customType": "regex",
+      "managerFilePatterns": ["/^sonic-slave-bullseye/Dockerfile\\.j2$/"],
+      "matchStrings": ["(?<depName>docker-ce|docker-ce-cli|containerd\\.io|docker-buildx-plugin|docker-compose-plugin)=(?<currentValue>\\S+)"],
+      "datasourceTemplate": "deb",
+      "registryUrlTemplate": "https://download.docker.com/linux/debian?suite=bullseye&components=stable&binaryArch=amd64"
+    },
+    {
+      "description": "bazelisk in the build containers, one dependency per architecture. bazelisk's bazelisk-linux-<arch>.sha256 holds the binary's hash with no file name, so Renovate cannot map the binary's own hash to a new release; bazelisk_sha256 is the hash of that checksum file instead, which Renovate takes from the new release and updates with bazelisk_version",
+      "customType": "regex",
+      "managerFilePatterns": ["/^sonic-slave-(trixie|bookworm|bullseye)/Dockerfile\\.j2$/"],
+      "matchStrings": ["ARG bazelisk_version=(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\nARG bazelisk_sha256=(?<currentDigest>[0-9a-f]{64})"],
+      "depNameTemplate": "bazelbuild/bazelisk",
+      "datasourceTemplate": "github-release-attachments"
+    },
+    {
+      "description": "CMake installer in the bookworm and bullseye build containers. Renovate takes the installer's sha256 from the new release's SHA-256 list and updates CMAKE_SHA256 with CMAKE_TAG",
+      "customType": "regex",
+      "managerFilePatterns": ["/^sonic-slave-(bookworm|bullseye)/Dockerfile\\.j2$/"],
+      "matchStrings": ["ARG CMAKE_TAG=(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\nARG CMAKE_SHA256=(?<currentDigest>[0-9a-f]{64})"],
+      "depNameTemplate": "Kitware/CMake",
+      "datasourceTemplate": "github-release-attachments"
+    },
+    {
+      "description": "nanomsg, built from its source tarball in the RPC syncd containers and docker-sonic-mgmt. Upstream publishes no checksum for the tarball, and none is checked",
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/(centec|centec-arm64|clounix)/docker-syncd-[a-z]+-rpc/Dockerfile\\.j2$/", "/^dockers/docker-sonic-mgmt/Dockerfile\\.j2$/"],
+      "matchStrings": ["ARG NANOMSG_VERSION=(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)"],
+      "depNameTemplate": "nanomsg/nanomsg",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "description": "swi-tools in the build containers, pinned to a commit on its master branch. Renovate proposes master's newest commit",
+      "customType": "regex",
+      "managerFilePatterns": ["/^sonic-slave-(trixie|bookworm|bullseye)/Dockerfile\\.j2$/"],
+      "matchStrings": ["git\\+https://github\\.com/aristanetworks/swi-tools\\.git@(?<currentDigest>[0-9a-f]{40})"],
+      "depNameTemplate": "aristanetworks/swi-tools",
+      "packageNameTemplate": "https://github.com/aristanetworks/swi-tools.git",
+      "currentValueTemplate": "master",
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "description": "gnxi in docker-ptf, pinned to a commit on its master branch. Renovate proposes master's newest commit; gnxi-patches/ must still apply to it",
+      "customType": "regex",
+      "managerFilePatterns": ["/^dockers/docker-ptf/Dockerfile\\.j2$/"],
+      "matchStrings": ["git clone https://github\\.com/google/gnxi\\.git[\\s\\S]*?git checkout (?<currentDigest>[0-9a-f]{40})"],
+      "depNameTemplate": "google/gnxi",
+      "packageNameTemplate": "https://github.com/google/gnxi.git",
+      "currentValueTemplate": "master",
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "description": "Go modules that docker-ptf raises with go get <module>@<version> when it builds grpcurl, gnmic and gobgp, to clear CVEs in the versions those projects lock",
+      "customType": "regex",
+      "managerFilePatterns": ["/^dockers/docker-ptf/Dockerfile\\.j2$/"],
+      "matchStrings": ["(?<depName>(?:github\\.com|golang\\.org|google\\.golang\\.org)/[\\w./-]+)@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "go"
     },
     {
       "description": "OpenTelemetry Collector (contrib) in docker-sonic-otel, one dependency per architecture. Renovate takes the new release's sha256 for each package and updates OTEL_SHA256 with OTEL_TAG, so the new hash is reviewed in the PR",
@@ -66,8 +149,25 @@
       "rebaseWhen": "conflicted"
     },
     {
-      "description": "Major updates of Docker and containerd land in one pull request. docker-ce 29 requires containerd.io 2.1.5 or later, so either major alone fails every image build",
+      "description": "Rust and its cargo tools in the bookworm and bullseye build containers move in their own pull request, apart from trixie's: those containers are several Rust releases behind, and bookworm holds cargo-tarpaulin at a release that builds with its Rust. Patch and minor updates share the pull request, so a tool update that needs a newer Rust lands with the toolchain update when both are pending",
       "matchManagers": ["custom.regex"],
+      "matchFileNames": ["sonic-slave-bookworm/Dockerfile.j2", "sonic-slave-bullseye/Dockerfile.j2"],
+      "matchDepNames": ["rust-lang/rust", "cargo-tarpaulin", "cargo-auditable", "rust-audit-info"],
+      "groupName": "rust in the bookworm and bullseye build containers",
+      "separateMinorPatch": false
+    },
+    {
+      "description": "Docker in each build container lands in one pull request per container, patch and minor updates together, so docker-ce and docker-ce-cli stay at the same version. Majors still get their own, which carries a docker-ce major, the containerd.io major it needs, and any plugin major together",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["deb"],
+      "matchFileNames": ["sonic-slave-*/Dockerfile.j2"],
+      "groupName": "docker in {{{packageFileDir}}}",
+      "separateMinorPatch": false
+    },
+    {
+      "description": "Docker and containerd in the image land in one pull request, so their majors move together. docker-ce 29 requires containerd.io 2.1.5 or later, so either major alone fails every image build",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["build_debian.sh"],
       "matchDepNames": ["docker-ce", "containerd.io"],
       "groupName": "docker engine"
     }

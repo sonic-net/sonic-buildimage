@@ -59,6 +59,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 RUN sed -i 's|^PATH="|PATH="/opt/venv/bin:|' /etc/environment \
     && sed -i 's|secure_path="\([^"]*\)"|secure_path="/opt/venv/bin:\1"|' /etc/sudoers
 
+# Renovate updates NANOMSG_VERSION from the nanomsg tags
+ARG NANOMSG_VERSION=1.2.1
 RUN uv pip install --no-cache \
     aiohttp \
     allure-pytest \
@@ -136,17 +138,17 @@ RUN uv pip install --no-cache \
     textfsm \
     thrift \
     kubernetes \
-    && wget https://github.com/nanomsg/nanomsg/archive/refs/tags/1.2.1.tar.gz \
-    && tar xvfz 1.2.1.tar.gz \
-    && cd nanomsg-1.2.1      \
+    && wget https://github.com/nanomsg/nanomsg/archive/refs/tags/${NANOMSG_VERSION}.tar.gz \
+    && tar xvfz ${NANOMSG_VERSION}.tar.gz \
+    && cd nanomsg-${NANOMSG_VERSION}      \
     && mkdir -p build      \
     && cd build            \
     && cmake ..            \
     && make install        \
     && ldconfig            \
     && cd ../..            \
-    && rm -fr nanomsg-1.2.1  \
-    && rm -f 1.2.1.tar.gz  \
+    && rm -fr nanomsg-${NANOMSG_VERSION}  \
+    && rm -f ${NANOMSG_VERSION}.tar.gz  \
     && uv pip install --no-cache nnpy
 
 # Install docker-ce-cli, azure-cli
