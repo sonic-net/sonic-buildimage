@@ -4246,12 +4246,16 @@ class BGPConfigDaemon:
         if del_table or lifetime.op == CachedDataWithOp.OP_DELETE:
             return True
         cached = self.table_data_cache.get(ExtConfigDBConnector.get_table_key(table, if_name), {})
+        # An attr arriving as OP_ADD is not in FRR yet. On startup replay the cache
+        # already holds the incoming row while FRR is still at its defaults.
+        cur = {attr: cached[attr] for attr in self.ipv6_nd_ra_interval_attrs
+               if attr in cached and not (attr in data and data[attr].op == CachedDataWithOp.OP_ADD)}
         try:
             new_lifetime = int(lifetime.data)
-            if 'nd_ra_interval_msec' in cached:
-                cur_interval_ms = int(cached['nd_ra_interval_msec'])
-            elif 'nd_ra_interval' in cached:
-                cur_interval_ms = int(cached['nd_ra_interval']) * 1000
+            if 'nd_ra_interval_msec' in cur:
+                cur_interval_ms = int(cur['nd_ra_interval_msec'])
+            elif 'nd_ra_interval' in cur:
+                cur_interval_ms = int(cur['nd_ra_interval']) * 1000
             else:
                 cur_interval_ms = 600000
         except (TypeError, ValueError):
