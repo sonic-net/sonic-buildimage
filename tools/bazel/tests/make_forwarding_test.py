@@ -35,6 +35,8 @@ ARTIFACTS = (
     "target/docker-gbsyncd-vs-dbg.gz",
     "target/docker-hft.gz",
     "target/docker-hft-dbg.gz",
+    "target/docker-restapi-watchdog.gz",
+    "target/docker-restapi-watchdog-dbg.gz",
     "target/sonic-vs.bin",
     "target/sonic-vs.img.gz",
     "target/sonic-vs.raw",
