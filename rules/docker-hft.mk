@@ -33,7 +33,7 @@ $(DOCKER_HFT)_RUN_OPT += -t --cap-add=NET_ADMIN
 $(DOCKER_HFT)_RUN_OPT += -v /etc/sonic:/etc/sonic:ro
 $(DOCKER_HFT)_RUN_OPT += -v /etc/localtime:/etc/localtime:ro
 
-ifeq ($(BLDENV),trixie)
+ifeq ($(BLDENV):$(INCLUDE_HFT),trixie:y)
 SONIC_BAZEL_SWITCHABLE_IMAGES += $(DOCKER_HFT) $(DOCKER_HFT_DBG)
 ifeq ($(BUILD_WITH_BAZEL_WHEN_AVAILABLE):$(CONFIGURED_PLATFORM):$(CONFIGURED_ARCH):$(INCLUDE_FIPS):$(DBG_IMAGE_MARK),y:vs:amd64:y:dbg)
 ifeq ($(filter y,$(CROSS_BUILD_ENVIRON) $(MULTIARCH_QEMU_ENVIRON) $(ENABLE_ASAN)),)
