@@ -45,7 +45,10 @@ bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "redis-dump-load", version = "1.1.sonic.2", repo_name = "redis_dump_load")
 single_version_override(
     module_name = "redis-dump-load",
-    patches = ["//src/redis-dump-load.patch:0003-Handle-current-client-arguments-and-TTL-results.patch"],
+    patches = [
+        "//src/redis-dump-load.patch:0003-Handle-current-client-arguments-and-TTL-results.patch",
+        "//src/redis-dump-load.patch:0004-Forward-Unix-socket-for-pretty-dumps.patch",
+    ],
     patch_strip = 1,
 )
 bazel_dep(name = "sonic-linux-kernel", version = "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f", repo_name = "sonic_linux_kernel")
