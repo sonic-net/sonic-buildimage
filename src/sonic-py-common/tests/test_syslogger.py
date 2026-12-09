@@ -4,6 +4,8 @@ import sys
 from io import StringIO
 from contextlib import redirect_stdout
 
+import pytest
+
 if sys.version_info.major == 3:
     from unittest import mock
 else:
@@ -136,10 +138,42 @@ class TestSysLogger:
         mock_db.get = mock.MagicMock(return_value='DEBUG')
         mock_db.hmset = mock.MagicMock(side_effect=Exception('STATE_DB unavailable'))
         mock_connector.return_value = mock_db
-        with mock.patch.object(syslogger.SysLogger, 'log_error') as mock_log_error:
+        expected = 'Failed to refresh log configuration - STATE_DB unavailable'
+        with mock.patch.object(syslogger.SysLogger, 'log_error') as mock_log_error, \
+                mock.patch.object(syslogger.SysLogger, 'log_info') as mock_log_info:
             log = syslogger.SysLogger(log_identifier='log3', enable_runtime_config=True)
-            mock_log_error.assert_called_once_with('Failed to refresh log configuration - STATE_DB unavailable')
+            mock_log_error.assert_called_once_with(expected)
+            assert log.logger.level == logging.DEBUG
+
+            # A later refresh (xcvrd calls this on SIGHUP) logs too
+            assert log.update_log_level() == (False, expected)
+            assert mock_log_error.call_args_list == [mock.call(expected)] * 2
+            mock_log_info.assert_not_called()
         assert log.logger.level == logging.DEBUG
 
-        assert log.update_log_level() == (False, 'Failed to refresh log configuration - STATE_DB unavailable')
-        assert log.logger.level == logging.DEBUG
+    @pytest.mark.parametrize('failing_step', ['connector', 'connect', 'get'])
+    @mock.patch('swsscommon.swsscommon.SonicV2Connector')
+    def test_runtime_config_db_unreachable_not_error(self, mock_connector, failing_step):
+        """Failing to reach CONFIG_DB (non-root CLI, database down) logs at INFO, not ERR."""
+        reason = 'Unable to connect to redis (unix-socket) - Permission denied'
+        mock_db = mock.MagicMock()
+        mock_connector.return_value = mock_db
+        if failing_step == 'connector':
+            mock_connector.side_effect = Exception(reason)
+        elif failing_step == 'connect':
+            mock_db.connect = mock.MagicMock(side_effect=Exception(reason))
+        else:
+            mock_db.get = mock.MagicMock(side_effect=Exception(reason))
+
+        expected = f'Failed to refresh log configuration - {reason}'
+        with mock.patch.object(syslogger.SysLogger, 'log_info') as mock_log_info, \
+                mock.patch.object(syslogger.SysLogger, 'log_error') as mock_log_error:
+            log = syslogger.SysLogger(log_identifier='log4', enable_runtime_config=True, log_level=logging.INFO)
+            mock_log_info.assert_called_once_with(expected)
+            assert log.logger.level == logging.INFO
+
+            # A later refresh (xcvrd calls this on SIGHUP) logs too
+            assert log.update_log_level() == (False, expected)
+            assert mock_log_info.call_args_list == [mock.call(expected)] * 2
+            mock_log_error.assert_not_called()
+        mock_db.hmset.assert_not_called()

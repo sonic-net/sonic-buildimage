@@ -50,10 +50,8 @@ class SysLogger:
         self.set_min_log_priority(log_level)
         
         if enable_runtime_config:
-            ret, msg = self.update_log_level()
-            if not ret:
-                self.log_error(msg)
-                            
+            self.update_log_level()
+
     def update_log_level(self):
         """Refresh log level.
 
@@ -64,9 +62,13 @@ class SysLogger:
         its own. The level is applied even if the publish fails, so the
         operator's CONFIG_DB setting still takes effect.
 
+        A failure is logged here, since callers (e.g. xcvrd's SIGHUP handler)
+        do not log the returned reason: INFO if CONFIG_DB is unreachable,
+        ERR if the STATE_DB publish fails.
+
         Returns:
             tuple: (refresh result, fail reason)
-        """        
+        """
         from swsscommon import swsscommon
         try:
             db = swsscommon.SonicV2Connector(use_unix_socket_path=True)
@@ -76,7 +78,15 @@ class SysLogger:
                 self.set_min_log_priority(self.log_priority_from_str(log_level_in_db))
             else:
                 self.set_min_log_priority(self._default_log_level)
+        except Exception as e:
+            # Redis is unreachable for users outside the redis group (e.g. CLI
+            # tools importing a platform module) and while the database is down
+            # at boot or reboot. Not a fault: the current level stays in effect.
+            msg = f'Failed to refresh log configuration - {e}'
+            self.log_info(msg)
+            return False, msg
 
+        try:
             db.connect(STATE_DB)
             data = {
                 FIELD_LOG_LEVEL: self.log_priority_to_str(self._min_log_level),
@@ -84,9 +94,13 @@ class SysLogger:
                 FIELD_REQUIRE_REFRESH: 'true'
             }
             db.hmset(STATE_DB, f'{STATE_LOGGER_TABLE}|{self.log_identifier}', data)
-            return True, ''
         except Exception as e:
-            return False, f'Failed to refresh log configuration - {e}'
+            # Without this row, `config syslog level` does not
+            # SIGHUP this process, so later level changes are silently ignored.
+            msg = f'Failed to refresh log configuration - {e}'
+            self.log_error(msg)
+            return False, msg
+        return True, ''
 
     def log_priority_to_str(self, priority):
         """Convert log priority to string.
