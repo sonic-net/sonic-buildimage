@@ -26,7 +26,7 @@ RebootBE::RebootBE(DbusInterface &dbus_interface)
       m_NotificationConsumer(&m_db, REBOOT_REQUEST_NOTIFICATION_CHANNEL),
       m_dbus(dbus_interface),
       m_RebootThread(dbus_interface, m_RebootThreadFinished) {
-  swss::Logger::linkToDbNative("rebootbackend");
+  swss::Logger::linkToDbNative("rebootbackend", "NOTICE", true);
 }
 
 RebootBE::RebManagerStatus RebootBE::GetCurrentStatus() {
