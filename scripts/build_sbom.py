@@ -395,7 +395,7 @@ def find_post_versions(target_path: str, scope: str, kind: str,
 
 
 def read_deb_origins(target_path: str, scope: str) -> Optional[dict]:
-    """``{package: (Origin, URL, suite/component)}`` from `deb-origins`."""
+    """``{package: (Origin, URL, suite/component [arch])}``."""
     path = os.path.join(target_path, "versions", scope, "post-versions",
                         "deb-origins")
     try:
@@ -775,7 +775,7 @@ def local_debs(target_path: str, arch: str, components: list,
 def deb_origin(origins: Optional[dict], name: str, version: str,
                distro_ns: str, distro_supplier: str,
                built: Optional[set], downloads: dict, listed: dict) -> tuple:
-    """``(namespace, supplier, URL, suite/component)`` for an installed deb.
+    """``(namespace, supplier, URL, suite/component [arch])`` for a deb.
 
     Another repository's package is named after its Origin
     (`pkg:deb/docker/docker-ce`, supplier Docker). One apt does not list

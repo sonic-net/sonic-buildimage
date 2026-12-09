@@ -138,7 +138,7 @@ if [ "${ENABLE_SBOM:-n}" = "y" ]; then
 
     rm -f "$sbom_tsv_dpkg" "$sbom_tsv_apt"
 
-    # Package<TAB>Origin<TAB>URL<TAB>suite/component of the first apt
+    # Package<TAB>Origin<TAB>URL<TAB>suite/component [arch] of the first apt
     # repository carrying its installed version (Debian, Docker, ...), no URL
     # for a file: one. A package from a local .deb is absent.
     sbom_repo_origins="${TARGET_PATH}/.sbom-apt-origins"
@@ -160,7 +160,9 @@ if [ "${ENABLE_SBOM:-n}" = "y" ]; then
         inst && !done && /^ +[0-9-]+ / && !/\/var\/lib\/dpkg\/status/ {
             src = $0; sub(/^ +[0-9-]+ /, "", src)
             if (src in origin) {
-                split(src, f, " "); if (f[1] ~ /^file:/) f[1] = f[2] = ""
+                split(src, f, " ")
+                if (f[3] != "Packages") f[2] = f[2] " " f[3]
+                if (f[1] ~ /^file:/) f[1] = f[2] = ""
                 print pkg "\t" origin[src] "\t" f[1] "\t" f[2]; done = 1
             }
         }' "$sbom_repo_origins" - | sort -u > "${TARGET_PATH}/deb-origins" 2>/dev/null || true
