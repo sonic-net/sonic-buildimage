@@ -141,19 +141,27 @@ mount_docker_inram()
 extract_dockerfs()
 {
     echo "Extracting {{ FILESYSTEM_DOCKERFS }}"
+    dockerfs_dest="${rootmnt}/var/lib/docker"
     if [ -f "${rootmnt}/host/$image_dir/{{ FILESYSTEM_DOCKERFS }}" ] && [ "$secureboot" = false ]; then
-        # Check if the file is zstd compressed
-        file_type=$(file -b --mime-type "${rootmnt}/host/$image_dir/{{ FILESYSTEM_DOCKERFS }}")
+        dockerfs_src="${rootmnt}/host/$image_dir/{{ FILESYSTEM_DOCKERFS }}"
+        file_type=$(file -b --mime-type "$dockerfs_src")
         if [ "$file_type" = "application/zstd" ]; then
             echo "Detected zstd compression, extracting with pzstd..."
-            pzstd -d -q ${rootmnt}/host/$image_dir/{{ FILESYSTEM_DOCKERFS }} -c | tar x --numeric-owner -C ${rootmnt}/var/lib/docker
+            pzstd -d -q -c "$dockerfs_src" | tar x --numeric-owner -C "$dockerfs_dest"
         else
             echo "Using default extraction method (gzip assumed)..."
-            tar xz --numeric-owner -f "${rootmnt}/host/$image_dir/{{ FILESYSTEM_DOCKERFS }}" -C "${rootmnt}/var/lib/docker"
+            tar xz --numeric-owner -f "$dockerfs_src" -C "$dockerfs_dest"
         fi
     elif [ "$bootloader" = "aboot" ] && unzip -l "$swi_path" | grep -q {{ FILESYSTEM_DOCKERFS }}; then
         # Aboot swi images also support extracting dockerfs.tar.gz directly from them
-        unzip -qp "$swi_path" {{ FILESYSTEM_DOCKERFS }} | tar xz --numeric-owner -C ${rootmnt}/var/lib/docker
+        file_type=$(unzip -qp "$swi_path" {{ FILESYSTEM_DOCKERFS }} | file -b --mime-type -)
+        if [ "$file_type" = "application/zstd" ]; then
+            echo "Detected zstd compression, extracting with pzstd..."
+            unzip -qp "$swi_path" {{ FILESYSTEM_DOCKERFS }} | pzstd -d -q | tar x --numeric-owner -C "$dockerfs_dest"
+        else
+            echo "Using default extraction method (gzip assumed)..."
+            unzip -qp "$swi_path" {{ FILESYSTEM_DOCKERFS }} | tar xz --numeric-owner -C "$dockerfs_dest"
+        fi
     else
         # Warn but allow the system to boot to at least have ssh access
         echo "No {{ FILESYSTEM_DOCKERFS }} to extract, SONiC will be broken"
