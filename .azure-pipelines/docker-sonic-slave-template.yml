@@ -27,6 +27,7 @@ parameters:
   default: sonicso1ES-amd64
   values:
   - sonicso1ES-amd64
+  - sonicso1ES-amd64-submod
   - sonicso1ES-arm64
   - sonicso1ES-armhf
 

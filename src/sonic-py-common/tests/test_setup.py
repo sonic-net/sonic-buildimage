@@ -58,7 +58,7 @@ def test_grpc_dependencies_must_be_preinstalled(monkeypatch):
         dependency.startswith(("grpcio", "protobuf"))
         for dependency in setup_args["setup_requires"]
     )
-    assert setup_args["extras_require"]["testing"] == ["pytest"]
+    assert set(setup_args["extras_require"]["testing"]) == {"pytest", "ijson"}
 
 
 def test_missing_grpc_dependency_stops_before_setup(monkeypatch):
