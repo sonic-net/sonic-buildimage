@@ -907,7 +907,38 @@ export SECURE_UPGRADE_PROD_TOOL_ARGS
 
 include tools/bazel/direct_image_goals.mk
 
+# Host pre-flight checks (disk space, kernel modules).
+#   SONIC_SKIP_PREFLIGHT=y       skip all of them
+#   SONIC_PREFLIGHT_WARN_ONLY=y  report problems but do not stop the build
+#
+# They run as the first line of a recipe, never as a prerequisite: make also
+# applies the match-anything rule below to Makefile.work itself on every
+# invocation, and prerequisites would run the checks for every goal (showtag,
+# init, docker-cleanup, ...), not just for real builds.
+PREFLIGHT_WARN := $(if $(filter y,$(SONIC_PREFLIGHT_WARN_ONLY)),--warn-only)
+# Run every check and report all failures, then fail if any of them did.
+#
+# Makefile.work runs each recipe as ONE shell (.ONESHELL below), which has two
+# consequences for this command:
+#   - it must run in a subshell, or the `exit` would also skip the rest of the recipe;
+#   - a failing command does not abort the recipe by itself, so the subshell's
+#     status is turned into `exit 1`, which ends the whole recipe with a failure.
+define PREFLIGHT_CMD
+( $(if $(filter y,$(SONIC_SKIP_PREFLIGHT)),:,rc=0; \
+	    python3 -I scripts/preflight_disk.py --repo "$(CURDIR)" --platform "$(CONFIGURED_PLATFORM)" \
+	        --docker-root "$(if $(filter y,$(MULTIARCH_QEMU_ENVIRON) $(CROSS_BUILD_ENVIRON)),$(DOCKER_DATA_ROOT_FOR_MULTIARCH),$(DOCKER_ROOT))" \
+	        $(if $(or $(filter y,$(MULTIARCH_QEMU_ENVIRON) $(CROSS_BUILD_ENVIRON)),$(filter overlay overlay2,$(SONIC_SLAVE_DOCKER_DRIVER))),,--nested-in-image-store) \
+	        --slave-image "$(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG)" \
+	        --dpkg-cache "$(SONIC_DPKG_CACHE_SOURCE)" --dpkg-cache-method "$(SONIC_DPKG_CACHE_METHOD)" \
+	        --version-cache "$(SONIC_VERSION_CACHE_SOURCE)" --version-cache-method "$(SONIC_VERSION_CACHE_METHOD)" \
+	        --bazel-cache "$(SONIC_BAZEL_CACHE_SOURCE)" $(PREFLIGHT_WARN) || rc=1; \
+	    echo; \
+	    python3 -I scripts/preflight_modules.py $(PREFLIGHT_WARN) || rc=1; \
+	    exit $$rc) ) || exit 1
+endef
+
 %:: | sonic-build-hooks
+	$(Q)$(PREFLIGHT_CMD)
 ifneq ($(filter y, $(MULTIARCH_QEMU_ENVIRON) $(CROSS_BUILD_ENVIRON)),)
 	$(Q)$(DOCKER_MULTIARCH_CHECK)
 ifneq ($(BLDENV), )
@@ -937,7 +968,12 @@ sonic-build-hooks:
 	$(Q)mkdir -p $(SLAVE_DIR)/buildinfo
 	$(Q)cp src/sonic-build-hooks/buildinfo/sonic-build-hooks* $(SLAVE_DIR)/buildinfo
 
+.PHONY: preflight
+preflight :
+	$(Q)$(PREFLIGHT_CMD)
+
 sonic-slave-build : | sonic-build-hooks
+	$(Q)$(PREFLIGHT_CMD)
 ifeq ($(MULTIARCH_QEMU_ENVIRON), y)
 	$(Q)$(DOCKER_MULTIARCH_CHECK)
 endif
