@@ -331,11 +331,11 @@ libavahi-client3==0.8-16
 libavahi-common-data==0.8-16
 libavahi-common3==0.8-16
 libavc1394-0==0.5.4-5+b2
-libavcodec61==7:7.1.5-0+deb13u1
-libavfilter10==7:7.1.5-0+deb13u1
-libavformat61==7:7.1.5-0+deb13u1
+libavcodec61==7:7.1.6-0+deb13u1
+libavfilter10==7:7.1.6-0+deb13u1
+libavformat61==7:7.1.6-0+deb13u1
 libavif16==1.2.1-1.2
-libavutil59==7:7.1.5-0+deb13u1
+libavutil59==7:7.1.6-0+deb13u1
 libb-hooks-endofscope-perl==0.28-2
 libb-hooks-op-check-perl==0.22-3+b2
 libbabeltrace-dev==1.5.11-4+b2
@@ -594,7 +594,7 @@ libdbus-glib-1-2==0.114-1
 libdbus-glib-1-dev==0.114-1
 libdbus-glib-1-dev-bin==0.114-1
 libdconf1==0.40.0-5
-libde265-0==1.0.15-1+deb13u2
+libde265-0==1.1.3-0+deb13u1
 libdebhelper-perl==13.24.2
 libdebuginfod-common==0.192-4
 libdebuginfod-dev==0.192-4
@@ -1239,7 +1239,7 @@ libpoppler-glib8t64==25.03.0-5+deb13u4
 libpoppler147==25.03.0-5+deb13u4
 libpopt-dev==1.19+dfsg-2
 libpopt0==1.19+dfsg-2
-libpostproc58==7:7.1.5-0+deb13u1
+libpostproc58==7:7.1.6-0+deb13u1
 libpotrace0==1.16-2+b2
 libpq-dev==17.12-0+deb13u1
 libpq5==17.12-0+deb13u1
@@ -1398,7 +1398,8 @@ libss2==1.47.2-3+b12
 libssh-4==0.11.5-0+deb13u1
 libssh2-1-dev==1.11.1-1+deb13u2
 libssh2-1t64==1.11.1-1+deb13u2
-libssl-dev==3.5.9-1~deb13u1
+libssl-dev==3.5.10-1~deb13u1
+libssl3t64==3.5.10-1~deb13u1
 libstdc++-14-dev==14.2.0-19
 libstemmer0d==2.2.0-4+b2
 libstrictures-perl==2.000006-1
@@ -1418,8 +1419,8 @@ libsubunit0==1.4.2-3+b1
 libsurefire-java==2.22.3-4
 libsvtav1enc2==2.3.0+dfsg-1
 libswitch-perl==2.17-3
-libswresample5==7:7.1.5-0+deb13u1
-libswscale8==7:7.1.5-0+deb13u1
+libswresample5==7:7.1.6-0+deb13u1
+libswscale8==7:7.1.6-0+deb13u1
 libsynctex2==2024.20240313.70630+ds-6
 libsyntax-keyword-try-perl==0.30-1+b1
 libsys-cpuaffinity-perl==1.13~03-2+b4
@@ -1776,7 +1777,8 @@ opensp==1.5.2-15.2
 openssh-client==1:10.0p1-7+deb13u4
 openssh-server==1:10.0p1-7+deb13u4
 openssh-sftp-server==1:10.0p1-7+deb13u4
-openssl==3.5.9-1~deb13u1
+openssl==3.5.10-1~deb13u1
+openssl-provider-legacy==3.5.10-1~deb13u1
 ovmf==2025.02-8+deb13u1
 pahole==1.30-1
 pandoc==3.1.11.1+ds-2
