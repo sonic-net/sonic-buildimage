@@ -154,11 +154,10 @@
       "enabled": false
     },
     {
-      "description": "The preset updates hand-pinned versions on release branches. These pins are not: a newer Python package changes the image rather than fixing it, so release branches take security updates to them only",
-      "matchBaseBranches": ["/^(20261[12]|20(2[7-9]|[3-9][0-9])(0[1-9]|1[0-2]))$/"],
+      "description": "The preset updates hand-pinned versions on release branches. These pins are not: a newer Python package changes the image rather than fixing it, so release branches take security updates to them only. The release branches are named in the JSONata rather than in matchBaseBranches, which the config validator rejects in a file that does not set baseBranchPatterns itself; the preset sets them",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["pypi"],
-      "matchJsonata": ["$not(isVulnerabilityAlert = true)"],
+      "matchJsonata": ["$contains(baseBranch, /^(20261[12]|20(2[7-9]|[3-9][0-9])(0[1-9]|1[0-2]))$/) and $not(isVulnerabilityAlert = true)"],
       "enabled": false
     }
   ]
