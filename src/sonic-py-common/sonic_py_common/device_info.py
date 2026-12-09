@@ -72,11 +72,11 @@ sonic_ver_info = {}
 hw_info_dict = {}
 hwsku_info = None
 
-def get_localhost_info(field, config_db=None):
+def get_localhost_info(field, config_db=None, use_tcp=True):
     try:
         # TODO: enforce caller to provide config_db explicitly and remove its default value
         if not config_db:
-            config_db = ConfigDBConnector()
+            config_db = ConfigDBConnector(use_unix_socket_path=not use_tcp)
             config_db.connect()
 
         metadata = config_db.get_table('DEVICE_METADATA')
@@ -89,8 +89,8 @@ def get_localhost_info(field, config_db=None):
     return None
 
 
-def get_hostname():
-    return get_localhost_info('hostname')
+def get_hostname(use_tcp=True):
+    return get_localhost_info('hostname', use_tcp=use_tcp)
 
 
 def get_machine_info():
@@ -696,45 +696,57 @@ def get_sonic_version_file():
 
 
 # Get hardware information
-def get_platform_info(config_db=None):
+def get_platform_info(config_db=None, use_tcp=True):
     """
-    This function is used to get the HW info helper function
+    Get hardware information. Cache complete results for the default host lookup.
     """
     global hw_info_dict
 
-    if hw_info_dict:
+    use_host_cache = config_db is None
+    if use_host_cache and hw_info_dict:
         return hw_info_dict
 
     from .multi_asic import get_asic_presence_list
 
     version_info = get_sonic_version_info()
 
-    hw_info_dict['platform'] = get_platform()
-    hw_info_dict['hwsku'] = get_hwsku()
+    hw_info = {}
+    if use_host_cache:
+        hw_info['platform'] = get_platform(config_db=None)
+        hw_info['hwsku'] = hwsku_info
+    else:
+        hw_info['platform'] = get_platform()
+        hw_info['hwsku'] = get_hwsku()
     if version_info:
-        hw_info_dict['asic_type'] = version_info.get('asic_type')
+        hw_info['asic_type'] = version_info.get('asic_type')
     try:
-        hw_info_dict['asic_count'] = len(get_asic_presence_list())
+        hw_info['asic_count'] = len(get_asic_presence_list())
     except:
-        hw_info_dict['asic_count'] = 'N/A'
+        hw_info['asic_count'] = 'N/A'
 
     try:
         # TODO: enforce caller to provide config_db explicitly and remove its default value
-        if not config_db:
-            config_db = ConfigDBConnector()
+        if use_host_cache:
+            config_db = ConfigDBConnector(use_unix_socket_path=not use_tcp)
             config_db.connect()
 
         metadata = config_db.get_table('DEVICE_METADATA')["localhost"]
+        if use_host_cache:
+            if not hw_info['platform']:
+                hw_info['platform'] = metadata.get('platform')
+            hw_info['hwsku'] = metadata.get('hwsku') or hw_info['hwsku']
         switch_type = metadata.get('switch_type')
         if switch_type:
-            hw_info_dict['switch_type'] = switch_type
+            hw_info['switch_type'] = switch_type
+        if use_host_cache and hw_info['platform'] and hw_info['hwsku']:
+            hw_info_dict = hw_info
     except Exception:
         pass
 
-    return hw_info_dict
+    return hw_info
 
 
-def get_chassis_info():
+def get_chassis_info(use_tcp=True):
     """
     This function is used to get the Chassis serial / model / rev number
     """
@@ -743,7 +755,7 @@ def get_chassis_info():
 
     try:
         # Init statedb connection
-        db = SonicV2Connector()
+        db = SonicV2Connector(use_unix_socket_path=not use_tcp)
         db.connect(db.STATE_DB)
         table = CHASSIS_INFO_TABLE.format(1)
 
@@ -1239,8 +1251,8 @@ def get_system_routing_stack():
 
 
 # Check if System warm reboot or Container warm restart is enabled.
-def is_warm_restart_enabled(container_name):
-    state_db = SonicV2Connector(host='127.0.0.1')
+def is_warm_restart_enabled(container_name, use_tcp=True):
+    state_db = SonicV2Connector(use_unix_socket_path=not use_tcp, host='127.0.0.1')
     state_db.connect(state_db.STATE_DB, False)
 
     TABLE_NAME_SEPARATOR = '|'
