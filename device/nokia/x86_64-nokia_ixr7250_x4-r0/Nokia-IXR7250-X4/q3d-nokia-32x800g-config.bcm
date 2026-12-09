@@ -105,6 +105,14 @@ ucode_port_30.BCM8887X=D3CE2:core_0.30
 ucode_port_31.BCM8887X=D3CE1:core_0.31
 ucode_port_32.BCM8887X=D3CE0:core_0.32
 ucode_port_33.BCM8887X=RCY0:core_0.33
+ucode_port_34.BCM8887X=RCY0:core_4.34
+
+#Eventor port for SFLOW
+ucode_port_35.BCM8887X=EVENTOR:core_0.35
+ucode_port_36.BCM8887X=EVENTOR:core_4.36
+tm_port_header_type_in_35.BCM8887X=INJECTED
+tm_port_header_type_in_36.BCM8887X=INJECTED
+sai_eventor_port_lane_base=1000
 
 tm_port_header_type_in_0.BCM8887X=INJECTED
 tm_port_header_type_in_200.BCM8887X=INJECTED
