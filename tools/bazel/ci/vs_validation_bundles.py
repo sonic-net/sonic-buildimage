@@ -52,6 +52,7 @@ PARENT_IMAGES = {
     "docker-syncd-vs": CONFIG, "docker-sysmgr": CONFIG,
     "docker-gnmi-sidecar": CONFIG, "docker-restapi-sidecar": CONFIG,
     "docker-gnmi-watchdog": "docker-sonic-gnmi", "docker-bmp-watchdog": CONFIG,
+    "docker-restapi-watchdog": CONFIG,
     "docker-dash-ha": SWSS, "docker-fpm-frr": SWSS, "docker-hft": SWSS, "docker-macsec": SWSS,
     "docker-sflow": SWSS, "docker-teamd": SWSS,
 }

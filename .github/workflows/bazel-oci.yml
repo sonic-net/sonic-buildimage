@@ -1952,6 +1952,16 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+      - name: Publish docker-restapi-watchdog for validation
+        if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-restapi-watchdog')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.bundles.outputs.prefix }}-docker-restapi-watchdog
+          path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-restapi-watchdog/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
       - name: Publish docker-bmp-watchdog for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-bmp-watchdog')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -25,7 +25,7 @@ DEBUG_ONLY_PAYLOADS = {
     **dict.fromkeys(("docker-database", "docker-eventd", "docker-lldp", "docker-mux", "docker-router-advertiser",
                      "docker-sonic-gnmi", "docker-sonic-mgmt-framework"), ("all-debug.tar",)),
     **dict.fromkeys(("docker-gnmi-sidecar", "docker-restapi-sidecar",
-                     "docker-gnmi-watchdog", "docker-bmp-watchdog"), ("all-debug.tar",)),
+                     "docker-gnmi-watchdog", "docker-restapi-watchdog", "docker-bmp-watchdog"), ("all-debug.tar",)),
     "docker-orchagent": ("openssh.source.tar",),
     "docker-hft": ("all-debug.tar",),
     "docker-dhcp-relay": ("all-debug.tar",),
