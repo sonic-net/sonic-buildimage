@@ -18,6 +18,7 @@ OCI = ROOT / "tools/bazel/oci"
 BASE = "docker-base-trixie"
 CONFIG = "docker-config-engine-trixie"
 HFT = "docker-hft"
+ICCPD = "docker-iccpd"
 SWSS = "docker-swss-layer-trixie"
 SYNCD = "docker-syncd-vs"
 TEAM = "docker-teamd"
@@ -28,7 +29,7 @@ REDFISH = "docker-sonic-redfish"
 WATCHDOGS = {"docker-gnmi-watchdog": "gnmi_watchdog", "docker-bmp-watchdog": "bmp_watchdog",
              "docker-restapi-watchdog": "restapi_watchdog"}
 SUPERVISED = {"docker-gnmi-sidecar", "docker-restapi-sidecar", *WATCHDOGS}
-STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON, HFT, REDFISH} | SUPERVISED
+STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON, HFT, REDFISH, ICCPD} | SUPERVISED
 
 
 def extra_standalone_targets(image, debug_selected):
@@ -68,6 +69,8 @@ def extra_standalone_targets(image, debug_selected):
         if debug_selected:
             targets.update({"syncd-debug.packages.json": package + "debug_package_metadata",
                             "syncd-debug.status": package + "debug_installed_packages"})
+    if image == ICCPD:
+        targets["source-runtime.tar"] = "//dockers/docker-iccpd:source_runtime"
     if image == REDFISH:
         targets["source-runtime.tar"] = "//dockers/docker-sonic-redfish:redfish_runtime_payload"
     if image == HFT:
@@ -159,7 +162,7 @@ def verify_parent(directory, bundle, variant, inventory, inherited):
         expected_layers, expected_files = runtime["config"]["rootfs"]["diff_ids"], runtime["files"]
     else:
         parent = json.loads((directory / "parent.json").read_bytes())
-        expected_image = BASE if bundle["image"] == CONFIG else CONFIG
+        expected_image = PARENT_IMAGES[bundle["image"]]
         require(parent["image"] == expected_image, "Wrong VS parent for " + bundle["image"])
         expected_layers, expected_files = parent["diff_ids"], parent["files"]
     child_layers = inventory["config"]["rootfs"]["diff_ids"]
@@ -332,6 +335,22 @@ def standalone(image, directory, bundle, report):
                 elif image == NAT:
                     script = (ROOT / "dockers/docker-nat/verify-installed.sh").read_text()
                     run(tag, "/bin/sh", ["-s", "--", name], stdin=script)
+                elif image == ICCPD:
+                    inventory = vs_container_validation.read_oci(directory, variant)
+                    verify_parent(directory, bundle, variant, inventory, [])
+                    require({"usr/bin/iccpd", "usr/bin/mclagdctl"} <= summary["native"].keys(),
+                            "ICCPD image lacks its source-built daemon or client")
+                    run(tag, "/bin/sh", ["-ec", """
+                        test -x /usr/bin/mclagsyncd
+                        test -r /usr/share/sonic/templates/iccpd.j2
+                        test -x /usr/bin/start.sh && test -x /usr/bin/iccpd.sh
+                        for program in iccpd mclagdctl; do
+                            test -x "/usr/bin/$program"
+                            libraries=$(ldd "/usr/bin/$program")
+                            case "$libraries" in *"not found"*) echo "$libraries" >&2; exit 1 ;; esac
+                        done
+                        iptables --version
+                    """])
                 elif image == REDFISH:
                     inventory = vs_container_validation.read_oci(directory, variant)
                     verify_parent(directory, bundle, variant, inventory, [])

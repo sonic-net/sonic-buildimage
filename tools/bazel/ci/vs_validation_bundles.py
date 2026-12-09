@@ -54,6 +54,7 @@ PARENT_IMAGES = {
     "docker-gnmi-watchdog": "docker-sonic-gnmi", "docker-bmp-watchdog": CONFIG,
     "docker-restapi-watchdog": CONFIG,
     "docker-dash-ha": SWSS, "docker-fpm-frr": SWSS, "docker-hft": SWSS, "docker-macsec": SWSS,
+    "docker-iccpd": SWSS,
     "docker-sflow": SWSS, "docker-teamd": SWSS,
 }
 FULL_PARENT_INVENTORY = PARENT_IMAGES.keys() - {CONFIG, PMON, "docker-syncd-vs"}
