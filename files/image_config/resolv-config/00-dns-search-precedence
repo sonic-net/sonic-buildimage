@@ -74,4 +74,5 @@ if [[ ${search_written} == false ]]; then
     } >> "${tmp}"
 fi
 
+chmod 644 "${tmp}"
 mv "${tmp}" "${RESOLV_FILE}"

@@ -125,6 +125,8 @@ exec /bin/mv "$@"
         env["RESOLV_DNS_OPTIONS_FILE"] = str(self.path / "interface" / "mgmt.options")
         env["RESOLV_DNS_RESOLV_FILE"] = str(resolv)
         subprocess.run(["bash", str(PRECEDENCE)], env=env, check=True)
+        self.assertEqual(stat.S_IMODE(resolv.stat().st_mode), 0o644)
+        self.assertTrue(os.access(str(resolv), os.R_OK))
 
     def test_configured_search_precedes_dhcp_lease_after_renew(self):
         dhcp = self.path / "interface" / "eth0.dhclient"
@@ -139,6 +141,7 @@ exec /bin/mv "$@"
         order = ["eth0.dhclient", "mgmt.options"]
         resolv = self.path / "resolv.conf.merged"
         resolv.write_text(self._libc_merge(order))
+        os.chmod(str(resolv), 0o644)
         self.assertEqual(
             resolv.read_text(),
             "nameserver 192.0.2.1\nsearch lease.example admin.example\n",
@@ -170,6 +173,7 @@ exec /bin/mv "$@"
         resolv = self.path / "resolv.conf.merged"
         original = "nameserver 192.0.2.1\nsearch lease.example\n"
         resolv.write_text(original)
+        os.chmod(str(resolv), 0o644)
         self._apply_precedence(resolv)
         self.assertEqual(resolv.read_text(), original)
 
