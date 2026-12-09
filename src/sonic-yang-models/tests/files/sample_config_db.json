@@ -437,6 +437,44 @@
                 "queue_index": "6"
             }
         },
+        "CSIG_PROFILE": {
+            "ABW_COMPACT": {
+                "tag_type": "compact",
+                "device_id": "0",
+                "inline": "true",
+                "ether_type": "0x9900",
+                "signal_type": "abw",
+                "bw_time_interval": "128",
+                "quant_bands": "4",
+                "quant_band_ids": ["0", "1", "2", "3"],
+                "quant_band_ranges": [
+                    "0-999999999",
+                    "1000000000-9999999999",
+                    "10000000000-99999999999",
+                    "100000000000-18446744073709551615"
+                ],
+                "csig_d_bit": "false"
+            },
+            "DELAY_WIDE": {
+                "tag_type": "wide",
+                "signal_type": "delay",
+                "quant_bands": "1024",
+                "wide_quant_base_value": "1024",
+                "wide_quant_step_value": "64"
+            }
+        },
+        "CSIG_GLOBAL": {
+            "GLOBAL": {
+                "admin_status": "enabled",
+                "profiles": ["ABW_COMPACT"]
+            }
+        },
+        "CSIG_PORT": {
+            "Ethernet0": {
+                "int_delete": "false",
+                "int_metadata": "1"
+            }
+        },
         "DEVICE_METADATA": {
             "localhost": {
                 "buffer_model": "dynamic",

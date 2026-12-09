@@ -1,0 +1,124 @@
+{
+    "CSIG_COMPACT_PROFILE_VALID": {
+        "desc": "Configure a compact CSIG profile, enable it globally, and configure a CSIG port."
+    },
+    "CSIG_PROFILE_DEFAULT_ETHER_TYPE": {
+        "desc": "Verify the default EtherType of a CSIG profile.",
+        "eStrKey": "Verify",
+        "verify": {
+            "xpath": "/sonic-csig:sonic-csig/CSIG_PROFILE/CSIG_PROFILE_LIST[name='ABW_COMPACT']/name",
+            "key": "sonic-csig:ether_type",
+            "value": "0x9900"
+        }
+    },
+    "CSIG_PROFILE_DEFAULT_BW_TIME_INTERVAL": {
+        "desc": "Verify the default bw_time_interval of an abw CSIG profile.",
+        "eStrKey": "Verify",
+        "verify": {
+            "xpath": "/sonic-csig:sonic-csig/CSIG_PROFILE/CSIG_PROFILE_LIST[name='ABW_COMPACT']/name",
+            "key": "sonic-csig:bw_time_interval",
+            "value": 128
+        }
+    },
+    "CSIG_WIDE_PROFILE_VALID": {
+        "desc": "Configure a wide CSIG profile with base and step values."
+    },
+    "CSIG_PROFILE_DECIMAL_ETHER_TYPE": {
+        "desc": "Configure a CSIG profile with a decimal EtherType."
+    },
+    "CSIG_PROFILE_MISSING_TAG_TYPE": {
+        "desc": "Configure a CSIG profile without tag_type.",
+        "eStrKey": "Mandatory"
+    },
+    "CSIG_PROFILE_MISSING_SIGNAL_TYPE": {
+        "desc": "Configure a CSIG profile without signal_type.",
+        "eStrKey": "Mandatory"
+    },
+    "CSIG_PROFILE_MISSING_QUANT_BANDS": {
+        "desc": "Configure a CSIG profile without quant_bands.",
+        "eStrKey": "Mandatory"
+    },
+    "CSIG_PROFILE_INVALID_TAG_TYPE": {
+        "desc": "Configure a CSIG profile with an unknown tag_type.",
+        "eStrKey": "InvalidValue"
+    },
+    "CSIG_PROFILE_INVALID_SIGNAL_TYPE": {
+        "desc": "Configure a CSIG profile with an unknown signal_type.",
+        "eStrKey": "InvalidValue"
+    },
+    "CSIG_PROFILE_INVALID_HEX_ETHER_TYPE": {
+        "desc": "Configure a CSIG profile with a hexadecimal EtherType longer than 16 bits.",
+        "eStrKey": "Pattern"
+    },
+    "CSIG_PROFILE_INVALID_DECIMAL_ETHER_TYPE": {
+        "desc": "Configure a CSIG profile with a decimal EtherType above 65535.",
+        "eStrKey": "Pattern"
+    },
+    "CSIG_PROFILE_BW_TIME_INTERVAL_FOR_DELAY": {
+        "desc": "Configure bw_time_interval on a delay CSIG profile.",
+        "eStrKey": "When"
+    },
+    "CSIG_PROFILE_BW_TIME_INTERVAL_ZERO": {
+        "desc": "Configure a zero bw_time_interval.",
+        "eStrKey": "Range"
+    },
+    "CSIG_PROFILE_QUANT_BANDS_ZERO": {
+        "desc": "Configure a CSIG profile with zero quantization bands.",
+        "eStrKey": "Range"
+    },
+    "CSIG_PROFILE_COMPACT_TOO_MANY_QUANT_BANDS": {
+        "desc": "Configure a compact CSIG profile with more than 32 quantization bands.",
+        "eStr": ["Compact CSIG profiles support at most 32 quantization bands."]
+    },
+    "CSIG_PROFILE_COMPACT_BAND_IDS_COUNT_MISMATCH": {
+        "desc": "Configure a compact CSIG profile whose quant_band_ids count differs from quant_bands.",
+        "eStr": ["quant_band_ids must contain quant_bands entries."]
+    },
+    "CSIG_PROFILE_COMPACT_BAND_RANGES_COUNT_MISMATCH": {
+        "desc": "Configure a compact CSIG profile whose quant_band_ranges count differs from quant_bands.",
+        "eStr": ["quant_band_ranges must contain quant_bands entries."]
+    },
+    "CSIG_PROFILE_INVALID_BAND_RANGE": {
+        "desc": "Configure a compact CSIG profile with a malformed quant_band_ranges entry.",
+        "eStrKey": "Pattern"
+    },
+    "CSIG_PROFILE_WIDE_WITH_BAND_IDS": {
+        "desc": "Configure quant_band_ids on a wide CSIG profile.",
+        "eStrKey": "When"
+    },
+    "CSIG_PROFILE_COMPACT_WITH_WIDE_BASE": {
+        "desc": "Configure wide_quant_base_value on a compact CSIG profile.",
+        "eStrKey": "When"
+    },
+    "CSIG_PROFILE_WIDE_STEP_ZERO": {
+        "desc": "Configure a zero wide_quant_step_value.",
+        "eStrKey": "Range"
+    },
+    "CSIG_GLOBAL_DISABLED_WITHOUT_PROFILES": {
+        "desc": "Configure CSIG_GLOBAL disabled without any profiles."
+    },
+    "CSIG_GLOBAL_ENABLED_WITHOUT_PROFILES": {
+        "desc": "Enable CSIG_GLOBAL without any profiles.",
+        "eStr": ["At least one CSIG profile is required when CSIG is enabled."]
+    },
+    "CSIG_GLOBAL_NON_EXISTENT_PROFILE": {
+        "desc": "Reference a CSIG profile that does not exist in CSIG_PROFILE.",
+        "eStrKey": "LeafRef"
+    },
+    "CSIG_GLOBAL_INVALID_KEY": {
+        "desc": "Configure CSIG_GLOBAL with a key other than GLOBAL.",
+        "eStrKey": "Pattern"
+    },
+    "CSIG_GLOBAL_MISSING_ADMIN_STATUS": {
+        "desc": "Configure CSIG_GLOBAL without admin_status.",
+        "eStrKey": "Mandatory"
+    },
+    "CSIG_PORT_NON_EXISTENT_PORT": {
+        "desc": "Configure CSIG_PORT for a port that does not exist in PORT.",
+        "eStrKey": "LeafRef"
+    },
+    "CSIG_PORT_INVALID_INT_METADATA": {
+        "desc": "Configure CSIG_PORT with int_metadata above 65535.",
+        "eStrKey": "Bounds"
+    }
+}
