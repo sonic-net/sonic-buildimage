@@ -36,15 +36,12 @@
 # both the reset default and the state the platform returns to whenever the
 # host is taken down, so it is the only correct detach target.
 #
-# hw-management owns uart_sel on the power paths and never writes 3: the
-# power-off paths write 0, and only a physical power-button-on writes 2 --
-# power_on() writes nothing at all. A host power transition therefore moves the
-# mux out from under a live proxy, and nothing puts it back. The move is
-# invisible to the proxy: the mux sits outside the SoC UART, so re-routing it
-# raises no error and closes no descriptor (measured). `reconcile' closes that
-# gap: one pass that puts the mux back to 3 if something moved it. It is run by
-# nvidia-bmc-console-mux-reconcile@.path on every write to uart_sel or pwr_down,
-# so the register (an I2C read) is only touched when something has changed.
+# Power-off writes uart_sel=0 and power-on does not restore it, so the console
+# is lost across a host power cycle. `reconcile', run on every pwr_down write by
+# nvidia-bmc-console-mux-reconcile@.path, routes it back while the host is on.
+#
+# Attach sets a mark; detach clears it and writes 0 under a lock that reconcile
+# also takes, so a late reconcile cannot undo detach.
 #
 # Usage: nvidia-bmc-console-mux.sh {attach|detach|reconcile} <line_id>
 
@@ -52,6 +49,12 @@ set -eu
 
 UART_SEL=/run/hw-management/system/uart_sel
 PWR_DOWN=/run/hw-management/system/pwr_down
+# Exists while the line is attached.
+ATTACHED=/run/nvidia-bmc-console-mux.attached
+# Serializes detach and reconcile.
+LOCK=/run/nvidia-bmc-console-mux.lock
+# Reconcile's lock timeout, in seconds. Detach waits indefinitely.
+LOCK_WAIT=10
 MUXED_LINE=0
 GETTY=serial-getty@ttyS12.service
 ATTACH_VALUE=3
@@ -74,21 +77,35 @@ mux_present() {
     return 1
 }
 
+# flock $LOCK on fd 9; extra arguments go to flock.
+lock() {
+    exec 9>"$LOCK"
+    flock "$@" 9
+}
+
 case "$action" in
 attach)
     # The getty holds the tty open and eats the bytes; an immediate open also
     # races its teardown and reads EOF. Stop it, then settle.
     systemctl stop "$GETTY" || log "WARNING: failed to stop $GETTY"
     sleep 1
+    # Mark before reading pwr_down: from here on, reconcile catches a power-on.
+    touch "$ATTACHED" || log "WARNING: cannot create $ATTACHED; reconcile will not route the console"
     mux_present || exit 0
-    # Do not route the console to a powered-off CPU, but do not fail the proxy
-    # start either: the DCE does not retry a failed start, so the line would stay
-    # dead after the host powers on. Let the proxy run with the mux untouched;
-    # the reconciler routes it on the pwr_down=0 write at power-on.
-    if [ -r "$PWR_DOWN" ] && [ "$(cat "$PWR_DOWN" 2>/dev/null)" = "1" ]; then
+    # Route only to a powered-on host. Otherwise still exit 0: a failed proxy
+    # start is not retried, and reconcile routes the mux at power-on.
+    down=$(cat "$PWR_DOWN" 2>/dev/null) || down=
+    case "$down" in
+    0) ;;
+    1)
         log "console mux: switch host is powered off (pwr_down=1); will route the console when it powers on"
         exit 0
-    fi
+        ;;
+    *)
+        log "console mux: cannot read the host power state from $PWR_DOWN; leaving the mux untouched"
+        exit 0
+        ;;
+    esac
     cur=$(cat "$UART_SEL" 2>/dev/null) || cur="?"
     if ! printf '%s\n' "$ATTACH_VALUE" > "$UART_SEL"; then
         log "ERROR: failed to set uart_sel=$ATTACH_VALUE"
@@ -97,6 +114,9 @@ attach)
     log "console mux: uart_sel $cur -> $ATTACH_VALUE (host console on ttyS12)"
     ;;
 detach)
+    # Wait, without a timeout, for an in-flight reconcile before writing 0.
+    lock || log "WARNING: flock failed on $LOCK; detaching without the lock"
+    rm -f "$ATTACHED"
     if mux_present; then
         cur=$(cat "$UART_SEL" 2>/dev/null) || cur="?"
         if printf '%s\n' "$DETACH_VALUE" > "$UART_SEL"; then
@@ -105,20 +125,35 @@ detach)
             log "ERROR: failed to set uart_sel=$DETACH_VALUE"
         fi
     fi
+    exec 9>&-
     systemctl start "$GETTY" || log "WARNING: failed to start $GETTY"
     ;;
 reconcile)
     mux_present || exit 0
-    # Single pass, triggered by writes to uart_sel and pwr_down. Both are needed:
-    # a power-off writes uart_sel=0 while pwr_down=1, so that pass must leave
-    # the register alone, and power_on() then writes pwr_down=0 but never
-    # touches uart_sel -- the pwr_down write is the only event that marks the
-    # host coming back.
-    if [ -r "$PWR_DOWN" ] && [ "$(cat "$PWR_DOWN" 2>/dev/null)" = "1" ]; then
-        exit 0 # Host is down. Same rule as attach: do not route to a dead CPU.
+    if ! lock -w "$LOCK_WAIT"; then
+        log "ERROR: timed out waiting for $LOCK"
+        exit 1
     fi
-    cur=$(cat "$UART_SEL" 2>/dev/null) || cur=""
-    if [ -n "$cur" ] && [ "$cur" != "$ATTACH_VALUE" ]; then
+    # Not attached: not ours to route.
+    [ -e "$ATTACHED" ] || exit 0
+    # Route only when pwr_down reads 0. Errors exit 1 so that systemd retries.
+    if ! down=$(cat "$PWR_DOWN"); then
+        log "ERROR: failed to read pwr_down"
+        exit 1
+    fi
+    case "$down" in
+    0) ;;
+    1) exit 0 ;; # host off
+    *)
+        log "ERROR: unexpected pwr_down value '$down'"
+        exit 1
+        ;;
+    esac
+    if ! cur=$(cat "$UART_SEL"); then
+        log "ERROR: failed to read uart_sel"
+        exit 1
+    fi
+    if [ "$cur" != "$ATTACH_VALUE" ]; then
         if printf '%s\n' "$ATTACH_VALUE" > "$UART_SEL"; then
             log "console mux: corrected uart_sel $cur -> $ATTACH_VALUE (moved by another writer)"
         else
