@@ -2,15 +2,16 @@
 """
 prepare_source.py — Prepare a sonic-buildimage workspace for static analysis.
 
-Fetches all externally-obtained source trees (git clone, dget, wget) and
-applies in-tree SONiC patches. Discovers packages automatically from
-Makefiles and rules/*.mk — no hardcoded versions, URLs, or paths.
+Fetches externally-obtained source trees (git clone, dget, wget) and
+applies in-tree SONiC patches. Most packages are discovered from
+Makefiles and rules/*.mk; the pinned initramfs-tools archive is handled separately.
 
 Usage:
     python3 prepare_source.py [--repo-root DIR] [--output-summary]
 """
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -146,6 +147,17 @@ def has_patches(pkg_dir: Path, _depth: int = 0) -> bool:
             if has_patches(d, _depth=1):
                 return True
     return False
+
+
+def root_patch_files(pkg_dir: Path) -> list[Path]:
+    """Patches applied directly by this package's Makefile, in recipe order."""
+    mk = pkg_dir / "Makefile"
+    if not mk.exists():
+        return []
+    return [pkg_dir / name for name in re.findall(
+        r"^[ \t]*git apply[ \t]+\.\./([^\s]+\.patch)[ \t]*$",
+        mk.read_text(errors="replace"), re.MULTILINE,
+    )]
 
 
 def source_subdir(pkg_dir: Path) -> Path | None:
@@ -504,7 +516,8 @@ def fetch_git_clones(repo_root: Path):
             content = mk_path.read_text(errors="replace")
         except OSError:
             continue
-        if "git clone" not in content or not has_patches(pkg_dir):
+        if not re.search(r"^\s*git clone\b", content, re.MULTILINE) or not (
+                has_patches(pkg_dir) or root_patch_files(pkg_dir)):
             continue
         rules_mk = find_rules_mk(pkg_dir)
         fetch_git_clone(pkg_dir, rules_mk)
@@ -611,6 +624,41 @@ def fetch_dsc_packages(repo_root: Path):
     _fetch_wget_dsc(repo_root)
 
 
+def fetch_initramfs_tools(repo_root: Path):
+    """Fetch and verify the pinned archive used by src/initramfs-tools/Makefile."""
+    pkg_dir = repo_root / "src/initramfs-tools"
+    mk = pkg_dir / "Makefile"
+    rules = repo_root / "rules/initramfs-tools.mk"
+    if not mk.exists() or not rules.exists():
+        return
+    dest = pkg_dir / "initramfs-tools"
+    if dest.exists():
+        print(f"  EXISTS: {dest}")
+        return
+    content = mk.read_text()
+    url_match = re.search(r"^INITRAMFS_TOOLS_TARBALL_URL\s*=\s*(\S+)", content, re.MULTILINE)
+    sha_match = re.search(r"^INITRAMFS_TOOLS_TARBALL_SHA256\s*=\s*([0-9a-f]{64})\s*$", content, re.MULTILINE)
+    if not url_match or not sha_match:
+        raise ValueError("initramfs-tools archive URL or SHA256 missing")
+    url = resolve_make_var(rules, url_match.group(1), extra_mk=mk)
+    if not url.startswith("https://") or "$(" in url:
+        raise ValueError(f"unresolved initramfs-tools archive URL: {url}")
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "initramfs-tools.tar.gz"
+        run(["curl", "-fsSL", "-o", str(archive), url])
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != sha_match.group(1):
+            raise ValueError("initramfs-tools archive SHA256 mismatch")
+        with tarfile.open(archive, "r:gz") as tar:
+            members = tar.getmembers()
+            roots = {Path(m.name).parts[0] for m in members if Path(m.name).parts}
+            if len(roots) != 1 or any(
+                    m.name.startswith("/") or ".." in Path(m.name).parts or
+                    not (m.isfile() or m.isdir()) for m in members):
+                raise ValueError("unsafe initramfs-tools archive layout")
+            tar.extractall(tmp, members=members)
+        (Path(tmp) / roots.pop()).rename(dest)
+
+
 def _fetch_wget_dsc(repo_root: Path):
     """Handle iptables, socat, thrift which use wget but have .dsc URLs."""
     # iptables
@@ -705,6 +753,39 @@ def apply_patches(repo_root: Path) -> list[str]:
                 )
                 status = "OK" if result.returncode == 0 else "SKIP (already applied)"
                 print(f"    {status}: {p.name}")
+    # These recipes store patches beside the Makefile, not in patch/ dirs.
+    for rel, source in (("src/tacacs/pam", "pam_tacplus"),
+                        ("src/rasdaemon", "rasdaemon"),
+                        ("src/initramfs-tools", "initramfs-tools")):
+        pkg_dir = repo_root / rel
+        if not pkg_dir.is_dir():
+            continue
+        if rel == "src/initramfs-tools":
+            series = pkg_dir / "series"
+            patches = [pkg_dir / line.strip() for line in series.read_text().splitlines()
+                       if line.strip() and not line.lstrip().startswith("#")]
+        else:
+            patches = root_patch_files(pkg_dir)
+        if not patches:
+            errors.append(f"No root-level patches discovered for {rel}")
+            continue
+        src_dir = pkg_dir / source
+        if not src_dir.is_dir():
+            errors.append(f"MISSING source dir for {rel} (root-level patches)")
+            continue
+        for patch in patches:
+            if not patch.is_file():
+                errors.append(f"MISSING patch {patch}")
+                continue
+            cmd = ["git", "apply", "--whitespace=nowarn"]
+            if subprocess.run(cmd + ["--check", str(patch)], cwd=src_dir,
+                              capture_output=True).returncode == 0:
+                result = subprocess.run(cmd + [str(patch)], cwd=src_dir, capture_output=True)
+                if result.returncode:
+                    errors.append(f"Failed to apply {patch}: {result.stderr.decode(errors='replace')}")
+            elif subprocess.run(cmd + ["--reverse", "--check", str(patch)], cwd=src_dir,
+                                capture_output=True).returncode != 0:
+                errors.append(f"Patch neither applies nor is already applied: {patch}")
     return errors
 
 
@@ -723,7 +804,7 @@ def validate_sources(repo_root: Path) -> list[str]:
             continue
         for mk_path in _find_package_makefiles(search_dir):
             pkg_dir = mk_path.parent
-            if not has_patches(pkg_dir):
+            if not (has_patches(pkg_dir) or root_patch_files(pkg_dir)):
                 continue
             try:
                 content = mk_path.read_text(errors="replace")
@@ -731,17 +812,24 @@ def validate_sources(repo_root: Path) -> list[str]:
                 continue
             # Only validate packages that fetch external source (dget or git clone)
             # Submodule packages (sonic-frr, sonic-gnmi, etc.) manage their own source
-            fetches_external = re.search(r"\bdget\b", content) or re.search(r"\bgit clone\b", content)
+            fetches_external = (re.search(r"\bdget\b", content) or
+                                re.search(r"^\s*git clone\b", content, re.MULTILINE))
             if not fetches_external:
                 continue
-            src_dir = source_subdir(pkg_dir)
             rel = pkg_dir.relative_to(repo_root)
-            if src_dir:
+            expected = {"src/tacacs/pam": "pam_tacplus",
+                        "src/rasdaemon": "rasdaemon"}.get(rel.as_posix())
+            src_dir = pkg_dir / expected if expected else source_subdir(pkg_dir)
+            if src_dir and src_dir.is_dir():
                 print(f"  OK      {rel} -> {src_dir.name}")
             else:
                 msg = f"MISSING source for {rel} (patches exist but no source dir fetched)"
                 print(f"  ERROR:  {msg}")
                 errors.append(msg)
+    # The pinned initramfs-tools tarball has no dget/git-clone recipe.
+    pkg_dir = repo_root / "src/initramfs-tools"
+    if pkg_dir.is_dir() and not (pkg_dir / "initramfs-tools").is_dir():
+        errors.append("MISSING source for src/initramfs-tools (pinned archive)")
     return errors
 
 
@@ -797,6 +885,7 @@ def main():
         fetch_git_clones(repo_root)
     if not args.skip_dget:
         fetch_dsc_packages(repo_root)
+        fetch_initramfs_tools(repo_root)
 
     # Validate all patched packages have source before applying patches
     errors = validate_sources(repo_root)
