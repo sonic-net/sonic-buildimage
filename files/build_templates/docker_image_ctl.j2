@@ -830,6 +830,28 @@ start() {
     done
 {%- endif %}
 {%- endif %}
+{%- if sonic_asic_platform == "centec" %}
+{%- if docker_container_name == "syncd" %}
+    # Do NOT bind-mount the whole host /dev into the syncd container (the previous
+    # "-v /dev:/dev" in platform/*/docker-syncd-centec.mk): rsyslogd inside the container
+    # re-creates /dev/log on startup, and with a shared /dev that is the HOST's /dev/log.
+    # Every host syslog message was then re-forwarded with a "syncd#" prefix (e.g. the host
+    # monit showing up as "syncd#monit") and journald stopped receiving user-space logs.
+    # Instead bind-mount only the device nodes the Centec SDK is known to need (same
+    # approach as the Broadcom/Mellanox handling above). Only nodes that exist at container
+    # creation time are passed via --device= so that docker create does not fail while a
+    # driver is not loaded yet. Nodes that appear later (e.g. /dev/dal_intr*, which the SDK
+    # creates with mknod on demand, with majors that cannot be taken from source since the
+    # DAL ships as a binary) keep working through the device cgroup rule that stays in the
+    # .mk file; no device major is hardcoded here.
+    CTC_DEV_MNT=""
+    for _ctc_dev in /dev/linux_dal /dev/net/tun /dev/mem; do
+        if [ -e "$_ctc_dev" ]; then
+            CTC_DEV_MNT="$CTC_DEV_MNT --device=$_ctc_dev:$_ctc_dev:rwm"
+        fi
+    done
+{%- endif %}
+{%- endif %}
 {%- if docker_container_name == "pmon" %}
     # Build --device-cgroup-rule flags from the hot-plug bus/FRU majors.
     PMON_DEVICE_CGROUP_RULES=()
@@ -894,6 +916,11 @@ start() {
         --shm-size=${SYNCD_SHM_SIZE:-512m} \
         -v /var/run/docker-syncd$DEV:/var/run/sswsyncd \
         $BRCM_DEV_MNT \
+{%- endif %}
+{%- endif %}
+{%- if sonic_asic_platform == "centec" %}
+{%- if docker_container_name == "syncd" %}
+        $CTC_DEV_MNT \
 {%- endif %}
 {%- endif %}
 {%- if docker_container_name == "pmon" %}
