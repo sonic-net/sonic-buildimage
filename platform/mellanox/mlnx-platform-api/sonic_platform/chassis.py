@@ -2069,6 +2069,15 @@ class ModularChassis(Chassis):
         """
         return reduce(lambda x, y: x + y, (x.get_num_sfps() for x in self.get_all_modules()))
 
+    def get_num_ports(self):
+        """
+        Retrieves the number of front panel ports on this chassis
+
+        Returns:
+            An integer, the number of line card SFPs. A modular chassis has no CPO ports.
+        """
+        return self.get_num_sfps()
+
     def get_all_sfps(self):
         """
         Retrieves all sfps available on this chassis
