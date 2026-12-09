@@ -25,8 +25,9 @@ FRR = "docker-fpm-frr"
 NAT = "docker-nat"
 BMP = "docker-sonic-bmp"
 REDFISH = "docker-sonic-redfish"
-SUPERVISED = {"docker-gnmi-sidecar", "docker-restapi-sidecar", "docker-gnmi-watchdog", "docker-bmp-watchdog"}
-WATCHDOGS = {"docker-gnmi-watchdog": "gnmi_watchdog", "docker-bmp-watchdog": "bmp_watchdog"}
+WATCHDOGS = {"docker-gnmi-watchdog": "gnmi_watchdog", "docker-bmp-watchdog": "bmp_watchdog",
+             "docker-restapi-watchdog": "restapi_watchdog"}
+SUPERVISED = {"docker-gnmi-sidecar", "docker-restapi-sidecar", *WATCHDOGS}
 STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON, HFT, REDFISH} | SUPERVISED
 
 

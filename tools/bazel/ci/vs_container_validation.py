@@ -37,7 +37,7 @@ ENTRYPOINTS = {
     "docker-syncd-vs": SUPERVISORD, "docker-sysmgr": SUPERVISORD,
     "docker-teamd": "/usr/bin/docker-teamd-init.sh",
     "docker-gnmi-sidecar": SUPERVISORD, "docker-restapi-sidecar": SUPERVISORD,
-    "docker-gnmi-watchdog": SUPERVISORD, "docker-bmp-watchdog": SUPERVISORD,
+    "docker-gnmi-watchdog": SUPERVISORD, "docker-restapi-watchdog": SUPERVISORD, "docker-bmp-watchdog": SUPERVISORD,
 }
 
 # These services check their inherited empty ExposedPorts on master. SNMP's
