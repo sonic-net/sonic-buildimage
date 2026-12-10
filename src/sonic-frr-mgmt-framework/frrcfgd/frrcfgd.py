@@ -122,7 +122,15 @@ class BgpdClientMgr(threading.Thread):
             'IGMP_INTERFACE_QUERY': ['pimd'],
             'SRV6_MY_LOCATORS': ['zebra'],
             'SRV6_MY_SOURCE': ['zebra'],
-            'SRV6_MY_SIDS': ['mgmtd']
+            'SRV6_MY_SIDS': ['mgmtd'],
+            'INTERFACE': ['mgmtd'],
+            'PORTCHANNEL_INTERFACE': ['mgmtd'],
+            'VLAN_INTERFACE': ['mgmtd'],
+            'VLAN_SUB_INTERFACE': ['mgmtd'],
+            'INTERFACE_ND_PREFIX': ['mgmtd'],
+            'PORTCHANNEL_INTERFACE_ND_PREFIX': ['mgmtd'],
+            'VLAN_INTERFACE_ND_PREFIX': ['mgmtd'],
+            'VLAN_SUB_INTERFACE_ND_PREFIX': ['mgmtd']
 
     }
     VTYSH_CMD_DAEMON = [(r'show (ip|ipv6) route($|\s+\S+)', ['zebra']),
@@ -413,6 +421,31 @@ def get_command_cmn(daemon, cmd_str, op, st_idx, vals, bool_values):
             continue
         cmd_args.append(CommandArgument(daemon, cmd_enable, vals[idx]))
     return [cmd_str.format(*cmd_args, no = CommandArgument(daemon, cmd_enable))]
+
+# Same tokens the zebra ND Jinja macros accept via `| lower in [...]`.
+ND_BOOL_TRUE_VALUES = ('true', 'on', 'enabled', '1')
+ND_BOOL_FALSE_VALUES = ('false', 'off', 'disabled', '0')
+
+
+def is_nd_bool_true(val):
+    return str(val).lower() in ND_BOOL_TRUE_VALUES
+
+
+def is_nd_bool_false(val):
+    return str(val).lower() in ND_BOOL_FALSE_VALUES
+
+
+def get_command_nd_bool(daemon, cmd_str, op, st_idx, vals, bool_values):
+    """Normalize Jinja-style ND booleans onto the key_map true/false tokens."""
+    vals = list(vals)
+    if op != CachedDataWithOp.OP_DELETE and bool_values is not None and len(vals) > st_idx:
+        chk_val = vals[st_idx]
+        if type(chk_val) is not dict:
+            if is_nd_bool_true(chk_val):
+                vals[st_idx] = bool_values[0]
+            elif is_nd_bool_false(chk_val):
+                vals[st_idx] = bool_values[1]
+    return get_command_cmn(daemon, cmd_str, op, st_idx, vals, bool_values)
 
 
 def hdl_set_extcomm(daemon, cmd_str, op, st_idx, args, is_inline):
@@ -2054,6 +2087,19 @@ class BGPConfigDaemon:
                              ('retransmission-interval', '{}ip ospf retransmit-interval {} {}', handle_ospf_if_common),
                              ('transmit-delay', '{}ip ospf transmit-delay {} {}', handle_ospf_if_common),
                            ]
+    ipv6_nd_interface_key_map = [
+                             ('nd_reachable_time',      '{no:no-prefix}ipv6 nd reachable-time {}'),
+                             ('nd_managed_config_flag',        '{no:no-prefix}ipv6 nd managed-config-flag', get_command_nd_bool, ['true', 'false']),
+                             ('nd_other_config_flag',          '{no:no-prefix}ipv6 nd other-config-flag',   get_command_nd_bool, ['true', 'false']),
+                             ('nd_ra_lifetime',            '{no:no-prefix}ipv6 nd ra-lifetime {}'),
+                             ('nd_ra_hop_limit',           '{no:no-prefix}ipv6 nd ra-hop-limit {}'),
+                             ('nd_ra_retrans_interval',    '{no:no-prefix}ipv6 nd ra-retrans-interval {}'),
+                             ('nd_router_preference',   '{no:no-prefix}ipv6 nd router-preference {}'),
+                             ('nd_mtu',                 '{no:no-prefix}ipv6 nd mtu {}'),
+                             ('nd_adv_interval_option', '{no:no-prefix}ipv6 nd adv-interval-option', get_command_nd_bool, ['true', 'false']),
+                             ('nd_ra_fast_retrans',        '{no:no-prefix}ipv6 nd ra-fast-retrans', get_command_nd_bool, ['true', 'false', True]),
+                             ('nd_suppress_ra',         '{no:no-prefix}ipv6 nd suppress-ra', get_command_nd_bool, ['true', 'false', True]),
+                           ]
     static_route_map = [(['ip_prefix|ipv4', '++blackhole', '++nexthop', '++ifname', '++track', '++tag', '++distance', '++nexthop-vrf'],
                          '{no:no-prefix}ip route {} {:blackhole} {} {} {:track} {:nh-tag} {} {:nh-vrf}', hdl_static_route, socket.AF_INET),
                         (['ip_prefix|ipv6', '++blackhole', '++nexthop', '++ifname', '++track', '++tag', '++distance', '++nexthop-vrf'],
@@ -2133,6 +2179,10 @@ class BGPConfigDaemon:
                       'PIM_INTERFACE':                  pim_interface_key_map,
                       'IGMP_INTERFACE':                 igmp_mcast_grp_key_map,
                       'IGMP_INTERFACE_QUERY':           igmp_interface_config_key_map,
+                      'INTERFACE':                      ipv6_nd_interface_key_map,
+                      'PORTCHANNEL_INTERFACE':          ipv6_nd_interface_key_map,
+                      'VLAN_INTERFACE':                 ipv6_nd_interface_key_map,
+                      'VLAN_SUB_INTERFACE':             ipv6_nd_interface_key_map,
     }
 
     vrf_tables = {'BGP_GLOBALS', 'BGP_GLOBALS_AF',
@@ -2538,6 +2588,14 @@ class BGPConfigDaemon:
             ('SRV6_MY_LOCATORS', self.bgp_table_handler_common),
             ('SRV6_MY_SOURCE', self.bgp_table_handler_common),
             ('SRV6_MY_SIDS', self.bgp_table_handler_common),
+            ('INTERFACE', self.bgp_table_handler_common),
+            ('PORTCHANNEL_INTERFACE', self.bgp_table_handler_common),
+            ('VLAN_INTERFACE', self.bgp_table_handler_common),
+            ('VLAN_SUB_INTERFACE', self.bgp_table_handler_common),
+            ('INTERFACE_ND_PREFIX', self.bgp_table_handler_common),
+            ('PORTCHANNEL_INTERFACE_ND_PREFIX', self.bgp_table_handler_common),
+            ('VLAN_INTERFACE_ND_PREFIX', self.bgp_table_handler_common),
+            ('VLAN_SUB_INTERFACE_ND_PREFIX', self.bgp_table_handler_common),
         ]
         self.bgp_message = queue.Queue(0)
         self.table_data_cache = self.config_db.get_table_data([tbl for tbl, _ in self.table_handler_list])
@@ -4007,6 +4065,32 @@ class BGPConfigDaemon:
                         syslog.syslog(syslog.LOG_ERR, 'failed running PIM config command')
                         continue
 
+            elif table in ('INTERFACE', 'PORTCHANNEL_INTERFACE', 'VLAN_INTERFACE',
+                           'VLAN_SUB_INTERFACE'):
+                if_name = prefix
+                if key is not None:
+                    continue
+                lifetime_first = self.ipv6_nd_lifetime_first(table, if_name, data, del_table)
+                if not lifetime_first:
+                    self.handle_ipv6_nd_ra_interval(table, if_name, data, del_table)
+                cmd_prefix = ['configure terminal', 'interface {}'.format(if_name)]
+                success = key_map.run_command(self, table, data, cmd_prefix)
+                if lifetime_first:
+                    self.handle_ipv6_nd_ra_interval(table, if_name, data, del_table)
+                if not success:
+                    syslog.syslog(syslog.LOG_ERR, 'failed running IPv6 ND config command')
+                    continue
+
+            elif table in ('INTERFACE_ND_PREFIX', 'PORTCHANNEL_INTERFACE_ND_PREFIX',
+                           'VLAN_INTERFACE_ND_PREFIX', 'VLAN_SUB_INTERFACE_ND_PREFIX'):
+                if_name = prefix
+                if key is None:
+                    syslog.syslog(syslog.LOG_ERR,
+                                  '{} row for {} has no prefix key'.format(table, if_name))
+                    continue
+                self.handle_ipv6_nd_prefix(table, if_name, key, data, del_table)
+                continue
+
             elif table == 'PIM_GLOBALS':
 
                 vrf = prefix
@@ -4142,6 +4226,126 @@ class BGPConfigDaemon:
 
     def bgp_global_handler(self, table, key, data):
         self.bgp_table_handler_common(table, key, data, [{'keepalive', 'holdtime'}])
+
+    ipv6_nd_ra_interval_attrs = ('nd_ra_interval', 'nd_ra_interval_msec')
+    ipv6_nd_prefix_attrs = ('nd_prefix_no_advertise', 'nd_prefix_valid_lifetime',
+                            'nd_prefix_preferred_lifetime', 'nd_prefix_router_address',
+                            'nd_prefix_off_link', 'disable_autoconfiguration')
+
+    def ipv6_nd_lifetime_first(self, table, if_name, data, del_table):
+        """Return True if ra-lifetime must be sent before ra-interval.
+
+        FRR checks 'ra-lifetime = 0 or ra-lifetime * 1000 >= ra-interval (ms)'
+        on every commit, and each vtysh command is its own commit. If the new
+        lifetime is valid against the current interval, send it first;
+        otherwise the new interval is valid against the current lifetime.
+        """
+        lifetime = data.get('nd_ra_lifetime')
+        if lifetime is None or lifetime.op == CachedDataWithOp.OP_NONE:
+            return False
+        if del_table or lifetime.op == CachedDataWithOp.OP_DELETE:
+            return True
+        cached = self.table_data_cache.get(ExtConfigDBConnector.get_table_key(table, if_name), {})
+        # An attr arriving as OP_ADD is not in FRR yet. On startup replay the cache
+        # already holds the incoming row while FRR is still at its defaults.
+        cur = {attr: cached[attr] for attr in self.ipv6_nd_ra_interval_attrs
+               if attr in cached and not (attr in data and data[attr].op == CachedDataWithOp.OP_ADD)}
+        try:
+            new_lifetime = int(lifetime.data)
+            if 'nd_ra_interval_msec' in cur:
+                cur_interval_ms = int(cur['nd_ra_interval_msec'])
+            elif 'nd_ra_interval' in cur:
+                cur_interval_ms = int(cur['nd_ra_interval']) * 1000
+            else:
+                cur_interval_ms = 600000
+        except (TypeError, ValueError):
+            return False
+        return new_lifetime == 0 or new_lifetime * 1000 >= cur_interval_ms
+
+    def handle_ipv6_nd_ra_interval(self, table, if_name, data, del_table):
+        """Apply seconds or msec RA interval as FRR's single ra-interval; do not 'no' the old form on a switch."""
+        sec = data.get('nd_ra_interval')
+        msec = data.get('nd_ra_interval_msec')
+        if sec is None and msec is None:
+            return
+
+        def is_set(val):
+            return (val is not None and not del_table and
+                    val.op in (CachedDataWithOp.OP_ADD, CachedDataWithOp.OP_UPDATE))
+
+        def is_del(val):
+            return val is not None and (del_table or val.op == CachedDataWithOp.OP_DELETE)
+
+        cmd_prefix = ['vtysh', '-c', 'configure terminal', '-c', 'interface {}'.format(if_name)]
+        if is_set(sec) and is_set(msec):
+            syslog.syslog(syslog.LOG_ERR,
+                          'nd_ra_interval and nd_ra_interval_msec both set on {}; using seconds'.format(if_name))
+            cmd = cmd_prefix + ['-c', 'ipv6 nd ra-interval {}'.format(sec.data)]
+        elif is_set(sec):
+            cmd = cmd_prefix + ['-c', 'ipv6 nd ra-interval {}'.format(sec.data)]
+        elif is_set(msec):
+            cmd = cmd_prefix + ['-c', 'ipv6 nd ra-interval msec {}'.format(msec.data)]
+        elif is_del(sec) or is_del(msec):
+            cmd = cmd_prefix + ['-c', 'no ipv6 nd ra-interval']
+        else:
+            return
+
+        success = self.__run_command(table, cmd)
+        for attr in self.ipv6_nd_ra_interval_attrs:
+            if attr in data:
+                data[attr].status = CachedDataWithOp.STAT_SUCC if success else CachedDataWithOp.STAT_FAIL
+        if not success:
+            syslog.syslog(syslog.LOG_ERR,
+                          'failed setting ipv6 nd ra-interval on {}'.format(if_name))
+
+    def handle_ipv6_nd_prefix(self, table, if_name, ip_prefix, data, del_table):
+        addr = ip_prefix.split('|')[0] if '|' in ip_prefix else ip_prefix
+        if ':' not in addr:
+            syslog.syslog(syslog.LOG_DEBUG, 'skip non-IPv6 ND prefix {}'.format(addr))
+            return
+        try:
+            addr = str(ipaddress.ip_interface(addr).network)
+        except ValueError as err:
+            syslog.syslog(syslog.LOG_ERR, 'invalid IPv6 ND prefix {}: {}'.format(addr, err))
+            return
+
+        # data holds the full row (cached attrs absent from the update arrive as
+        # OP_DELETE), so the composite 'ipv6 nd prefix' command is built from it alone
+        merged = {}
+        for attr in self.ipv6_nd_prefix_attrs:
+            dval = data.get(attr)
+            if dval is not None and not del_table and dval.op != CachedDataWithOp.OP_DELETE:
+                merged[attr] = dval.data
+
+        cmd_prefix = ['vtysh', '-c', 'configure terminal', '-c', 'interface {}'.format(if_name)]
+        # Keys-only rows are valid YANG: row presence advertises the prefix with
+        # FRR defaults. Optional attrs only change how it is advertised.
+        if del_table:
+            cmd = cmd_prefix + ['-c', 'no ipv6 nd prefix {}'.format(addr)]
+        elif is_nd_bool_true(merged.get('nd_prefix_no_advertise', 'false')):
+            # no-advertise is mutually exclusive with the other prefix options
+            cmd = cmd_prefix + ['-c', 'ipv6 nd prefix {} no-advertise'.format(addr)]
+        else:
+            parts = ['ipv6 nd prefix {}'.format(addr)]
+            # FRR takes both lifetimes together; YANG requires both to be set.
+            if 'nd_prefix_valid_lifetime' in merged and 'nd_prefix_preferred_lifetime' in merged:
+                parts.append('{} {}'.format(merged['nd_prefix_valid_lifetime'],
+                                            merged['nd_prefix_preferred_lifetime']))
+            if is_nd_bool_true(merged.get('nd_prefix_router_address', 'false')):
+                parts.append('router-address')
+            if is_nd_bool_true(merged.get('nd_prefix_off_link', 'false')):
+                parts.append('off-link')
+            if is_nd_bool_true(merged.get('disable_autoconfiguration', 'false')):
+                parts.append('no-autoconfig')
+            cmd = cmd_prefix + ['-c', ' '.join(parts)]
+
+        success = self.__run_command(table, cmd)
+        for attr in self.ipv6_nd_prefix_attrs:
+            if attr in data:
+                data[attr].status = CachedDataWithOp.STAT_SUCC if success else CachedDataWithOp.STAT_FAIL
+        if not success:
+            syslog.syslog(syslog.LOG_ERR,
+                          'failed setting ipv6 nd prefix on {} for {}'.format(if_name, addr))
 
     def bgp_af_handler(self, table, key, data):
         self.bgp_table_handler_common(table, key, data, [{'ebgp_route_distance', 'ibgp_route_distance', 'local_route_distance'},
