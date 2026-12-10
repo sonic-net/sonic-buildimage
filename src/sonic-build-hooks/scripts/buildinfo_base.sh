@@ -329,9 +329,22 @@ drop_pip_pin()
     mv -f $1.new $1
 }
 
+# Drop from the constraint file $1 every package the locked file $2 pins.
+drop_locked_pins()
+{
+    awk -F'==' 'function norm(n) { n = tolower(n); gsub(/[-_.]+/, "-", n); return n }
+        FILENAME == ARGV[1] { locked[norm($1)] = 1; next }
+        !(norm($1) in locked)' $2 $1 > $1.new
+    mv -f $1.new $1
+}
+
 run_pip_command()
 {
     declare -a parameters=("--default-timeout" "$PIP_HTTP_TIMEOUT" "$@")
+    # Locked versions (scripts/python_lock_pins.py) apply to every install and are never released.
+    local locked_file=$(dirname "$PIP_VERSION_FILE")/locked-$(basename "$PIP_VERSION_FILE")
+    [ -f "$locked_file" ] || locked_file=
+    local para
     PIP_CACHE_PATH=${PKG_CACHE_PATH}/pip
     PKG_CACHE_OPTION="--cache-dir=${PIP_CACHE_PATH}"
 
@@ -345,6 +358,14 @@ run_pip_command()
     fi
 
     if [[ "$SKIP_BUILD_HOOK" == y || "$ENABLE_VERSION_CONTROL_PY" != "y" ]]; then
+        if [[ "$SKIP_BUILD_HOOK" != y && -n "$locked_file" ]]; then
+            for para in "$@"; do
+                if [ "$para" == "install" ]; then
+                    set -- "$@" -c "$locked_file"
+                    break
+                fi
+            done
+        fi
 		if [ ! -z "$(get_version_cache_option)" ]; then
 			FLOCK ${PIP_CACHE_PATH}
 			$REAL_COMMAND ${PKG_CACHE_OPTION} "$@"
@@ -370,6 +391,7 @@ run_pip_command()
     local released_file=$pip_version_file.released
     local released newly_released=""
     [ -f "$pip_version_file" ] && cp -f $pip_version_file $tmp_version_file
+    [ -n "$locked_file" ] && drop_locked_pins $tmp_version_file $locked_file
     if [ -f "$released_file" ]; then
         for released in $(cat $released_file); do
             drop_pip_pin $tmp_version_file $released
@@ -400,6 +422,9 @@ run_pip_command()
         newly_released+=$(comm -23 <(echo "$pins_before") <(cut -d= -f1 $tmp_version_file | sort -u) | sed 's/^/ /' | tr -d '\n')
         parameters+=("-c")
         parameters+=("${tmp_version_file}")
+    fi
+    if [ "$install" == "y" ] && [ -n "$locked_file" ]; then
+        parameters+=("-c" "$locked_file")
     fi
 
     # The hook builds without isolation, so a source build uses the build tools installed
@@ -436,7 +461,12 @@ run_pip_command()
         for name in $pins; do
             pin=$(awk -F'==' -v name="$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]\+/-/g')" \
                 '{ n = tolower($1); gsub(/[-_.]+/, "-", n); if (n == name) print }' $tmp_version_file)
-            [ -z "$pin" ] && continue
+            if [ -z "$pin" ]; then
+                pin=$(awk -F'==' -v name="$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]\+/-/g')" \
+                    '{ n = tolower($1); gsub(/[-_.]+/, "-", n); if (n == name) print }' ${locked_file:-/dev/null})
+                [ -n "$pin" ] && echo "pip build hook: the locked ${pin//$'\n'/, } ($locked_file) blocks the install; a locked version is never released" 1>&2
+                continue
+            fi
             # A package pinned under two spellings matches two lines. Keep the message on one
             # line, so a check that reads it, such as build_vs_configured_host.sh, sees it whole.
             echo "pip build hook: the frozen ${pin//$'\n'/, } blocks the install, releasing it for the rest of this build" 1>&2
@@ -467,7 +497,7 @@ run_pip_command()
         printf '%s\n' $newly_released | $SUDO tee -a $released_file > /dev/null
     fi
     if [ "$result" != 0 ] && [ "$install" == "y" ]; then
-        echo "pip build hook: the install failed with the frozen versions in $pip_version_file as constraints" 1>&2
+        echo "pip build hook: the install failed with the frozen versions in $pip_version_file${locked_file:+ and the locked versions in $locked_file} as constraints" 1>&2
     fi
     rm -f $tmp_version_file $pip_log
     return $result
