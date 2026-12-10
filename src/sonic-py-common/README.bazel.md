@@ -18,7 +18,8 @@ Keep installed package declarations aligned with `setup.py`. Declare a new
 third-party import in `BUILD.bazel` and this directory's `requirements.in`.
 Config-engine's lock names that file as a source and resolves both components
 into one shared `src/sonic-config-engine/requirements_lock.txt`; both use `@config_engine_pip`
-for pip dependencies. Production
+for pip dependencies. The gNOI generator, grpcio-tools, is a build tool with its own lock in
+`generator/` (`@gnoi_generator_pip`). Production
 `redis-dump-load` uses the registry module; its pip source pin is retained only
 for the legacy SWSSSDK test dependency.
 For example, change the `natsort` pin here, then
