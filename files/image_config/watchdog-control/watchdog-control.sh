@@ -10,6 +10,8 @@ DEFAULT_WATCHDOG_DEVICE="/dev/watchdog0"
 DEFAULT_WATCHDOG_TIMEOUT="600"
 DEFAULT_WATCHDOG_PRETIMEOUT="300"
 WATCHDOG_CONFIG_OVERRIDE=""
+WATCHDOG_CONFIRM_SERVICE_ACTIVATION=no
+WATCHDOG_START_WAIT=10
 
 # read SONiC immutable variables
 [ -f /etc/sonic/sonic-environment ] && . /etc/sonic/sonic-environment
@@ -23,7 +25,6 @@ function debug()
         echo "$(date) $0: $1"
     fi
 }
-
 
 function getBootType()
 {
@@ -66,6 +67,92 @@ function config_error()
     return 1
 }
 
+function get_daemon_config_value()
+{
+    [[ -r "${WATCHDOG_CONFIG}" ]] || return 1
+    awk -v key="$1" '
+        { sub(/#.*/, "") }
+        index($0, "=") {
+            name = substr($0, 1, index($0, "=") - 1)
+            value = substr($0, index($0, "=") + 1)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+            if (name == key) result = value
+        }
+        END { print result }
+    ' "${WATCHDOG_CONFIG}"
+}
+
+function canonical_watchdog_device()
+{
+    local device
+    device="$(readlink -f -- "$1")" || return 1
+    # The legacy Linux watchdog node addresses watchdog0.
+    [[ "${device}" != /dev/watchdog ]] || device=/dev/watchdog0
+    [[ "${device}" =~ ^/dev/watchdog[0-9]+$ ]] || return 1
+    echo "${device}"
+}
+
+function get_managed_watchdog_device()
+{
+    local device
+    device="$(get_daemon_config_value watchdog-device)" || return 1
+    canonical_watchdog_device "${device:-${DEFAULT_WATCHDOG_DEVICE}}"
+}
+
+function watchdog_state()
+{
+    local sysfs state
+    sysfs="$(get_watchdog_sysfs_path "$1")" || return 1
+    state="$(cat "${sysfs}/state" 2> /dev/null)" || return 1
+    case "${state}" in
+        active|inactive) echo "${state}" ;;
+        *) return 1 ;;
+    esac
+}
+
+function read_watchdog_timeouts()
+{
+    local sysfs timeout pretimeout=0
+    sysfs="$(get_watchdog_sysfs_path "$1")" || return 1
+    timeout="$(cat "${sysfs}/timeout" 2> /dev/null)" || return 1
+    if watchdog_supports_pretimeout "${sysfs}"; then
+        pretimeout="$(cat "${sysfs}/pretimeout" 2> /dev/null)" || return 1
+    fi
+    [[ "${timeout}" =~ ^[0-9]{1,10}$ && "${pretimeout}" =~ ^[0-9]{1,10}$ ]] || return 1
+    (( 10#${timeout} > 0 && 10#${timeout} <= 2147483647 &&
+       10#${pretimeout} < 10#${timeout} )) || return 1
+    echo "$((10#${timeout})) $((10#${pretimeout}))"
+}
+
+function require_stoppable_watchdog()
+{
+    local sysfs nowayout
+    sysfs="$(get_watchdog_sysfs_path "$1")" || return 1
+    nowayout="$(cat "${sysfs}/nowayout" 2> /dev/null)" || {
+        config_error "Cannot determine whether watchdog $1 can be stopped"
+        return 1
+    }
+    [[ "${nowayout}" == 0 ]] || {
+        config_error "Watchdog $1 cannot be safely stopped (nowayout=${nowayout})"
+        return 1
+    }
+}
+
+function disarm_watchdog_device()
+{
+    case "$(watchdog_state "$1")" in
+        inactive) return 0 ;;
+        active) ;;
+        *) config_error "Cannot determine watchdog $1 state before disarm"; return 1 ;;
+    esac
+    require_stoppable_watchdog "$1" || return 1
+    # Standard Linux magic-close handling; verify hardware rather than relying
+    # on the write/close exit status. An existing owner makes this open fail.
+    printf V > "$1" || return 1
+    [[ "$(watchdog_state "$1")" == inactive ]]
+}
+
 function is_smart_switch_dpu()
 {
     if [[ ! -f "$PLATFORM_JSON" ]]; then
@@ -79,20 +166,75 @@ function is_smart_switch_dpu()
     fi
 }
 
+function report_watchdog_state()
+{
+    local service state
+    service="$(systemctl is-active "${WATCHDOG_SERVICE}" 2> /dev/null || true)"
+    state="$(watchdog_state "$1")" || state=unknown
+    config_error "Watchdog state: service=${service:-unknown}; device=$1 state=${state}"
+}
+
+function require_watchdog_inactive()
+{
+    local service device managed
+    service="$(systemctl is-active "${WATCHDOG_SERVICE}" 2> /dev/null || true)"
+    case "${service}" in
+        inactive|failed) ;;
+        *) config_error "Disable the watchdog before changing its configuration"; return 1 ;;
+    esac
+    managed="$(get_managed_watchdog_device)" || return 1
+    for device in "${managed}" "$1"; do
+        case "$(watchdog_state "${device}")" in
+            inactive) ;;
+            active) config_error "Disable the watchdog before changing its configuration"; return 1 ;;
+            *) config_error "Cannot confirm watchdog ${device} is disarmed"; return 1 ;;
+        esac
+    done
+}
+
 function disable_watchdog()
 {
+    local device state service sysfs
     if systemctl list-unit-files "${WATCHDOG_SERVICE}" > /dev/null 2>&1; then
-        debug "Stopping Linux watchdog service"
-        systemctl stop "${WATCHDOG_SERVICE}" || true
-        systemctl disable "${WATCHDOG_SERVICE}" || true
+        device="$(get_managed_watchdog_device)" || return 1
+        sysfs="$(get_watchdog_sysfs_path "${device}")" || sysfs=""
+        if [[ -n "${sysfs}" ]]; then
+            state="$(watchdog_state "${device}")" || {
+                config_error "Cannot determine watchdog state during disable"
+                return 1
+            }
+            service="$(systemctl is-active "${WATCHDOG_SERVICE}" 2> /dev/null || true)"
+            if [[ "${state}" == active || "${service}" != inactive && "${service}" != failed ]]; then
+                require_stoppable_watchdog "${device}" || return 1
+            fi
+            if ! systemctl stop "${WATCHDOG_SERVICE}" || ! disarm_watchdog_device "${device}"; then
+                report_watchdog_state "${device}"
+                config_error "Failed to stop and disarm watchdog"
+                return 1
+            fi
+            if ! systemctl disable "${WATCHDOG_SERVICE}"; then
+                report_watchdog_state "${device}"
+                config_error "Watchdog is disarmed but disabling automatic startup failed"
+                return 1
+            fi
+            return 0
+        fi
+        # Preserve the boot-time legacy path on platforms without a registered
+        # Linux watchdog. Never assume a running/unverifiable device is safe.
+        if [[ -e "${device}" ]] || systemctl is-active --quiet "${WATCHDOG_SERVICE}"; then
+            config_error "Cannot verify the configured watchdog device during disable"
+            return 1
+        fi
+        systemctl stop "${WATCHDOG_SERVICE}" || return 1
+        systemctl disable "${WATCHDOG_SERVICE}" || return 1
     fi
 
-    # Obtain boot type from kernel arguments
-    BOOT_TYPE=`getBootType`
-    if [[ -x ${WATCHDOG_UTIL} ]]; then
-        debug "Disabling Watchdog during bootup after $BOOT_TYPE"
-        ${WATCHDOG_UTIL} disarm
+    BOOT_TYPE="$(getBootType)"
+    if [[ -x "${WATCHDOG_UTIL}" ]]; then
+        debug "Disabling Watchdog during bootup after ${BOOT_TYPE}"
+        "${WATCHDOG_UTIL}" disarm || return 1
     fi
+    return 0
 }
 
 function enable_watchdog()
@@ -177,7 +319,8 @@ function get_watchdog_sysfs_path()
     local watchdog_name
     local watchdog_sysfs_path
 
-    watchdog_name="$(basename "$(readlink -f "${watchdog_device}")")"
+    watchdog_device="$(canonical_watchdog_device "${watchdog_device}")" || return 1
+    watchdog_name="${watchdog_device##*/}"
     watchdog_sysfs_path="/sys/class/watchdog/${watchdog_name}"
 
     if [[ -d "${watchdog_sysfs_path}" ]]; then
@@ -306,21 +449,21 @@ function configure_watchdog_defaults()
     fi
 
     if grep -q '^run_wd_keepalive=' "${WATCHDOG_DEFAULT}"; then
-        sed -i 's/^run_wd_keepalive=.*/run_wd_keepalive=0/' "${WATCHDOG_DEFAULT}"
+        sed -i 's/^run_wd_keepalive=.*/run_wd_keepalive=0/' "${WATCHDOG_DEFAULT}" || return 1
     else
-        echo 'run_wd_keepalive=0' >> "${WATCHDOG_DEFAULT}"
+        echo 'run_wd_keepalive=0' >> "${WATCHDOG_DEFAULT}" || return 1
     fi
 
     if grep -q '^run_watchdog=' "${WATCHDOG_DEFAULT}"; then
-        sed -i 's/^run_watchdog=.*/run_watchdog=1/' "${WATCHDOG_DEFAULT}"
+        sed -i 's/^run_watchdog=.*/run_watchdog=1/' "${WATCHDOG_DEFAULT}" || return 1
     else
-        echo 'run_watchdog=1' >> "${WATCHDOG_DEFAULT}"
+        echo 'run_watchdog=1' >> "${WATCHDOG_DEFAULT}" || return 1
     fi
 
     if grep -q '^watchdog_options=' "${WATCHDOG_DEFAULT}"; then
-        sed -i "s|^watchdog_options=.*|watchdog_options=\"--config-file ${WATCHDOG_CONFIG}\"|" "${WATCHDOG_DEFAULT}"
+        sed -i "s|^watchdog_options=.*|watchdog_options=\"--config-file ${WATCHDOG_CONFIG}\"|" "${WATCHDOG_DEFAULT}" || return 1
     else
-        echo "watchdog_options=\"--config-file ${WATCHDOG_CONFIG}\"" >> "${WATCHDOG_DEFAULT}"
+        echo "watchdog_options=\"--config-file ${WATCHDOG_CONFIG}\"" >> "${WATCHDOG_DEFAULT}" || return 1
     fi
 }
 
@@ -329,7 +472,7 @@ function set_watchdog_config_value()
     local key="$1"
     local value="$2"
 
-    sed -i "/^[[:space:]]*${key}[[:space:]]*=.*/d" "${WATCHDOG_CONFIG}"
+    sed -i "/^[[:space:]]*${key}[[:space:]]*=.*/d" "${WATCHDOG_CONFIG}" || return 1
     echo "${key} = ${value}" >> "${WATCHDOG_CONFIG}"
 }
 
@@ -343,53 +486,129 @@ function configure_watchdog()
         return 1
     fi
 
-    set_watchdog_config_value "watchdog-device" "${watchdog_device}"
-    set_watchdog_config_value "watchdog-timeout" "${watchdog_timeout}"
+    set_watchdog_config_value "watchdog-device" "${watchdog_device}" || return 1
+    set_watchdog_config_value "watchdog-timeout" "${watchdog_timeout}" || return 1
+}
+
+function start_watchdog_service()
+{
+    local deadline
+    if [[ "${WATCHDOG_CONFIRM_SERVICE_ACTIVATION}" != yes ]]; then
+        # watchdog-control.service is ordered Before=watchdog.service.
+        systemctl start --no-block "${WATCHDOG_SERVICE}"
+        return
+    fi
+    systemctl start "${WATCHDOG_SERVICE}" || return 1
+    deadline=$((SECONDS + WATCHDOG_START_WAIT))
+    while (( SECONDS < deadline )); do
+        if systemctl is-active --quiet "${WATCHDOG_SERVICE}" &&
+           [[ "$(watchdog_state "${watchdog_device}")" == active ]]; then
+            return 0
+        fi
+        systemctl is-failed --quiet "${WATCHDOG_SERVICE}" && break
+        sleep 0.2
+    done
+    config_error "Watchdog service did not become active and arm the selected device"
+}
+
+function apply_watchdog_enable()
+{
+    configure_watchdog "${watchdog_device}" "${watchdog_timeout}" || return 1
+    configure_watchdog_defaults || return 1
+    configure_watchdog_timeouts "${watchdog_device}" "${watchdog_timeout}" "${watchdog_pretimeout}" "${watchdog_sysfs_path}" || return 1
+    # Read actual values without requiring an exact match: drivers may round.
+    read_watchdog_timeouts "${watchdog_device}" > /dev/null || return 1
+    # Vendor sysfs setters may arm the hardware; disarm it until the daemon
+    # is ready to own and service it.
+    disarm_watchdog_device "${watchdog_device}" || return 1
+    systemctl unmask "${WATCHDOG_SERVICE}" || return 1
+    systemctl enable "${WATCHDOG_SERVICE}" || return 1
+    systemctl reset-failed "${WATCHDOG_SERVICE}" || return 1
+    start_watchdog_service || return 1
+    if [[ "${WATCHDOG_CONFIRM_SERVICE_ACTIVATION}" == yes ]]; then
+        read_watchdog_timeouts "${watchdog_device}" > /dev/null || return 1
+    fi
+}
+
+function cleanup_failed_watchdog_enable()
+{
+    local failed=no
+    if ! systemctl stop "${WATCHDOG_SERVICE}"; then
+        failed=yes
+    elif ! disarm_watchdog_device "${watchdog_device}"; then
+        failed=yes
+    fi
+    systemctl disable "${WATCHDOG_SERVICE}" || failed=yes
+    if [[ "${failed}" == yes ]]; then
+        config_error "Watchdog enable cleanup failed; the device may remain armed"
+    fi
+    report_watchdog_state "${watchdog_device}"
+    config_error "Failed to enable watchdog; saved settings were retained"
 }
 
 function enable_linux_watchdog_service()
 {
-    local watchdog_device
-    local watchdog_sysfs_path
-    local watchdog_timeout
-    local watchdog_pretimeout
-
+    local watchdog_device watchdog_sysfs_path watchdog_timeout watchdog_pretimeout managed
     if ! systemctl list-unit-files "${WATCHDOG_SERVICE}" > /dev/null 2>&1; then
-        debug "${WATCHDOG_SERVICE} is not installed"
+        config_error "${WATCHDOG_SERVICE} is not installed"
         return 1
     fi
-
-    # Validate the complete pair and device capability before stopping keepalives.
+    if systemctl is-active --quiet "${WATCHDOG_SERVICE}"; then
+        managed="$(get_managed_watchdog_device)" || return 1
+        [[ "$(watchdog_state "${managed}")" == active ]] || {
+            config_error "Watchdog service is running but its hardware is not confirmed active"
+            return 1
+        }
+        return 0
+    fi
     validate_watchdog_settings || return 1
-    if [[ ! -f "${WATCHDOG_CONFIG}" ]]; then
-        config_error "${WATCHDOG_CONFIG} does not exist"
-        return 1
+    require_watchdog_inactive "${watchdog_device}" || return 1
+    # A failed enable must be able to disarm any hardware it has opened.
+    require_stoppable_watchdog "${watchdog_device}" || return 1
+    if apply_watchdog_enable; then
+        return 0
     fi
-    systemctl stop "${WATCHDOG_SERVICE}" || return 1
-    configure_watchdog_timeouts "${watchdog_device}" "${watchdog_timeout}" "${watchdog_pretimeout}" "${watchdog_sysfs_path}" || return 1
-    configure_watchdog "${watchdog_device}" "${watchdog_timeout}" || return 1
-    configure_watchdog_defaults
-
-    debug "Starting Linux watchdog service using ${watchdog_device}, timeout ${watchdog_timeout}, pretimeout ${watchdog_pretimeout}"
-    systemctl unmask "${WATCHDOG_SERVICE}" || true
-    systemctl enable "${WATCHDOG_SERVICE}" || true
-    systemctl reset-failed "${WATCHDOG_SERVICE}" || true
-    systemctl restart --no-block "${WATCHDOG_SERVICE}"
+    cleanup_failed_watchdog_enable
+    return 1
 }
 
-function main()
+function show_usage()
 {
-    if (( $# > 0 )); then
-        if [[ $# -ne 2 || "$1" != --validate ]] ||
-           ! jq -e 'type == "object"' > /dev/null 2>&1 <<< "$2"; then
-            config_error "Usage: $0 [--validate <watchdog-config-json>]"
-            return 1
-        fi
-        WATCHDOG_CONFIG_OVERRIDE="$2"
-        validate_watchdog_settings
-        return
-    fi
+    cat <<EOF
+Usage:
+  $0                       Apply CONFIG_DB settings during boot (asynchronous startup).
+  $0 --apply               Apply CONFIG_DB settings and confirm service activation.
+  $0 --validate <json>     Validate proposed settings and require an inactive watchdog.
+  $0 --help                Show this usage information.
 
+Validation does not change CONFIG_DB, files, timers or service state.
+EOF
+}
+
+function validate_watchdog_config()
+{
+    local watchdog_device watchdog_sysfs_path watchdog_timeout watchdog_pretimeout
+    if (( $# != 1 )); then
+        config_error "--validate requires one JSON configuration argument"
+        show_usage >&2
+        return 1
+    fi
+    if ! jq -e 'type == "object"' > /dev/null 2>&1 <<< "$1"; then
+        config_error "Watchdog configuration must be a JSON object"
+        return 1
+    fi
+    local WATCHDOG_CONFIG_OVERRIDE="$1"
+    validate_watchdog_settings || return 1
+    require_watchdog_inactive "${watchdog_device}"
+}
+
+function apply_watchdog_config()
+{
+    if (( $# != 0 )); then
+        config_error "Unexpected number of arguments."
+        show_usage >&2
+        return 1
+    fi
     if is_smart_switch_dpu; then
         # Keep watchdog enabled for smart switch DPUs
         # Smart switch DPUs uses ARM SBSA Generic Watchdog,
@@ -400,6 +619,36 @@ function main()
     else
         disable_watchdog
     fi
+}
+
+function main()
+{
+    case "${1:-}" in
+        "")
+            apply_watchdog_config "$@"
+            ;;
+        --apply)
+            shift
+            WATCHDOG_CONFIRM_SERVICE_ACTIVATION=yes
+            apply_watchdog_config "$@"
+            ;;
+        --validate)
+            shift
+            validate_watchdog_config "$@"
+            ;;
+        --help|-h)
+            if (( $# != 1 )); then
+                config_error "--help does not accept arguments"
+                return 1
+            fi
+            show_usage
+            ;;
+        *)
+            config_error "Unknown watchdog-control command"
+            show_usage >&2
+            return 1
+            ;;
+    esac
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
