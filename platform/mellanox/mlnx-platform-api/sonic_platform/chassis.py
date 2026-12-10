@@ -830,16 +830,14 @@ class Chassis(ChassisBase):
                 # asic becomes not available: emit removal events for its modules,
                 # cancel any pending reset waits, and unregister its polling fds
                 value = '0'
-                ready_asic_val = False
                 if wait_ready_task is not None:
                     for s in sfp_set:
                         wait_ready_task.cancel_wait(s.sdk_index)
                 self._disable_polling_for_asic(asic_id)
+                self.module_host_mgmt_initializer.mark_asic_not_ready(asic_index)
             else:
                 value = '1'
-                ready_asic_val = True
                 self._enable_polling_for_asic(asic_id)
-            self.module_host_mgmt_initializer.set_asic_ready_value(asic_index, ready_asic_val)
             # The change event dict is keyed by the 1-based physical port index,
             # which is not sdk_index + 1 on a CPO platform: the banks of an OE
             # share one sdk_index, and the service port follows the OEs in SDK
