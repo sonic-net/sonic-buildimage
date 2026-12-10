@@ -7,8 +7,8 @@ grpcio==1.71.0
 grpcio-tools==1.71.0
 # First release without Python 3.13 SyntaxWarnings (sonic-net/sonic-buildimage#25324)
 pyangbind==0.8.7
-# Current release when added (sonic-net/sonic-buildimage#4732)
-redis==3.5.3
+# redis-dump-load, sonic-utilities
+redis==8.2.0
 # ssdutil (sonic-net/sonic-buildimage#19362).
 blkinfo
 # ifupdown2 3.0.0 (sonic-net/sonic-buildimage#8418).
