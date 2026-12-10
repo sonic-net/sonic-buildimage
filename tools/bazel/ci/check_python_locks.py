@@ -3,6 +3,8 @@
 Renovate runs the same header command when it updates a pin. Locks without a
 readable header must be listed in OTHER_GENERATORS.
 
+A package may be pinned in only one of a lock's sources.
+
   python3 -B -m tools.bazel.ci.check_python_locks           # check
   python3 -B -m tools.bazel.ci.check_python_locks --write   # regenerate in place
 """
@@ -98,6 +100,33 @@ def uv_version_mismatch():
     return None
 
 
+# A requirement line: its name, optional extras, then what follows.
+REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)$")
+# A version specifier or a direct reference: the line fixes which versions the lock may hold.
+CONSTRAINT = re.compile(r"^(===?|~=|!=|<=?|>=?|@)")
+
+
+def pinned(text):
+    """Return {normalized name: line} for each requirement with a version specifier or URL."""
+    pins = {}
+    for line in text.splitlines():
+        line = re.split(r"\s#", line, maxsplit=1)[0].strip()
+        match = REQUIREMENT.match(line)
+        if line.startswith(("#", "-")) or not match or not CONSTRAINT.match(match.group(2)):
+            continue
+        pins[re.sub(r"[-_.]+", "-", match.group(1)).lower()] = line
+    return pins
+
+
+def duplicate_pins(pins_by_source):
+    """Return {name: [sources]} for each package that more than one source of a lock pins."""
+    sources_by_name = {}
+    for source, pins in pins_by_source.items():
+        for name in pins:
+            sources_by_name.setdefault(name, []).append(source)
+    return {name: sources for name, sources in sorted(sources_by_name.items()) if len(sources) > 1}
+
+
 def tracked_locks():
     files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True,
                            capture_output=True, text=True).stdout.split("\0")
@@ -166,6 +195,15 @@ def main(argv=None):
             for source, lines in included.items():
                 print(f"FAIL {lock}: {source} has {', '.join(lines)}. Renovate cannot edit a pin in an "
                       f"included file: name that file as a source in the lock's header instead.")
+            failures += 1
+            continue
+        pins = {source: pinned((ROOT / source).read_text()) for source in sources}
+        duplicates = duplicate_pins(pins)
+        if duplicates:
+            for name, owners in duplicates.items():
+                print(f"FAIL {lock}: {name} is pinned in {' and '.join(owners)} "
+                      f"({'; '.join(pins[source][name] for source in owners)}). Keep the version in one "
+                      f"of them and list the package without a version in the others.")
             failures += 1
             continue
         try:
