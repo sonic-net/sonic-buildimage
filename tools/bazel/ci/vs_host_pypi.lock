@@ -1,8 +1,7 @@
 # PyPI archives for the stock CPython 3.13 AMD64 Trixie VS host.
 # requirement SHA-256 URL
-azure-common==1.1.28 5c12d3dcf4ec20599ca6b0d3e09e86e146353d443e7fcc050c9a19c1f9df20ad https://files.pythonhosted.org/packages/62/55/7f118b9c1b23ec15ca05d15a578d8207aa1706bc6f7c87218efffbbf875d/azure_common-1.1.28-py2.py3-none-any.whl
-azure-nspkg==3.0.2 31a060caca00ed1ebd369fc7fe01a56768c927e404ebc92268f4d9d636435e28 https://files.pythonhosted.org/packages/c4/0c/c562be95a9a2ed52454f598571cf300b1114d0db2aa27f5b8ed3bb9cd0c0/azure_nspkg-3.0.2-py3-none-any.whl
-azure-storage==0.36.0 4c406422e3edd41920bb1f0c3930c34fee3eb0d55258ef7ec7308ccbb9385ad5 https://files.pythonhosted.org/packages/76/26/482c033f8f3a48d16cf75aad91c3e1256856719f4117fabb4696d33aa5da/azure_storage-0.36.0-py2.py3-none-any.whl
+azure-core==1.41.0 522b4011e8180b1a3dcd2024396a4e7fe9ac37fb8597db47163d230b5efe892d https://files.pythonhosted.org/packages/5b/db/325c6d7312d2200251c52323878281045aaffcb5586612296484e4280eaa/azure_core-1.41.0-py3-none-any.whl
+azure-storage-file-share==12.27.1 5705389913344049d2f7bc63e11080143f3a7d87d89051b699176b5848716470 https://files.pythonhosted.org/packages/29/00/ac08a1cd51ebee179f4cb70b058796b2e67bbf54d53b2683c8bffed7954d/azure_storage_file_share-12.27.1-py3-none-any.whl
 bitarray==2.8.5 b7564fd218cc4479f7f0106d341e096f78907b47865aeeff702c807df1927c01 https://files.pythonhosted.org/packages/2e/7b/31d117a213a0a42a5c5f48bab3e5786b98952d243022d43727f379db0e16/bitarray-2.8.5.tar.gz
 blkinfo==0.2.0 322a906595f78832d6725ac74a0b9fd2794df3388584d9f05c1a2f8e19324851 https://files.pythonhosted.org/packages/51/04/92c0f6d2cae019384f01db784014408c98c01a9520a757cd1fd382ab95c4/blkinfo-0.2.0.tar.gz
 certifi==2026.11.20 7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl
@@ -18,6 +17,7 @@ grpcio-tools==1.71.0 e52a041afc20ab2431d756b6295d727bd7adee813b21b06a3483f4a7a15
 idna==3.20 ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl
 ipaddr==2.2.0 4092dfe667588d16aa12b59acb7c8a4024e5dcb23a681cd0b0b602373eca88d6 https://files.pythonhosted.org/packages/9d/a7/1b39a16cb90dfe491f57e1cab3103a15d4e8dd9a150872744f531b1106c1/ipaddr-2.2.0.tar.gz
 ipaddress==1.0.23 6e0f4a39e66cb5bb9a137b00276a2eff74f93b71dcbdad6f10ff7df9d3557fcc https://files.pythonhosted.org/packages/c2/f8/49697181b1651d8347d24c095ce46c7346c37335ddc7d255833e7cde674d/ipaddress-1.0.23-py2.py3-none-any.whl
+isodate==0.7.2 28009937d8031054830160fce6d409ed342816b543597cece116d966c6d99e15 https://files.pythonhosted.org/packages/15/aa/0aca39a37d3c7eb941ba736ede56d689e7be91cab5d9ca846bde3999eba6/isodate-0.7.2-py3-none-any.whl
 jsondiff==2.2.1 b1f0f7e2421881848b1d556d541ac01a91680cfcc14f51a9b62cdf4da0e56722 https://files.pythonhosted.org/packages/63/94/a8066f84d62ab666d61ef97deba1a33126e3e5c0c0da2c458ada17053ed6/jsondiff-2.2.1-py3-none-any.whl
 jsonpatch==1.48 389f25f006940b7bc939c33ca0f6cf8875527dc70599520652a269040ce40b63 https://files.pythonhosted.org/packages/76/79/524d5f481ffd5095dd8fdf273bc410214d1a2bb19e6c9a3f379071f1cfc4/jsonpatch-1.48-py3-none-any.whl
 jsonpointer==3.12 89f391335ee2719ae72149e1bf30a4d4c7c5d92f15a3f53faa8d20cc7c6c7f19 https://files.pythonhosted.org/packages/72/07/3c953fceee478798f6bdf7b39e0da0793f437e8b5f9e9e1360fba32fb25c/jsonpointer-3.12-py3-none-any.whl
