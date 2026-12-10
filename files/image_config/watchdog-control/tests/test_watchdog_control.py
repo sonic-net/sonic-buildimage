@@ -92,6 +92,8 @@ systemctl() {
             if [[ -e "$TEST_SYSFS/bad-start-pair-once" ]]; then
                 rm "$TEST_SYSFS/bad-start-pair-once"
                 echo 190 > "$path/timeout"
+            elif [[ -e "$TEST_SYSFS/post-start-timeout" ]]; then
+                cat "$TEST_SYSFS/post-start-timeout" > "$path/timeout"
             fi ;;
         disable)
             [[ ! -e "$TEST_SYSFS/fail-disable-once" ]] || {
@@ -397,14 +399,86 @@ enable_linux_watchdog_service
 
     def test_safe_driver_rounding_is_accepted(self):
         (self.sysfs / "round-timeout-once").touch()
-        result = self.enable({"timeout": "480", "pretimeout": "180"})
+        result = self.enable({"timeout": "321", "pretimeout": "300"})
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.pair(), (479, 180))
+        self.assertEqual(self.pair(), (320, 300))
 
-    def test_no_keepalive_interval_rule_added_in_this_change(self):
-        result = self.run_script({}, '''main --validate '{"timeout":"11","pretimeout":"10"}' ''')
+    def test_keepalive_margin_boundaries(self):
+        for timeout, pretimeout, accepted in ((20, 0, True), (19, 0, False),
+                                             (320, 300, True), (319, 300, False)):
+            with self.subTest(timeout=timeout, pretimeout=pretimeout):
+                config = {"timeout": str(timeout), "pretimeout": str(pretimeout)}
+                result = self.run_script({}, "main --validate '" + json.dumps(config) + "'")
+                self.assertEqual(result.returncode == 0, accepted, result.stderr)
+                if not accepted:
+                    self.assertIn("at least twice the keepalive interval", result.stderr)
+                self.assertFalse(self.log.exists())
+                self.assertEqual(self.pair(), (600, 300))
+
+    def test_keepalive_interval_comes_from_daemon_config(self):
+        config = (self.sysfs / "watchdog.conf").read_text().replace(
+            "interval = 10", "  interval = 15  # Custom daemon interval")
+        (self.sysfs / "watchdog.conf").write_text(config)
+        for timeout, accepted in ((330, True), (329, False)):
+            with self.subTest(timeout=timeout):
+                result = self.run_script({"timeout": str(timeout), "pretimeout": "300"})
+                self.assertEqual(result.returncode == 0, accepted, result.stderr)
+                if not accepted:
+                    self.assertIn("(15s)", result.stderr)
+                self.assertFalse(self.log.exists())
+
+    def test_missing_or_invalid_interval_rejected_before_side_effects(self):
+        original = (self.sysfs / "watchdog.conf").read_text()
+        for value in (None, "", "0", "-1", "abc", "1+1", "2147483648", "99999999999"):
+            with self.subTest(value=value):
+                config = original.replace("interval = 10\n", "")
+                if value is not None:
+                    config += "interval = " + value + "\n"
+                (self.sysfs / "watchdog.conf").write_text(config)
+                result = self.enable()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("must be a positive integer", result.stderr)
+                self.assertFalse(self.log.exists())
+                self.assertEqual(self.pair(), (600, 300))
+
+    def test_missing_daemon_config_rejects_validation(self):
+        (self.sysfs / "watchdog.conf").unlink()
+        result = self.run_script({}, "main --validate '{}'")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cannot read watchdog keepalive interval", result.stderr)
+        self.assertFalse(self.log.exists())
+
+    def test_interval_with_leading_zero_is_decimal(self):
+        config = (self.sysfs / "watchdog.conf").read_text().replace("interval = 10", "interval = 010")
+        (self.sysfs / "watchdog.conf").write_text(config)
+        result = self.run_script({"timeout": "20", "pretimeout": "0"})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.log.exists())
+
+    def test_unsafe_driver_rounding_triggers_cleanup_before_start(self):
+        (self.sysfs / "round-timeout-once").touch()
+        result = self.enable({"timeout": "320", "pretimeout": "300"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("at least twice the keepalive interval", result.stderr)
+        self.assertNotIn("systemctl start", self.log.read_text())
+        self.assert_inactive()
+        self.assertEqual(self.pair(), (319, 300))
+
+    def test_unsafe_readback_after_start_triggers_cleanup(self):
+        (self.sysfs / "post-start-timeout").write_text("319\n")
+        result = self.enable({"timeout": "320", "pretimeout": "300"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("at least twice the keepalive interval", result.stderr)
+        self.assertIn("systemctl start", self.log.read_text())
+        self.assert_inactive()
+        self.assertEqual((self.sysfs / "service-enabled").read_text().strip(), "disabled")
+
+    def test_safe_readback_after_start_is_accepted(self):
+        (self.sysfs / "post-start-timeout").write_text("320\n")
+        result = self.enable({"timeout": "321", "pretimeout": "300"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.pair(), (320, 300))
+        self.assertEqual((self.sysfs / "service-state").read_text().strip(), "active")
 
     def test_disable_checks_nowayout_before_stopping_keepalives(self):
         self.make_active()

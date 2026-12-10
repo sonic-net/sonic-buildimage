@@ -93,6 +93,25 @@ function canonical_watchdog_device()
     echo "${device}"
 }
 
+function validate_watchdog_keepalive_interval()
+{
+    local timeout="$1" pretimeout="$2" interval
+    interval="$(get_daemon_config_value interval)" || {
+        config_error "Cannot read watchdog keepalive interval from ${WATCHDOG_CONFIG}"
+        return 1
+    }
+    if [[ ! "${interval}" =~ ^[0-9]{1,10}$ ]] ||
+       (( 10#${interval} <= 0 || 10#${interval} > 2147483647 )); then
+        config_error "Watchdog keepalive interval must be a positive integer in ${WATCHDOG_CONFIG}"
+        return 1
+    fi
+    interval=$((10#${interval}))
+    if (( timeout - pretimeout < 2 * interval )); then
+        config_error "Watchdog timeout minus pretimeout must be at least twice the keepalive interval (${interval}s)"
+        return 1
+    fi
+}
+
 function get_managed_watchdog_device()
 {
     local device
@@ -122,6 +141,7 @@ function read_watchdog_timeouts()
     [[ "${timeout}" =~ ^[0-9]{1,10}$ && "${pretimeout}" =~ ^[0-9]{1,10}$ ]] || return 1
     (( 10#${timeout} > 0 && 10#${timeout} <= 2147483647 &&
        10#${pretimeout} < 10#${timeout} )) || return 1
+    validate_watchdog_keepalive_interval "$((10#${timeout}))" "$((10#${pretimeout}))" || return 1
     echo "$((10#${timeout})) $((10#${pretimeout}))"
 }
 
@@ -387,6 +407,7 @@ function validate_watchdog_settings()
         config_error "Watchdog pretimeout must be less than timeout"
         return 1
     fi
+    validate_watchdog_keepalive_interval "${watchdog_timeout}" "${watchdog_pretimeout}" || return 1
 
     if (( watchdog_pretimeout > 0 )) && ! watchdog_supports_pretimeout "${watchdog_sysfs_path}"; then
         config_error "Watchdog ${watchdog_device} does not support pretimeout"
