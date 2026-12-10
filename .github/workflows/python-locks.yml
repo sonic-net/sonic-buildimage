@@ -1,0 +1,27 @@
+name: Python locks
+
+# Every pull request, no path filter, so the check can be required.
+on:
+  pull_request: {}
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regenerate:
+    name: Python locks match their sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
+          enable-cache: false
+      - name: Regenerate each lock from the command in its header
+        run: python3 -B -m tools.bazel.ci.check_python_locks
