@@ -85,7 +85,7 @@
       "enabled": false
     },
     {
-      "description": "Bazel's VS image and tools/bazel/ci/vs_host_pypi.lock do not read the host Python lock yet",
+      "description": "Bazel's VS image does not read the host Python lock yet",
       "matchFileNames": ["files/host-python/**"],
       "enabled": false
     },

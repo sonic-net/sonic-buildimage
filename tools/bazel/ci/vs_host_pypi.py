@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -20,9 +21,6 @@ CONSTRAINTS = Path("files/build/versions/host-image/versions-py3")
 HOST_LOCK = Path(__file__).resolve().parents[3] / "files/host-python/requirements_lock.txt"
 STOCK_CONFIG = Path("files/image_config/pip/pip.conf")
 STAGING = Path("var/lib/sonic-configured-host-pip")
-# pyangbind requires enum34 during installation. The host extension explicitly
-# uninstalls it immediately afterwards, so the final host constraints omit it.
-TRANSIENT_PINS = {"enum34==1.1.10"}
 
 
 def host_pins(constraints, host_lock):
@@ -33,10 +31,51 @@ def host_pins(constraints, host_lock):
     return locked | {pin for pin in constraints.read_text().splitlines() if norm(pin) not in names}
 
 
+def rank(filename):
+    """Order a release's files: CPython 3.13 x86-64 wheel, abi3 wheel, pure wheel, source."""
+    if filename.endswith(".whl"):
+        python, abi, platform = filename[:-4].split("-")[-3:]
+        linux = re.search(r"manylinux.*x86_64", platform)
+        if "cp313" in python.split(".") and abi == "cp313" and linux:
+            return 0
+        if abi == "abi3" and linux:
+            return 1
+        if platform == "any" and abi == "none" and "py3" in python.split("."):
+            return 2
+        return None
+    return 3 if filename.endswith((".tar.gz", ".zip")) else None
+
+
+def locked_archive(pin, text):
+    """The host lock's archive for one pin: a requirement, SHA-256 and URL line."""
+    name, _, version = pin.partition("==")
+    entry = re.search(rf"^{re.escape(name)}=={re.escape(version)}(?=[\s;\\]).*?(?=^\S|\Z)", text, re.M | re.S | re.I)
+    hashes = set(re.findall(r"--hash=sha256:([0-9a-f]{64})", entry.group(0) if entry else ""))
+    for attempt in range(3):
+        try:
+            with open_https(f"https://pypi.org/pypi/{name}/{version}/json", "pypi.org", timeout=60) as response:
+                files = [item for item in json.load(response)["urls"] if item["digests"]["sha256"] in hashes]
+            break
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+    ranked = sorted((rank(item["filename"]), item["filename"], item) for item in files
+                    if rank(item["filename"]) is not None)
+    if not ranked:
+        raise ValueError(f"no CPython 3.13 x86-64 archive in the host lock for {pin}")
+    best = ranked[0][2]
+    return f"{pin} {best['digests']['sha256']} {best['url']}"
+
+
 def archives(lock, constraints, host_lock=HOST_LOCK):
-    pins = host_pins(constraints, host_lock) | TRANSIENT_PINS
+    """The wheelhouse: the host lock's pins, and the frozen ones listed in the VS lock."""
+    pins = host_pins(constraints, host_lock)
+    text = host_lock.read_text()
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        locked = list(pool.map(lambda pin: locked_archive(pin, text), sorted(lock_pins(text, "amd64"))))
     seen = set()
-    for line in lock.read_text().splitlines():
+    for line in lock.read_text().splitlines() + locked:
         if not line or line.startswith("#"):
             continue
         requirement, digest, url = line.split()
@@ -49,9 +88,6 @@ def archives(lock, constraints, host_lock=HOST_LOCK):
             raise ValueError(f"invalid or stale configured-host Python lock: {requirement}")
         seen.add(requirement)
         yield filename, digest, url
-    missing = TRANSIENT_PINS - seen
-    if missing:
-        raise ValueError(f"missing transient configured-host Python archive: {', '.join(sorted(missing))}")
 
 
 def download(directory, archive):
