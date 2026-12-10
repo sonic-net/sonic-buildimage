@@ -6,6 +6,7 @@ load("@config_engine_pip//:requirements.bzl", "requirement")
 load("@rules_gzip//gzip/compress:defs.bzl", "gzip_compress")
 load("@rules_oci//oci:defs.bzl", "oci_image")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
+load("@rules_python//python:pip.bzl", "whl_filegroup")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@sonic_build_infra//python:source_package.bzl", "python_runtime_packages")
 load("@sonic_build_infra//tools/build_tools:defs.bzl", "build_tools_runtime")
@@ -447,7 +448,7 @@ py_test(
         requirement("pytest"),
         requirement("redis"),
         requirement("supervisor"),
-        requirement("swsssdk"),
+        "@sonic_py_swsssdk//:swsssdk",
     ],
 )
 
@@ -554,7 +555,7 @@ py_test(
         requirement("mockredispy"),
         requirement("pytest"),
         requirement("redis"),
-        requirement("swsssdk"),
+        "@sonic_py_swsssdk//:swsssdk",
     ],
 )
 
@@ -570,6 +571,15 @@ build_tools_runtime(
     profile = "elf",
 )
 
+# The py-common suite rebuilds its sdist with setup.py, which reads the
+# redis-dump-load distribution metadata as well as importing redisdl.
+whl_filegroup(
+    name = "py_common_redis_distribution",
+    testonly = True,
+    runfiles = True,
+    whl = "@redis_dump_load//:wheel",
+)
+
 py_test(
     name = "sonic_py_common_full_test",
     size = "large",
@@ -579,10 +589,12 @@ py_test(
         "--redis-server=$(rootpath :py_common_redis_runtime)/bin/redis-server",
     ],
     data = [
+        ":py_common_redis_distribution",
         ":py_common_redis_runtime",
         "//src/sonic-py-common:setup.py",
         "//src/sonic-py-common:test_sources",
     ],
+    imports = ["py_common_redis_distribution"],
     legacy_create_init = False,
     main = "integration/component_pytest_runner.py",
     python_version = "3.13",
@@ -590,13 +602,14 @@ py_test(
         "//src/sonic-py-common:sonic_py_common",
         requirement("grpcio"),
         requirement("grpcio-tools"),
+        requirement("ijson"),
         requirement("mock"),
         requirement("packaging"),
         requirement("protobuf"),
         requirement("pytest"),
         requirement("pytest-runner"),
         requirement("setuptools"),
-        requirement("swsssdk"),
+        "@sonic_py_swsssdk//:swsssdk",
         requirement("wheel"),
     ],
 )

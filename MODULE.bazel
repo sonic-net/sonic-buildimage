@@ -41,6 +41,8 @@ bazel_dep(name = "gawk", version = "5.3.2.sonic.1")
 bazel_dep(name = "googletest", version = "1.16.0")
 bazel_dep(name = "patchelf", version = "0.18.0.bcr.1")
 bazel_dep(name = "platforms", version = "1.1.0")
+# Use SONiC's patched redis-dump-load when source tests import the legacy SDK.
+bazel_dep(name = "sonic-py-swsssdk", version = "2.0.1-5878f93779df1bfdfe58ea00c8d34fe8261d362e", repo_name = "sonic_py_swsssdk")
 bazel_dep(name = "redis-dump-load", version = "1.1.sonic.2", repo_name = "redis_dump_load")
 single_version_override(
     module_name = "redis-dump-load",
@@ -185,7 +187,7 @@ python.toolchain(python_version = "3.11")
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
 
 pip.parse(
-    # bitarray 2.8.1 builds from source on Python 3.13. Use the native GCC
+    # bitarray 2.8.5 builds from source on Python 3.13. Use the native GCC
     # execution tools installed by CI rather than standalone Python's clang.
     environment = {
         "CC": "gcc",
@@ -981,7 +983,7 @@ bazel_dep(name = "makedumpfile", version = "1.7.7.sonic.2", repo_name = "makedum
 bazel_dep(name = "kdump-tools", version = "1.10.7.sonic.2", repo_name = "kdump_tools")
 bazel_dep(name = "pycairo", version = "1.26.1.sonic.2")
 bazel_dep(name = "blkinfo", version = "0.2.0.sonic.2", repo_name = "blkinfo")
-bazel_dep(name = "bitarray", version = "2.8.1.sonic.3", repo_name = "bitarray")
+bazel_dep(name = "bitarray", version = "2.8.5.sonic.1", repo_name = "bitarray")
 bazel_dep(name = "rasdaemon", version = "0.6.8.sonic.2", repo_name = "rasdaemon")
 bazel_dep(name = "ipaddr", version = "2.2.0.sonic.2", repo_name = "ipaddr")
 bazel_dep(name = "www-authenticate", version = "0.9.2.sonic.2", repo_name = "www_authenticate")

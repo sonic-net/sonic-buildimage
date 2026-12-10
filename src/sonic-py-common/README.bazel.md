@@ -17,10 +17,9 @@ Ordinary source additions in `sonic_py_common` are picked up by the source glob.
 Keep installed package declarations aligned with `setup.py`. Declare a new
 third-party import in `BUILD.bazel` and this directory's `requirements.in`.
 Config-engine includes that file and resolves both components into one shared
-`src/sonic-config-engine/requirements_lock.txt`; both use `@config_engine_pip`
-for pip dependencies. Production
-`redis-dump-load` uses the registry module; its pip source pin is retained only
-for the legacy SWSSSDK test dependency.
+`src/sonic-config-engine/requirements_lock.txt`. Both use `@config_engine_pip`
+for pip dependencies. The DB helpers and the legacy SWSSSDK test dependency
+use the same patched `redis-dump-load` from the SONiC Bazel registry.
 For example, change the `natsort` pin here, then
 [regenerate the shared lock](../sonic-config-engine/README.bazel.md#python-dependencies).
 SONiC libraries depend on targets maintained by their owning repositories.
