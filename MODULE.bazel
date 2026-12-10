@@ -29,12 +29,11 @@ watchdog_crates.from_cargo(
 use_repo(watchdog_crates, "bmp_watchdog_crates", "gnmi_watchdog_crates")
 include("//src/sonic-frr:deps.MODULE.bazel")
 
-# Cache Go module ZIPs by reviewed archive digests.
+# Root Go module repositories (go_deps.from_file below) are checked against each
+# owning module's go.sum (h1:).
 bazel_dep(name = "gazelle", version = "0.54.0.sonic.2", repo_name = "bazel_gazelle")
 bazel_dep(name = "rules_go", version = "0.65.0.sonic.3", repo_name = "io_bazel_rules_go")
 go_deps = use_extension("@bazel_gazelle//:extensions.bzl", "go_deps")
-go_deps.zip_lock(file = "//tools/bazel/go:go.zip.sums.json")
-use_repo(go_deps, go_zip_lock_plan = "bazel_gazelle_go_repository_config")
 
 bazel_dep(name = "aspect_bazel_lib", version = "2.19.3")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
@@ -45,7 +44,10 @@ bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "redis-dump-load", version = "1.1.sonic.2", repo_name = "redis_dump_load")
 single_version_override(
     module_name = "redis-dump-load",
-    patches = ["//src/redis-dump-load.patch:0003-Handle-current-client-arguments-and-TTL-results.patch"],
+    patches = [
+        "//src/redis-dump-load.patch:0003-Handle-current-client-arguments-and-TTL-results.patch",
+        "//src/redis-dump-load.patch:0004-Forward-Unix-socket-for-pretty-dumps.patch",
+    ],
     patch_strip = 1,
 )
 bazel_dep(name = "sonic-linux-kernel", version = "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f", repo_name = "sonic_linux_kernel")
