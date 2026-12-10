@@ -1,8 +1,6 @@
-# Include the complete common package in the same resolved lock.
--r ../sonic-py-common/requirements.in
--r ../sonic-supervisord-utilities/requirements.in
--r ../sonic-yang-mgmt/requirements.in
--r ../../dockers/docker-base-trixie/requirements.in
+# The shared lock's header also names the requirements.in of sonic-py-common,
+# sonic-supervisord-utilities, sonic-yang-mgmt and docker-base-trixie: one
+# resolved set, with each pin in the package that needs it.
 
 # Match the config-engine image's tracked Python versions where specified.
 bitarray==2.8.1
