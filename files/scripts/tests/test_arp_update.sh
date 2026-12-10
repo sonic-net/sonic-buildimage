@@ -65,18 +65,45 @@ assert_eq "multicast command preserves an untrusted interface" \
     'Ethernet 0; touch /tmp/arp-update-test-marker' "${TIMEOUT_ARGS[3]}"
 
 ARPING_ARGS=()
-run_arping_with_retry 'Ethernet 0; touch /tmp/arp-update-test-marker' '192.0.2.1; touch /tmp/arp-update-test-marker'
+send_arping_refresh 'Ethernet 0; touch /tmp/arp-update-test-marker' '192.0.2.1; touch /tmp/arp-update-test-marker'
 assert_eq "arping preserves the interface argument" \
     'Ethernet 0; touch /tmp/arp-update-test-marker' "${ARPING_ARGS[6]}"
 assert_eq "arping preserves the address argument" \
     '192.0.2.1; touch /tmp/arp-update-test-marker' "${ARPING_ARGS[7]}"
+assert_eq "arping refresh uses zero wait" "0" "${ARPING_ARGS[2]}"
+
+arping() {
+    ARPING_ARGS=("$@")
+    return 1
+}
+: > "$LOGGER_LOG"
+send_arping_refresh "Vlan100" "192.0.2.10" || true
+assert_eq "failed refresh arping is not logged" "" "$(<"$LOGGER_LOG")"
 
 NDISC6_ARGS=()
-run_ndisc6_with_retry 'Ethernet 0; touch /tmp/arp-update-test-marker' '2001:db8::1; touch /tmp/arp-update-test-marker'
+send_ndisc6_refresh 'Ethernet 0; touch /tmp/arp-update-test-marker' '2001:db8::1; touch /tmp/arp-update-test-marker'
 assert_eq "ndisc6 preserves the address argument" \
     '2001:db8::1; touch /tmp/arp-update-test-marker' "${NDISC6_ARGS[4]}"
 assert_eq "ndisc6 preserves the interface argument" \
     'Ethernet 0; touch /tmp/arp-update-test-marker' "${NDISC6_ARGS[5]}"
+assert_eq "ndisc6 refresh uses zero wait" "0" "${NDISC6_ARGS[2]}"
+
+ndisc6() {
+    NDISC6_ARGS=("$@")
+    return 1
+}
+: > "$LOGGER_LOG"
+send_ndisc6_refresh "Vlan100" "2001:db8::10" || true
+assert_eq "failed refresh ndisc6 is not logged" "" "$(<"$LOGGER_LOG")"
+
+if ! grep -q 'ip -4 neigh show | grep -v NOARP | grep "$vlan"' "$SCRIPT"; then
+    echo "FAIL: ipv4 refresh skips NOARP neighbors" >&2
+    exit 1
+fi
+if ! grep -q 'ip -6 neigh show | grep -v fe80 | grep -v NOARP | grep "$vlan"' "$SCRIPT"; then
+    echo "FAIL: ipv6 refresh skips NOARP neighbors" >&2
+    exit 1
+fi
 
 IP_ARGS=()
 flush_unsynced_neighbors "Vlan1000" "2001:db8::1 dev Vlan1000 FAILED"
