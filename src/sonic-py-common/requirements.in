@@ -4,12 +4,10 @@ PyYAML==6.0.4
 # The version Make's config-engine image installs (the SWSSSDK test library
 # requires >=4.5.4).
 redis==6.1.0
-grpcio==1.71.0
-# No version: grpcio-tools bounds it, and the lock records it.
-protobuf
-
-# Generate the gNOI modules with the same version used by the Make image.
-grpcio-tools==1.71.0
+# The versions Make's config-engine image installs. The gNOI generator,
+# grpcio-tools, has its own lock in generator/.
+grpcio==1.85.4
+protobuf==7.36.2
 
 # Source and installed-wheel tests use this same reviewed dependency set.
 # sonic-yang-mgmt's requirements.in pins ijson.

@@ -1,0 +1,4 @@
+# Build tool: generates the gNOI modules (generate_protos.py), the same version
+# as the Make build container. It runs no Python protobuf or grpc code, so the
+# lock leaves out those dependencies: the runtime lock holds them.
+grpcio-tools==1.71.0
