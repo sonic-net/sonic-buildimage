@@ -10,7 +10,7 @@ http://download.opensuse.org/repositories/home:/p4lang/Debian_11/p4lang-p4c_1.2.
 http://download.opensuse.org/repositories/home:/p4lang/Debian_11/p4lang-pi_0.1.3-2.debian.tar.xz==c4f4c43714cf0d226c605a9cfaba3d0b
 http://download.opensuse.org/repositories/home:/p4lang/Debian_11/p4lang-pi_0.1.3-2.dsc==edb9e0d93d51d322676e230db212c9cb
 http://download.opensuse.org/repositories/home:/p4lang/Debian_11/p4lang-pi_0.1.3.orig.tar.gz==f7cff5c6a848e34c474d35b72c017a7f
-https://api.github.com/repos/fullstorydev/grpcurl/releases/latest==4f740438f54d29d6719c674e987aff6f
+https://api.github.com/repos/fullstorydev/grpcurl/releases/latest==581d4b0f2d9d752684f68224b62b8b08
 https://api.github.com/repos/influxdata/influxdb/releases/latest==72bded82160c68c2bd1eaa0945b07033
 https://api.github.com/repos/nanomsg/nanomsg/releases/latest==6e3be7094a1d2296f3b10893de16565b
 https://api.github.com/repos/sflow/sflowtool/releases/latest==5047c01afaf176ff210ee004a39b62eb
@@ -23,8 +23,8 @@ https://download.docker.com/linux/debian/gpg==1afae06b34a13c1b3d9cb61a26285a15
 https://github.com/bazelbuild/bazelisk/releases/download/v1.28.1/bazelisk-linux-amd64==2dc74b7ad6bdd6b6b08f6802d14fc1fd
 https://github.com/Kitware/CMake/releases/download/v3.27.6/cmake-3.27.6-linux-x86_64.sh==2e8b2fb7d799d83acf895e20bd1966aa
 https://github.com/nanomsg/nanomsg/archive/refs/tags/1.3.0.tar.gz==4e80559a096c2683a8bacd7fab563e09
-https://go.dev/dl/?mode=json==c52027e8774f513b48c4ac5422722a20
-https://go.dev/dl/go1.27.4.linux-amd64.tar.gz==e1664ab0c32eec17201ddfcc0c976728
+https://go.dev/dl/?mode=json==3f3f6a1a0b038221e51bf38ff6e18d26
+https://go.dev/dl/go1.27.5.linux-amd64.tar.gz==d13acbcbeaebb4b1193a3dcda92c7a41
 https://raw.githubusercontent.com/openconfig/gnmi/master/proto/gnmi/gnmi.proto==8f354db5e671cf2cefd6aca7215038bf
 https://raw.githubusercontent.com/openconfig/gnmi/master/proto/gnmi_ext/gnmi_ext.proto==bc166087e113759b1351a6412d3f0ec7
 https://raw.githubusercontent.com/p4lang/ptf/23ebe7237f3c284032bda02fbd1f4a98f1bc12f4/ptf_nn/ptf_nn_agent.py==b16e05ede6aed78f7abadae1185f487d
