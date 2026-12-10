@@ -214,6 +214,9 @@ scripts/versions_manager.py generate -t "$BUILDINFO_VERSION_PATH" -n "$IMAGENAME
 # The pip build hook applies the image's Python locks; child images inherit them.
 case "$IMAGENAME" in
     docker-base-trixie|docker-config-engine-trixie) PYTHON_LOCKS=src/sonic-config-engine/requirements_lock.txt ;;
+    docker-database) PYTHON_LOCKS="src/sonic-config-engine/requirements_lock.txt dockers/docker-database/bazel/requirements_lock.txt" ;;
+    docker-orchagent) PYTHON_LOCKS="src/sonic-config-engine/requirements_lock.txt dockers/docker-orchagent/config/requirements_lock.txt" ;;
+    docker-snmp) PYTHON_LOCKS="src/sonic-config-engine/requirements_lock.txt dockers/docker-snmp/requirements_lock.txt" ;;
     *) PYTHON_LOCKS= ;;
 esac
 if [ -n "$PYTHON_LOCKS" ] && [ "$SKIP_BUILD_HOOK" != y ]; then

@@ -30,7 +30,7 @@ RUN apt-get install -y   \
 {% endif %}
 
 # Dependencies of restore_neighbors.py
-RUN pip3 install pyroute2==0.5.14
+RUN pip3 install pyroute2
 
 {% if ( CONFIGURED_ARCH == "armhf" or CONFIGURED_ARCH == "arm64" ) %}
 # Remove installed gcc
