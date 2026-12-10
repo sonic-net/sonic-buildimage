@@ -11,6 +11,11 @@
         "eStrKey" : "Pattern",
         "eStr": ["Vlan"]
     },
+    "VLAN_NAME_4095": {
+        "desc": "Vlan4095 is refused; VLAN ID 4095 is reserved.",
+        "eStrKey" : "Pattern",
+        "eStr": ["Vlan"]
+    },
     "INVALID_LONG_VLAN_NAME": {
         "desc": "INVALID VLAN_NAME FIELD IN VLAN TABLE.",
         "eStrKey" : "Pattern"

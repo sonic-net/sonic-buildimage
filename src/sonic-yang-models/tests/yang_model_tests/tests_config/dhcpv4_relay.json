@@ -536,56 +536,5 @@
                 ]
             }
         }
-    },
-    "DHCPv4_RELAY_VLAN_4095": {
-        "sonic-dhcpv4-relay:sonic-dhcpv4-relay": {
-            "sonic-dhcpv4-relay:DHCPV4_RELAY": {
-                "DHCPV4_RELAY_LIST": [
-                    {
-                        "name": "Vlan4095",
-                        "dhcpv4_servers": [
-                            "192.168.20.100"
-                        ]
-                    }
-                ]
-            }
-        },
-        "sonic-vlan:sonic-vlan": {
-            "sonic-vlan:VLAN": {
-                "VLAN_LIST": [
-                    {
-                        "name": "Vlan4095"
-                    }
-                ]
-            }
-        }
-    },
-    "DHCPv4_RELAY_SOURCE_INTERFACE_VLAN_4095": {
-        "sonic-dhcpv4-relay:sonic-dhcpv4-relay": {
-            "sonic-dhcpv4-relay:DHCPV4_RELAY": {
-                "DHCPV4_RELAY_LIST": [
-                    {
-                        "name": "Vlan777",
-                        "dhcpv4_servers": [
-                            "192.168.20.100"
-                        ],
-                        "link_selection": "enable",
-                        "source_interface": "Vlan4095"
-                    }
-                ]
-            }
-        },
-        "sonic-vlan:sonic-vlan": {
-            "sonic-vlan:VLAN": {
-                "VLAN_LIST": [
-                    {
-                        "name": "Vlan777"
-                    },
-                    {
-                        "name": "Vlan4095"
-                    }
-                ]
-            }
-        }
     }
 }

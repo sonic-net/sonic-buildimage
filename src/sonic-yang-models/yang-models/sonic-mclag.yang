@@ -148,9 +148,6 @@ module sonic-mclag {
                 //    }
 
                 leaf if_name {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     description  "The VLAN on which MCLAG unique ip config is done; it must exist in VLAN.";
                     type leafref {
                         path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";

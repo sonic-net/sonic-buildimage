@@ -349,17 +349,5 @@
     "BGP_NEIGHBOR_LOCAL_ADDR_VLAN_MISSING": {
         "desc": "A BGP neighbor local_addr naming a VLAN that does not exist is refused.",
         "eStrKey": "LeafRef"
-    },
-    "BGP_NEIGHBOR_VLAN_4095": {
-        "desc": "A BGP neighbor on Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
-    },
-    "BGP_NEIGHBOR_LOCAL_ADDR_VLAN_4095": {
-        "desc": "A BGP neighbor local_addr of Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
     }
 }

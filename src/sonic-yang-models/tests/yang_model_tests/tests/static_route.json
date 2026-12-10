@@ -117,6 +117,10 @@
         "desc": "Reject an out-of-range VLAN in ifname",
         "eStrKey": "Pattern"
     },
+    "STATIC_ROUTE_TEST_IFNAME_VLAN_4095": {
+        "desc": "Reject Vlan4095 in ifname; VLAN ID 4095 is reserved",
+        "eStrKey": "Pattern"
+    },
     "STATIC_ROUTE_TEST_IFNAME_ARITY_MISMATCH": {
         "desc": "Reject an ifname list shorter than the nexthop list",
         "eStr": [

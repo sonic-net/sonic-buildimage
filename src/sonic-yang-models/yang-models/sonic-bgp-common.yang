@@ -225,9 +225,6 @@ module sonic-bgp-common {
         }
 
         leaf local_addr {
-            must "current() != 'Vlan4095'" {
-                error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-            }
             type union {
                 type inet:ip-address;
                 type leafref {
