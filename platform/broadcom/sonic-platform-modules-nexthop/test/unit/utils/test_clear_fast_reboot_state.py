@@ -52,8 +52,6 @@ class FakeStateDb:
 
     def __call__(self, command, text):
         assert command[0] == "sonic-db-cli" and text
-        if command[1:] == ["PING"]:
-            return "PONG\n"
         db, op, *args = command[1:]
         assert db == "STATE_DB"
         if op == self.fail_op:
@@ -89,7 +87,7 @@ def load_script():
 def script():
     module = load_script()
     with patch.object(module, "syslog"), patch.object(module, "Path"), \
-            patch.object(module.time, "sleep"), patch.object(module, "write_restore_files"):
+            patch.object(module, "write_restore_files"):
         yield module
 
 
