@@ -4,7 +4,8 @@ PyYAML==6.0.4
 # The Make-pinned SWSSSDK test library requires Redis Python >=4.5.4.
 redis==4.5.4
 grpcio==1.71.0
-protobuf==5.29.6
+# No version: grpcio-tools bounds it, and the lock records it.
+protobuf
 
 # Generate the gNOI modules with the same version used by the Make image.
 grpcio-tools==1.71.0

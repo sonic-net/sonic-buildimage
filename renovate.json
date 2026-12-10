@@ -157,6 +157,14 @@
       "separateMajorMinor": false
     },
     {
+      "description": "grpcio-tools requires a grpcio at least as new as itself, so the two move in one pip-compile pull request",
+      "matchManagers": ["pip-compile"],
+      "matchDepNames": ["grpcio", "grpcio-tools"],
+      "groupName": "grpcio and grpcio-tools",
+      "separateMajorMinor": false,
+      "separateMinorPatch": false
+    },
+    {
       "description": "The clang bindings call the libclang that Debian installs, so they stay on the major each template pins: 19 for trixie's libclang 19, 14 for bookworm's libclang 14 and for docker-syncd-bluefield",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["pypi"],
