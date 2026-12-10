@@ -1,6 +1,6 @@
 """Container-owned Python closure from actual source Requires-Dist."""
 
-load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+load("@rules_python//python:defs.bzl", "py_test")
 load("@sonic_build_infra//python:runtime_lock.bzl", "python_runtime_plan")
 load("@sonic_build_infra//python:wheel_layer.bzl", "wheel_layer")
 load("//tools/bazel/image/vs/python:apt_metadata.bzl", "apt_python_metadata")
@@ -89,38 +89,35 @@ _APT_NAMES = [
     "redis",
 ]
 
-py_binary(
-    name = "constraints_tool",
-    srcs = ["prepare_constraints.py"],
-    main = "prepare_constraints.py",
-    python_version = "3.11",
-    deps = ["@sonic_build_infra//python:runtime_lock_lib"],
-)
-
-genrule(
-    name = "parent_constraints",
-    srcs = ["//src/sonic-config-engine:requirements_lock.txt"],
-    outs = ["parent_compatible_constraints.txt"],
-    cmd = "$(location :constraints_tool) $< $@",
-    tools = [":constraints_tool"],
-)
-
 python_runtime_plan(
     name = "python_plan",
-    constraints = [":parent_constraints"],
     packages = _INHERITED_SOURCES + _SOURCES + _APT_SOURCES,
     python_platform = "x86_64-unknown-linux-gnu",
     python_version = "3.13",
+    # Pip packages: names only; versions are in python/roots.in.
     roots = _SOURCE_NAMES + _APT_NAMES + [
-        "grpcio==1.71.0",
-        "grpcio-tools==1.71.0",
-        "thrift",
-        "requests",
-        "python-dateutil==2.9.0.post0",
+        "blkinfo",
         "libpci",
         "psutil",
-        "blkinfo==0.2.0",
+        "python-dateutil",
+        "requests",
         "smbus2",
+        "thrift",
+        "bitarray",
+        "grpcio",
+        "grpcio-tools",
+        "ijson",
+        "jinja2",
+        "jsondiff",
+        "jsonpointer",
+        "lxml",
+        "markupsafe",
+        "natsort",
+        "netaddr",
+        "protobuf",
+        "pyyaml",
+        "six",
+        "tabulate",
     ],
     site_packages = [
         "/usr/local/lib/python3.13/dist-packages",

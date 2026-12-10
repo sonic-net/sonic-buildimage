@@ -35,12 +35,7 @@ VALUE_OPTIONS = {
 }
 
 # Locks that another generator writes, with the reason this check leaves them alone.
-_RUNTIME_LOCK = "written and checked by sonic-build-infra's runtime_lock (checked_python_runtime)"
 OTHER_GENERATORS = {
-    "dockers/docker-dhcp-relay/python/requirements_lock.txt": _RUNTIME_LOCK,
-    "dockers/docker-platform-monitor/bazel/pddf/requirements_lock.txt": _RUNTIME_LOCK,
-    "dockers/docker-platform-monitor/bazel/python/requirements_lock.txt": _RUNTIME_LOCK,
-    "tools/bazel/image/vs/python/requirements_lock.txt": _RUNTIME_LOCK,
     "dockers/docker-snmp/requirements_lock.txt": "compiled from Make's docker-snmp versions-py3, not a requirements.in",
 }
 
@@ -104,6 +99,18 @@ def tracked_locks():
     return sorted(f for f in files if LOCK_NAME.search(f))
 
 
+def constraints_first(locks):
+    """Put locks that another lock's header names as --constraint first, so --write needs one pass."""
+    parents = set()
+    for lock in locks:
+        lines = (ROOT / lock).read_text().splitlines()[1:2]
+        for arg in shlex.split(lines[0][1:]) if lines else []:
+            option, _, value = arg.partition("=")
+            if option in ("--constraint", "--constraints") and value:
+                parents.add(value)
+    return sorted(locks, key=lambda lock: (lock not in parents, lock))
+
+
 def regenerate(args, uv):
     """Run the header command; retry once, since it fetches from PyPI and GitHub."""
     # A developer's UV_* settings (e.g. UV_CUSTOM_COMPILE_COMMAND) would change the output.
@@ -142,7 +149,7 @@ def main(argv=None):
         failures += 1
     # Locks named on the command line are relative to the current directory.
     named = [Path(lock).resolve().relative_to(ROOT).as_posix() for lock in options.locks]
-    for lock in named or tracked:
+    for lock in constraints_first(named or tracked):
         path = ROOT / lock
         before = path.read_text()
         try:

@@ -101,6 +101,12 @@
       "rebaseWhen": "conflicted"
     },
     {
+      "description": "A runtime lock's requires.in is generated from its image's sources and checked by the build",
+      "matchManagers": ["pip-compile"],
+      "matchFileNames": ["**/requires.in"],
+      "enabled": false
+    },
+    {
       "description": "Major updates of Docker and containerd land in one pull request. docker-ce 29 requires containerd.io 2.1.5 or later, so either major alone fails every image build",
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["docker-ce", "containerd.io"],

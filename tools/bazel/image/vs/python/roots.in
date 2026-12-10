@@ -1,0 +1,9 @@
+# Packages the VS host image installs by name with pip.
+azure-storage==0.36.0
+grpcio==1.71.0
+grpcio-tools==1.71.0
+psutil
+pyangbind==0.8.7
+redis==3.5.3
+smbus2
+telnetlib3

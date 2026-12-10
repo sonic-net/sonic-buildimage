@@ -15,4 +15,7 @@ py_test(
     deps = [":registry_lib"],
 )
 
-exports_files(["elf-runtime-cache-links.patch"])
+exports_files([
+    "elf-runtime-cache-links.patch",
+    "runtime-lock-external-check.patch",
+])
