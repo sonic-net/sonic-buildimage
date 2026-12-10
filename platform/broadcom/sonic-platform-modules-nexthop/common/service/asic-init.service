@@ -1,0 +1,17 @@
+[Unit]
+Description=Nexthop ASIC init
+DefaultDependencies=no
+PartOf=syncd.service
+After=pddf-platform-init.service
+Before=opennsl-modules.service
+Before=syncd.service
+RefuseManualStart=yes
+RefuseManualStop=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecCondition=/usr/local/bin/asic_init_condition.sh
+ExecStart=/usr/local/bin/asic_init.sh
+ExecStartPost=/usr/local/bin/nh_gen pcie_yaml
+TimeoutStartSec=180

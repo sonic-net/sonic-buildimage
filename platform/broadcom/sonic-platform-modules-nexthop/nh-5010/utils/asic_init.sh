@@ -42,8 +42,6 @@ komodo_fpga_read() {
 }
 
 function cleanup() {
-  # --end before the unlock, or a queued run's rows get deleted by ours.
-  nh_asic_powercycle --end
   /usr/bin/flock -u ${LOCKFD}
   logger -t $LOG_TAG "Released ${LOCKFILE}"
 }
@@ -181,8 +179,6 @@ check_fan_status
 
 acquire_lock
 
-# The ASIC is down from here until cleanup runs.
-LOG_TAG="$LOG_TAG" nh_asic_powercycle --begin
 
 if [ "$IS_OPENNSL_INITIALLY_LOADED" -eq 0 ]; then
   logger -t $LOG_TAG -p $LOG_PRIO "Removing ASIC modules"
@@ -212,10 +208,8 @@ fpga write32 "$FPGA_BDF" 0x8 0x1 --bits "10:10"
 
 enable_phy
 
-if [ "$IS_OPENNSL_INITIALLY_LOADED" -eq 0 ]; then
-  logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules: $(lsmod | grep linux_ngbde)"
-  /etc/init.d/opennsl-modules start
-  logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules done: $(lsmod | grep linux_ngbde)"
-fi
+logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules: $(lsmod | grep linux_ngbde)"
+/etc/init.d/opennsl-modules start
+logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules done: $(lsmod | grep linux_ngbde)"
 
 exit 0
