@@ -68,7 +68,7 @@ jobs:
       - script: |
           set -ex
           sudo apt-get update
-          sudo apt-get install -y python3-virt-firmware
+          sudo apt-get install -y python3-virt-firmware efitools
         displayName: 'UEFI QEMU tools'
       - script: |
           set -ex

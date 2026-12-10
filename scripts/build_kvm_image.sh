@@ -83,7 +83,7 @@ if [[ "$vs_build_prepare_mem" == "yes" ]]; then
     # Force o.s. to drop cache and compact memory so that KVM can get 2G memory
     echo 1 | sudo tee /proc/sys/vm/drop_caches
     # Not all kernels support compact_memory
-    if [[ -w '/proc/sys/vm/compact_memory' ]]
+    if [[ -f '/proc/sys/vm/compact_memory' ]]
     then
         echo 1 | sudo tee /proc/sys/vm/compact_memory
     fi
