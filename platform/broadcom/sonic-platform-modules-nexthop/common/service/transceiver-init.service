@@ -1,6 +1,7 @@
 [Unit]
 Description=Transceiver initialization service
 After=pddf-platform-init.service
+After=asic-init.service
 Before=pmon.service
 DefaultDependencies=no
 
