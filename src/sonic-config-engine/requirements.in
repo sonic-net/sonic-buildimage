@@ -11,6 +11,8 @@ netaddr==0.8.0
 pyang==2.7.1
 pyangbind==0.8.7
 six==1.17.0
+# libyang's Python binding imports _cffi_backend; its Debian package does not declare it.
+cffi==1.17.1
 
 # Existing pytest fixtures emulate the Redis clients used by cfggen.
 mockredispy==2.9.3
