@@ -2,6 +2,7 @@
 
 import importlib.util
 import re
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +67,10 @@ class RulesDiscoveryTests(unittest.TestCase):
                     (pkg / "series").write_text("test.patch\n")
                 else:
                     (pkg / "Makefile").write_text("\tgit apply ../test.patch\n")
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            for rel, source in (("src/rasdaemon", "rasdaemon"),
+                                ("src/tacacs/pam", "pam_tacplus")):
+                subprocess.run(["git", "init", "-q", str(root / rel / source)], check=True)
             self.assertEqual(prepare_source.apply_patches(root), [])
             self.assertEqual(prepare_source.apply_patches(root), [])
             for rel, source in (("src/rasdaemon", "rasdaemon"),

@@ -68,6 +68,16 @@ jobs:
           echo "Hidden entries: $(tar -tzf "$RUNNER_TEMP/sonic-buildimage-source.tar.gz" | grep -c '/\.[^/]' || true)"
           echo "Symlink entries: $(tar -tvzf "$RUNNER_TEMP/sonic-buildimage-source.tar.gz" | grep -c '^l' || true)"
 
+      - name: Verify archived initramfs patches
+        run: |
+          tar -xOzf "$RUNNER_TEMP/sonic-buildimage-source.tar.gz" \
+            ./src/initramfs-tools/initramfs-tools/init > "$RUNNER_TEMP/initramfs-init"
+          grep -q '^export LOOP=' "$RUNNER_TEMP/initramfs-init"
+          grep -q '^export LOOPOFFSET=' "$RUNNER_TEMP/initramfs-init"
+          tar -xOzf "$RUNNER_TEMP/sonic-buildimage-source.tar.gz" \
+            ./src/initramfs-tools/initramfs-tools/scripts/functions > "$RUNNER_TEMP/initramfs-functions"
+          grep -q 'losetup -o' "$RUNNER_TEMP/initramfs-functions"
+
       - name: Upload source tree artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

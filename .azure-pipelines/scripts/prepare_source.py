@@ -777,15 +777,25 @@ def apply_patches(repo_root: Path) -> list[str]:
             if not patch.is_file():
                 errors.append(f"MISSING patch {patch}")
                 continue
-            cmd = ["git", "apply", "--whitespace=nowarn"]
-            if subprocess.run(cmd + ["--check", str(patch)], cwd=src_dir,
+            # git apply within an untracked tarball directory in the main Git
+            # checkout can exit 0 without touching any paths. Anchor paths at
+            # the checkout root instead; cloned repos have their own Git root.
+            if rel == "src/initramfs-tools":
+                cmd = ["git", "apply", "--whitespace=nowarn",
+                       "--directory=src/initramfs-tools/initramfs-tools"]
+                cwd = repo_root
+            else:
+                cmd = ["git", "apply", "--whitespace=nowarn"]
+                cwd = src_dir
+            if subprocess.run(cmd + ["--check", str(patch)], cwd=cwd,
                               capture_output=True).returncode == 0:
-                result = subprocess.run(cmd + [str(patch)], cwd=src_dir, capture_output=True)
+                result = subprocess.run(cmd + [str(patch)], cwd=cwd, capture_output=True)
                 if result.returncode:
                     errors.append(f"Failed to apply {patch}: {result.stderr.decode(errors='replace')}")
-            elif subprocess.run(cmd + ["--reverse", "--check", str(patch)], cwd=src_dir,
+            elif subprocess.run(cmd + ["--reverse", "--check", str(patch)], cwd=cwd,
                                 capture_output=True).returncode != 0:
                 errors.append(f"Patch neither applies nor is already applied: {patch}")
+            print(f"  {rel}: {patch.name}")
     return errors
 
 

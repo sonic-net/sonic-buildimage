@@ -65,6 +65,16 @@ steps:
         -C "$(Agent.TempDirectory)/sonic-buildimage-source" .
     displayName: 'Archive source tree'
 
+  - script: |
+      set -e
+      ARCHIVE="$(Agent.TempDirectory)/sonic-buildimage-source.tar.gz"
+      tar -xOzf "$ARCHIVE" ./src/initramfs-tools/initramfs-tools/init > "$(Agent.TempDirectory)/initramfs-init"
+      grep -q '^export LOOP=' "$(Agent.TempDirectory)/initramfs-init"
+      grep -q '^export LOOPOFFSET=' "$(Agent.TempDirectory)/initramfs-init"
+      tar -xOzf "$ARCHIVE" ./src/initramfs-tools/initramfs-tools/scripts/functions > "$(Agent.TempDirectory)/initramfs-functions"
+      grep -q 'losetup -o' "$(Agent.TempDirectory)/initramfs-functions"
+    displayName: 'Verify archived initramfs patches'
+
   - publish: $(Agent.TempDirectory)/sonic-buildimage-source.tar.gz
     artifact: sonic-buildimage-source
     displayName: 'Publish source tree for analysis jobs'
