@@ -25,6 +25,14 @@ cp -rf src/sonic-build-hooks/buildinfo/* $BUILDINFO_PATH/
 # Generate version lock files
 scripts/versions_manager.py generate -t "$BUILDINFO_VERSION_PATH" -m "$OVERRIDE_VERSION_PATH" -d "$DISTRO" -a "$ARCH"
 
+# The pip build hook applies the host Python lock's versions to every install.
+HOST_PYTHON_LOCK=files/host-python/requirements_lock.txt
+mkdir -p "$BUILDINFO_VERSION_PATH"
+if ! scripts/python_lock_pins.py "$HOST_PYTHON_LOCK" "$ARCH" > "$BUILDINFO_VERSION_PATH/locked-versions-py3"; then
+    echo "Failed to read the pins of $HOST_PYTHON_LOCK for $ARCH" 1>&2
+    exit 1
+fi
+
 if [ "$ENABLE_VERSION_CONTROL_DEB" == "y" ]; then
     cp -f $BUILDINFO_VERSION_DEB ${FILESYSTEM_ROOT}/etc/apt/preferences.d/
 fi
