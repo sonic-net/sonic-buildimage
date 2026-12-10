@@ -36,9 +36,7 @@ stages:
     workspace:
       clean: all
     steps:
-    - checkout: self
-      submodules: recursive
-      fetchDepth: 0
+    - template: cache-equivalence-checkout.yml
     - script: |
         set -euo pipefail
         audit="$(Build.ArtifactStagingDirectory)/audit"

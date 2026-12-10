@@ -24,6 +24,9 @@ JOBS = yaml.safe_load(
 COMPARE = yaml.safe_load(
     (ROOT / ".azure-pipelines/cache-equivalence-compare-steps.yml").read_text()
 )["steps"]
+CHECKOUT = yaml.safe_load(
+    (ROOT / ".azure-pipelines/cache-equivalence-checkout.yml").read_text()
+)["steps"]
 SPEC = importlib.util.spec_from_file_location(
     "cache_equivalence_artifacts",
     ROOT / ".azure-pipelines/cache_equivalence_artifacts.py",
@@ -392,6 +395,91 @@ else:
                     self.assertFalse(
                         (output / "audit_dep_completeness.json").exists()
                     )
+
+
+class PinnedCheckoutTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="Fixture",
+            GIT_AUTHOR_EMAIL="fixture@example.invalid",
+            GIT_COMMITTER_NAME="Fixture",
+            GIT_COMMITTER_EMAIL="fixture@example.invalid",
+            GIT_ALLOW_PROTOCOL="file",
+        )
+        self.child = self.root / "child"
+        self.repo = self.root / "repo"
+        for repo in (self.child, self.repo):
+            repo.mkdir()
+            self.git(repo, "init")
+        (self.child / "content").write_text("authorized")
+        self.git(self.child, "add", ".")
+        self.git(self.child, "commit", "-m", "authorized")
+        self.child_sha = self.git(self.child, "rev-parse", "HEAD")
+        self.git(self.repo, "submodule", "add", str(self.child), "dependency")
+        self.git(self.repo, "commit", "-m", "authorized parent")
+        self.source = self.git(self.repo, "rev-parse", "HEAD")
+        (self.child / "content").write_text("moving merge")
+        self.git(self.child, "commit", "-am", "new child")
+        self.git(self.repo / "dependency", "fetch")
+        self.git(
+            self.repo / "dependency", "checkout",
+            self.git(self.child, "rev-parse", "HEAD"),
+        )
+        self.git(self.repo, "commit", "-am", "moving merge")
+        self.moving = self.git(self.repo, "rev-parse", "HEAD")
+
+    def git(self, repo, *args):
+        return subprocess.run(
+            ["git", *args], cwd=repo, env=self.env, check=True,
+            capture_output=True, text=True, timeout=30,
+        ).stdout.strip()
+
+    def pin(self, source):
+        script = script_named("Pin checkout", CHECKOUT).replace(
+            "$(Build.ArtifactStagingDirectory)", str(self.root / "artifacts")
+        )
+        return subprocess.run(
+            ["bash", "-e", "-s"], input=script, cwd=self.repo,
+            env=dict(self.env, EXPECTED_SOURCE=source),
+            capture_output=True, text=True, timeout=30,
+        )
+
+    def test_moving_merge_is_pinned_before_submodule_initialization(self):
+        for steps in (STEPS, COMPARE, PIPELINE["stages"][0]["jobs"][0]["steps"]):
+            self.assertEqual(
+                steps[0]["template"], "cache-equivalence-checkout.yml"
+            )
+        self.assertFalse(CHECKOUT[0]["submodules"])
+        self.assertFalse(COMPARE[0]["parameters"]["submodules"])
+        result = self.pin(self.source)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        submodule_steps = CHECKOUT[2]["${{ if eq(parameters.submodules, true) }}"]
+        subprocess.run(
+            ["bash", "-e", "-c", submodule_steps[0]["script"]],
+            cwd=self.repo, env=self.env, check=True,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(self.git(self.repo, "rev-parse", "HEAD"), self.source)
+        self.assertEqual(
+            self.git(self.repo / "dependency", "rev-parse", "HEAD"), self.child_sha
+        )
+        diagnostics = (self.root / "artifacts/diagnostics/checkout.txt").read_text()
+        self.assertIn(f"Agent checkout: {self.moving}", diagnostics)
+        self.assertIn(f"Pinned checkout: {self.source}", diagnostics)
+
+    def test_unavailable_or_nonimmutable_source_fails_without_using_moving_head(self):
+        for source in ("0" * 40, "refs/pull/31199/merge", ""):
+            with self.subTest(source=source):
+                result = self.pin(source)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(
+                    self.git(self.repo, "rev-parse", "HEAD"), self.moving
+                )
+                self.assertNotIn("Pinned checkout:", result.stdout)
 
 
 class ArtifactTransferTests(unittest.TestCase):

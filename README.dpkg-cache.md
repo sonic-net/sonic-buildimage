@@ -139,6 +139,11 @@ platform/architecture, generated slave inputs, and immutable slave image IDs.
 Input drift fails validation instead of being misclassified as cache drift.
 The actual executed revision matters: `files/build/versions` points to
 `versions-public`, so updated merge-branch version locks can change slave tags.
+Every job explicitly detaches HEAD at `Build.SourceVersion` before running
+repository scripts; build and audit jobs then initialize submodules at that
+commit's pins. This corrects agent checkouts that resolve a moving PR merge ref
+after a long queue delay. Expected, agent-selected, and pinned revisions are
+recorded in `diagnostics/checkout.txt`.
 
 Cache preflight uses the existing privileged NFS validator, matching the rootful
 Docker daemon's host-path lookup rather than requiring the non-root agent to

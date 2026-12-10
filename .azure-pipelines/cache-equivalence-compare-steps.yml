@@ -1,6 +1,7 @@
 steps:
-- checkout: self
-  fetchDepth: 0
+- template: cache-equivalence-checkout.yml
+  parameters:
+    submodules: false
 
 - download: current
   artifact: cache-equivalence-treeA-$(cacheNs)

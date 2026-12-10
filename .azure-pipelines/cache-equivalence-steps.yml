@@ -4,9 +4,7 @@ parameters:
   values: [A, B, C]
 
 steps:
-- checkout: self
-  submodules: recursive
-  fetchDepth: 0
+- template: cache-equivalence-checkout.yml
 
 - script: |
     set -euo pipefail
@@ -36,7 +34,11 @@ steps:
 - script: |
     set -euo pipefail
     diagnostics="$(Build.ArtifactStagingDirectory)/diagnostics"
-    test "$(git rev-parse HEAD)" = "$(Build.SourceVersion)"
+    actual=$(git rev-parse HEAD)
+    if [[ "$actual" != "$(Build.SourceVersion)" ]]; then
+      echo "##vso[task.logissue type=error]Source changed after initialization: expected $(Build.SourceVersion), got $actual"
+      exit 1
+    fi
     make configure PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
     # Record the effective generated inputs, not tags computed on a topic ref.
     for distro in bookworm trixie; do
