@@ -162,9 +162,57 @@ function set_cpufreq_governor() {
         || debug "Failed to set CPUFreq scaling governor to $governor"
 }
 
+# Objects re-created during warm boot get new VIDs, leaving counter entries of the
+# previous VIDs without an owner. VIDs are never reused, so once the view is applied
+# any counter entry whose VID is not in ASIC_DB VIDTORID is dead.
+function remove_stale_counters()
+{
+    local candidates live stale db
+
+    candidates=$(
+        for db in COUNTERS_DB FLEX_COUNTER_DB; do
+            sonic-db-cli -n "$NETNS" "$db" KEYS '*oid:0x*' | sed "s/^/$db /"
+        done
+        for map in $(sonic-db-cli -n "$NETNS" COUNTERS_DB KEYS 'COUNTERS_*_MAP'); do
+            sonic-db-cli -n "$NETNS" COUNTERS_DB HKEYS "$map" | grep '^oid:0x' | sed "s/^/COUNTERS_DB $map /"
+        done
+    )
+
+    # VIDTORID must be read after listing candidates, so objects created in between are never seen as stale.
+    live=$(sonic-db-cli -n "$NETNS" ASIC_DB HKEYS VIDTORID)
+    if [[ -z "$live" ]]; then
+        debug "No VIDs in ASIC_DB, skipping stale counter cleanup"
+        return
+    fi
+
+    # Keep only the candidates whose OID is not a live VID.
+    # awk stores the live VIDs (first input, NR == FNR) as keys of an array, then prints each
+    # candidate whose OID, taken from its last field, is not one of those keys.
+    stale=$(awk 'NR == FNR { live[$1]; next }
+                 match($NF, /oid:0x[0-9a-f]+/) && !(substr($NF, RSTART, RLENGTH) in live)' \
+                <(echo "$live") <(echo "$candidates"))
+    if [[ -z "$stale" ]]; then
+        debug "No stale counter entries found"
+        return
+    fi
+
+    for db in COUNTERS_DB FLEX_COUNTER_DB; do
+        awk -v db="$db" '$1 == db && NF == 2 { print $2 }' <<< "$stale" |
+            xargs -r -n 500 sonic-db-cli -n "$NETNS" "$db" DEL > /dev/null
+    done
+    awk 'NF == 3 { print $2, $3 }' <<< "$stale" | while read -r map field; do
+        sonic-db-cli -n "$NETNS" COUNTERS_DB HDEL "$map" "$field" > /dev/null
+    done
+
+    debug "Removed $(wc -l <<< "$stale") stale counter entries"
+}
+
 function finalize_warm_boot()
 {
     debug "Finalizing warmboot..."
+    if [[ x"$(get_component_state orchagent)" == x"${EXP_STATE}" ]]; then
+        remove_stale_counters
+    fi
     sudo config warm_restart disable -n "$NETNS"
 }
 
@@ -189,6 +237,29 @@ function finalize_boot()
     fi
 }
 
+# Gets the last cpufreq.default_governor= before SONIC_BOOT_TYPE= in the given command line.
+function get_boot_loader_cpufreq_governor() {
+    local -a args
+    local arg governor=""
+    read -r -a args <<< "${1%%SONIC_BOOT_TYPE=*}"
+    for arg in "${args[@]}"; do
+        if [[ "$arg" == cpufreq.default_governor=* ]]; then
+            governor="${arg#cpufreq.default_governor=}"
+        fi
+    done
+    echo "$governor"
+}
+
+# Restore the governor a cold boot selects: boot-loader cmdline, else kernel-config default.
+function restore_cpufreq_governor() {
+    local governor
+    governor=$(get_boot_loader_cpufreq_governor "$(cat /proc/cmdline)")
+    if [[ -z "$governor" ]]; then
+        governor=$(cat "/boot/config-$(uname -r)" | grep -E 'CONFIG_CPU_FREQ_DEFAULT_GOV_.*=y' | sed -E 's/CONFIG_CPU_FREQ_DEFAULT_GOV_(.*)=y/\1/')
+    fi
+    set_cpufreq_governor "$governor"
+}
+
 # Finalize warm/fast boot in global namespace.
 function finalize_global() {
     local -r asic_type=${ASIC_TYPE:-`sonic-cfggen -y /etc/sonic/sonic_version.yml -v asic_type`}
@@ -196,9 +267,7 @@ function finalize_global() {
     finalize_boot
 
     if [[ "$asic_type" == "mellanox" ]]; then
-        # Read default governor from kernel config
-        local -r default_governor=$(cat "/boot/config-$(uname -r)" | grep -E 'CONFIG_CPU_FREQ_DEFAULT_GOV_.*=y' | sed -E 's/CONFIG_CPU_FREQ_DEFAULT_GOV_(.*)=y/\1/')
-        set_cpufreq_governor "$default_governor"
+        restore_cpufreq_governor
     fi
 }
 
@@ -210,14 +279,35 @@ function stop_control_plane_assistant()
     fi
 }
 
+function restore_counters_permissions()
+{
+    local cache_root=$1
+    local cache_entry
+    local cache_uid
+
+    chmod 0777 "$cache_root"
+    find "$cache_root" -mindepth 1 -maxdepth 1 -type d -exec chmod 0777 {} +
+
+    # UserCache names each per-user entry <uid> or <uid>-<tag>.
+    while IFS= read -r -d '' cache_entry; do
+        cache_uid=$(basename "$cache_entry")
+        cache_uid=${cache_uid%%-*}
+        if [[ "$cache_uid" =~ ^[0-9]+$ ]]; then
+            chown -R "$cache_uid" "$cache_entry"
+        fi
+    done < <(find "$cache_root" -mindepth 2 -maxdepth 2 -print0)
+}
+
 function restore_counters_folder()
 {
     debug "Restoring counters folder after warmboot..."
 
     cache_counters_folder="/host/counters"
-    if [[ -d $cache_counters_folder ]]; then
-        mv $cache_counters_folder /tmp/cache
+    if [[ -d $cache_counters_folder/cache ]]; then
+        cp -rf $cache_counters_folder/cache /tmp/
         chown -R admin:admin /tmp/cache
+        restore_counters_permissions /tmp/cache
+        rm -rf $cache_counters_folder
     fi
 }
 

@@ -701,7 +701,7 @@ serdes_fabric_clk_freq_out=1
 
 dport_map_direct=1
 
-rif_id_max=0x6000
+rif_id_max=0x5000
 
 phy_rx_polarity_flip_phy0=0
 phy_rx_polarity_flip_phy1=0
@@ -1039,3 +1039,4 @@ appl_param_active_links_thr_low=1
 custom_feature_start_tx_threshold=20
 sai_ecmp_group_members_increment=8
 sai_instru_stat_accum_enable=1
+sai_fec_stats_cumulative=1

@@ -102,9 +102,11 @@ class TestDeviceInfo(object):
             result = device_info.get_platform()
             assert result == "x86_64-mlnx_msn2700-r0"
 
-    def test_get_chassis_info(self):
-        with mock.patch("sonic_py_common.device_info.SonicV2Connector", new=SonicV2Connector):
-            result = device_info.get_chassis_info()
+    @pytest.mark.parametrize("options,native_options", [({}, False), ({"use_tcp": False}, True)])
+    def test_get_chassis_info(self, options, native_options):
+        with mock.patch.object(device_info, "SonicV2Connector", return_value=SonicV2Connector()) as connector:
+            result = device_info.get_chassis_info(**options)
+            connector.assert_called_once_with(use_unix_socket_path=native_options)
             truth = {"serial": SonicV2Connector.TEST_SERIAL,
                      "model": SonicV2Connector.TEST_MODEL,
                      "revision": SonicV2Connector.TEST_REV,
@@ -172,7 +174,7 @@ class TestDeviceInfo(object):
         mock_is_chassis_config_absent.return_value = False
         assert device_info.is_chassis() == True
 
-        mock_localhost_info.return_value = None
+        mock_localhost_info.return_value = "dummy-sup"
         mock_platform_info.return_value = {"switch_type": "dummy-sup", "asic_type": "vs"}
         mock_is_disaggregated_chassis.return_value = False
         mock_is_chassis_config_absent.return_value = False
@@ -189,16 +191,65 @@ class TestDeviceInfo(object):
         assert device_info.is_packet_chassis() == False
         assert device_info.is_chassis() == False
 
+    @mock.patch("sonic_py_common.device_info.is_chassis_config_absent")
+    @mock.patch("sonic_py_common.device_info.get_platform_info")
+    @mock.patch("sonic_py_common.device_info.get_localhost_info")
+    def test_is_virtual_chassis_single_node(self, mock_localhost_info, mock_platform_info, mock_is_chassis_config_absent):
+        # A single-node vlab has no chassisdb.conf, so it is not a virtual
+        # chassis regardless of its switch_type
+        mock_platform_info.return_value = {"asic_type": "vs"}
+        mock_is_chassis_config_absent.return_value = True
+        for switch_type in ["dummy-sup", "voq", "chassis-packet"]:
+            mock_localhost_info.return_value = switch_type
+            assert device_info.is_virtual_chassis() == False
+
+        # Same setup with chassisdb.conf present is a virtual chassis
+        mock_is_chassis_config_absent.return_value = False
+        for switch_type in ["dummy-sup", "voq", "chassis-packet"]:
+            mock_localhost_info.return_value = switch_type
+            assert device_info.is_virtual_chassis() == True
+    @mock.patch("sonic_py_common.device_info.get_localhost_info")
+    def test_get_hwsku_is_cached(self, mock_localhost_info):
+        """A valid HwSKU is read from CONFIG_DB once and reused afterwards."""
+        device_info.hwsku_info = None
+        try:
+            mock_localhost_info.return_value = "Mellanox-SN2700"
+            for _ in range(5):
+                assert device_info.get_hwsku() == "Mellanox-SN2700"
+            mock_localhost_info.assert_called_once_with("hwsku")
+        finally:
+            device_info.hwsku_info = None
+
+    @mock.patch("sonic_py_common.device_info.get_localhost_info")
+    def test_get_hwsku_does_not_cache_failure(self, mock_localhost_info):
+        """A failed lookup must be retried, not cached, so a transient CONFIG_DB
+           error does not pin an empty HwSKU for the lifetime of the process."""
+        device_info.hwsku_info = None
+        try:
+            mock_localhost_info.return_value = None
+            assert device_info.get_hwsku() is None
+            assert device_info.get_hwsku() is None
+            assert mock_localhost_info.call_count == 2
+
+            mock_localhost_info.return_value = "Mellanox-SN2700"
+            assert device_info.get_hwsku() == "Mellanox-SN2700"
+            assert mock_localhost_info.call_count == 3
+            # Now that a valid value is known, no further reads happen.
+            assert device_info.get_hwsku() == "Mellanox-SN2700"
+            assert mock_localhost_info.call_count == 3
+        finally:
+            device_info.hwsku_info = None
+
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.get_sonic_version_info")
     @mock.patch("sonic_py_common.device_info.get_machine_info")
-    @mock.patch("sonic_py_common.device_info.get_hwsku")
-    def test_get_platform_info(self, mock_hwsku, mock_machine_info, mock_sonic_ver, mock_cfg_db):
+    def test_get_platform_info(self, mock_machine_info, mock_sonic_ver, mock_cfg_db, monkeypatch):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
         mock_cfg_inst = mock_cfg_db.return_value
-        mock_cfg_inst.get_table.return_value = {"localhost": {"switch_type": "npu"}}
+        mock_cfg_inst.get_table.return_value = {"localhost": {"switch_type": "npu", "hwsku": "Mellanox-SN2700"}}
         mock_sonic_ver.return_value = SONIC_VERISON_YML_RESULT
         mock_machine_info.return_value = {"onie_platform" : "x86_64-mlnx_msn2700-r0"}
-        mock_hwsku.return_value = "Mellanox-SN2700"
         for _ in range(0,5):
             hw_info_dict = device_info.get_platform_info()
             assert hw_info_dict["asic_type"] == "mellanox"
@@ -206,10 +257,126 @@ class TestDeviceInfo(object):
             assert hw_info_dict["hwsku"] == "Mellanox-SN2700"
             assert hw_info_dict["switch_type"] == "npu"
         mock_sonic_ver.assert_called_once()
-        # TODO(trixie): Figure out why this is failing
-        # mock_machine_info.assert_called_once()
-        mock_hwsku.assert_called_once()
         mock_cfg_inst.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    def test_get_platform_info_uses_unix_for_all_metadata(self, monkeypatch):
+        monkeypatch.delenv("PLATFORM", raising=False)
+        monkeypatch.setattr(device_info, "get_machine_info", lambda: {})
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        unix_db = mock.Mock()
+        unix_db.get_table.return_value = {
+            "localhost": {"platform": "test-platform", "hwsku": "test-sku", "switch_type": "dpu"}
+        }
+
+        with mock.patch.object(device_info, "ConfigDBConnector", return_value=unix_db) as connector:
+            info = device_info.get_platform_info(use_tcp=False)
+        connector.assert_called_once_with(use_unix_socket_path=True)
+        unix_db.connect.assert_called_once_with()
+        assert info["platform"] == "test-platform"
+        assert info["hwsku"] == "test-sku"
+        assert info["switch_type"] == "dpu"
+        unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize(
+        "metadata,expected_hwsku",
+        [({}, "cached-sku"), ({"hwsku": ""}, "cached-sku"), ({"hwsku": "current-sku"}, "current-sku")],
+        ids=["missing", "empty", "current"],
+    )
+    def test_get_platform_info_uses_cached_hwsku_as_fallback(self, monkeypatch, metadata, expected_hwsku):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", "cached-sku")
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        unix_db = mock.Mock()
+        unix_db.get_table.return_value = {"localhost": metadata}
+
+        with mock.patch.object(device_info, "ConfigDBConnector", return_value=unix_db) as connector:
+            info = device_info.get_platform_info(use_tcp=False)
+            assert info["hwsku"] == expected_hwsku
+            assert device_info.get_platform_info(use_tcp=False) is info
+
+        connector.assert_called_once_with(use_unix_socket_path=True)
+        unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize("host_platform", ["host-platform", None])
+    def test_get_platform_info_uses_host_platform_and_hwsku_with_supplied_connector(self, monkeypatch, host_platform):
+        monkeypatch.delenv("PLATFORM", raising=False)
+        monkeypatch.setattr(device_info, "get_machine_info", lambda: {})
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        host_db = mock.Mock()
+        host_metadata = {"hwsku": "host-sku", "switch_type": "npu"}
+        if host_platform is not None:
+            host_metadata["platform"] = host_platform
+        host_db.get_table.return_value = {"localhost": host_metadata}
+        asic_db = mock.Mock()
+        asic_db.get_table.return_value = {
+            "localhost": {"platform": "asic-platform", "hwsku": "asic-sku", "switch_type": "voq"}
+        }
+        monkeypatch.setattr(device_info, "ConfigDBConnector", mock.Mock(return_value=host_db))
+
+        info = device_info.get_platform_info(config_db=asic_db)
+        assert info["platform"] == host_platform
+        assert info["hwsku"] == "host-sku"
+        assert info["switch_type"] == "voq"
+        assert not device_info.hw_info_dict
+        assert device_info.get_hwsku() == "host-sku"
+        asic_db.connect.assert_not_called()
+        asic_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize("read_host_first", [False, True])
+    def test_platform_info_keeps_supplied_connector_out_of_host_cache(self, monkeypatch, read_host_first):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        monkeypatch.setattr(device_info, "get_hwsku", mock.Mock(return_value="test-sku"))
+        host_db = mock.Mock()
+        host_db.get_table.return_value = {"localhost": {"switch_type": "npu", "hwsku": "test-sku"}}
+        supplied_db = mock.Mock()
+        supplied_db.get_table.return_value = {"localhost": {"switch_type": "voq"}}
+        monkeypatch.setattr(device_info, "ConfigDBConnector", mock.Mock(return_value=host_db))
+
+        if read_host_first:
+            assert device_info.get_platform_info()["switch_type"] == "npu"
+        assert device_info.get_platform_info(config_db=supplied_db)["switch_type"] == "voq"
+        assert device_info.get_platform_info()["switch_type"] == "npu"
+        supplied_db.connect.assert_not_called()
+        supplied_db.get_table.assert_called_once_with("DEVICE_METADATA")
+        host_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize(
+        "first_metadata",
+        [None, {"localhost": {"switch_type": "npu"}}],
+        ids=["connection-failed", "incomplete-metadata"],
+    )
+    def test_platform_info_retries_failed_host_lookup(self, monkeypatch, first_metadata):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        first_db = mock.Mock()
+        if first_metadata is None:
+            first_db.connect.side_effect = ConnectionError("CONFIG_DB unavailable")
+        else:
+            first_db.get_table.return_value = first_metadata
+        unix_db = mock.Mock()
+        unix_db.get_table.return_value = {"localhost": {"switch_type": "npu", "hwsku": "test-sku"}}
+        connector = mock.Mock(side_effect=[first_db, unix_db])
+        monkeypatch.setattr(device_info, "ConfigDBConnector", connector)
+
+        partial_info = device_info.get_platform_info()
+        assert partial_info["hwsku"] is None
+        assert not device_info.hw_info_dict
+
+        info = device_info.get_platform_info(use_tcp=False)
+        assert info["hwsku"] == "test-sku"
+        assert info["switch_type"] == "npu"
+        assert device_info.get_platform_info() is info
+        assert connector.call_args_list == [
+            mock.call(use_unix_socket_path=False),
+            mock.call(use_unix_socket_path=True),
+        ]
+        unix_db.connect.assert_called_once_with()
+        unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
 
     @mock.patch("os.path.isfile")
     @mock.patch("{}.open".format(BUILTINS))
@@ -254,6 +421,105 @@ class TestDeviceInfo(object):
         mock_open.side_effect = open_mocked
         result = device_info.get_platform_json_data()
         assert result is None
+
+        # Test case where the platform directory cannot be located
+        mock_get_path_to_platform_dir.side_effect = OSError("Failed to locate platform directory")
+        result = device_info.get_platform_json_data()
+        assert result is None
+        mock_get_path_to_platform_dir.side_effect = None
+
+    @mock.patch("os.path.isfile")
+    @mock.patch("{}.open".format(BUILTINS))
+    @mock.patch("sonic_py_common.device_info.get_path_to_platform_dir")
+    @mock.patch("sonic_py_common.device_info.get_platform")
+    def test_get_cpo_data(self, mock_get_platform, mock_get_platform_dir, mock_open, mock_isfile):
+        mock_get_platform.return_value = "x86_64-vendor_cpo-r0"
+        mock_get_platform_dir.return_value = "/usr/share/sonic/device/x86_64-vendor_cpo-r0"
+
+        cpo_data = {
+            "devices": {
+                "OE1": {
+                    "device_type": "optical_engine",
+                    "max_banks": 2,
+                    "asic_lanes": "41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56",
+                    "i2c_path": "/sys/bus/i2c/devices/32-0050"
+                },
+                "ELS1": {
+                    "device_type": "external_laser_source",
+                    "lasers": 4,
+                    "max_banks": 1,
+                    "laser_to_asic_lane_mapping": {
+                        "1": "41,42,43,44",
+                        "2": "45,46,47,48",
+                        "3": "49,50,51,52",
+                        "4": "53,54,55,56"
+                    },
+                    # example vendor-specific field; must pass through verbatim.
+                    "elsfp_sysfs_path": "/sys/bus/i2c/devices/33-0051"
+                }
+            },
+            "interfaces": {
+                "Ethernet0": {
+                    "associated_devices": [
+                        {"device_id": "OE1", "bank": 0},
+                        {"device_id": "ELS1", "bank": 0}
+                    ]
+                },
+                "Ethernet8": {
+                    "associated_devices": [
+                        {"device_id": "OE1", "bank": 1},
+                        {"device_id": "ELS1", "bank": 0}
+                    ]
+                }
+            }
+        }
+
+        # Happy path: lane strings normalized, vendor field untouched.
+        mock_isfile.return_value = True
+        open_mocked = mock.mock_open(read_data=json.dumps(cpo_data))
+        mock_open.side_effect = open_mocked
+        result = device_info.get_cpo_data()
+        assert result["devices"]["OE1"]["asic_lanes"] == [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+        assert result["devices"]["ELS1"]["laser_to_asic_lane_mapping"] == {
+            1: [41, 42, 43, 44],
+            2: [45, 46, 47, 48],
+            3: [49, 50, 51, 52],
+            4: [53, 54, 55, 56],
+        }
+        assert result["devices"]["ELS1"]["elsfp_sysfs_path"] == "/sys/bus/i2c/devices/33-0051"
+        assert result["interfaces"]["Ethernet0"]["associated_devices"] == [
+            {"device_id": "OE1", "bank": 0},
+            {"device_id": "ELS1", "bank": 0},
+        ]
+        assert result["interfaces"]["Ethernet8"]["associated_devices"] == [
+            {"device_id": "OE1", "bank": 1},
+            {"device_id": "ELS1", "bank": 0},
+        ]
+
+        # The file is read from the platform directory.
+        opened_path = mock_open.call_args[0][0]
+        assert opened_path == "/usr/share/sonic/device/x86_64-vendor_cpo-r0/cpo.json"
+
+        # Returns None when the file does not exist.
+        mock_isfile.return_value = False
+        assert device_info.get_cpo_data() is None
+
+        # Returns None when the platform directory cannot be located.
+        mock_isfile.return_value = True
+        mock_get_platform_dir.side_effect = OSError("Failed to locate platform directory")
+        assert device_info.get_cpo_data() is None
+        mock_get_platform_dir.side_effect = None
+
+        # Returns None when platform is not set.
+        mock_isfile.return_value = True
+        mock_open.side_effect = mock.mock_open(read_data=json.dumps(cpo_data))
+        mock_get_platform.return_value = None
+        assert device_info.get_cpo_data() is None
+
+        # Returns None when the JSON is invalid.
+        mock_get_platform.return_value = "x86_64-vendor_cpo-r0"
+        mock_open.side_effect = mock.mock_open(read_data="invalid json")
+        assert device_info.get_cpo_data() is None
 
     @mock.patch("sonic_py_common.device_info.get_platform_json_data")
     @mock.patch("sonic_py_common.device_info.get_platform")
@@ -381,6 +647,54 @@ class TestDeviceInfo(object):
         mock_get_platform_json_data.return_value = {"DPUS": {"dpu0": {}, "dpu1": {}}}
         assert device_info.get_dpu_list() == ["dpu0", "dpu1"]
 
+    @mock.patch("os.path.isfile")
+    def test_get_chassis_db_address(self, mock_isfile):
+        # File does not exist — should return None
+        mock_isfile.return_value = False
+        assert device_info.get_chassis_db_address() is None
+
+        # File exists with a valid chassis_db_address entry
+        mock_isfile.return_value = True
+        open_mocked = mock.mock_open(read_data="chassis_db_address=10.1.0.1\n")
+        with mock.patch("{}.open".format(BUILTINS), open_mocked):
+            assert device_info.get_chassis_db_address() == "10.1.0.1"
+
+        # File exists but contains no chassis_db_address key
+        mock_isfile.return_value = True
+        open_mocked = mock.mock_open(read_data="some_other_key=value\n")
+        with mock.patch("{}.open".format(BUILTINS), open_mocked):
+            assert device_info.get_chassis_db_address() is None
+
+        # Key is present but value should be stripped of whitespace
+        mock_isfile.return_value = True
+        open_mocked = mock.mock_open(read_data="chassis_db_address=10.1.0.2  \n")
+        with mock.patch("{}.open".format(BUILTINS), open_mocked):
+            assert device_info.get_chassis_db_address() == "10.1.0.2"
+
+    @mock.patch("os.path.isfile")
+    def test_get_smartswitch_midplane_ip(self, mock_isfile):
+        # File does not exist — should return None
+        mock_isfile.return_value = False
+        assert device_info.get_smartswitch_midplane_ip() is None
+
+        # File exists with a valid Address entry
+        mock_isfile.return_value = True
+        open_mocked = mock.mock_open(read_data="[Network]\nAddress=169.254.200.254/24\n")
+        with mock.patch("{}.open".format(BUILTINS), open_mocked):
+            assert device_info.get_smartswitch_midplane_ip() == "169.254.200.254"
+
+        # File exists but contains no Address key
+        mock_isfile.return_value = True
+        open_mocked = mock.mock_open(read_data="[Network]\nLinkLocalAddressing=no\n")
+        with mock.patch("{}.open".format(BUILTINS), open_mocked):
+            assert device_info.get_smartswitch_midplane_ip() is None
+
+        # Address entry without prefix length
+        mock_isfile.return_value = True
+        open_mocked = mock.mock_open(read_data="[Network]\nAddress=169.254.200.254\n")
+        with mock.patch("{}.open".format(BUILTINS), open_mocked):
+            assert device_info.get_smartswitch_midplane_ip() == "169.254.200.254"
+
     # ------------------------------------------------------------------
     # Tests for BMC platform detection APIs
     # ------------------------------------------------------------------
@@ -473,6 +787,76 @@ liquid_cooled=true
 
         mock_bmc_data.return_value = BMC_DATA
         assert device_info.get_switch_host_address() == "169.254.100.2"
+
+    @mock.patch("sonic_py_common.device_info.get_expected_asic_list_file_path")
+    def test_get_expected_asic_list_no_file(self, mock_path):
+        # No file path resolved -> early return [] (does not import/parse yaml).
+        mock_path.return_value = None
+        assert device_info.get_expected_asic_list() == []
+
+    @mock.patch("os.path.exists")
+    @mock.patch("sonic_py_common.device_info.get_expected_asic_list_file_path")
+    def test_get_expected_asic_list_missing_file(self, mock_path, mock_exists):
+        # Path resolved but file absent -> early return [].
+        mock_path.return_value = "/x/expected_asic_list"
+        mock_exists.return_value = False
+        assert device_info.get_expected_asic_list() == []
+
+    @mock.patch("{}.open".format(BUILTINS), new_callable=mock.mock_open, read_data="[0, 1, 4, 5]")
+    @mock.patch("os.path.exists")
+    @mock.patch("sonic_py_common.device_info.get_expected_asic_list_file_path")
+    def test_get_expected_asic_list_valid(self, mock_path, mock_exists, mock_open):
+        # A valid YAML list is returned as-is.
+        mock_path.return_value = "/x/expected_asic_list"
+        mock_exists.return_value = True
+        assert device_info.get_expected_asic_list() == [0, 1, 4, 5]
+        mock_open.assert_called_once_with("/x/expected_asic_list")
+
+    @mock.patch("{}.open".format(BUILTINS), new_callable=mock.mock_open, read_data="")
+    @mock.patch("os.path.exists")
+    @mock.patch("sonic_py_common.device_info.get_expected_asic_list_file_path")
+    def test_get_expected_asic_list_empty_file(self, mock_path, mock_exists, mock_open):
+        # Empty file -> yaml.safe_load returns None -> normalized to [].
+        mock_path.return_value = "/x/expected_asic_list"
+        mock_exists.return_value = True
+        assert device_info.get_expected_asic_list() == []
+        mock_open.assert_called_once_with("/x/expected_asic_list")
+
+    @mock.patch("{}.open".format(BUILTINS), new_callable=mock.mock_open, read_data="not_a_list: true")
+    @mock.patch("os.path.exists")
+    @mock.patch("sonic_py_common.device_info.get_expected_asic_list_file_path")
+    def test_get_expected_asic_list_non_list(self, mock_path, mock_exists, mock_open):
+        # Non-list YAML content -> normalized to [].
+        mock_path.return_value = "/x/expected_asic_list"
+        mock_exists.return_value = True
+        assert device_info.get_expected_asic_list() == []
+        mock_open.assert_called_once_with("/x/expected_asic_list")
+
+    @mock.patch("sonic_py_common.device_info.get_path_to_hwsku_dir")
+    def test_get_bmc_os(self, mock_get_hwsku_dir, tmp_path):
+        mock_get_hwsku_dir.return_value = str(tmp_path)
+        bmc_os_file = tmp_path / device_info.BMC_OS_FILE
+
+        # File does not exist
+        assert device_info.get_bmc_os() == device_info.BMC_OS_DEFAULT
+
+        bmc_os_file.write_text(json.dumps({'os': device_info.BMC_OS_SONIC}))
+        assert device_info.get_bmc_os() == device_info.BMC_OS_SONIC
+
+        bmc_os_file.write_text(json.dumps({'os': device_info.BMC_OS_OPENBMC}))
+        assert device_info.get_bmc_os() == device_info.BMC_OS_OPENBMC
+
+        bmc_os_file.write_text(json.dumps({'os': 'linux'}))
+        assert device_info.get_bmc_os() == device_info.BMC_OS_DEFAULT
+
+        bmc_os_file.write_text(json.dumps({}))
+        assert device_info.get_bmc_os() == device_info.BMC_OS_DEFAULT
+
+        bmc_os_file.write_text("invalid json")
+        assert device_info.get_bmc_os() == device_info.BMC_OS_DEFAULT
+
+        mock_get_hwsku_dir.side_effect = OSError("Failed to locate platform directory")
+        assert device_info.get_bmc_os() == device_info.BMC_OS_DEFAULT
 
     @classmethod
     def teardown_class(cls):
