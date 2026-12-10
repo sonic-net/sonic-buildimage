@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from textwrap import dedent
 import unittest
 
 
@@ -82,6 +83,52 @@ class DiffVarsTest(unittest.TestCase):
             [], ["-- $(FOO)"],
         )) + diff(("Makefile", ["-- $(BAR)"], ["++ $(BAR) $(BAR)"]))),
             {"FOO", "BAR"})
+
+
+class PackageEnableGuardTest(unittest.TestCase):
+    def test_flag_only_enables_package(self):
+        declaration = dedent("""\
+            EXAMPLE = example_1.0_$(CONFIGURED_ARCH).deb
+            $(EXAMPLE)_SRC_PATH = $(SRC_PATH)/example
+            $(EXAMPLE)_DEPENDS = $(LIBEXAMPLE_DEV)
+            SONIC_DPKG_DEBS += $(EXAMPLE)
+            EXAMPLE_DBG = example-dbg_1.0_$(CONFIGURED_ARCH).deb
+            $(EXAMPLE_DBG)_DEPENDS += $(EXAMPLE)
+            $(eval $(call add_derived_package,$(EXAMPLE),$(EXAMPLE_DBG)))
+            """)
+        guard = "ifeq ($(INCLUDE_EXAMPLE), y)\n"
+        dependency = "$(EXAMPLE)_DEPENDS += $(LIBOPTIONAL_DEV)\n"
+        cases = {
+            "complete declaration under a single guard": (guard + declaration + "endif\n", 0),
+            "dependency of an existing package": (declaration + guard + dependency + "endif\n", 1),
+            "alternative branch": (guard + declaration + "else\n" + declaration + "endif\n", 1),
+            "nested guard": (guard + declaration + guard + dependency + "endif\nendif\n", 1),
+            "another package": (guard + declaration + "$(OTHER)_DEPENDS += $(LIBEXAMPLE_DEV)\nendif\n", 1),
+            "continued assignment": (
+                guard + declaration + "$(EXAMPLE)_DEPENDS += \\\n    $(LIBOPTIONAL_DEV)\nendif\n",
+                1,
+            ),
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recipe = root / "example.mk"
+            dep = root / "example.dep"
+            dep.write_text("$(EXAMPLE)_DEP_FLAGS := $(SONIC_COMMON_FLAGS_LIST)\n", encoding="utf-8")
+            probe = root / "probe.sh"
+            audit = AUDIT.rsplit('\nmain "$@"', 1)[0]
+            probe.write_text(
+                audit + '\nflag_only_enables_package INCLUDE_EXAMPLE example.mk example.dep\n',
+                encoding="utf-8",
+            )
+            for name, (contents, expected) in cases.items():
+                with self.subTest(name=name):
+                    recipe.write_text(contents, encoding="utf-8")
+                    result = subprocess.run(
+                        [os.environ.get("BASH", "bash"), str(probe)],
+                        cwd=root, capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, expected, result.stderr)
 
 
 class RecipeInvokedScriptsTest(unittest.TestCase):

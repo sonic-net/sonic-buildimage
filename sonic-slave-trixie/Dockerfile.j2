@@ -197,13 +197,6 @@ RUN apt-get update && apt-get install -y eatmydata && eatmydata apt-get install 
 #{%- endif %}
         python3-twisted \
         libbit-vector-perl \
-        default-jdk \
-        javahelper \
-        maven-debian-helper \
-        ant \
-        libhttpclient-java \
-        libslf4j-java \
-        libservlet3.1-java \
 # For mellanox sdk build
         byacc \
         flex \
@@ -825,7 +818,7 @@ RUN curl -fsSL -o /usr/local/bin/bazel ${bazelisk_url} && chmod 755 /usr/local/b
 
 # Install Rust
 ARG RUST_ROOT=/usr/.cargo
-RUN RUSTUP_HOME=$RUST_ROOT CARGO_HOME=$RUST_ROOT bash -c 'curl --proto "=https" -sSf https://sh.rustup.rs | sh -s -- --default-toolchain 1.98.1 -y'
+RUN RUSTUP_HOME=$RUST_ROOT CARGO_HOME=$RUST_ROOT bash -c 'curl --proto "=https" -sSf https://sh.rustup.rs | sh -s -- --default-toolchain 1.100.1 -y'
 {% if CROSS_BUILD_ENVIRON == "y" and CONFIGURED_ARCH == "armhf" %}
 RUN mkdir -p /.cargo && $RUST_ROOT/bin/rustup target add armv7-unknown-linux-gnueabihf && echo "[target.armv7-unknown-linux-gnueabihf]\nlinker = \"arm-linux-gnueabihf-gcc\"" >> /.cargo/config.toml
 {% endif -%}

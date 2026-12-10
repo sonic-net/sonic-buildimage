@@ -236,9 +236,6 @@ INCLUDE_SYSTEM_BMP = y
 # INCLUDE_SYSTEM_EVENTD - build docker-eventd for system eventd support
 INCLUDE_SYSTEM_EVENTD = y
 
-# INCLUDE_SYSTEM_TELEMETRY - build docker-sonic-telemetry for system telemetry support
-INCLUDE_SYSTEM_TELEMETRY = n
-
 # INCLUDE_SYSTEM_OTEL - build docker-sonic-otel for High Frequency Telemetry (HFT) support
 INCLUDE_SYSTEM_OTEL = y
 
@@ -374,6 +371,8 @@ SONIC_ENABLE_IMAGE_SIGNATURE ?= n
 # SECURE_UPGRADE_MODE - enum value for secure upgrade mode, valid options are "dev", "prod" and "no_sign"
 # SECURE_UPGRADE_PROD_SIGNING_TOOL - path to a vendor signing tool for production flow.
 # SECURE_UPGRADE_PROD_TOOL_ARGS - Extra arguments options for vendor to use to run his specific prod signing script
+# SECURE_UPGRADE_VERIFY_MODULE_SIGNATURES - y: after prod signing, also check the kernel modules in the platform packages,
+#                                           and that every module is signed by a key in SECURE_UPGRADE_KERNEL_CAFILE
 # SECURE_BOOT_DB_CERT - path to the UEFI Secure Boot db certificate file (DB.auth). Only takes
 #                       effect when SECURE_UPGRADE_MODE is "dev" or "prod"; it is ignored in the
 #                       default "no_sign" mode. When set (in dev/prod), this file is embedded into
@@ -385,6 +384,7 @@ SECURE_UPGRADE_MODE ?= "no_sign"
 SECURE_UPGRADE_KERNEL_CAFILE ?= $(SECURE_UPGRADE_SIGNING_CERT)
 SECURE_UPGRADE_PROD_SIGNING_TOOL ?=
 SECURE_UPGRADE_PROD_TOOL_ARGS ?=
+SECURE_UPGRADE_VERIFY_MODULE_SIGNATURES ?= n
 SECURE_BOOT_DB_CERT ?=
 
 # BUILD_SNAPSHOT_URL - Default debian snapshot mirror url
