@@ -27,6 +27,11 @@ restart_flag() {
   timeout 5 sonic-db-cli STATE_DB hget "$1|$2" enable 2>/dev/null
 }
 
+fast_boot_pending() {
+  grep -qw "SONIC_BOOT_TYPE=fast-reboot" /proc/cmdline &&
+    [[ "$(restart_flag FAST_RESTART_ENABLE_TABLE system)" == true ]]
+}
+
 warm_start_pending() {
   [[ "$(restart_flag WARM_RESTART_ENABLE_TABLE system)" == true ]] ||
     [[ "$(restart_flag WARM_RESTART_ENABLE_TABLE syncd)" == true ]]
@@ -36,6 +41,8 @@ if ! is_stopped syncd.service; then
   skip "syncd is not stopped"
 elif warm_boot_database_not_loaded; then
   skip "warm boot, database not loaded yet"
+elif fast_boot_pending; then
+  run "fast boot"
 elif warm_start_pending; then
   skip "warm start pending"
 else

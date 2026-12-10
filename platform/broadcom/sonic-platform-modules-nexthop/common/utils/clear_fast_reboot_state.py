@@ -4,7 +4,6 @@
 import shlex
 import subprocess
 import syslog
-import time
 from pathlib import Path
 
 from nexthop import fast_boot_restore
@@ -28,18 +27,6 @@ def get_fast_pending() -> bool:
     return fast_pending
 
 
-def wait_for_database() -> None:
-    syslog.syslog("Waiting for database (Redis PING)")
-    while True:
-        try:
-            if "PONG" in db("PING"):
-                syslog.syslog("Database is ready (Redis PING returned PONG)")
-                return
-        except subprocess.CalledProcessError:
-            pass
-        time.sleep(1)
-
-
 def write_restore_files() -> None:
     try:
         counts = fast_boot_restore.write_restore_files()
@@ -53,8 +40,6 @@ def write_restore_files() -> None:
 def main() -> None:
     if not is_fast_boot():
         return
-
-    wait_for_database()
 
     # The cmdline persists for this boot; FAST is consumed only once.
     if not get_fast_pending():
