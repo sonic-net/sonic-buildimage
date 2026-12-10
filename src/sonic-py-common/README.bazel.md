@@ -18,7 +18,8 @@ Keep installed package declarations aligned with `setup.py`. Declare a new
 third-party import in `BUILD.bazel` and this directory's `requirements.in`.
 Config-engine's lock names that file as a source and resolves both components
 into one shared `src/sonic-config-engine/requirements_lock.txt`; both use `@config_engine_pip`
-for pip dependencies. Both production and legacy SWSSSDK tests use the patched
+for pip dependencies. The gNOI generator, grpcio-tools, is a build tool with its own lock in
+`generator/` (`@gnoi_generator_pip`). Both production and legacy SWSSSDK tests use the patched
 `@redis_dump_load` library. The test-only `@legacy_swsssdk//:swsssdk` target uses
 Make's pinned SDK source without pulling an unpatched pip copy of `redisdl`
 into the test runfiles.
