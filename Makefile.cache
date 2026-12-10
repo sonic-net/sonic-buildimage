@@ -107,10 +107,10 @@ endif
 # SONIC_COMMON_FILES_LIST enumerates files that invalidate the cache when changed.
 # It includes common files like .platform, rules/functions, Makefile.cache etc.
 # NOTE: slave.mk is intentionally NOT included here; see SONIC_CACHE_RECIPE_VER above.
-# NOTE: scripts/prepare_docker_buildinfo.sh and the helpers it invokes
-# (build_mirror_config.sh, versions_manager.py) generate the build context of
-# every docker image, so changes to them must invalidate cached outputs.
-SONIC_COMMON_FILES_LIST :=  $(if $(wildcard cache.skip.common),, .platform rules/functions scripts/prepare_docker_buildinfo.sh scripts/build_mirror_config.sh scripts/versions_manager.py Makefile.cache)
+# NOTE: scripts/prepare_docker_buildinfo.sh and the helpers it invokes (build_mirror_config.sh,
+# versions_manager.py, python_lock_pins.py) generate the build context of every docker image,
+# so changes to them must invalidate cached outputs.
+SONIC_COMMON_FILES_LIST :=  $(if $(wildcard cache.skip.common),, .platform rules/functions scripts/prepare_docker_buildinfo.sh scripts/build_mirror_config.sh scripts/versions_manager.py scripts/python_lock_pins.py Makefile.cache)
 SONIC_DEVICE_FILES_LIST := $(shell git ls-files -s device | grep -v ^120000 | grep -Eo device.*)
 # NOTE: DOCKER_DEFAULT_PLATFORM changes the architecture recorded in every docker
 # image produced, so images cached under a different value must not be reused.
