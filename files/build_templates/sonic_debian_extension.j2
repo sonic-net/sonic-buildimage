@@ -303,7 +303,10 @@ install_pip_package {{sonic_yang_mgmt_py3_wheel_path}}
 # cannot uninstall/upgrade it later. When a downstream wheel (e.g. sonic-utilities
 # via docker-image-py) requires a newer regex, pip fails with "uninstall-no-record-file".
 # Let pip own regex instead: it is pulled in transitively by pyangbind below.
-sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-lxml
+# pip owns lxml too, except on armhf: PyPI has no armv7l wheel for it.
+if [[ $CONFIGURED_ARCH == armhf ]]; then
+    sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-lxml
+fi
 
 sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install pyangbind
 sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 uninstall -y enum34
@@ -323,9 +326,13 @@ install_pip_package {{pddf_platform_api_base_py3_wheel_path}}
 # Install system-health Python 3 package
 install_pip_package {{system_health_py3_wheel_path}}
 
-# Install m2crypto, cryptography, cffi, and pynacl packages, used by sonic-utilities
-# Install python packages used by sonic-utilities
-sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-m2crypto python3-cryptography python3-cffi python3-natsort python3-netifaces python3-paramiko python3-scp python3-enlighten python3-requests python3-click
+# Install python packages used by sonic-utilities; pip installs the rest of files/host-python's lock.
+# Debian's cryptography uses the system OpenSSL (the FIPS one); PyPI's wheel bundles its own.
+sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-m2crypto python3-cryptography python3-natsort python3-netifaces python3-enlighten
+# PyPI has no armv7l wheels for these
+if [[ $CONFIGURED_ARCH == armhf ]]; then
+    sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-cffi python3-nacl
+fi
 
 # install libffi-dev to match utilities' dependency.
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install libffi-dev
