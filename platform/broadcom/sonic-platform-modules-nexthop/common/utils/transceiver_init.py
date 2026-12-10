@@ -2,9 +2,13 @@
 
 """
 Transceiver initialization script
-This script deasserts reset and enables low power mode for all transceivers specified in pddf-device.json
+This script deasserts reset and enables low power mode for all transceivers specified in pddf-device.json.
+With --hold-reset it asserts reset on them instead, unless a warm or fast restart is pending.
 """
 
+import argparse
+import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -13,6 +17,12 @@ from nexthop.pddf_config_parser import load_pddf_device_config, extract_xcvr_lis
 
 SYSLOG_IDENTIFIER = "transceiver-init"
 MAX_WAIT_TIME = 30  # Maximum time to wait for transceiver control in seconds
+RESTART_FLAG_TIMEOUT = 5
+RESTART_FLAGS = (
+    ("WARM_RESTART_ENABLE_TABLE", "system"),
+    ("WARM_RESTART_ENABLE_TABLE", "syncd"),
+    ("FAST_RESTART_ENABLE_TABLE", "system"),
+)
 
 # Initialize logger
 sonic_logger = logger.Logger(SYSLOG_IDENTIFIER)
@@ -85,9 +95,57 @@ def init_xcvrs(xcvr_list):
     return status
 
 
-def main():
-    log_info("Starting transceiver initialization")
+def hold_xcvrs_in_reset(xcvr_list):
+    """Assert reset on every transceiver"""
+    status = True
 
+    log_info(f"Asserting reset for {len(xcvr_list)} transceivers.")
+
+    for xcvr in xcvr_list:
+        bus = xcvr["bus"]
+        addr = xcvr["addr"]
+        name = xcvr["name"]
+
+        try:
+            with open(f"/sys/bus/i2c/devices/{bus}-{addr}/xcvr_reset", "w") as f:
+                f.write("1")
+        except Exception:  # noqa: BLE001
+            log_error(f"Failed to assert {name} xcvr reset for bus {bus}.")
+            status = False
+
+    return status
+
+
+def restart_flag(table, key):
+    """Read a restart enable flag from STATE_DB"""
+    return (
+        subprocess.check_output(
+            ["sonic-db-cli", "STATE_DB", "hget", f"{table}|{key}", "enable"],
+            text=True,
+            timeout=RESTART_FLAG_TIMEOUT,
+        ).strip()
+        == "true"
+    )
+
+
+def restart_keeps_xcvrs_up():
+    """Check if a warm or fast restart is pending, or if that cannot be determined"""
+    try:
+        return any(restart_flag(table, key) for table, key in RESTART_FLAGS)
+    except (OSError, subprocess.SubprocessError) as e:
+        log_error(f"Failed to read the restart flags: {e!s}")
+        return True
+
+
+def stopped_after_start():
+    """Check if the service is stopping, as opposed to cleaning up after a failed start"""
+    result = os.environ.get("SERVICE_RESULT", "success")
+    if result == "signal":
+        return os.environ.get("EXIT_STATUS") == "TERM"
+    return result == "success"
+
+
+def load_xcvr_list():
     try:
         config = load_pddf_device_config()
     except Exception as e:
@@ -100,6 +158,46 @@ def main():
         log_error("No transceiver information found in PDDF configuration")
         sys.exit(1)
     log_info(f"Found {len(xcvr_list)} transceivers in configuration")
+    return xcvr_list
+
+
+def hold_reset():
+    if not stopped_after_start():
+        log_info("Transceiver initialization failed, leaving transceiver reset unchanged")
+        sys.exit(0)
+
+    if restart_keeps_xcvrs_up():
+        log_info("Warm or fast restart pending, leaving transceivers out of reset")
+        sys.exit(0)
+
+    xcvr_list = load_xcvr_list()
+
+    if not is_xcvr_control_available(xcvr_list):
+        log_error("Transceiver control is not available, cannot assert reset")
+        sys.exit(1)
+
+    if not hold_xcvrs_in_reset(xcvr_list):
+        sys.exit(1)
+
+    log_info("Transceivers held in reset")
+    sys.exit(0)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--hold-reset",
+        action="store_true",
+        help="assert reset on all transceivers instead of initializing them",
+    )
+    args = parser.parse_args()
+
+    if args.hold_reset:
+        hold_reset()
+
+    log_info("Starting transceiver initialization")
+
+    xcvr_list = load_xcvr_list()
 
     # Wait for transceiver control to be available
     if not wait_for(
