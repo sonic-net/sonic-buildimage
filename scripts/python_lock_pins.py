@@ -13,6 +13,7 @@ from packaging.markers import Marker
 from packaging.utils import canonicalize_name
 
 MACHINES = {"amd64": "x86_64", "arm64": "aarch64", "armhf": "armv7l"}
+URL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\s*@\s")
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)\s*(?:;\s*([^\\]+?))?\s*\\?$")
 
 
@@ -38,6 +39,8 @@ def pins(text, arch):
         if not line or line[0] in "# -":
             continue
         match = PIN.match(line)
+        if not match and URL.match(line):
+            continue  # Make installs name @ url packages from its own wheels.
         if not match:
             raise ValueError(f"unexpected lock line: {line}")
         name, pinned, marker = match.groups()
