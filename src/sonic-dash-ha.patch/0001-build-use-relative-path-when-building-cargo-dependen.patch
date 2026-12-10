@@ -5,21 +5,20 @@ Subject: [PATCH] [build] use relative path when building cargo dependency
  swss-common.
 
 ---
- Cargo.toml | 6 +++---
- 1 file changed, 3 insertions(+), 3 deletions(-)
+ Cargo.toml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/Cargo.toml b/Cargo.toml
-index 3fc3f23..1bbfe4d 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -97,8 +97,8 @@ swss-serde = { version = "0.1.0", path = "crates/swss-serde" }
- swbus-actor = { version = "0.1.0", path = "crates/swbus-actor" }
+@@ -101,8 +101,8 @@
  sonicdb-derive = { version = "0.1.0", path = "crates/sonicdb-derive" }
  sonic-dash-api-proto = { version = "0.1.0", path = "crates/sonic-dash-api-proto" }
--swss-common = { git = "https://github.com/sonic-net/sonic-swss-common.git", branch = "master" }
--swss-common-testing = { git = "https://github.com/sonic-net/sonic-swss-common.git", branch = "master" }
+ # TODO(sonic-net/SONiC#2714 R3): the commit of the sonic-swss-common release; must match MODULE.bazel.
+-swss-common = { git = "https://github.com/sonic-net/sonic-swss-common.git", rev = "4030922f776e6c431525fc81c656fb14531f3198" }
+-swss-common-testing = { git = "https://github.com/sonic-net/sonic-swss-common.git", rev = "4030922f776e6c431525fc81c656fb14531f3198" }
 +swss-common = { path = "../sonic-swss-common/crates/swss-common" }
 +swss-common-testing = { path = "../sonic-swss-common/crates/swss-common-testing" }
  
  # Dev dependencies
- criterion = "0.5"
+ criterion = "0.8"
