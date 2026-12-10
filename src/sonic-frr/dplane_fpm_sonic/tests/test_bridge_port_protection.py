@@ -32,7 +32,7 @@ def prepare_netlink_contract(build):
                       '#define HAVE_NETLINK 1\n\n#ifdef HAVE_NETLINK\n\n'
                       '#include <stddef.h>\n#include <stdbool.h>\n#include <stdint.h>\n'
                       '#include <linux/netlink.h>\n' + declarations + '\n#endif\n#endif\n')
-    extension = patch_dir / '0134-zebra-Add-bridge-port-protection-FPM-contract.patch'
+    extension = patch_dir / '0135-zebra-Add-bridge-port-protection-FPM-contract.patch'
     subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-d', str(build),
                     '-i', str(extension)], check=True, text=True)
 
@@ -134,8 +134,8 @@ class ProtectionEncoderTest(unittest.TestCase):
         self.assertIn('"zebra/bridge_port_protection.h":', dependency)
         self.assertIn('"dplane_fpm_sonic/bridge_port_protection.h"', exported)
         self.assertIn('"zebra/bridge_port_protection.h"', source)
-        self.assertIn('patch/0134-zebra-Add-bridge-port-protection-FPM-contract.patch', dependency)
-        self.assertIn('patch/0135-SONiC-ONLY-distribute-protection-encoder-header.patch', dependency)
+        self.assertIn('patch/0135-zebra-Add-bridge-port-protection-FPM-contract.patch', dependency)
+        self.assertIn('patch/0136-SONiC-ONLY-distribute-protection-encoder-header.patch', dependency)
 
     def check_netlink_consumer(self, compiler, language, assertion):
         source = ('#include "zebra/kernel_netlink.h"\n'
