@@ -157,7 +157,7 @@ module sonic-mirror-session {
                         }
                     }
                     description
-                        "ERSPAN outer header DSCP value. Mirrored frames will be sent with configured DSCP value";
+                        "ERSPAN/HWSFLOW outer header DSCP value. Mirrored frames will be sent with configured DSCP value";
                 }
 
                 leaf ttl {
@@ -169,7 +169,7 @@ module sonic-mirror-session {
                         }
                     }
                     description
-                        "ERSPAN outer header TTL value. Mirrored frames will be sent with configured TTL value";
+                        "ERSPAN/HWSFLOW outer header TTL value. Mirrored frames will be sent with configured TTL value";
                 }
 
                 leaf udp_src_port {
@@ -241,7 +241,7 @@ module sonic-mirror-session {
                 }
 
                 leaf truncate_size {
-                    must "current()/../type = 'HWSFLOW' or current() = 128" {
+                    must "current()/../type = 'HWSFLOW'" {
                         error-message "Only an HWSFLOW session can configure truncate_size.";
                         error-app-tag "hwsflow-only-field";
                     }
@@ -251,7 +251,6 @@ module sonic-mirror-session {
                             error-app-tag truncate-size-invalid;
                         }
                     }
-                    default 128;
                     description
                         "Truncation size in bytes for sampled packets.";
                 }
