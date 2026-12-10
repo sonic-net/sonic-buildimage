@@ -7,7 +7,9 @@ import tarfile
 import time
 import subprocess
 import yaml
-from azure.storage.file import FileService
+from azure.core.credentials import AzureNamedKeyCredential
+from azure.core.exceptions import ResourceExistsError
+from azure.storage.fileshare import ShareClient
 from sonic_py_common.logger import Logger
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
@@ -220,17 +222,22 @@ class Handler(FileSystemEventHandler):
 
         while True:
             try:
-                svc = FileService(account_name=acctname, account_key=acctkey)
+                share = ShareClient("https://{}.file.core.windows.net".format(acctname), sharename,
+                                    credential=AzureNamedKeyCredential(acctname, acctkey))
 
                 l = [sonicversion, asicname, daemonname, hostname]
                 e = []
                 while len(e) != len(l):
                     e.append(l[len(e)])
-                    svc.create_directory(sharename, "/".join(e))
+                    try:
+                        share.get_directory_client("/".join(e)).create_directory()
+                    except ResourceExistsError:
+                        pass
 
                 logger.log_debug("Remote dir created: " + "/".join(e))
 
-                svc.create_file_from_path(sharename, "/".join(l), fname, fpath)
+                with open(fpath, "rb") as data:
+                    share.get_file_client("/".join(l + [fname])).upload_file(data)
                 logger.log_debug("Remote file created: name{} path{}".format(fname, fpath))
                 newcoref = os.path.dirname(coref) + "/" + UPLOAD_PREFIX + os.path.basename(coref)
                 os.rename(coref, newcoref)
