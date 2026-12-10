@@ -23,7 +23,6 @@ MODULE_FILES = {
     # Its implementation was audited against the kernel target dependency graph.
     "src/sonic-device-data/input_metadata.bzl": "42105a32d10b65657d1009b268499f8f2c2c895a3aaa577de86022f7593d9ace",
     "src/sonic-frr/deps.MODULE.bazel": "ac806146b62547f8c1324da9c577e915dff103432ed329e996e7d173fbf06dbf",
-    "src/sonic-supervisord-utilities-rs/deps.MODULE.bazel": "0778d4747d59dc2d27147a38f536e22fdd4bc0a2a24c2e538f050bfae75b68ad",
     "tools/bazel/equivalence_checker/equivalence.MODULE.bazel": "e80a42304c8c9780ed6438fffb47af9fb60f8b94b27a2d6e34242a3e2ebe853a",
 }
 # Includes the import graph, ordered registries, strict action environment,
