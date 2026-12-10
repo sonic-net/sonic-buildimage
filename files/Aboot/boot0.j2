@@ -543,25 +543,6 @@ write_platform_specific_cmdline() {
         cmdline_add logs_inram=on
         cmdline_add i2c-i801.disable_features=0x10
     fi
-    if [ "$sid" = "Alhambra" ]; then
-        aboot_machine=arista_7170_64c
-        flash_size=28000
-        cmdline_add hugepages=128
-    fi
-    if [ "$sid" = "Mineral" ]; then
-        aboot_machine=arista_7170_32c
-        flash_size=28000
-        cmdline_add hugepages=128
-    fi
-    if [ "$sid" = "MineralD" ]; then
-        aboot_machine=arista_7170_32cd
-        flash_size=28000
-        cmdline_add hugepages=128
-    fi
-    if [ "$sid" = "Woodleaf" ]; then
-        aboot_machine=arista_7170b_64c
-        cmdline_add hugepages=128
-    fi
     if [ "$sid" = "Lodoga" ]; then
         aboot_machine=arista_7050cx3_32s
         cmdline_add logs_inram=on
@@ -754,6 +735,9 @@ write_platform_specific_cmdline() {
             read_system_eeprom
         fi
     fi
+    if in_array "$platform" "redstart"; then
+        cmdline_add pcie_ports=native
+    fi
     if in_array "$sid" "Moby" "RedstartFixed8CNMoby"; then
         aboot_machine=arista_7060x6_16pe_384c_b
 
@@ -764,6 +748,7 @@ write_platform_specific_cmdline() {
         fi
     fi
     if in_array "$platform" "marconi"; then
+        cmdline_add pcie_ports=native
         if [ -f /tmp/.switch-prefdl ]; then
             read_switch_eeprom
         else
