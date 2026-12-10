@@ -55,7 +55,7 @@ def main():
     require(parsed.vni == original["vni"] and parsed.version == original["version"],
             "generated Python schema disagrees with the native CLI")
     print("Native loaders and DASH roundtrip passed", file=sys.stderr, flush=True)
-    require(version("click") == "8.1.8", "Click lock changed")
+    require(version("click") == "8.5.1", "Click lock changed")
     debug_checks = []
     if variant.endswith("-dbg") and profile == "single":
         debug_checks = [runtime_smoke.debug_pair(item) for item in report["own_debug_pairs"]]
