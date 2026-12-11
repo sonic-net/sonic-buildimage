@@ -159,6 +159,12 @@
       "matchDatasources": ["pypi"],
       "matchJsonata": ["$contains(baseBranch, /^(20261[12]|20(2[7-9]|[3-9][0-9])(0[1-9]|1[0-2]))$/) and $not(isVulnerabilityAlert = true)"],
       "enabled": false
+    },
+    {
+      "description": "A Python package's runtime requirements are in its install-requirements.txt, which setup.py and BUILD.bazel both read. Widen a range there, as the preset does for setup.py, so protobuf>=5.29.6,<8 becomes >=5.29.6,<9 and keeps the versions the images install today, instead of >=8.0.0,<9",
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["**/install-requirements.txt"],
+      "rangeStrategy": "widen"
     }
   ]
 }

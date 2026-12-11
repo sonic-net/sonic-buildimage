@@ -1,9 +1,10 @@
+import os
+
 from setuptools import setup
 
-dependencies = [
-    "psutil",
-    "freezegun"
-]
+# Runtime dependencies, one per line; BUILD.bazel reads the same file
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
+    dependencies = f.read().splitlines()
 
 test_deps = [
     "pytest",

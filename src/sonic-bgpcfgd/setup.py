@@ -1,4 +1,10 @@
+import os
+
 import setuptools
+
+# Runtime dependencies, one per line; BUILD.bazel reads the same file
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
+    dependencies = f.read().splitlines()
 
 setuptools.setup(
     name = 'sonic-bgpcfgd',
@@ -16,11 +22,7 @@ setuptools.setup(
             'bfdmon = bfdmon.bfdmon:main',
         ]
     },
-    install_requires = [
-        'jinja2>=2.10',
-        'netaddr==0.8.0',
-        'pyyaml>=6.0.1',
-    ],
+    install_requires = dependencies,
     setup_requires = [
         'pytest-runner',
         'wheel'

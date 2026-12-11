@@ -11,6 +11,7 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "requirements.in",
     "requirements_lock.txt",
+    "install-requirements.txt",
     "setup.py",
 ])
 
@@ -114,17 +115,6 @@ filegroup(
 
 _SOURCE_DISTRIBUTION = "sonic-config-engine"
 
-_SOURCE_REQUIRES = [
-    "bitarray==2.8.5",
-    "lxml>=4.9.1",
-    "netaddr==0.8.0",
-    "Jinja2>=2.10",
-    "pyyaml>=6.0.1",
-    "sonic-py-common",
-    "sonic-yang-mgmt>=1.0",
-    "sonic-yang-models>=1.0",
-]
-
 _SOURCE_SUMMARY = "Utilities for generating SONiC configuration files"
 
 _SOURCE_VERSION = "1.0"
@@ -136,7 +126,7 @@ py_wheel(
     },
     distribution = _SOURCE_DISTRIBUTION,
     python_tag = "py3",
-    requires = _SOURCE_REQUIRES,
+    requires_file = "install-requirements.txt",
     strip_path_prefixes = [
         "src/sonic-config-engine/wheel_data/",
         "src/sonic-config-engine/",
@@ -149,6 +139,7 @@ py_wheel(
 filegroup(
     name = "wheel_sources",
     srcs = _MODULES + glob(["data/*"]) + [
+        "install-requirements.txt",
         "setup.py",
         "sonic-cfggen",
     ],
@@ -211,7 +202,7 @@ site_packages(
     keywords = "SONiC sonic-cfggen config-engine PYTHON python",
     normalize_scripts = True,
     regular_file_mode = "0644",
-    requires = _SOURCE_REQUIRES,
+    requires_file = "install-requirements.txt",
     scripts = "/usr/local/bin",
     site_packages = "/usr/local/lib/python3.13/dist-packages",
     summary = _SOURCE_SUMMARY,
