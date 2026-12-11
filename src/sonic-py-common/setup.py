@@ -15,7 +15,6 @@ def target_architecture():
 include_sonic_grpc = sys.version_info >= (3, 9) and target_architecture() != 'armhf'
 
 extra_packages = []
-extra_dependencies = []
 build_dependencies = []
 cmdclass = {}
 license_files = None
@@ -32,26 +31,23 @@ if include_sonic_grpc:
         'sonic_grpc',
         'sonic_grpc.gnoi',
     ]
-    extra_dependencies = [
-        'grpcio>=1.71.0',
-        'protobuf>=5.29.6,<8',
-    ]
     build_dependencies = [
         'grpcio-tools>={}'.format(GENERATOR_VERSION),
     ]
     cmdclass = {'build_py': BuildPy}
     license_files = ['proto/LICENSE']
 
+# Runtime dependencies, one per line; BUILD.bazel reads the same file.
+# grpcio and protobuf are needed only with sonic_grpc.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
+    lines = [line.strip() for line in f]
+dependencies = [d for d in lines if d and not d.startswith('#')
+                and (include_sonic_grpc or pkg_resources.Requirement.parse(d).project_name not in ('grpcio', 'protobuf'))]
+
 # SONiC supplies these dependencies before building this wheel. Check them here
 # so pip cannot resolve a missing or incompatible package from PyPI.
-sonic_dependencies = ['redis-dump-load'] + extra_dependencies
-
-dependencies = [
-    'natsort',
-    'pyyaml',
-]
-
-dependencies += sonic_dependencies
+sonic_dependencies = [d for d in dependencies
+                      if pkg_resources.Requirement.parse(d).project_name in ('redis-dump-load', 'grpcio', 'protobuf')]
 for package in sonic_dependencies + build_dependencies:
     requirement = pkg_resources.Requirement.parse(package)
     try:

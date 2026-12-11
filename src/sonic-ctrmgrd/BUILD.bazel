@@ -10,7 +10,7 @@ site_packages(
     author = 'sonic-dev',
     author_email = 'remanava@microsoft.com',
     homepage = 'https://github.com/Azure/sonic-buildimage',
-    requires = ['netaddr==0.8.0', 'pyyaml', 'docker'],
+    requires_file = 'install-requirements.txt',
     classifiers = ['Development Status :: 2 - Pre-Alpha', 'Intended Audience :: Developers', 'License :: OSI Approved :: GNU General Public License v3 (GPLv3)', 'Natural Language :: English', 'Programming Language :: Python :: 3.6'],
     python_tag = 'py3',
     regular_file_mode = '0644',

@@ -1,0 +1,2 @@
+supervisor
+sonic-py-common
