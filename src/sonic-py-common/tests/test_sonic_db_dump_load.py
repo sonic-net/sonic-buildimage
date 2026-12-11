@@ -118,14 +118,21 @@ def test_unix_load_authenticates_without_forwarding_loader_options(endpoint):
     assert options['streaming_backend'] == 'ijson'
 
 
-@pytest.mark.parametrize('dbname', [[], ['-n', 'CONFIG_DB']], ids=['no-db', 'no-socket'])
-def test_unix_load_requires_an_explicit_socket_endpoint(endpoint, dbname):
+@pytest.mark.parametrize('dbname, message', [
+    pytest.param([], 'Unix restore requires --dbname', id='no-db'),
+    pytest.param(['-n', 'CONFIG_DB'], 'The requested database has no configured Unix socket', id='no-socket'),
+])
+def test_unix_load_requires_an_explicit_socket_endpoint(endpoint, dbname, message, capsys):
     config, pool = endpoint
     config.getDbSock.return_value = ''
     argv = ['sonic-db-load', '-t', 'unix_socket'] + dbname
     with patch.object(sys, 'argv', argv), patch('redisdl.load') as load:
-        with pytest.raises(ValueError, match='requires --dbname with a configured Unix socket'):
+        with pytest.raises(SystemExit) as error:
             sonic_db_dump_load()
+    assert error.value.code == 2
+    stderr = capsys.readouterr().err
+    assert stderr.startswith('Usage: sonic-db-load')
+    assert stderr.endswith(f'sonic-db-load: error: {message}\n')
     pool.assert_not_called()
     load.assert_not_called()
 

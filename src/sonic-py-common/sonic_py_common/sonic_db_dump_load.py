@@ -85,12 +85,14 @@ def sonic_db_dump_load():
             output.close()
 
     def do_load(options, args):
+        if options.conntype == 'unix_socket' and not options.dbname:
+            parser.error('Unix restore requires --dbname')
         if multi_asic.is_multi_asic():
             SonicDBConfig.initializeGlobalConfig()
         kwargs = options_to_kwargs(options)
         unix_socket_path = kwargs.get('unix_socket_path')
         if options.conntype == 'unix_socket' and not unix_socket_path:
-            raise ValueError('Unix restore requires --dbname with a configured Unix socket')
+            parser.error('The requested database has no configured Unix socket')
 
         if unix_socket_path and options.password is not None and _uses_writer_policy(unix_socket_path):
             parser.error('--password is only supported for legacy Unix restores without a writer policy')
