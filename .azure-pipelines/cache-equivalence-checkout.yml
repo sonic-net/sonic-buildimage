@@ -2,6 +2,12 @@ parameters:
 - name: submodules
   type: boolean
   default: true
+- name: sourceVersion
+  type: string
+  default: $(Build.SourceVersion)
+- name: fetchSource
+  type: boolean
+  default: false
 
 steps:
 - checkout: self
@@ -19,6 +25,9 @@ steps:
         echo "##vso[task.logissue type=error]Expected a full immutable source SHA."
         exit 1
       fi
+      if [[ "${FETCH_SOURCE:-false}" == true ]]; then
+        git fetch --no-tags origin "$EXPECTED_SOURCE"
+      fi
       git checkout --detach "$EXPECTED_SOURCE"
       actual=$(git rev-parse HEAD)
       echo "Pinned checkout: $actual"
@@ -28,7 +37,8 @@ steps:
       fi
     } 2>&1 | tee "$diagnostics/checkout.txt"
   env:
-    EXPECTED_SOURCE: $(Build.SourceVersion)
+    EXPECTED_SOURCE: ${{ parameters.sourceVersion }}
+    FETCH_SOURCE: ${{ lower(parameters.fetchSource) }}
   displayName: 'Pin checkout to authorized source commit'
 
 - ${{ if eq(parameters.submodules, true) }}:

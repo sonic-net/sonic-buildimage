@@ -73,22 +73,28 @@ def pack(args):
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
+def verified_manifest(tree, expected):
+    manifest = json.loads((tree / "manifest.json").read_text())
+    if any(manifest["provenance"][name] != value
+           for name, value in expected.items()):
+        raise ValueError(f"Wrong source/platform/architecture in {tree}")
+    actual = {
+        str(path.relative_to(tree / "target")): digest(path)
+        for path in (tree / "target").rglob("*") if path.is_file()
+    }
+    if not actual or actual != manifest["files"]:
+        raise ValueError(f"Transferred comparison inputs are incomplete or corrupt: {tree}")
+    return manifest
+
+
 def verify(args):
     reference = None
     for index, tree in enumerate(args.trees):
-        manifest = json.loads((tree / "manifest.json").read_text())
+        manifest = verified_manifest(tree, identity(args))
         provenance = manifest["provenance"]
-        if any(provenance[name] != value for name, value in identity(args).items()):
-            raise ValueError(f"Wrong source/platform/architecture in {tree}")
         if reference is not None and provenance != reference:
             raise ValueError(f"Build inputs or slave image identities differ in {tree}")
         reference = provenance
-        actual = {
-            str(path.relative_to(tree / "target")): digest(path)
-            for path in (tree / "target").rglob("*") if path.is_file()
-        }
-        if not actual or actual != manifest["files"]:
-            raise ValueError(f"Transferred comparison inputs are incomplete or corrupt: {tree}")
         if index == 2 and not manifest["cache_hits"]:
             raise ValueError("Build C has no cache-hit evidence")
     print("A/B/C integrity, source, generated slave inputs and image identities match")

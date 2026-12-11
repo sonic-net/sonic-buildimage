@@ -2,9 +2,28 @@ parameters:
 - name: tree
   type: string
   values: [A, B, C]
+- name: sourceVersion
+  type: string
+  default: $(Build.SourceVersion)
+- name: toolsDirectory
+  type: string
+  default: .azure-pipelines
+- name: slaveLock
+  type: string
+  default: ''
+- name: fetchSource
+  type: boolean
+  default: false
 
 steps:
 - template: cache-equivalence-checkout.yml
+  parameters:
+    sourceVersion: ${{ parameters.sourceVersion }}
+    fetchSource: ${{ parameters.fetchSource }}
+
+- ${{ if ne(parameters.tree, 'A') }}:
+  - download: current
+    artifact: cache-equivalence-slaves-$(cacheNs)
 
 - script: |
     set -euo pipefail
@@ -35,10 +54,17 @@ steps:
     set -euo pipefail
     diagnostics="$(Build.ArtifactStagingDirectory)/diagnostics"
     actual=$(git rev-parse HEAD)
-    if [[ "$actual" != "$(Build.SourceVersion)" ]]; then
-      echo "##vso[task.logissue type=error]Source changed after initialization: expected $(Build.SourceVersion), got $actual"
+    if [[ "$actual" != "$EXPECTED_SOURCE" ]]; then
+      echo "##vso[task.logissue type=error]Source changed after initialization: expected $EXPECTED_SOURCE, got $actual"
       exit 1
     fi
+    lock_args=()
+    if [[ -n "$SLAVE_LOCK" ]]; then
+      lock_args=(--lock "$SLAVE_LOCK")
+    fi
+    python3 "$CI_TOOLS/cache_equivalence_slaves.py" prepare \
+      --source "$EXPECTED_SOURCE" --platform "$(buildPlatform)" --arch "$(arch)" \
+      --output "$diagnostics/slave-images.json" "${lock_args[@]}"
     make configure PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
     # Record the effective generated inputs, not tags computed on a topic ref.
     for distro in bookworm trixie; do
@@ -52,6 +78,9 @@ steps:
       cp "$slave/Dockerfile" "$slave"/sources.list.* "$diagnostics/$slave/"
       cp -r "$slave/buildinfo/versions" "$diagnostics/$slave/"
     done
+    python3 "$CI_TOOLS/cache_equivalence_slaves.py" check \
+      --source "$EXPECTED_SOURCE" --platform "$(buildPlatform)" --arch "$(arch)" \
+      --lock "$diagnostics/slave-images.json" --diagnostics "$diagnostics"
     make SONIC_DPKG_CACHE_METHOD="$CACHE_METHOD" \
          SONIC_DPKG_CACHE_SOURCE=/nfs/dpkg_cache/$(cacheNs) \
          SONIC_BUILD_VARS="SONIC_CONFIG_MAKE_JOBS=$(cacheEquivalenceMakeJobs)" \
@@ -64,17 +93,31 @@ steps:
         exit 1
       fi
     fi
-    python3 .azure-pipelines/cache_equivalence_artifacts.py pack \
+    python3 "$CI_TOOLS/cache_equivalence_slaves.py" check \
+      --source "$EXPECTED_SOURCE" --platform "$(buildPlatform)" --arch "$(arch)" \
+      --lock "$diagnostics/slave-images.json" --diagnostics "$diagnostics"
+    python3 "$CI_TOOLS/cache_equivalence_artifacts.py" pack \
       --target target --output "$(Build.ArtifactStagingDirectory)/tree${{ parameters.tree }}" \
       --diagnostics "$diagnostics" --installer "$(buildTarget)" \
-      --source "$(Build.SourceVersion)" --platform "$(buildPlatform)" --arch "$(arch)"
+      --source "$EXPECTED_SOURCE" --platform "$(buildPlatform)" --arch "$(arch)"
     echo "##vso[task.setvariable variable=treeReady]true"
   env:
+    EXPECTED_SOURCE: ${{ parameters.sourceVersion }}
+    CI_TOOLS: ${{ parameters.toolsDirectory }}
+    ${{ if ne(parameters.tree, 'A') }}:
+      SLAVE_LOCK: $(Pipeline.Workspace)/cache-equivalence-slaves-$(cacheNs)/slave-images.json
+    ${{ else }}:
+      SLAVE_LOCK: ${{ parameters.slaveLock }}
     ${{ if eq(parameters.tree, 'C') }}:
       CACHE_METHOD: rcache
     ${{ else }}:
       CACHE_METHOD: none
   displayName: 'Build ${{ parameters.tree }} and stage comparison inputs'
+
+- ${{ if eq(parameters.tree, 'A') }}:
+  - publish: $(Build.ArtifactStagingDirectory)/diagnostics/slave-images.json
+    artifact: cache-equivalence-slaves-$(cacheNs)
+    displayName: 'Publish immutable slave-image lock'
 
 - script: |
     set +e

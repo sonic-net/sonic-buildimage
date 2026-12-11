@@ -7,6 +7,18 @@ parameters:
   displayName: Validate only VS before running the full matrix
   type: boolean
   default: false
+- name: reuseBuildId
+  displayName: Recover VS using matching fresh B and cached C from this build (0 disables)
+  type: number
+  default: 0
+- name: reuseSourceVersion
+  displayName: Original immutable package source for recovery
+  type: string
+  default: ''
+- name: reuseSlaveImages
+  displayName: Immutable registry references and computed tags matching reused B/C
+  type: object
+  default: {}
 
 variables:
   MIRROR_SNAPSHOT: y
@@ -26,63 +38,71 @@ trigger: none
 pr: none
 
 stages:
-- stage: Audit
-  dependsOn: []
-  jobs:
-  - job: cache_key_audit
-    displayName: 'Cache-key completeness audit'
-    pool: sonicso1ES-amd64
-    timeoutInMinutes: 60
-    workspace:
-      clean: all
-    steps:
-    - template: cache-equivalence-checkout.yml
-    - script: |
-        set -euo pipefail
-        audit="$(Build.ArtifactStagingDirectory)/audit"
-        mkdir -p "$audit"
-        status=0
-        bash scripts/audit_dep_completeness.sh --json --verbose \
-          > "$audit/audit_dep_completeness.partial.json" \
-          2> "$audit/audit_dep_completeness.txt" || status=$?
-        cat "$audit/audit_dep_completeness.txt"
-        python3 -m json.tool "$audit/audit_dep_completeness.partial.json" > /dev/null || exit 1
-        mv "$audit/audit_dep_completeness.partial.json" "$audit/audit_dep_completeness.json"
-        exit "$status"
-      displayName: 'Audit dep completeness (whole-tree gap report)'
-    - publish: $(Build.ArtifactStagingDirectory)/audit
-      artifact: cache-key-audit-report
-      displayName: 'Publish cache-key audit report'
-      condition: always()
-
-- stage: BuildA
-  dependsOn: []
-  jobs:
-  - template: cache-equivalence-jobs.yml
+- ${{ if ne(parameters.reuseBuildId, 0) }}:
+  - template: cache-equivalence-recovery.yml
     parameters:
-      vsOnly: ${{ parameters.vsOnly }}
-      tree: A
+      reuseBuildId: ${{ parameters.reuseBuildId }}
+      sourceVersion: ${{ parameters.reuseSourceVersion }}
+      slaveImages: ${{ parameters.reuseSlaveImages }}
 
-- stage: BuildB
-  dependsOn: BuildA
-  jobs:
-  - template: cache-equivalence-jobs.yml
-    parameters:
-      vsOnly: ${{ parameters.vsOnly }}
-      tree: B
+- ${{ if eq(parameters.reuseBuildId, 0) }}:
+  - stage: Audit
+    dependsOn: []
+    jobs:
+    - job: cache_key_audit
+      displayName: 'Cache-key completeness audit'
+      pool: sonicso1ES-amd64
+      timeoutInMinutes: 60
+      workspace:
+        clean: all
+      steps:
+      - template: cache-equivalence-checkout.yml
+      - script: |
+          set -euo pipefail
+          audit="$(Build.ArtifactStagingDirectory)/audit"
+          mkdir -p "$audit"
+          status=0
+          bash scripts/audit_dep_completeness.sh --json --verbose \
+            > "$audit/audit_dep_completeness.partial.json" \
+            2> "$audit/audit_dep_completeness.txt" || status=$?
+          cat "$audit/audit_dep_completeness.txt"
+          python3 -m json.tool "$audit/audit_dep_completeness.partial.json" > /dev/null || exit 1
+          mv "$audit/audit_dep_completeness.partial.json" "$audit/audit_dep_completeness.json"
+          exit "$status"
+        displayName: 'Audit dep completeness (whole-tree gap report)'
+      - publish: $(Build.ArtifactStagingDirectory)/audit
+        artifact: cache-key-audit-report
+        displayName: 'Publish cache-key audit report'
+        condition: always()
 
-- stage: BuildC
-  dependsOn: BuildB
-  jobs:
-  - template: cache-equivalence-jobs.yml
-    parameters:
-      vsOnly: ${{ parameters.vsOnly }}
-      tree: C
+  - stage: BuildA
+    dependsOn: []
+    jobs:
+    - template: cache-equivalence-jobs.yml
+      parameters:
+        vsOnly: ${{ parameters.vsOnly }}
+        tree: A
 
-- stage: Compare
-  dependsOn: [BuildA, BuildB, BuildC]
-  jobs:
-  - template: cache-equivalence-jobs.yml
-    parameters:
-      vsOnly: ${{ parameters.vsOnly }}
-      tree: compare
+  - stage: BuildB
+    dependsOn: BuildA
+    jobs:
+    - template: cache-equivalence-jobs.yml
+      parameters:
+        vsOnly: ${{ parameters.vsOnly }}
+        tree: B
+
+  - stage: BuildC
+    dependsOn: BuildB
+    jobs:
+    - template: cache-equivalence-jobs.yml
+      parameters:
+        vsOnly: ${{ parameters.vsOnly }}
+        tree: C
+
+  - stage: Compare
+    dependsOn: [BuildA, BuildB, BuildC]
+    jobs:
+    - template: cache-equivalence-jobs.yml
+      parameters:
+        vsOnly: ${{ parameters.vsOnly }}
+        tree: compare

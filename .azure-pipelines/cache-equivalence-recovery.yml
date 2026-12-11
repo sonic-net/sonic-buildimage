@@ -1,0 +1,90 @@
+# Manual VS recovery: retain a verified fresh B / cached C pair, rebuild only A.
+# The pipeline revision supplies tooling; the original immutable source builds A.
+parameters:
+- name: reuseBuildId
+  type: number
+- name: sourceVersion
+  type: string
+- name: slaveImages
+  type: object
+
+stages:
+- stage: BuildA
+  variables:
+    buildPlatform: vs
+    arch: amd64
+    cacheNs: vs
+    buildTarget: target/sonic-vs.img.gz
+  jobs:
+  - job: recover_fresh_a
+    pool: sonicso1ES-amd64
+    timeoutInMinutes: 1440
+    cancelTimeoutInMinutes: 10
+    workspace:
+      clean: all
+    steps:
+    - template: cache-equivalence-checkout.yml
+      parameters:
+        submodules: false
+    - script: |
+        set -euo pipefail
+        tools="$(Build.ArtifactStagingDirectory)/ci-tools"
+        mkdir -p "$tools"
+        cp .azure-pipelines/cache_equivalence_{artifacts,slaves}.py "$tools/"
+      displayName: 'Preserve recovery tooling before selecting original build source'
+    - ${{ each tree in split('B,C', ',') }}:
+      - task: DownloadPipelineArtifact@2
+        inputs:
+          buildType: specific
+          project: $(System.TeamProject)
+          definition: $(System.DefinitionId)
+          buildVersionToDownload: specific
+          pipelineId: ${{ parameters.reuseBuildId }}
+          allowFailedBuilds: true
+          artifactName: cache-equivalence-tree${{ tree }}-vs
+          targetPath: $(Pipeline.Workspace)/cache-equivalence-tree${{ tree }}-vs
+    - script: |
+        set -euo pipefail
+        tools="$(Build.ArtifactStagingDirectory)/ci-tools"
+        printf '%s\n' "$SLAVE_IMAGES" > "$tools/images.json"
+        python3 "$tools/cache_equivalence_slaves.py" reuse-lock \
+          --tree-b "$(Pipeline.Workspace)/cache-equivalence-treeB-vs" \
+          --tree-c "$(Pipeline.Workspace)/cache-equivalence-treeC-vs" \
+          --source "$EXPECTED_SOURCE" --platform vs --arch amd64 \
+          --images "$tools/images.json" --output "$tools/slave-images.json"
+        printf 'Original build: %s\nPackage source: %s\nTooling source: %s\n' \
+          "$REUSED_BUILD" "$EXPECTED_SOURCE" "$(Build.SourceVersion)" \
+          > "$tools/recovery.txt"
+      env:
+        EXPECTED_SOURCE: ${{ parameters.sourceVersion }}
+        SLAVE_IMAGES: ${{ convertToJson(parameters.slaveImages) }}
+        REUSED_BUILD: ${{ parameters.reuseBuildId }}
+      displayName: 'Verify reused B/C files, cache evidence and identical provenance'
+    - template: cache-equivalence-steps.yml
+      parameters:
+        tree: A
+        sourceVersion: ${{ parameters.sourceVersion }}
+        fetchSource: true
+        toolsDirectory: $(Build.ArtifactStagingDirectory)/ci-tools
+        slaveLock: $(Build.ArtifactStagingDirectory)/ci-tools/slave-images.json
+    - publish: $(Build.ArtifactStagingDirectory)/ci-tools
+      artifact: cache-equivalence-recovery-provenance
+      condition: always()
+
+- stage: Compare
+  dependsOn: BuildA
+  variables:
+    buildPlatform: vs
+    arch: amd64
+    cacheNs: vs
+  jobs:
+  - job: compare
+    pool: sonicso1ES-amd64
+    timeoutInMinutes: 180
+    workspace:
+      clean: all
+    steps:
+    - template: cache-equivalence-compare-steps.yml
+      parameters:
+        sourceVersion: ${{ parameters.sourceVersion }}
+        reuseBuildId: ${{ parameters.reuseBuildId }}

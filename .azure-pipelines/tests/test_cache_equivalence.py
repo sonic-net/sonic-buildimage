@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIPELINE = yaml.safe_load(
     (ROOT / ".azure-pipelines/azure-pipelines-cache-equivalence.yml").read_text()
 )
+NORMAL_STAGES = PIPELINE["stages"][1]["${{ if eq(parameters.reuseBuildId, 0) }}"]
 STEPS = yaml.safe_load(
     (ROOT / ".azure-pipelines/cache-equivalence-steps.yml").read_text()
 )["steps"]
@@ -64,6 +65,10 @@ class CacheEquivalenceTests(unittest.TestCase):
             os.environ,
             PATH=f"{self.bin}:{os.environ['PATH']}",
             TRACE=str(self.root / "make.jsonl"),
+            DOCKER_STATE=str(self.root / "docker.json"),
+            CI_TOOLS=".azure-pipelines",
+            EXPECTED_SOURCE="source",
+            SLAVE_LOCK="",
             **{name: str(value) for name, value in PIPELINE["variables"].items()},
             **{
                 name.upper(): str(value)
@@ -112,8 +117,33 @@ if "target/sonic-vs.img.gz" in args:
     Path("target/build.log").write_text(message)
 """)
         self.install_command(
-            "docker", "#!/bin/bash\n"
-            "if [[ $1 == image ]]; then echo sha256:immutable; fi\n",
+            "docker", """#!/usr/bin/python3
+import json
+import os
+from pathlib import Path
+import sys
+args = sys.argv[1:]
+path = Path(os.environ["DOCKER_STATE"])
+state = json.loads(path.read_text()) if path.exists() else {}
+if args[0] == "pull":
+    ref = args[1]
+    changed = os.environ.get("MUTABLE_SLAVE_TAG") and "@" not in ref
+    image_id = "sha256:" + ("c" if changed else "a") * 64
+    if "@" in ref and os.environ.get("WRONG_PULLED_ID"):
+        image_id = "sha256:" + "e" * 64
+    repository = ref.split("@")[0] if "@" in ref else ref.rsplit(":", 1)[0]
+    state[ref] = {
+        "Id": image_id,
+        "RepoDigests": [repository + "@sha256:" + ("d" if changed else "b") * 64],
+    }
+    state[image_id] = state[ref]
+elif args[0] == "tag":
+    state[args[2]] = state[args[1]]
+elif args[:2] == ["image", "inspect"]:
+    metadata = state[args[-1]]
+    print(metadata["Id"] if "--format" in args else json.dumps([metadata]))
+path.write_text(json.dumps(state))
+""",
         )
         self.install_command("git", "#!/bin/bash\necho source\n")
         self.install_command("sudo", """#!/usr/bin/python3
@@ -140,9 +170,10 @@ else:
         helper = Path("tools/ci/runner/nfs_package_cache.sh")
         (self.root / helper).parent.mkdir(parents=True)
         (self.root / helper).write_text((ROOT / helper).read_text())
-        artifact_helper = Path(".azure-pipelines/cache_equivalence_artifacts.py")
-        (self.root / artifact_helper).parent.mkdir()
-        (self.root / artifact_helper).write_text((ROOT / artifact_helper).read_text())
+        (self.root / ".azure-pipelines").mkdir()
+        for name in ("artifacts", "slaves"):
+            helper = Path(f".azure-pipelines/cache_equivalence_{name}.py")
+            (self.root / helper).write_text((ROOT / helper).read_text())
 
     def install_command(self, name, content):
         path = self.bin / name
@@ -320,7 +351,7 @@ else:
         self.assertNotIn("variable=baselineReady", result.stdout)
 
     def test_build_stages_have_independent_budgets_and_sequential_pool_demand(self):
-        stages = {stage["stage"]: stage for stage in PIPELINE["stages"]}
+        stages = {stage["stage"]: stage for stage in NORMAL_STAGES}
         self.assertEqual(stages["BuildA"]["dependsOn"], [])
         self.assertEqual(stages["BuildB"]["dependsOn"], "BuildA")
         self.assertEqual(stages["BuildC"]["dependsOn"], "BuildB")
@@ -333,9 +364,11 @@ else:
         for job in JOBS:
             self.assertGreaterEqual(job["timeoutInMinutes"], 1440)
             self.assertEqual(job["workspace"]["clean"], "all")
-        downloads = [step for step in COMPARE if "download" in step]
-        self.assertEqual(len(downloads), 3)
-        self.assertTrue(all(step["download"] == "current" for step in downloads))
+        downloads = COMPARE[2]["${{ each tree in split('B,C', ',') }}"]
+        self.assertEqual(
+            downloads[0]["${{ if eq(parameters.reuseBuildId, 0) }}"][0]["download"],
+            "current",
+        )
 
     def test_split_builds_transfer_and_run_actual_comparator(self):
         self.prepare()
@@ -354,8 +387,79 @@ else:
             report = self.staging / output / "equivalence-report.json"
             self.assertTrue(report.stat().st_size)
 
+    def test_locked_b_ignores_republished_tags_and_rejects_wrong_pulled_content(self):
+        self.prepare()
+        result = self.run_script(script_named("Build A"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        shutil.rmtree(self.root / "target")
+        lock = str(self.staging / "diagnostics/slave-images.json")
+        result = self.run_script(
+            script_named("Build B"), SLAVE_LOCK=lock, MUTABLE_SLAVE_TAG="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        a = json.loads((self.staging / "treeA/manifest.json").read_text())
+        b = json.loads((self.staging / "treeB/manifest.json").read_text())
+        self.assertEqual(a["provenance"], b["provenance"])
+        shutil.rmtree(self.root / "target")
+        result = self.run_script(
+            script_named("Build C"), SLAVE_LOCK=lock, WRONG_PULLED_ID="1",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Pulled slave identity differs", result.stderr)
+        self.assertFalse((self.root / "target").exists())
+
+    def test_recovery_reuses_verified_pair_and_builds_only_matching_fresh_a(self):
+        self.prepare()
+        for tree in ("B", "C"):
+            result = self.run_script(script_named(f"Build {tree}"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            shutil.rmtree(self.root / "target")
+        images = self.root / "images.json"
+        images.write_text(json.dumps({
+            distro: {
+                "image": f"sonic-slave-{distro}:123456789ab",
+                "reference": f"registry/sonic-slave-{distro}@sha256:" + "b" * 64,
+            } for distro in ("bookworm", "trixie")
+        }))
+        lock = self.root / "reuse-lock.json"
+        script = (
+            "python3 .azure-pipelines/cache_equivalence_slaves.py reuse-lock "
+            f"--tree-b {self.staging}/treeB --tree-c {self.staging}/treeC "
+            f"--source source --platform vs --arch amd64 --images {images} "
+            f"--output {lock}"
+        )
+        result = self.run_script(script)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.run_script(
+            script_named("Build A"), SLAVE_LOCK=str(lock), MUTABLE_SLAVE_TAG="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        ARTIFACTS.verify(argparse.Namespace(
+            trees=[self.staging / f"tree{tree}" for tree in ("A", "B", "C")],
+            source="source", platform="vs", arch="amd64",
+        ))
+        manifest_path = self.staging / "treeC/manifest.json"
+        original = json.loads(manifest_path.read_text())
+        for field in ("source", "image_id", "inputs", "cache_hits"):
+            changed = json.loads(json.dumps(original))
+            if field == "source":
+                changed["provenance"]["source"] = "other"
+            elif field == "cache_hits":
+                changed[field] = False
+            else:
+                changed["provenance"]["slaves"]["bookworm"][field] = "other"
+            manifest_path.write_text(json.dumps(changed))
+            with self.subTest(field=field):
+                result = self.run_script(script)
+                self.assertNotEqual(result.returncode, 0)
+        manifest_path.write_text(json.dumps(original))
+        (self.staging / "treeB/target/sonic-vs.img.gz").write_text("corrupt")
+        result = self.run_script(script)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("incomplete or corrupt", result.stderr)
+
     def test_audit_runs_once_and_preserves_partial_failure_evidence(self):
-        jobs = PIPELINE["stages"][0]["jobs"]
+        jobs = NORMAL_STAGES[0]["jobs"]
         audit_steps = next(
             job["steps"] for job in jobs if job["job"] == "cache_key_audit"
         )
@@ -449,7 +553,7 @@ class PinnedCheckoutTests(unittest.TestCase):
         )
 
     def test_moving_merge_is_pinned_before_submodule_initialization(self):
-        for steps in (STEPS, COMPARE, PIPELINE["stages"][0]["jobs"][0]["steps"]):
+        for steps in (STEPS, COMPARE, NORMAL_STAGES[0]["jobs"][0]["steps"]):
             self.assertEqual(
                 steps[0]["template"], "cache-equivalence-checkout.yml"
             )
@@ -480,6 +584,23 @@ class PinnedCheckoutTests(unittest.TestCase):
                     self.git(self.repo, "rev-parse", "HEAD"), self.moving
                 )
                 self.assertNotIn("Pinned checkout:", result.stdout)
+
+    def test_recovery_fetches_exact_original_source_not_the_moving_ref(self):
+        clone = self.root / "shallow"
+        subprocess.run(
+            ["git", "clone", "--depth=1", self.repo.as_uri(), str(clone)],
+            env=self.env, check=True, capture_output=True, timeout=30,
+        )
+        script = script_named("Pin checkout", CHECKOUT).replace(
+            "$(Build.ArtifactStagingDirectory)", str(self.root / "artifacts")
+        )
+        result = subprocess.run(
+            ["bash", "-e", "-s"], input=script, cwd=clone,
+            env=dict(self.env, EXPECTED_SOURCE=self.source, FETCH_SOURCE="true"),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.git(clone, "rev-parse", "HEAD"), self.source)
 
 
 class ArtifactTransferTests(unittest.TestCase):

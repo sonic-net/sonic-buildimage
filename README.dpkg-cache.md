@@ -167,6 +167,30 @@ architecture, and build options before retrying. Do not substitute an older
 slave image to bypass the prerequisite. Reusing the build environment does not
 enable dpkg artifact caching in A/B.
 
+A selects the computed slave tags once, records their registry digests and
+content-addressed image IDs, and publishes `cache-equivalence-slaves-<namespace>`.
+B/C pull those exact digests and tag the verified content IDs locally before
+configuration. Image IDs are checked again after configuration and compilation.
+This prevents a publisher replacing a tag between jobs from changing the build
+environment silently; matching Dockerfile/version hashes alone are insufficient.
+
+For manual VS recovery only, `reuseBuildId` selects a prior run's completed
+fresh B and cache-restoring C artifacts. Supply `reuseSourceVersion` (their full
+original source SHA) and `reuseSlaveImages`, an object keyed by `bookworm` and
+`trixie`; each entry contains `image` (the original computed local tag) and
+`reference` (the matching registry repository followed by `@sha256:<digest>`).
+Derive registry digests from the original pull logs and verify their image config
+IDs match the manifests; do not resolve today's mutable tags instead.
+Recovery verifies every reused file, identical B/C provenance and C cache
+evidence before building anything. It rebuilds only fresh A, at the original
+package source, with the supplied immutable images. Its generated inputs must
+match B/C before compilation starts. Pipeline tooling stays at the new pipeline
+revision; both revisions and the reused run ID are published separately.
+Compare downloads the recovered A and original B/C without rewriting manifests
+or relaxing any provenance/integrity checks, then creates new baseline/report
+artifacts. A mismatched original A cannot be reused as a valid baseline.
+Recovery does not rerun the independent audit or claim it as current-run proof.
+
 A C build with no recorded cache restores fails rather than claiming equivalence.
 Missing comparison reports mean validation did not complete, not that the cache
 passed. Each leg publishes build logs, resource diagnostics, cache-hit evidence,

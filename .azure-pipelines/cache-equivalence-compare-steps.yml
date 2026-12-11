@@ -1,3 +1,11 @@
+parameters:
+- name: sourceVersion
+  type: string
+  default: $(Build.SourceVersion)
+- name: reuseBuildId
+  type: number
+  default: 0
+
 steps:
 - template: cache-equivalence-checkout.yml
   parameters:
@@ -5,10 +13,21 @@ steps:
 
 - download: current
   artifact: cache-equivalence-treeA-$(cacheNs)
-- download: current
-  artifact: cache-equivalence-treeB-$(cacheNs)
-- download: current
-  artifact: cache-equivalence-treeC-$(cacheNs)
+- ${{ each tree in split('B,C', ',') }}:
+  - ${{ if eq(parameters.reuseBuildId, 0) }}:
+    - download: current
+      artifact: cache-equivalence-tree${{ tree }}-$(cacheNs)
+  - ${{ else }}:
+    - task: DownloadPipelineArtifact@2
+      inputs:
+        buildType: specific
+        project: $(System.TeamProject)
+        definition: $(System.DefinitionId)
+        buildVersionToDownload: specific
+        pipelineId: ${{ parameters.reuseBuildId }}
+        allowFailedBuilds: true
+        artifactName: cache-equivalence-tree${{ tree }}-$(cacheNs)
+        targetPath: $(Pipeline.Workspace)/cache-equivalence-tree${{ tree }}-$(cacheNs)
 
 - script: |
     set -euo pipefail
@@ -16,7 +35,9 @@ steps:
       --trees "$(Pipeline.Workspace)/cache-equivalence-treeA-$(cacheNs)" \
               "$(Pipeline.Workspace)/cache-equivalence-treeB-$(cacheNs)" \
               "$(Pipeline.Workspace)/cache-equivalence-treeC-$(cacheNs)" \
-      --source "$(Build.SourceVersion)" --platform "$(buildPlatform)" --arch "$(arch)"
+      --source "$EXPECTED_SOURCE" --platform "$(buildPlatform)" --arch "$(arch)"
+  env:
+    EXPECTED_SOURCE: ${{ parameters.sourceVersion }}
   displayName: 'Verify transferred artifacts and identical build provenance'
 
 - script: |
