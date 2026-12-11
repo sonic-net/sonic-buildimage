@@ -100,7 +100,7 @@ else:
                      "FORBID_VALIDATION", "CHANGE_REVISION_ACTION", "NOBOOKWORM", "NOTRIXIE",
                      "SONIC_OVERRIDE_BUILD_VARS", "SONIC_BUILD_VARS", "FAIL_ONCE_GOAL",
                      "SONIC_VS_IMAGE_TIMINGS", "SONIC_VS_RETRY_GO_FETCH", "SONIC_ENABLE_DEBUG_LAYER",
-                     "DOCKER_LOAD_ON_BOOT", "SONIC_VS_DEFER_BUILDER_CLEANUP"):
+                     "DOCKER_LOAD_ON_BOOT", "SONIC_VS_DEFER_BUILDER_CLEANUP", "SONIC_VS_T0_DISK"):
             self.environment.pop(name, None)
         for name in ("SONIC_VS_FAST_ASSEMBLY", "SONIC_BOOT_LAYER_GZIP_LEVEL", "SONIC_SQUASHFS_ZSTD_LEVEL",
                      "SONIC_VS_BATCH_PACKAGES", "SONIC_VS_STREAM_ONIE"):
@@ -251,6 +251,16 @@ else:
         result = self.run_script("build_vs.sh", SONIC_VS_DEFER_BUILDER_CLEANUP="y")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("SONIC_VS_DEFER_BUILDER_CLEANUP=y", self.calls()[0]["args"])
+
+    def test_t0_disk_selects_dhcp_on_the_single_runtime_installer(self):
+        result = self.run_script("build_vs.sh", SONIC_VS_T0_DISK="1", SONIC_ENABLE_DEBUG_LAYER="y")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(self.calls(), [])
+        result = self.run_script("build_vs.sh", SONIC_VS_T0_DISK="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        call, = self.calls()
+        self.assertEqual(call["goal"], "target/sonic-vs.bin")
+        self.assertIn("INCLUDE_DHCP_SERVER=y", call["args"])
 
     def test_explicit_debug_layer_reaches_installer_make(self):
         result = self.run_script("build_vs.sh", SONIC_ENABLE_DEBUG_LAYER="y")

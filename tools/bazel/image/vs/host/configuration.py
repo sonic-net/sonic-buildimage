@@ -10,7 +10,9 @@ import io
 import json
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 import tarfile
+import tempfile
 
 from tools.bazel.image.vs.metadata.generate import render as render_container_metadata
 from jinja2 import DictLoader, Environment
@@ -170,8 +172,13 @@ def build(spec):
     if (configuration["platform"], configuration["architecture"], configuration["distribution"],
             configuration["fips"], configuration["dash"]) != ("vs", "amd64", "trixie", True, True):
         raise ValueError("host configuration requires the declared VS AMD64 Trixie FIPS DASH profile")
-    selected = {repo: entry for repo, entry in metadata["containers"].items() if entry["installed"]}
+    image_repositories = spec["image_repositories"]
+    selected = {
+        repo: entry for repo, entry in metadata["containers"].items()
+        if entry["installed"] or (entry.get("optional") and repo in image_repositories)
+    }
     context = dict(spec["context"])
+    context["install_debug_image"] = "y" if spec["debug"] else "n"
     if spec.get("build_identity"):
         identity = json.loads(Path(spec["build_identity"]).read_text())
         required_identity = ("commit_id", "branch", "build_date", "build_number", "built_by")
@@ -186,7 +193,6 @@ def build(spec):
     version = Path(spec["image_version"]).read_text().strip()
     if not version or "\n" in version:
         raise ValueError("image version must be one nonempty line")
-    image_repositories = spec["image_repositories"]
     raw_manifests = {repo: render_container_metadata(metadata, repo, version, image_repositories[repo] != repo)[0] for repo in selected}
     manifests = {repo: _manifest_defaults(manifest) for repo, manifest in raw_manifests.items()}
     kernel = json.loads(Path(spec["kernel_metadata"]).read_text())
@@ -215,7 +221,7 @@ def build(spec):
     for service, flag in {"teamd": "include_teamd", "radv": "include_router_advertiser", "lldp": "include_lldp",
                           "snmp": "include_snmp", "sflow": "include_sflow", "gnmi": "include_system_gnmi",
                           "otel": "include_system_otel", "eventd": "include_system_eventd", "bmp": "include_system_bmp",
-                          "macsec": "include_macsec", "mux": "include_mux", "nat": "include_nat",
+                          "dhcp_server": "include_dhcp_server", "macsec": "include_macsec", "mux": "include_mux", "nat": "include_nat",
                           "p4rt": "include_p4rt", "mgmt-framework": "include_mgmt_framework", "dash-ha": "include_dash_ha"}.items():
         context[flag] = "y" if service in features else "n"
     for repository, manifest in manifests.items():
@@ -331,6 +337,8 @@ def build(spec):
         for path in spec["base_layers"]:
             archive = stack.enter_context(tarfile.open(path, "r:*"))
             apply_layer(tree, archive, path)
+        if spec["debug"]:
+            out.file("etc/motd", _root_file(tree, "etc/motd") + Path(spec["debug_motd"]).read_bytes())
         context["debian_version"] = _root_file(tree, "etc/debian_version").decode().strip()
         shadow = _root_file(tree, "etc/shadow").decode().splitlines()
         users = [line.split(":") for line in shadow if line.split(":", 1)[0] == context["username"]]
@@ -347,11 +355,23 @@ def build(spec):
         out.entries["etc/sonic/default_users.json"] = (kind, content, mode, uid, int(shadow_groups[0]))
         rendered("etc/sonic/sonic_version.yml", "files/build_templates/sonic_version.yml.j2")
         rendered("etc/sonic/bmc_config.json", "files/build_templates/bmc_config.json.j2")
+        # init-bottom/udev moves /dev into the final root. Apply the same source
+        # patch as build_debian.sh so this happens after union-mount replaces /.
+        udev = "usr/share/initramfs-tools/scripts/init-bottom/udev"
+        with tempfile.NamedTemporaryFile() as hook:
+            hook.write(_root_file(tree, udev))
+            hook.flush()
+            patched = subprocess.run([spec["patch"], "--batch", "--fuzz=0", "--silent", "--output=-",
+                                      hook.name, spec["udev_patch"]], check=True, stdout=subprocess.PIPE)
+        out.file(udev, patched.stdout, 0o755)
         modules = _root_file(tree, "etc/initramfs-tools/modules").decode()
         out.file("etc/initramfs-tools/modules", modules + Path(spec["modules"]).read_text())
         edits = {"etc/default/kexec": [(r"LOAD_KEXEC=true", "LOAD_KEXEC=false")],
                  "etc/systemd/networkd.conf": [(r"#ManageForeignRoutingPolicyRules=yes", "ManageForeignRoutingPolicyRules=no"),
                                                (r"#ManageForeignNextHops=yes", "ManageForeignNextHops=no")],
+                 # Monit checks /var/run/rsyslogd.pid. Debian's -iNONE disables
+                 # the PID file; build_debian.sh keeps only the foreground flag.
+                 "usr/lib/systemd/system/rsyslog.service": [(r"(?m)^(ExecStart=/usr/sbin/rsyslogd)(?:[ \t]+[^\n]*)?$", r"\1 -n")],
                  "usr/lib/systemd/system/rc-local.service.d/debian.conf": [(r"(?m)^After=network-online.target\n", "")],
                  "etc/init.d/nslcd": [(r"(?m)^(# Required-Start:.*)$", r"\1 networking.service")]}
         for path, changes in edits.items():

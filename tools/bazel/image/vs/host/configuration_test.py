@@ -52,6 +52,7 @@ class ConfigurationTest(unittest.TestCase):
         source = Path(os.environ.get("VS_HOST_TEST_WORKSPACE", Path(__file__).resolve().parents[5]))
         if "TEST_SRCDIR" in os.environ:
             source = Path(os.environ["TEST_SRCDIR"]) / os.environ["TEST_WORKSPACE"]
+        self.source = source
         templates = []
         for parent in ["files/build_templates", "files/build_templates/per_namespace", "files/build_templates/share_image"]:
             templates.extend((source / parent).glob("*.j2"))
@@ -73,10 +74,12 @@ class ConfigurationTest(unittest.TestCase):
         modules.write_text("overlay\n")
         base = self.root / "base.tar"
         unit = "[Install]\nWantedBy=multi-user.target\n"
-        layer(base, {"etc/debian_version": "13.1\n", "etc/shadow": "admin:hash-from-account-producer:1:0:99999:7:::\n",
+        layer(base, {"etc/motd": "SONiC host\n", "etc/debian_version": "13.1\n", "etc/shadow": "admin:hash-from-account-producer:1:0:99999:7:::\n",
                      "etc/group": "root:x:0:\nshadow:x:42:\n", "etc/initramfs-tools/modules": "loop\n",
+                     "usr/share/initramfs-tools/scripts/init-bottom/udev": '#!/bin/sh -e\n\nPREREQS=""\n\nprereqs() { echo "$PREREQS"; }\n\n',
                      "etc/default/kexec": "LOAD_KEXEC=true\n", "etc/systemd/networkd.conf": "#ManageForeignNextHops=yes\n",
                      "etc/init.d/nslcd": "# Required-Start: $remote_fs\n", "etc/ssh/sshd_config": "#ListenAddress ::\nUseDNS yes\n",
+                     "usr/lib/systemd/system/rsyslog.service": "[Service]\nExecStart=/usr/sbin/rsyslogd -n -iNONE\nRestart=on-failure\n",
                      "usr/lib/systemd/system/systemd-networkd-wait-online.service": unit})
         self.metadata = {"schema": 1, "configuration": {"platform": "vs", "architecture": "amd64", "distribution": "trixie", "fips": True, "dash": True}, "containers": {}}
         for repository, name, local in [("docker-database", "database", False), ("docker-macsec", "macsec", True)]:
@@ -96,7 +99,8 @@ class ConfigurationTest(unittest.TestCase):
                    "built_by": "declared-builder", "sonic_os_version": "13", "username": "admin", "python_site_packages": "/usr/local/lib/python3.13/dist-packages",
                    "sonic_asic_platform": "vs", "ENABLE_FRR_SNMP_AGENT": "y", "enable_auto_tech_support": "y",
                    "FILESYSTEM_DOCKERFS": "dockerfs.tar.gz", "DOCKERFS_DIR": "docker", "DOCKER_RAMFS_SIZE": "3500M"}
-        self.spec = {"containers": str(metadata), "image_version": str(version), "kernel_metadata": str(kernel), "base_layers": [str(base)],
+        self.spec = {"patch": os.environ.get("VS_TEST_PATCH", "patch"), "udev_patch": str(source / "files/initramfs-tools/udev.patch"),
+                     "debug_motd": str(source / "files/image_config/environment/motd.debug"), "containers": str(metadata), "image_version": str(version), "kernel_metadata": str(kernel), "base_layers": [str(base)],
                      "templates": {("sonic-utilities-data/templates/" + p.name if "sonic-utilities-data/templates/" in str(p) else str(p.relative_to(source))): str(p) for p in templates}, "local_images": {"docker-macsec": str(local_image)},
                      "image_repositories": {"docker-database": "docker-database", "docker-macsec": "docker-macsec"},
                      "units": {name: str(source / path) for name, path in {
@@ -112,6 +116,34 @@ class ConfigurationTest(unittest.TestCase):
     def produce(self):
         build(self.spec)
         return tarfile.open(self.spec["out"])
+
+    def test_rsyslog_keeps_its_pid_file_for_monit(self):
+        """Make leaves rsyslog in the foreground and lets it write the PID Monit watches."""
+        with self.produce() as archive:
+            unit = archive.extractfile("usr/lib/systemd/system/rsyslog.service").read()
+            self.assertEqual(unit, b"[Service]\nExecStart=/usr/sbin/rsyslogd -n\nRestart=on-failure\n")
+
+    def test_hft_is_installed_and_disabled_by_default(self):
+        catalog = json.loads((self.source / "tools/bazel/image/vs/metadata/containers.json").read_bytes())
+        self.metadata["containers"]["docker-hft"] = catalog["containers"]["docker-hft"]
+        Path(self.spec["containers"]).write_text(json.dumps(self.metadata))
+        self.spec["image_repositories"]["docker-hft"] = "docker-hft"
+        with self.produce() as archive:
+            feature = json.load(archive.extractfile("etc/sonic/init_cfg.json"))["FEATURE"]["hft"]
+            self.assertEqual(feature["state"], "disabled")
+            self.assertEqual(feature["has_per_asic_scope"], "True")
+            self.assertFalse(feature["has_global_scope"])
+            self.assertEqual(archive.getmember("etc/systemd/system/hft.service").linkname, "/dev/null")
+            self.assertIn(b"hft@.service", archive.extractfile("etc/sonic/generated_services.conf").read().splitlines())
+            control = archive.extractfile("usr/bin/hft.sh").read()
+            for option in (b"--cap-add=NET_ADMIN", b"/etc/sonic:/etc/sonic:ro", b"/etc/localtime:/etc/localtime:ro"):
+                self.assertIn(option, control)
+
+    def test_udev_moves_dev_after_the_final_root_is_mounted(self):
+        with self.produce() as archive:
+            hook = archive.getmember("usr/share/initramfs-tools/scripts/init-bottom/udev")
+            self.assertEqual(hook.mode, 0o755)
+            self.assertIn(b'PREREQS="union-mount"', archive.extractfile(hook).read().splitlines())
 
     def test_package_registration_binds_real_image_and_preserves_account_hash(self):
         with self.produce() as archive:
@@ -131,6 +163,41 @@ class ConfigurationTest(unittest.TestCase):
             self.assertNotIn("etc/systemd/system/multi-user.target.wants/chrony.service", archive.getnames())
             self.assertEqual(archive.getmember("etc/systemd/system-generators/systemd-ssh-generator").linkname, "/dev/null")
             self.assertIn(b"AllowAgentForwarding no", read("etc/ssh/sshd_config"))
+            self.assertNotIn("etc/motd", archive.getnames())
+            self.assertNotIn(b"-v /src:/src:ro", read("usr/bin/database.sh"))
+
+    def test_dhcp_server_option_installs_selected_package_and_cli(self):
+        """Azure can include DHCP server while administrators still decide when to start it."""
+        repository = "docker-dhcp-server"
+        catalog = json.loads((self.source / "tools/bazel/image/vs/metadata/containers.json").read_text())
+        entry = catalog["containers"][repository]
+        self.metadata["containers"][repository] = entry
+        Path(self.spec["containers"]).write_text(json.dumps(self.metadata))
+        with self.produce() as archive:
+            features = json.load(archive.extractfile("etc/sonic/init_cfg.json"))["FEATURE"]
+            self.assertNotIn("dhcp_server", features)
+            self.assertNotIn("usr/lib/systemd/system/dhcp_server.service", archive.getnames())
+
+        for debug in (False, True):
+            with self.subTest(debug=debug):
+                manifest = copy.deepcopy(entry["manifest"])
+                name = repository + ("-dbg" if debug else "")
+                if debug:
+                    manifest["package"]["version"] += "+dbg"
+                image = self.root / name
+                plugins = {path.lstrip("/"): command for command, path in manifest["cli"].items()}
+                layout(image, manifest, plugins)
+                self.spec["image_repositories"][repository] = name
+                self.spec["local_images"][repository] = str(image)
+                with self.produce() as archive:
+                    packages = json.load(archive.extractfile("var/lib/sonic-package-manager/packages.json"))
+                    self.assertEqual(packages["dhcp-server"]["docker-image-reference"], name + ":latest")
+                    features = json.load(archive.extractfile("etc/sonic/init_cfg.json"))["FEATURE"]
+                    self.assertEqual(features["dhcp_server"]["state"], "disabled")
+                    self.assertIn(b"config-setup.service", archive.extractfile("usr/lib/systemd/system/dhcp_server.service").read())
+                    for command in manifest["cli"]:
+                        path = "usr/local/lib/python3.13/dist-packages/" + command + "/plugins/dhcp-server.py"
+                        self.assertEqual(archive.extractfile(path).read(), command.encode())
 
     def test_debug_selection_reaches_container_reference_and_version_metadata(self):
         self.spec["debug"] = True
@@ -156,6 +223,8 @@ class ConfigurationTest(unittest.TestCase):
         self.spec["local_images"]["docker-macsec"] = str(debug_layout)
         with self.produce() as archive:
             packages = json.load(archive.extractfile("var/lib/sonic-package-manager/packages.json"))
+            self.assertIn(b"SONiC host\n**************\nRunning DEBUG image", archive.extractfile("etc/motd").read())
+            self.assertIn(b"-v /src:/src:ro -v /debug:/debug:rw", archive.extractfile("usr/bin/database.sh").read())
             self.assertEqual(packages["database"]["repository"], "docker-database-dbg")
             self.assertEqual(packages["macsec"]["docker-image-reference"], "docker-macsec-dbg:latest")
             self.assertIn(b"docker-database-dbg:latest", archive.extractfile("usr/bin/database.sh").read())

@@ -13,13 +13,6 @@ def main():
 
     args = parser.parse_args()
 
-    #KEY_UP = '\x1b[A'
-    KEY_DOWN = '\x1b[B'
-    #KEY_RIGHT = '\x1b[C'
-    #KEY_LEFT = '\x1b[D'
-
-    grub_selection = "The highlighted entry will be executed"
-
     i = 0
     while True:
         try:
@@ -32,6 +25,14 @@ def main():
                 raise
             time.sleep(1)
 
+    install_from_onie(p)
+
+
+def install_from_onie(p, install_in_rescue=None):
+    """Embed ONIE, install through discovery or the supplied rescue command, and wait for GRUB."""
+    KEY_DOWN = '\x1b[B'
+    grub_selection = "The highlighted entry will be executed"
+
     # select ONIE embed
     p.expect(grub_selection)
     p.send(KEY_DOWN)
@@ -40,7 +41,16 @@ def main():
     # select ONIE install
     p.expect(['ONIE: Install OS'])
     p.expect([grub_selection])
+    if install_in_rescue is not None:
+        # Rescue is the next entry in embedded ONIE. It provides a console
+        # before discovery can copy the installer into its RAM filesystem.
+        p.send(KEY_DOWN)
     p.sendline()
+    if install_in_rescue is not None:
+        p.expect('Please press Enter to activate this console')
+        p.sendline()
+        p.expect(r'ONIE:[^\r\n]*# ')
+        install_in_rescue(p)
 
     # wait for grub, and exit
     p.expect([grub_selection])

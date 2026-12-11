@@ -158,12 +158,31 @@ echo "machine=$machine" > $tmp_installdir/machine.conf
 echo "platform=$platform" >> $tmp_installdir/machine.conf
 echo -n "."
 
+# Render the optional platform metadata before either writer attaches the payload.
+header="$tmp_dir/sharch_body.sh"
+cp "$installer_dir/sharch_body.sh" "$header" || clean_up 1
+if [ -f "$INSTALLER_PLATFORM_METADATA" ]; then
+    awk -v metafile="$INSTALLER_PLATFORM_METADATA" '
+/^%%PLATFORM_METADATA%%$/ {
+  while ((getline line < metafile) > 0) {
+    if (line ~ /^[[:space:]]*#/) print line
+  }
+  close(metafile)
+  print ""
+  next
+}
+{ print }
+' "$installer_dir/sharch_body.sh" > "$header" || clean_up 1
+else
+    sed -i -e '/^%%PLATFORM_METADATA%%$/d' "$header" || clean_up 1
+fi
+
 case "${DOCKER_LOAD_ON_BOOT:-n}:${SECURE_UPGRADE_MODE:-none}" in
     y:none|y:no_sign|y:) ;;
     *) stream_payload=n ;;
 esac
 if [ "$stream_payload" = y ]; then
-    python3 scripts/stream_onie_payload.py "$tmp_dir" "$installer_dir/sharch_body.sh" "$output_file" || clean_up 1
+    python3 scripts/stream_onie_payload.py "$tmp_dir" "$header" "$output_file" || clean_up 1
 else
 sharch="$tmp_dir/sharch.tar"
 tar -C $tmp_dir -cf $sharch installer || {
@@ -178,7 +197,7 @@ echo -n "."
 }
 sha1=$(cat $sharch | sha1sum | awk '{print $1}')
 echo -n "."
-cp $installer_dir/sharch_body.sh $output_file || {
+cp "$header" "$output_file" || {
     echo "Error: Problems copying sharch_body.sh"
     clean_up 1
 }
@@ -188,23 +207,6 @@ sed -i -e "s/%%IMAGE_SHA1%%/$sha1/" $output_file
 echo -n "."
 tar_size="$(wc -c < "${sharch}")"
 sed -i -e "s|%%PAYLOAD_IMAGE_SIZE%%|${tar_size}|" ${output_file}
-
-# Optional installer header from INSTALLER_PLATFORM_METADATA.
-if [ -n "$INSTALLER_PLATFORM_METADATA" ] && [ -f "$INSTALLER_PLATFORM_METADATA" ]; then
-    awk -v metafile="$INSTALLER_PLATFORM_METADATA" '
-/^%%PLATFORM_METADATA%%$/ {
-  while ((getline line < metafile) > 0) {
-    if (line ~ /^[[:space:]]*#/) print line
-  }
-  close(metafile)
-  print ""
-  next
-}
-{ print }
-' "$output_file" > "${output_file}.tmp" && mv -f "${output_file}.tmp" "$output_file"
-else
-    sed -i -e '/^%%PLATFORM_METADATA%%$/d' "$output_file"
-fi
 
 cat $sharch >> $output_file
 fi

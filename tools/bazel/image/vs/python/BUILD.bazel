@@ -52,6 +52,20 @@ apt_python_metadata(
     distribution = "sonic-platform-common",
 )
 
+# build_debian.sh installs the pinned SONiC wheel over Debian's system Scapy.
+wheel_layer(
+    name = "scapy_files",
+    wheels = ["@scapy//:wheel"],
+    site_packages = "/usr/local/lib/python3.13/dist-packages",
+    headers = "/usr/local/include/python3.13",
+)
+
+apt_python_metadata(
+    name = "scapy_runtime",
+    archive = ":scapy_files",
+    distribution = "scapy",
+)
+
 # The Make installer reuses these already-installed Debian distributions.
 # Versions and dependencies come from their installed Python metadata.
 _APT_DISTRIBUTIONS = {
@@ -93,6 +107,7 @@ _SOURCES = [
     "@sonic_yang_mgmt//:sonic-yang-mgmt.runtime",
     "@sonic_yang_models//:sonic-yang-models.runtime",
     ":platform_common_runtime",
+    ":scapy_runtime",
     ":utilities_runtime",
     "//src/system-health:system_health.runtime",
     "//src/sonic-ctrmgrd:ctrmgrd.runtime",
@@ -106,12 +121,28 @@ _SOURCES = [
 ]
 _SOURCE_NAMES = [
     "sonic-py-common", "sonic-config-engine", "sonic-yang-mgmt", "sonic-yang-models",
-    "sonic-platform-common", "sonic-utilities", "system-health", "sonic-ctrmgrd", "sonic-host-services", "bitarray", "pycairo", "blkinfo", "ipaddr", "redis-dump-load", "www-authenticate",
+    "sonic-platform-common", "scapy", "sonic-utilities", "system-health", "sonic-ctrmgrd", "sonic-host-services", "bitarray", "pycairo", "blkinfo", "ipaddr", "redis-dump-load", "www-authenticate",
 ]
 python_runtime_plan(
     name = "plan",
     packages = _SOURCES + _APT_SOURCES,
-    roots = _SOURCE_NAMES + _APT_DISTRIBUTIONS.values() + ["redis==3.5.3", "psutil", "blkinfo", "ipaddr", "grpcio==1.71.0", "grpcio-tools==1.71.0", "smbus2", "telnetlib3", "pyangbind==0.8.7", "systemd-python", "azure-storage==0.36.0"],
+    roots = _SOURCE_NAMES + _APT_DISTRIBUTIONS.values() + [
+        # sonic_debian_extension.j2 installs the host IPMI command for BMC access.
+        "python-ipmi==0.6.1",
+        # check_db_integrity.py validates the database dump with the host-pinned schema library.
+        "jsonschema==2.6.0",
+        "redis==3.5.3",
+        "psutil",
+        "blkinfo",
+        "ipaddr",
+        "grpcio==1.71.0",
+        "grpcio-tools==1.71.0",
+        "smbus2",
+        "telnetlib3",
+        "pyangbind==0.8.7",
+        "systemd-python",
+        "azure-storage==0.36.0",
+    ],
     source_distributions = _SOURCE_NAMES + _APT_DISTRIBUTIONS.values(),
     site_packages = ["/usr/local/lib/python3.13/dist-packages", "/usr/lib/python3/dist-packages"],
     python_version = "3.13",

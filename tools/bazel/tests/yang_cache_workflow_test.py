@@ -233,8 +233,11 @@ Path(os.environ['RECORD']).write_text(json.dumps({'argv': args, 'explicit_rc': t
         # Archive consumers and the small device-data workspace can operate
         # without initializing every module in the buildimage root.
         prepare_script = "bash tools/bazel/ci/prepare_image_submodules.sh"
+        # VS and VPP invoke root Bazel through their installer wrappers rather
+        # than setup-bazel. Their recursive checkouts must populate the gitlinks.
         extra = {("bazel-oci.yml", "dhcp_relay_source_image"), ("bazel-oci.yml", "vs_container"),
-                 ("bazel-kernel-bundle.yml", "kernel-bundle"), ("bazel-make-cache.yml", "native")}
+                 ("bazel-oci.yml", "vpp_test_disk"), ("bazel-kernel-bundle.yml", "kernel-bundle"),
+                 ("bazel-make-cache.yml", "native")}
         for path in WORKFLOW.parent.glob("bazel-*.yml"):
             for name, job in yaml.safe_load(path.read_text())["jobs"].items():
                 steps = job.get("steps", [])

@@ -33,7 +33,7 @@ py_binary(
         "//tools/bazel/tests:wheel_test_helpers",
         "@sonic_swss_common//pyext:swsscommon",
         # Reuse Make's exact SDK source pin and existing fixture dependencies.
-        config_requirement("swsssdk"),
+        "@sonic_py_swsssdk//:swsssdk",
         config_requirement("mockredispy"),
         config_requirement("redis"),
         config_requirement("netaddr"),

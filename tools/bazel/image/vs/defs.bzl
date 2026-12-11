@@ -9,6 +9,13 @@ load("//tools/bazel/image/vs/host:package_configuration.bzl", "host_package_conf
 load("//tools/bazel/image/vs/host:python_cleanup.bzl", "host_python_cleanup")
 load("@sonic_build_infra//oci:source_controls.bzl", "source_package_controls")
 load(":dpkg_state.bzl", "host_dpkg_configured", "host_dpkg_unpacked")
+load("//tools/bazel/image/vs/kubernetes:deps.bzl", "MASTER_IMAGES", "additional_packages")
+
+_MASTER_ENABLED = "//tools/bazel/image/vs:kubernetes_master"
+
+def _master_files(values):
+    return select({_MASTER_ENABLED: values, "//conditions:default": []})
+
 
 def vs_host_layers(name, apt_packages, source_payloads, source_metadata, direct_controls, fips_payloads, fips_controls, python_runtime, kernel_runtime, kernel_metadata, kernel_control, containers, local_images, images, image_version, build_values, build_identity = None, debug = False):
     """Declare installation/configuration once; return layers, unpacked state and effects.
@@ -31,10 +38,22 @@ def vs_host_layers(name, apt_packages, source_payloads, source_metadata, direct_
     final_payloads.update(fips_payloads)
     package_pairs = {package: [payload, by_package[package]] for package, payload in final_payloads.items()}
     package_pairs[""] = [kernel_runtime, kernel_control]
-    host_dpkg_unpacked(name = name + "_unpacked", packages = package_pairs, layout = "//tools/bazel/image/vs/host:merged_usr_skeleton")
+    master_packages = additional_packages(final_payloads)
+    host_dpkg_unpacked(
+        name = name + "_unpacked",
+        packages = package_pairs,
+        extra_packages = master_packages,
+        extra_enabled = _MASTER_ENABLED,
+        layout = "//tools/bazel/image/vs/host:merged_usr_skeleton",
+    )
     payloads = ["//tools/bazel/image/vs/host:merged_usr_skeleton", "@vs_host_debian//:raw_packages"]
     payloads += source_payloads.values() + [python_runtime] + fips_payloads.values()
+    payloads += _master_files([pair[0] for pair in master_packages.values()] + [
+        "//tools/bazel/image/vs/kubernetes/python:runtime",
+        "//tools/bazel/image/vs/kubernetes:configuration",
+    ])
     payloads += [kernel_runtime, ":" + name + "_unpacked", "//tools/bazel/image/vs/host:static_configuration"]
+    payloads += select({"//tools/bazel/image/vs:debug": ["//tools/bazel/image/vs/debug:workspace"], "//conditions:default": []})
     host_accounts(
         name = name + "_accounts",
         data = {final_payloads[package]: package for package in ["base-passwd", "base-files", "cron", "dbus", "chrony", "openssh-client", "openssh-server", "ifupdown2"] if package in final_payloads},
@@ -43,13 +62,14 @@ def vs_host_layers(name, apt_packages, source_payloads, source_metadata, direct_
         username = "admin",
         password = "YourPaSsWoRd",
         change_default_password = False,
-        lastchg_day = int(build_values["lastchg_day"]),
+        build_identity = build_identity,
+        lastchg_day = int(build_values.get("lastchg_day", "-1")),
         mkpasswd = "@sonic_build_infra//tools/build_tools:mkpasswd",
     )
     layers = payloads + [":" + name + "_accounts"]
     host_package_configuration(name = name + "_package_configuration", layers = layers, controls = controls, architecture = "amd64", pam_removed = ["tacplus", "ldap"])
     layers += [":" + name + "_package_configuration", "//tools/bazel/image/vs/host:host_locale"]
-    host_maintainer_services(name = name + "_services", layers = layers, controls = controls.keys())
+    host_maintainer_services(name = name + "_services", layers = layers, controls = controls.keys() + _master_files([pair[1] for pair in master_packages.values()]))
     layers += [":" + name + "_services"]
     vs_host_configuration(name = name + "_configuration", containers = containers, image_version = image_version, kernel_metadata = kernel_metadata,
                           base_layers = layers, local_images = local_images, image_tags = images, build_values = build_values, build_identity = build_identity, debug = debug)
@@ -119,7 +139,7 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
                          effects = host.effects + [":module_indexes", ":kernel_links", ":kdump_configuration", ":kdump_installed"])
     sonic_squashfs(
         name = "squashfs",
-        layers = layers + [":module_indexes", ":kernel_links", ":kdump_configuration", ":kdump_installed", ":host_installed", "//tools/bazel/image/vs/host:final_cleanup"],
+        layers = layers + [":module_indexes", ":kernel_links", ":kdump_configuration", ":kdump_installed", ":host_installed", ":container_host_files", "//tools/bazel/image/vs/host:final_cleanup"],
         excludes = ["boot", "var/lib/docker", "platform"],
         compression = "zstd",
         block_size = 1048576,
@@ -129,12 +149,19 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
     docker_overlay2_store(
         name = "docker_store",
         images = images,
+        extra_images = select({_MASTER_ENABLED: MASTER_IMAGES, "//conditions:default": {}}),
         platform = "linux/amd64",
         version_file = image_version,
         tar_split_json = "//tools/bazel/image/tar_split_json:tar_split_json",
         compression = "none",
         out = "dockerfs.tar",
     )
+    installer_values = {
+        "ARCH": "amd64",
+        "DEMO_TYPE": "OS",
+        "ONIE_IMAGE_PART_SIZE": "32768",
+        "OUTPUT_RAW_IMAGE": "target/sonic-vs.raw",
+    }
     onie_installer(
         name = name,
         squashfs = ":squashfs",
@@ -153,7 +180,10 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         onie_image_conf = "//:onie-image.conf",
         platforms_asic = platforms_asic,
         efi_sbatlevel = "//:installer/efi_sbatlevel.py",
-        installer_variables = {"ARCH": "amd64", "DEMO_TYPE": "OS", "ONIE_IMAGE_PART_SIZE": "32768", "EXTRA_CMDLINE_LINUX": "", "OUTPUT_RAW_IMAGE": "target/sonic-vs.raw"},
+        installer_variables = select({
+            ":fips_enabled": dict(installer_values, EXTRA_CMDLINE_LINUX = "sonic_fips=1"),
+            "//conditions:default": dict(installer_values, EXTRA_CMDLINE_LINUX = ""),
+        }),
         signing_mode = "no_sign",
         out = name,
     )

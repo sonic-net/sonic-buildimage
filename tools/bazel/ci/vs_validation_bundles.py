@@ -51,7 +51,7 @@ PARENT_IMAGES = {
     "docker-syncd-vs": CONFIG, "docker-sysmgr": CONFIG,
     "docker-gnmi-sidecar": CONFIG, "docker-restapi-sidecar": CONFIG,
     "docker-gnmi-watchdog": "docker-sonic-gnmi", "docker-bmp-watchdog": CONFIG,
-    "docker-dash-ha": SWSS, "docker-fpm-frr": SWSS, "docker-macsec": SWSS,
+    "docker-dash-ha": SWSS, "docker-fpm-frr": SWSS, "docker-hft": SWSS, "docker-macsec": SWSS,
     "docker-sflow": SWSS, "docker-teamd": SWSS,
 }
 FULL_PARENT_INVENTORY = PARENT_IMAGES.keys() - {CONFIG, PMON, "docker-syncd-vs"}
@@ -63,11 +63,6 @@ GROUP_CHECKS = {
     "docker-sonic-gnmi", "docker-sonic-mgmt-framework", "docker-sonic-otel", P4RT, "docker-sysmgr",
 }
 ACCOUNT_PATHS = ("etc/group", "etc/passwd")
-COMMON_FILES = (
-    "run/redis/sonic-db/database_config.json",
-    "usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0",
-    *ACCOUNT_PATHS,
-)
 
 
 def family(archive):
@@ -227,6 +222,30 @@ def layout_metadata(directory):
     return manifest_descriptor, manifest, metadata(manifest["config"]), [blob(item) for item in manifest["layers"]]
 
 
+def parent_file_paths(families, paths):
+    """Collect parent-owned files and each runtime child's declared inheritance checks."""
+    required = {}
+    for image, entry in families.items():
+        policy = entry["sources"].get("installed-checks.json")
+        if policy is None:
+            continue
+        specs = json.loads(paths[policy].read_bytes())["images"]
+        runtime, = (spec for spec in specs if spec["name"] == image)
+        required.setdefault(image, set()).update(runtime["files"])
+        if runtime.get("inherit_files"):
+            required.setdefault(runtime["parent"], set()).update(runtime["inherit_files"])
+    return required
+
+
+def parent_reference(image, config, files, required):
+    """Project the actual parent layers and requested file metadata into the child bundles."""
+    missing = required - files.keys()
+    require(not missing, f"{image}: parent OCI image lacks required files: {sorted(missing)}")
+    selected = required | (files.keys() & ACCOUNT_PATHS)
+    return {"image": image, "diff_ids": config["rootfs"]["diff_ids"],
+            "files": {path: files[path] for path in selected}}
+
+
 def write_inventory(directory, variant, bundle, prefixes, *, account_layers, retain=False, static_i386=None):
     descriptor, manifest, config, layers = layout_metadata(directory)
     digests = tuple(layer["digest"] for layer in manifest["layers"])
@@ -248,7 +267,7 @@ def write_inventory(directory, variant, bundle, prefixes, *, account_layers, ret
     with path.open("wb") as raw, gzip.GzipFile(
             fileobj=raw, filename="", mode="wb", compresslevel=3, mtime=0) as stream:
         stream.write(json.dumps(report, sort_keys=True, separators=(",", ":")).encode())
-    return path, manifest, config, {name: files[name] for name in COMMON_FILES if name in files}
+    return path, manifest, config, files
 
 
 @lru_cache(maxsize=4)
@@ -269,8 +288,9 @@ def stage_probe_fixtures(image, artifacts, bundle):
     if image in STANDALONE_IMAGES:
         for name in ("base.source.tar", "config-engine.source.tar", "syncd.source.tar", "source-runtime.tar"):
             artifacts.pop(name, None)
-    if image in SUPERVISED:
-        for name in ("service.files.tar", "watchdog.source.tar", "all-debug.tar"):
+    if image in SUPERVISED or image == "docker-hft":
+        for name in ("service.files.tar", "watchdog.source.tar", "all-debug.tar", "hft.debug-tools.tar",
+                     "hft.debug-accounts.tar"):
             artifacts.pop(name, None)
     elif image not in STANDALONE_IMAGES and image != "docker-sonic-p4rt":
         for name in ("config-engine-source.tar", "config-engine.source.tar"):
@@ -414,6 +434,7 @@ def write_bundles(args, families, paths, build_settings, *, native_archives=()):
         staged.mkdir()
         prefixes, references, account_layers = {}, {}, {}
         parents = validation_parents(args.archive)
+        required_paths = parent_file_paths(families, paths)
         for image in [name for name in parents if name in families] + sorted(families.keys() - set(parents)):
             entry = families[image]
             bundle = staged / image
@@ -430,16 +451,15 @@ def write_bundles(args, families, paths, build_settings, *, native_archives=()):
                 archive, label, layout_label = entry["members"][variant]
                 layout_path = paths[layout_label]
                 parent = image in parents and variant == "runtime"
-                inventory, manifest, config, common_files = write_inventory(
+                inventory, manifest, config, files = write_inventory(
                     layout_path, variant, bundle, prefixes, account_layers=account_layers,
                     retain=parent, static_i386=static_i386)
-                fixtures.update(stage_accounts(bundle, image, variant, common_files, account_layers))
+                fixtures.update(stage_accounts(bundle, image, variant, files, account_layers))
                 if "apt_lock" in entry:
                     payload = source_paths["engine.runtime-apt.tar" if variant == "runtime" else "engine.debug-tools.tar"]
                     settings["apt_layers"][variant] = {"digest": "sha256:" + sha(payload), "size": payload.stat().st_size}
                 if parent:
-                    references[image] = {"image": image, "diff_ids": config["rootfs"]["diff_ids"],
-                                         "files": common_files}
+                    references[image] = parent_reference(image, config, files, required_paths.get(image, set()))
                 # Use the installed fallback archive or the explicit CI export of the installed OCI layout.
                 selected_archive = archive in args.archive and archive not in native_archives
                 source = args.target_path / archive if selected_archive else paths[label]
