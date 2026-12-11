@@ -20,3 +20,14 @@ python-ipmi
 # Platform APIs (sonic-net/sonic-buildimage#22059).
 smbus2
 telnetlib3
+# Host wheels' Requires-Dist that requires.in lacks: Bazel's VS plan builds the first three from source.
+# sonic-config-engine
+bitarray==2.8.5
+# sonic-host-services
+pycairo==1.26.1
+# sonic-utilities
+www-authenticate==0.9.2
+# pddf-platform-api-base (PDDF platforms)
+jsonschema==2.6.0
+# mlnx-platform-api (Mellanox platforms)
+inotify
