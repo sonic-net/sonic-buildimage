@@ -46,7 +46,6 @@
 		l2-cache {
 			compatible = "cache";
 			cache-level = <0x02>;
-			cache-unified;
 			phandle = <0x04>;
 		};
 	};
@@ -63,7 +62,7 @@
 	};
 
 	pmu {
-		compatible = "arm,cortex-a55-pmu";
+		compatible = "arm,armv8-pmuv3";
 		interrupts = <0x01 0x0c 0x04>;
 	};
 
@@ -298,10 +297,21 @@
 			status = "okay";
 
 			flash@0 {
+				compatible = "jedec,spi-nor";
+				spi-max-frequency = <0x2faf080>;
+				reg = <0x00>;
+				#address-cells = <0x01>;
+				#size-cells = <0x01>;
 
-				partition@0 {
-					label = "uboot-env";
-					reg = <0x00 0x400000>;
+				partitions {
+					compatible = "fixed-partitions";
+					#address-cells = <0x01>;
+					#size-cells = <0x01>;
+
+					partition@0 {
+						label = "uboot-env";
+						reg = <0x00 0x400000>;
+					};
 				};
 			};
 		};

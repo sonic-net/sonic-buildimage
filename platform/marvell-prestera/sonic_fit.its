@@ -161,7 +161,7 @@
         };
         fdt_larch_ln3824g {
             description = "Flattened Device Tree blob (Larch ln3824g)";
-            data = /incbin/("/boot/ac5x-ln3848g.dtb");
+            data = /incbin/("/boot/ac5x-ln38xx.dtb");
             type = "flat_dt";
             arch = "arm64";
             compression = "none";
@@ -172,7 +172,7 @@
         };
         fdt_larch_ln3804gf-4xgf {
             description = "Flattened Device Tree blob (Larch ln3804gf-4xgf)";
-            data = /incbin/("/boot/ac5x-ln3848g.dtb");
+            data = /incbin/("/boot/ac5x-ln38xx.dtb");
             type = "flat_dt";
             arch = "arm64";
             compression = "none";
@@ -183,7 +183,7 @@
         };
         fdt_larch_ln3804gf-8xgf {
             description = "Flattened Device Tree blob (Larch ln3804gf-8xgf)";
-            data = /incbin/("/boot/ac5x-ln3848g.dtb");
+            data = /incbin/("/boot/ac5x-ln38xx.dtb");
             type = "flat_dt";
             arch = "arm64";
             compression = "none";
