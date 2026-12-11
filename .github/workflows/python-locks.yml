@@ -21,7 +21,6 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: 0.13.13
           enable-cache: false
       - name: Regenerate each lock from the command in its header
         run: python3 -B -m tools.bazel.ci.check_python_locks

@@ -1,0 +1,2 @@
+# The uv that generates the Python locks. renovate.json constraints.uv must name the same version.
+required-version = "==0.13.13"

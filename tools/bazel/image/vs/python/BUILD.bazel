@@ -134,7 +134,7 @@ checked_python_runtime(
     requirements = "requirements.in",
     lock = "requirements_lock.txt",
     inputs = "runtime.inputs.json",
-    update_command = 'bazel run //tools/bazel/image/vs/python:update -- --uv "/path/to/managed-uv-0.12.18"',
+    update_command = 'UV_NO_CONFIG=1 bazel run //tools/bazel/image/vs/python:update -- --uv "/path/to/managed-uv-0.12.18"',
 )
 
 runtime_lock_update(name = "update", plan = ":plan")
@@ -149,7 +149,7 @@ py_test(
         "--requirements", "$(location :requirements.in)",
         "--lock", "$(location :requirements_lock.txt)",
         "--inputs", "$(location :runtime.inputs.json)",
-        "--update-command='bazel run //tools/bazel/image/vs/python:update -- --uv /path/to/managed-uv-0.12.18'",
+        "--update-command='UV_NO_CONFIG=1 bazel run //tools/bazel/image/vs/python:update -- --uv /path/to/managed-uv-0.12.18'",
     ],
     data = [
         ":plan",

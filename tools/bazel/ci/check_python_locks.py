@@ -9,12 +9,14 @@ readable header must be listed in OTHER_GENERATORS.
 
 import argparse
 import difflib
+import json
 import os
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -86,6 +88,16 @@ def includes(source):
     return [line.strip() for line in (ROOT / source).read_text().splitlines() if INCLUDE.match(line)]
 
 
+def uv_version_mismatch():
+    """CI's uv (uv.toml) and Renovate's (renovate.json) must be the same, or Renovate writes other locks."""
+    required = tomllib.loads((ROOT / "uv.toml").read_text()).get("required-version", "")
+    renovate = json.loads((ROOT / "renovate.json").read_text()).get("constraints", {}).get("uv", "")
+    if required != f"=={renovate}":
+        return (f"uv.toml required-version {required!r} and renovate.json constraints.uv {renovate!r} name "
+                f"different uv versions; set both to the same version")
+    return None
+
+
 def tracked_locks():
     files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True,
                            capture_output=True, text=True).stdout.split("\0")
@@ -117,9 +129,13 @@ def main(argv=None):
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"FAIL cannot run {options.uv}: {error}")
         return 1
-    print(f"INFO {version} (CI uses the version in .github/workflows/python-locks.yml)")
+    print(f"INFO {version} (uv.toml sets the version)")
 
     failures = 0
+    mismatch = uv_version_mismatch()
+    if mismatch:
+        print(f"FAIL {mismatch}")
+        failures += 1
     tracked = tracked_locks()
     for lock in sorted(set(OTHER_GENERATORS) - set(tracked)):
         print(f"FAIL {lock}: listed in OTHER_GENERATORS but not a tracked lock; update the list")
