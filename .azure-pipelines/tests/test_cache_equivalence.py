@@ -220,6 +220,9 @@ else:
         ]
         self.assertTrue(all(call["pull"] == "y" for call in calls))
         self.assertTrue(all(call["prebuilt"] == "y" for call in calls))
+        self.assertEqual(sum(
+            "cache-equivalence-collect" in call["args"] for call in calls
+        ), 6)
         builds = [
             call["args"] for call in calls
             if "target/sonic-vs.img.gz" in call["args"]
@@ -596,7 +599,7 @@ class PinnedCheckoutTests(unittest.TestCase):
         )
         result = subprocess.run(
             ["bash", "-e", "-s"], input=script, cwd=clone,
-            env=dict(self.env, EXPECTED_SOURCE=self.source, FETCH_SOURCE="true"),
+            env=dict(self.env, EXPECTED_SOURCE=self.source, FETCH_SOURCE="True"),
             capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

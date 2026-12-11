@@ -25,7 +25,7 @@ steps:
         echo "##vso[task.logissue type=error]Expected a full immutable source SHA."
         exit 1
       fi
-      if [[ "${FETCH_SOURCE:-false}" == true ]]; then
+      if [[ "${FETCH_SOURCE:-false}" == [Tt][Rr][Uu][Ee] ]]; then
         git fetch --no-tags origin "$EXPECTED_SOURCE"
       fi
       git checkout --detach "$EXPECTED_SOURCE"

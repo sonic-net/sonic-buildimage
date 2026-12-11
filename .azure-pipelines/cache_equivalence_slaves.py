@@ -105,6 +105,19 @@ def prepare(args):
             }
         # Tag the inspected content ID, not a mutable remote/local tag.
         subprocess.run(["docker", "tag", metadata["Id"], image], check=True)
+        # Pre-tagging bypasses Make's pull hook; retain its version collection
+        # with the original source's complete Make environment, even in recovery.
+        subprocess.run(
+            [
+                "make", "-s", "-f", "Makefile.work", "-f", "-",
+                "cache-equivalence-collect",
+                f"PLATFORM={args.platform}", f"PLATFORM_ARCH={args.arch}",
+                f"BLDENV={distro}",
+            ],
+            input=".PHONY: cache-equivalence-collect\n"
+                  "cache-equivalence-collect:\n\t$(COLLECT_DOCKER)\n",
+            text=True, check=True,
+        )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(lock, indent=2) + "\n")
     check(read_lock(args.output, expected))
