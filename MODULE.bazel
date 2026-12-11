@@ -193,6 +193,24 @@ pip.parse(
     python_version = "3.13",
     requirements_lock = "//src/sonic-config-engine:requirements_lock.txt",
 )
+# swsssdk pulls redis-dump-load from this hub; apply Make's patches to it too.
+pip.override(
+    file = "redis_dump_load-1.1-py3-none-any.whl",
+    patch_strip = 1,
+    patches = [
+        "//src/redis-dump-load.patch:0001-Use-pipelines-when-dumping-52.patch",
+        "//src/redis-dump-load.patch:0003-Handle-current-client-arguments-and-TTL-results.patch",
+        "//src/redis-dump-load.patch:0004-Forward-Unix-socket-for-pretty-dumps.patch",
+    ],
+)
+# The gNOI generator is a build tool with its own lock, apart from the runtime.
+pip.parse(
+    hub_name = "gnoi_generator_pip",
+    python_version = "3.13",
+    requirements_lock = "//src/sonic-py-common:generator/requirements_lock.txt",
+)
+use_repo(pip, "gnoi_generator_pip")
+
 # Build/test imports for the DHCP utilities producer. Image runtime resolution
 # is owned separately by the consuming Docker target.
 pip.parse(
