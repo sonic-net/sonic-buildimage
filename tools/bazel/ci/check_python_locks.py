@@ -9,15 +9,20 @@ readable header must be listed in OTHER_GENERATORS.
 
 import argparse
 import difflib
+import json
 import os
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[3]
+
+# Pins the uv that generates the locks. It is off the repository root, so other uv commands there run any version.
+UV_CONFIG = ROOT / "tools/bazel/ci/uv.toml"
 
 # Renovate's pip-compile manager file pattern (sonic-net/sonic-pipelines renovate/default.json).
 LOCK_NAME = re.compile(r"(^|/)requirements[\w-]*lock\.txt$")
@@ -86,6 +91,16 @@ def includes(source):
     return [line.strip() for line in (ROOT / source).read_text().splitlines() if INCLUDE.match(line)]
 
 
+def uv_version_mismatch():
+    """CI's uv (UV_CONFIG) and Renovate's (renovate.json) must be the same, or Renovate writes other locks."""
+    required = tomllib.loads(UV_CONFIG.read_text()).get("required-version", "")
+    renovate = json.loads((ROOT / "renovate.json").read_text()).get("constraints", {}).get("uv", "")
+    if required != f"=={renovate}":
+        return (f"{UV_CONFIG.relative_to(ROOT)} required-version {required!r} and renovate.json constraints.uv "
+                f"{renovate!r} name different uv versions; set both to the same version")
+    return None
+
+
 def tracked_locks():
     files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True,
                            capture_output=True, text=True).stdout.split("\0")
@@ -97,6 +112,7 @@ def regenerate(args, uv):
     # A developer's UV_* settings (e.g. UV_CUSTOM_COMPILE_COMMAND) would change the output.
     env = {key: value for key, value in os.environ.items() if not key.startswith("UV_")}
     env["UV_NO_PROGRESS"] = "1"
+    env["UV_CONFIG_FILE"] = str(UV_CONFIG)
     for _ in range(2):
         result = subprocess.run([uv, "pip", "compile", "--quiet", *args], cwd=ROOT, env=env,
                                 capture_output=True, text=True)
@@ -117,9 +133,13 @@ def main(argv=None):
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"FAIL cannot run {options.uv}: {error}")
         return 1
-    print(f"INFO {version} (CI uses the version in .github/workflows/python-locks.yml)")
+    print(f"INFO {version} ({UV_CONFIG.relative_to(ROOT)} sets the version)")
 
     failures = 0
+    mismatch = uv_version_mismatch()
+    if mismatch:
+        print(f"FAIL {mismatch}")
+        failures += 1
     tracked = tracked_locks()
     for lock in sorted(set(OTHER_GENERATORS) - set(tracked)):
         print(f"FAIL {lock}: listed in OTHER_GENERATORS but not a tracked lock; update the list")
