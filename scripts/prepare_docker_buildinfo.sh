@@ -211,6 +211,20 @@ fi
 # Generate the version lock files
 scripts/versions_manager.py generate -t "$BUILDINFO_VERSION_PATH" -n "$IMAGENAME" -d "$DISTRO" -a "$ARCH"
 
+# The pip build hook applies the image's Python locks; child images inherit them.
+case "$IMAGENAME" in
+    docker-base-trixie|docker-config-engine-trixie) PYTHON_LOCKS=src/sonic-config-engine/requirements_lock.txt ;;
+    docker-database) PYTHON_LOCKS="src/sonic-config-engine/requirements_lock.txt dockers/docker-database/bazel/requirements_lock.txt" ;;
+    docker-orchagent) PYTHON_LOCKS="src/sonic-config-engine/requirements_lock.txt dockers/docker-orchagent/config/requirements_lock.txt" ;;
+    docker-snmp) PYTHON_LOCKS="src/sonic-config-engine/requirements_lock.txt dockers/docker-snmp/requirements_lock.txt" ;;
+    *) PYTHON_LOCKS= ;;
+esac
+if [ -n "$PYTHON_LOCKS" ] && [ "$SKIP_BUILD_HOOK" != y ]; then
+    for lock in $PYTHON_LOCKS; do
+        scripts/python_lock_pins.py "$lock" "$ARCH" || exit 1
+    done > "$BUILDINFO_VERSION_PATH/locked-versions-py3"
+fi
+
 touch $BUILDINFO_VERSION_PATH/versions-deb
 
 # Create the cache directories

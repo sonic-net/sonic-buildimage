@@ -22,16 +22,18 @@ behavior from the installed wheel, excluding the component source directory.
 `requirements.in` and `requirements_lock.txt` pin build/test imports only.
 The wheel retains setup.py's `psutil` and `freezegun` runtime requirements;
 the Docker owner resolves the complete image closure from wheel metadata.
-To update the test lock, use uv 0.12.18 and preserve existing locked versions:
+Unpinned entries take their version from the lock. To update the test lock,
+edit `requirements.in` and regenerate it from the repository root, which keeps
+the existing locked versions:
 
 ```sh
-uv pip compile src/sonic-dhcp-utilities/requirements.in \
-  --python-version=3.13 --generate-hashes \
-  --output-file=src/sonic-dhcp-utilities/requirements_lock.txt
+python3 -B -m tools.bazel.ci.check_python_locks --write
 ```
 
-Keep `=` between each option and its value. Renovate regenerates the lock from the
-command in its header and reads only that form.
+It uses the `uv` on `PATH`; use the version that the `Python locks` workflow pins.
+
+Keep `=` between each option and its value in the lock's header. Renovate
+regenerates the lock from that command and reads only that form.
 
 Docker consumers install this wheel through the shared `wheel_layer` rule and
 validate its runtime closure. No parallel direct-source installation is needed.
