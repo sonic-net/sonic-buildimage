@@ -4,5 +4,5 @@
     "skip_thermalctld": false,
     "skip_psud": true,
     "skip_xcvrd": false,
-    "skip_syseepromd": true
+    "skip_syseepromd": false
 }
