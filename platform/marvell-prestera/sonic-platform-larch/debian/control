@@ -6,11 +6,6 @@ Build-Depends: debhelper (>=9)
 Standards-Version: 3.9.6
 Homepage: <insert the upstream URL, if relevant>
 
-Package: sonic-platform-ln3848g
-Architecture: arm64
-Description: 
-	Provides kernel modules and platform monitoring files (Sonic BSP package) for ln3848g board
-
 Package: sonic-platform-ln3824g
 Architecture: arm64
 Description: 
@@ -20,16 +15,6 @@ Package: sonic-platform-canisminor
 Architecture: arm64
 Description:
 	Provides kernel modules and platform monitoring files (Sonic BSP package) for canisminor board
-
-Package: sonic-platform-cn9131-ext-98cx
-Architecture: arm64
-Description: 
-	Provides kernel modules and platform monitoring files (Sonic BSP package) for cn9131-ext-98cx board
-
-Package: sonic-platform-cn9130-dm8218f
-Architecture: arm64
-Description: 
-	Provides kernel modules and platform monitoring files (Sonic BSP package) for cn9130-dm8218f board
 
 Package: sonic-platform-cn9130-eps6800
 Architecture: arm64
@@ -85,11 +70,6 @@ Package: sonic-platform-ln1524g-4xgf-v6
 Architecture: arm64
 Description: 
 	Provides kernel modules and platform monitoring files (Sonic BSP package) for ln1524g-4xgf-v6 board
-
-Package: sonic-platform-ln4332z1-l
-Architecture: arm64
-Description:
-	Provides kernel modules and platform monitoring files (Sonic BSP package) for ln4332z1-l board
 
 Package: sonic-platform-ln4332z-v1
 Architecture: arm64

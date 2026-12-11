@@ -159,17 +159,6 @@
                 algo = "sha1";
             };
         };
-        fdt_larch_ln3848g {
-            description = "Flattened Device Tree blob (Larch ln3848g)";
-            data = /incbin/("/boot/ac5x-ln3848g.dtb");
-            type = "flat_dt";
-            arch = "arm64";
-            compression = "none";
-            load = <0x2 0x1000000>;
-            hash@1 {
-                algo = "sha1";
-            };
-        };
         fdt_larch_ln3824g {
             description = "Flattened Device Tree blob (Larch ln3824g)";
             data = /incbin/("/boot/ac5x-ln3848g.dtb");
@@ -214,18 +203,6 @@
                 algo = "sha1";
             };
         };
-        fdt_larch_cn9131 {
-            description = "Flattened Device Tree blob (Larch cn9131)";
-            data = /incbin/("/boot/cn9131-ext-98cx.dtb");
-            type = "flat_dt";
-            arch = "arm64";
-            compression = "none";
-            load = <0x1000000>;
-            entry = <0x1000000>;
-            hash@1 {
-                algo = "sha1";
-            };
-        };
         fdt_larch_cn9130 {
             description = "Flattened Device Tree blob (Larch cn9130)";
             data = /incbin/("/boot/cn9130-eps6800-r0.dtb");
@@ -253,30 +230,6 @@
         fdt_larch_ln4348y-8z-v1 {
             description = "Flattened Device Tree blob for ln4348y-8z-v1";
             data = /incbin/("/boot/ln4348y-8z-v1.dtb");
-            type = "flat_dt";
-            arch = "arm64";
-            compression = "none";
-            load = <0x1000000>;
-            entry = <0x1000000>;
-            hash@1 {
-                algo = "sha1";
-            };
-        };
-        fdt_larch_ln4332 {
-            description = "Flattened Device Tree blob (Larch ln4332)";
-            data = /incbin/("/boot/ln4332z1-l.dtb");
-            type = "flat_dt";
-            arch = "arm64";
-            compression = "none";
-            load = <0x1000000>;
-            entry = <0x1000000>;
-            hash@1 {
-                algo = "sha1";
-            };
-        };
-        fdt_larch_leo {
-            description = "Flattened Device Tree blob (Larch leo)";
-            data = /incbin/("/boot/pegatron_dm8218_f-r0.dtb");
             type = "flat_dt";
             arch = "arm64";
             compression = "none";
@@ -411,15 +364,6 @@
                 algo = "sha1";
             };
         };
-        conf_ln3848g {
-            description = "Boot Linux kernel with FDT blob + ramdisk for RD_AC5x";
-            kernel = "kernel_larch_ac5x";
-            fdt = "fdt_larch_ln3848g";
-            ramdisk = "ramdisk_larch";
-            hash@1 {
-                algo = "sha1";
-            };
-        };
         conf_ln3824g {
             description = "Boot Linux kernel with FDT blob + ramdisk for RD_AC5x";
             kernel = "kernel_larch_ac5x";
@@ -456,28 +400,10 @@
                 algo = "sha1";
             };
         };
-        conf_cn9131-ext-98cx {
-            description = "Boot Linux kernel with FDT blob + ramdisk for CN9131";
-            kernel = "kernel_larch_octeon";
-            fdt = "fdt_larch_cn9131";
-            ramdisk = "ramdisk_larch";
-            hash@1 {
-                algo = "sha1";
-            };
-        };
         conf_cn9130-eps6800 {
             description = "Boot Linux kernel with FDT blob + ramdisk for CN9131";
             kernel = "kernel_larch_octeon";
             fdt = "fdt_larch_cn9130";
-            ramdisk = "ramdisk_larch";
-            hash@1 {
-                algo = "sha1";
-            };
-        };
-        conf_ln4332z1-l {
-            description = "Boot Linux kernel with FDT blob + ramdisk for CN9131";
-            kernel = "kernel_larch_octeon";
-            fdt = "fdt_larch_ln4332";
             ramdisk = "ramdisk_larch";
             hash@1 {
                 algo = "sha1";
@@ -514,15 +440,6 @@
             description = "Boot Linux kernel with FDT blob + ramdisk for Canisminor";
             kernel = "kernel_larch_ac5x";
             fdt = "fdt_larch_canisminor";
-            ramdisk = "ramdisk_larch";
-            hash@1 {
-                algo = "sha1";
-            };
-        };
-        conf_cn9130-dm8218f {
-            description = "Boot Linux kernel with FDT blob + ramdisk for Leo";
-            kernel = "kernel_larch_octeon";
-            fdt = "fdt_larch_leo";
             ramdisk = "ramdisk_larch";
             hash@1 {
                 algo = "sha1";

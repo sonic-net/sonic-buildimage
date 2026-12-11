@@ -12,7 +12,7 @@ endif
 KERNEL_SRC :=  /lib/modules/$(KVERSION)
 INSTALL_MOD_DIR := kernel/extra/
 MOD_SRC_DIR:= $(shell pwd)
-MODULE_DIRS_ARM64 := ln3848g ln3824g cn9131-ext-98cx cn9130-eps6800 ln3612y2zt ln3604g canisminor cn9130-dm8218f ln3804gf-4xgf ln3804gf-8xgf ln3516xgf-4z ln3548xgf-6z-v1 ln3524xgf-6z-v1 ln3548xgf-6z-v5 ln1524g4mg-6xgf ln1524g-4xgf-v6 ln4332z1-l ln4332z-v1 ln4348y-8z-v1
+MODULE_DIRS_ARM64 := ln3824g cn9130-eps6800 ln3612y2zt ln3604g canisminor ln3804gf-4xgf ln3804gf-8xgf ln3516xgf-4z ln3548xgf-6z-v1 ln3524xgf-6z-v1 ln3548xgf-6z-v5 ln1524g4mg-6xgf ln1524g-4xgf-v6 ln4332z-v1 ln4348y-8z-v1
 ifeq ($(DEB_HOST_ARCH),arm64)
 MODULE_DIRS := $(MODULE_DIRS_ARM64)
 else
@@ -55,9 +55,7 @@ override_dh_auto_build:
 		patch -p1 -d $(MOD_SRC_DIR)/$${mod}/$(MRVL_MODULE_DIR) < $(MOD_SRC_DIR)/driver-patches/0001-mvint-shared-intx-release-and-ownership-check.diff; \
 		cd $(MOD_SRC_DIR)/$${mod}/$(MRVL_MODULE_DIR)/$(PRESTERA_MODULE_SRC); \
 		make clean; \
-		if [ $$mod = "ln3848g" ]; then \
-			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVMBUS=y CONFIG_KM_MVINT=y || exit 1; \
-		elif [ $$mod = "ln3824g" ]; then \
+		if [ $$mod = "ln3824g" ]; then \
 			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVMBUS=y CONFIG_KM_MVINT=y || exit 1; \
 		elif [ $$mod = "ln3604g" ]; then \
 			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVMBUS=y CONFIG_KM_MVINT=y || exit 1; \
@@ -69,19 +67,13 @@ override_dh_auto_build:
 			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVMBUS=y CONFIG_KM_MVINT=y || exit 1; \
 		elif [ $$mod = "ln1524g-4xgf-v6" ]; then \
 			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVMBUS=y CONFIG_KM_MVINT=y || exit 1; \
-		elif [ $$mod = "ln4332z1-l" ]; then \
-			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVPCI=y CONFIG_KM_MVINT=y || exit 1; \
 		elif [ $$mod = "ln4332z-v1" ] || [ $$mod = "ln4348y-8z-v1" ]; then \
 			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVPCI=y CONFIG_KM_MVINT=y || exit 1; \
 		elif [ $$mod = "canisminor" ]; then \
 			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVMBUS=y CONFIG_KM_MVINT=y || exit 1; \
 			make modules -C $(KERNEL_SRC)/build M=$(MOD_SRC_DIR)/$${mod}/modules || exit 1; \
-		elif [ $$mod = "cn9131-ext-98cx" ]; then \
-			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVPCI=y CONFIG_KM_MVINT=y || exit 1; \
 		elif [ $$mod = "cn9130-eps6800" ]; then \
 			make modules -C $(KERNEL_SRC)/build M=$(MOD_SRC_DIR)/$${mod}/modules || exit 1; \
-			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVPCI=y CONFIG_KM_MVINT=y || exit 1; \
-		elif [ $$mod = "cn9130-dm8218f" ]; then \
 			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVPCI=y CONFIG_KM_MVINT=y || exit 1; \
 		elif [ $$mod = "ln3612y2zt" ]; then \
 			make modules -C $(KERNEL_SRC)/build M=`pwd` CONFIG_KM_MVPCI=y CONFIG_KM_MVINT=y || exit 1; \
