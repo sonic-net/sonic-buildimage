@@ -599,6 +599,10 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
 
     # Check for 'hwsku.json' file presence first
     hwsku_json_file = os.path.join(hwsku_path, HWSKU_JSON_FILE)
+    if asic:
+        asic_hwsku_json_file = os.path.join(hwsku_path, asic, HWSKU_JSON_FILE)
+        if os.path.isfile(asic_hwsku_json_file):
+            hwsku_json_file = asic_hwsku_json_file
 
     # if 'hwsku.json' file is available, Check for 'platform.json' file presence,
     # if 'platform.json' is available, APPEND it. Otherwise, SKIP it.

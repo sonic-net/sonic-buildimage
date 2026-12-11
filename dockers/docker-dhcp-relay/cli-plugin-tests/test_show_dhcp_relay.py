@@ -10,6 +10,7 @@ from mock_config import COMMON_TEST_DATA, NEW_ADDED_TEST_DATA, MULTI_TEST_DATA
 from parameterized import parameterized
 from pyfakefs.fake_filesystem_unittest import patchfs
 from unittest import mock
+from click.testing import CliRunner
 
 try:
     sys.path.insert(0, '../../../src/sonic-host-services/tests/common')
@@ -138,7 +139,8 @@ def test_ipv4_helper_show_respects_relay_default(metadata, table, field, expecte
     })
     with mock.patch.object(show, "config_db", db.cfgdb), \
          mock.patch.object(show, "get_dhcp_relay") as show_helpers:
-        show.dhcp_relay_ipv4_destination.callback()
+        result = CliRunner().invoke(show.dhcp_relay_ipv4_destination, [])
+        assert result.exit_code == 0, result.output
         show_helpers.assert_called_once_with(table, field, with_header=True)
     assert show.get_dhcp_helper_address(((vlan, {}, {}), db), "Vlan1000") == expected
 
@@ -227,6 +229,54 @@ def test_show_dhcp_relay_ipv4_counter_with_enabled_dhcp_server():
 def test_is_dhcp_server_enabled(enable_dhcp_server):
     result = show.is_dhcp_server_enabled({"dhcp_server": {"state": "enabled" if enable_dhcp_server else "disabled"}})
     assert result == enable_dhcp_server
+
+
+@pytest.mark.parametrize("command, sonic_dhcpv4_relay, args, expected_call", [
+    (["ipv4", "helper"], False, [], ("VLAN", "dhcp_servers", True)),
+    (["ipv4", "helper"], True, [], ("DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, True)),
+    (["ipv4", "helper"], False, ["--relay-type", "sonic"], ("DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, True)),
+    (["ipv4", "helper"], True, ["--relay-type", "legacy"], ("VLAN", "dhcp_servers", True)),
+    (["ipv6", "destination"], False, [], ("DHCP_RELAY", "dhcpv6_servers", True)),
+    (["ipv6", "destination"], False, ["--relay-type", "legacy"], ("VLAN", "dhcpv6_servers", True)),
+])
+def test_show_dhcp_relay_relay_type(command, sonic_dhcpv4_relay, args, expected_call):
+    cli = show.dhcp_relay.commands[command[0]].commands[command[1]]
+    with mock.patch.object(show, "check_sonic_dhcpv4_relay_flag", return_value=sonic_dhcpv4_relay), \
+         mock.patch.object(show, "get_dhcp_relay") as mock_get_dhcp_relay:
+        result = CliRunner().invoke(cli, args)
+        assert result.exit_code == 0
+        table_name, entry_name, with_header = expected_call
+        mock_get_dhcp_relay.assert_called_once_with(table_name, entry_name, with_header=with_header)
+
+
+def test_show_dhcprelay_helper_ipv6_relay_type():
+    with mock.patch.object(show, "get_dhcp_relay") as mock_get_dhcp_relay:
+        result = CliRunner().invoke(show.dhcp_relay_helper.commands["ipv6"], ["--relay-type", "legacy"])
+        assert result.exit_code == 0
+        mock_get_dhcp_relay.assert_called_once_with("VLAN", "dhcpv6_servers", with_header=False)
+
+@pytest.mark.parametrize("table_name, entry_name, shown, hidden", [
+    ("DHCP_RELAY", "dhcpv6_servers", "fc02:2000::1", "N/A"),
+    ("VLAN", "dhcpv6_servers", "fc02:2000::1", "N/A"),
+    ("VLAN", "dhcp_servers", "N/A", "192.0.0.1"),
+    ("DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, None, "192.0.0.1"),
+])
+def test_get_dhcp_relay_with_dhcp_server_enabled(table_name, entry_name, shown, hidden, capsys):
+    # dhcp_server only takes over IPv4 relaying, so IPv6 servers stay visible for both relay types
+    tables = {
+        "FEATURE": {"dhcp_server": {"state": "enabled"}},
+        "VLAN": {"Vlan1000": {"dhcp_servers": ["192.0.0.1"], "dhcpv6_servers": ["fc02:2000::1"]}},
+        "DHCPV4_RELAY": {"Vlan1000": {"dhcpv4_servers": ["192.0.0.1"]}},
+        "DHCP_RELAY": {"Vlan1000": {"dhcpv6_servers": ["fc02:2000::1"]}},
+    }
+    mock_config_db = mock.Mock()
+    mock_config_db.get_table.side_effect = lambda table: tables.get(table, {})
+    with mock.patch.object(show, "config_db", mock_config_db):
+        show.get_dhcp_relay(table_name, entry_name, with_header=True)
+    output = capsys.readouterr().out
+    if shown:
+        assert shown in output
+    assert hidden not in output
 
 
 class MockDb(object):

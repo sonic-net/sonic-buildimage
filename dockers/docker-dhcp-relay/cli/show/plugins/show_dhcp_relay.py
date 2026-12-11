@@ -52,6 +52,24 @@ DHCPV4_TABLE_PARAMS = [
     "agent_relay_mode", "max_hop_count"
 ]
 
+IPV4 = 4
+IPV6 = 6
+RELAY_TYPE_LEGACY = "legacy"
+RELAY_TYPE_SONIC = "sonic"
+
+# Table and fields showing the servers of each IP version and relay type
+RELAY_SERVERS_LOCATION = {
+    (IPV4, RELAY_TYPE_LEGACY): (VLAN, DHCPV4_SERVERS),
+    (IPV4, RELAY_TYPE_SONIC): (DHCPV4_RELAY_TABLE, DHCPV4_TABLE_PARAMS),
+    (IPV6, RELAY_TYPE_LEGACY): (VLAN, DHCPV6_SERVERS),
+    (IPV6, RELAY_TYPE_SONIC): (DHCP_RELAY, DHCPV6_SERVERS),
+}
+
+relay_type_option = click.option(
+    "--relay-type", required=False, type=click.Choice([RELAY_TYPE_LEGACY, RELAY_TYPE_SONIC]),
+    help="DHCP relay configuration to show, legacy (VLAN table) or sonic (DHCPV4_RELAY/DHCP_RELAY table). "
+         "Default is the configuration used by the running DHCP relay")
+
 # --- dhcpmon counters (COUNTERS_DB) ---
 # v4 reads from DHCPV4_COUNTER_TABLE, v6 from DHCPV6_COUNTER_TABLE
 
@@ -94,6 +112,24 @@ config_db = ConfigDBConnector()
 def check_sonic_dhcpv4_relay_flag(db):
     table = db.get_entry("DEVICE_METADATA", "localhost")
     return table.get('has_sonic_dhcpv4_relay', 'True') == 'True'
+
+
+def get_running_relay_type(ip_version):
+    # The DHCPv6 relay always reads DHCP_RELAY; nothing reads the legacy VLAN dhcpv6_servers field
+    if ip_version == IPV6:
+        return RELAY_TYPE_SONIC
+    if config_db is not None:
+        config_db.connect()
+        if check_sonic_dhcpv4_relay_flag(config_db):
+            return RELAY_TYPE_SONIC
+    return RELAY_TYPE_LEGACY
+
+
+def get_relay_servers_location(ip_version, relay_type):
+    """Return the table and fields to show, by default those used by the running DHCP relay"""
+    relay_type = relay_type if relay_type else get_running_relay_type(ip_version)
+    return RELAY_SERVERS_LOCATION[(ip_version, relay_type)]
+
 
 def get_dhcp_helper_address(ctx, vlan):
     cfg, db = ctx
@@ -383,7 +419,8 @@ def get_dhcp_relay(table_name, entry_name, with_header):
         return
 
     dhcp_server_enabled = False
-    if table_name in {VLAN, DHCPV4_RELAY_TABLE}:
+    # dhcp_server feature only takes over IPv4 relaying
+    if table_name == DHCPV4_RELAY_TABLE or entry_name == DHCPV4_SERVERS:
         feature_tbl = config_db.get_table("FEATURE")
         dhcp_server_enabled = is_dhcp_server_enabled(feature_tbl)
 
@@ -397,7 +434,9 @@ def get_dhcp_relay(table_name, entry_name, with_header):
         vlans = config_db.get_keys(table_name)
         for vlan in vlans:
             output = get_data(table_data, vlan)
-            print(output)
+            # The legacy VLAN table also holds VLANs without DHCPv6 servers
+            if output:
+                print(output)
 
 
 def get_data(table_data, vlan):
@@ -715,9 +754,10 @@ def dhcp_relay_helper():
 
 
 @dhcp_relay_helper.command('ipv6')
-def get_dhcpv6_helper_address():
+@relay_type_option
+def get_dhcpv6_helper_address(relay_type):
     """Parse through DHCP_RELAY table for each interface in config_db.json and print dhcpv6 helpers in table format"""
-    get_dhcp_relay(DHCP_RELAY, DHCPV6_SERVERS, with_header=False)
+    get_dhcp_relay(*get_relay_servers_location(IPV6, relay_type), with_header=False)
 
 
 # --- Unified dhcp_relay command group ---
@@ -752,19 +792,15 @@ def dhcp_relay_ip4_vlan_counters(direction, type, vlan_interface):
 
 
 @dhcp_relay_ipv4.command("helper")
-def dhcp_relay_ipv4_destination():
-    if config_db is None:
-        return
-    config_db.connect()
-    if check_sonic_dhcpv4_relay_flag(config_db):
-        get_dhcp_relay(DHCPV4_RELAY_TABLE, DHCPV4_TABLE_PARAMS, with_header=True)
-    else:
-        get_dhcp_relay(VLAN, DHCPV4_SERVERS, with_header=True)
+@relay_type_option
+def dhcp_relay_ipv4_destination(relay_type):
+    get_dhcp_relay(*get_relay_servers_location(IPV4, relay_type), with_header=True)
 
 
 @dhcp_relay_ipv6.command("destination")
-def dhcp_relay_ipv6_destination():
-    get_dhcp_relay(DHCP_RELAY, DHCPV6_SERVERS, with_header=True)
+@relay_type_option
+def dhcp_relay_ipv6_destination(relay_type):
+    get_dhcp_relay(*get_relay_servers_location(IPV6, relay_type), with_header=True)
 
 @click.group(cls=clicommon.AliasedGroup, name="dhcp4relay-counters")
 def dhcp4relay_counters():

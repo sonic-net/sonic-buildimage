@@ -341,7 +341,7 @@ class TestConfigDhcpRelay(object):
                                    .commands["add"], ["1000", test_ip], obj=db)
             print(result.exit_code)
             print(result.output)
-            assert result.exit_code == 0
+            assert result.exit_code != 0
             assert "Cannot change ipv4 dhcp_relay configuration when dhcp_server feature is enabled" in result.output
 
         db.cfgdb.set_entry.reset_mock()
@@ -353,7 +353,7 @@ class TestConfigDhcpRelay(object):
                                    .commands["del"], ["1000", test_ip], obj=db)
             print(result.exit_code)
             print(result.output)
-            assert result.exit_code == 0
+            assert result.exit_code != 0
             assert "Cannot change ipv4 dhcp_relay configuration when dhcp_server feature is enabled" in result.output
 
     def test_config_add_del_multiple_dhcp_relay(self, mock_cfgdb, version):
@@ -566,8 +566,9 @@ class TestConfigDhcpRelay(object):
 
             print(result.exit_code)
             print(result.output)
-            assert result.exit_code == 0
+            assert result.exit_code != 0
             assert "These parameters are applicable for new DHCPv4 Relay feature" in result.output
+            db.cfgdb.set_entry.assert_called_once_with("DEVICE_METADATA", "localhost", {"has_sonic_dhcpv4_relay": "False"})
 
     def test_update_dhcpv4_relay(self, mock_cfgdb):
         op = "update"
@@ -614,7 +615,7 @@ class TestConfigDhcpRelay(object):
         db.cfgdb.set_entry("DEVICE_METADATA", "localhost", {"has_sonic_dhcpv4_relay":"False"})
 
         with mock.patch("utilities_common.cli.run_command") as mock_run_command:
-            # Update cmd is available only for new feature, it should NOT work when flag is disabled
+            # New DHCPv4 relay parameters cannot be configured for the legacy relay
             result = runner.invoke(dhcp_relay.dhcp_relay.commands["ipv4"]
                                    .commands[IP_VER_TEST_PARAM_MAP[ip_version]["command"]]
                                    .commands[op], [
@@ -631,5 +632,129 @@ class TestConfigDhcpRelay(object):
 
             print(result.exit_code)
             print(result.output)
+            assert result.exit_code != 0
+            assert "These parameters are applicable for new DHCPv4 Relay feature" in result.output
+
+    def test_add_dhcp_relay_vlan_not_ready(self, mock_cfgdb):
+        runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
+
+        with mock.patch("utilities_common.cli.run_command") as mock_run_command:
+            # Legacy relay configuration needs an IP of the same family on the VLAN
+            for ip_version, test_ip in [("ipv4", "192.0.0.3"), ("ipv6", "fc02:2000::3")]:
+                result = runner.invoke(dhcp_relay.dhcp_relay.commands[ip_version]
+                                       .commands[IP_VER_TEST_PARAM_MAP[ip_version]["command"]]
+                                       .commands["add"], ["200", test_ip, "--relay-type", "legacy"], obj=db)
+                print(result.output)
+                assert result.exit_code != 0
+                assert "Error: Vlan200 doesn't have IPv{} address configured, which is required by legacy DHCP " \
+                       "relay configuration".format(ip_version[-1]) in result.output
+
+            # SONiC relay configuration needs the VLAN
+            result = runner.invoke(dhcp_relay.dhcp_relay.commands["ipv6"].commands["destination"]
+                                   .commands["add"], ["1001", "fc02:2000::3"], obj=db)
+            print(result.output)
+            assert result.exit_code != 0
+            assert "Error: Vlan1001 doesn't exist" in result.output
+            assert mock_run_command.call_count == 0
+        db.cfgdb.set_entry.assert_not_called()
+
+    def test_del_last_dhcpv6_relay_removes_entry(self, mock_cfgdb):
+        runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
+        db.cfgdb.set_entry("DHCP_RELAY", "Vlan1000",
+                           {"dhcpv6_servers": ["fc02:2000::1"], "dhcpv6_option|interface_id": "true"})
+        db.cfgdb.set_entry.reset_mock()
+
+        with mock.patch("utilities_common.cli.run_command") as mock_run_command:
+            result = runner.invoke(dhcp_relay.dhcp_relay.commands["ipv6"].commands["destination"]
+                                   .commands["del"], ["1000", "fc02:2000::1"], obj=db)
+            print(result.output)
             assert result.exit_code == 0
-            assert "This command is applicable for new DHCPv4 Relay feature" in result.output
+            db.cfgdb.set_entry.assert_called_once_with("DHCP_RELAY", "Vlan1000", None)
+            assert db.cfgdb.get_entry("DHCP_RELAY", "Vlan1000") == {}
+            assert mock_run_command.call_count == 3
+
+    def test_dhcpv4_notify_relay_not_running(self, mock_cfgdb):
+        runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
+        helper = dhcp_relay.dhcp_relay.commands["ipv4"].commands["helper"]
+
+        with mock.patch("utilities_common.cli.run_command") as mock_run_command:
+            # Legacy relay running, prepare the new relay configuration
+            result = runner.invoke(helper.commands["add"], ["200", "192.0.0.3", "--relay-type", "sonic"], obj=db)
+            print(result.output)
+            assert result.exit_code == 0
+            assert result.output == "Added DHCPv4 Servers as 192.0.0.3 to Vlan200\n" \
+                "New DHCPv4 Relay feature is not enabled, config is updated but has no effect until it is enabled\n"
+            assert db.cfgdb.get_entry("DHCPV4_RELAY", "Vlan200") == {"dhcpv4_servers": ["192.0.0.3"]}
+
+            # New relay running, remove legacy configuration left behind
+            db.cfgdb.set_entry("DEVICE_METADATA", "localhost", {"has_sonic_dhcpv4_relay": "True"})
+            result = runner.invoke(helper.commands["del"], ["1000", "192.0.0.1", "--relay-type", "legacy"], obj=db)
+            print(result.output)
+            assert result.exit_code == 0
+            assert result.output == "Removed DHCP relay address [192.0.0.1] from Vlan1000\n" \
+                "Legacy DHCPv4 Relay feature is not enabled, config is updated but has no effect until it is enabled\n"
+            assert db.cfgdb.get_entry("VLAN", "Vlan1000") == {}
+            assert db.cfgdb.get_entry("DHCPV4_RELAY", "Vlan1000") == {"dhcpv4_servers": ["192.0.0.1"]}
+            assert mock_run_command.call_count == 0
+
+    def test_dhcpv6_relay_type_legacy(self, mock_cfgdb):
+        runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
+        destination = dhcp_relay.dhcp_relay.commands["ipv6"].commands["destination"]
+        notice = "Legacy DHCPv6 Relay feature is no longer supported, config is updated but has no effect\n"
+
+        with mock.patch("utilities_common.cli.run_command") as mock_run_command:
+            result = runner.invoke(destination.commands["add"], ["1000", "fc02:2000::3", "--relay-type", "legacy"],
+                                   obj=db)
+            print(result.output)
+            assert result.exit_code == 0
+            assert result.output == "Added DHCP relay address [fc02:2000::3] to Vlan1000\n" + notice
+            assert db.cfgdb.get_entry("VLAN", "Vlan1000") == {"dhcp_servers": ["192.0.0.1"],
+                                                              "dhcpv6_servers": ["fc02:2000::3"]}
+
+            result = runner.invoke(destination.commands["del"], ["1000", "fc02:2000::3", "--relay-type", "legacy"],
+                                   obj=db)
+            print(result.output)
+            assert result.exit_code == 0
+            assert result.output == "Removed DHCP relay address [fc02:2000::3] from Vlan1000\n" + notice
+            assert db.cfgdb.get_entry("VLAN", "Vlan1000") == {"dhcp_servers": ["192.0.0.1"]}
+            assert db.cfgdb.get_entry("DHCP_RELAY", "Vlan1000") == {"dhcpv6_servers": ["fc02:2000::1"]}
+            assert mock_run_command.call_count == 0
+
+    def test_del_dhcp_relay_in_other_relay_type(self, mock_cfgdb):
+        runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
+        db.cfgdb.set_entry("DEVICE_METADATA", "localhost", {"has_sonic_dhcpv4_relay": "True"})
+        db.cfgdb.set_entry("VLAN", "Vlan1000", {"dhcp_servers": ["192.0.0.1", "192.0.0.9"]})
+
+        with mock.patch("utilities_common.cli.run_command") as mock_run_command:
+            result = runner.invoke(dhcp_relay.dhcp_relay.commands["ipv4"].commands["helper"]
+                                   .commands["del"], ["1000", "192.0.0.9"], obj=db)
+            print(result.output)
+            assert result.exit_code != 0
+            assert "Error: 192.0.0.9 is not a DHCPv4 relay for Vlan1000, it is in legacy DHCP relay configuration, " \
+                   "use --relay-type legacy" in result.output
+            assert mock_run_command.call_count == 0
+
+    def test_update_legacy_dhcpv4_relay(self, mock_cfgdb):
+        runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
+
+        with mock.patch("utilities_common.cli.run_command") as mock_run_command:
+            result = runner.invoke(dhcp_relay.dhcp_relay.commands["ipv4"].commands["helper"]
+                                   .commands["update"], ["1000", "192.0.0.1", "192.0.0.3"], obj=db)
+            print(result.output)
+            assert result.exit_code == 0
+            assert result.output == "Updated DHCPv4 Servers as 192.0.0.1,192.0.0.3 to Vlan1000\n" \
+                "Restarting DHCP relay service...\n"
+            assert db.cfgdb.get_entry("VLAN", "Vlan1000") == {"dhcp_servers": ["192.0.0.1", "192.0.0.3"]}
+            assert mock_run_command.call_count == 3
