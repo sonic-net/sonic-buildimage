@@ -25,6 +25,80 @@
             }
         }
     },
+    "SRV6_MY_SID_UDT4_UDT6_VALID": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf1"
+                    }
+                ]
+            }
+        },
+        "sonic-srv6:sonic-srv6": {
+            "sonic-srv6:SRV6_MY_LOCATORS": {
+                "SRV6_MY_LOCATORS_LIST": [
+                    {
+                        "locator_name": "MAIN",
+                        "prefix": "FCBB:BBBB:20::"
+                    }
+                ]
+            },
+            "sonic-srv6:SRV6_MY_SIDS": {
+                "SRV6_MY_SIDS_LIST": [
+                    {
+                        "ip_prefix": "FCBB:BBBB:20::/48",
+                        "locator": "MAIN",
+                        "action": "uN"
+                    },
+                    {
+                        "ip_prefix": "FCBB:BBBB:20:F2::/64",
+                        "locator": "MAIN",
+                        "action": "uDT4",
+                        "decap_vrf": "Vrf1"
+                    },
+                    {
+                        "ip_prefix": "FCBB:BBBB:20:F3::/64",
+                        "locator": "MAIN",
+                        "action": "uDT6",
+                        "decap_vrf": "Vrf1"
+                    },
+                    {
+                        "ip_prefix": "FCBB:BBBB:20:F4::/64",
+                        "locator": "MAIN",
+                        "action": "uDT4",
+                        "decap_vrf": "default"
+                    },
+                    {
+                        "ip_prefix": "FCBB:BBBB:20:F5::/64",
+                        "locator": "MAIN",
+                        "action": "uDT6"
+                    }
+                ]
+            }
+        }
+    },
+    "SRV6_MY_SID_UNKNOWN_ACTION": {
+        "sonic-srv6:sonic-srv6": {
+            "sonic-srv6:SRV6_MY_LOCATORS": {
+                "SRV6_MY_LOCATORS_LIST": [
+                    {
+                        "locator_name": "MAIN",
+                        "prefix": "FCBB:BBBB:20::"
+                    }
+                ]
+            },
+            "sonic-srv6:SRV6_MY_SIDS": {
+                "SRV6_MY_SIDS_LIST": [
+                    {
+                        "ip_prefix": "FCBB:BBBB:20:F2::/64",
+                        "locator": "MAIN",
+                        "action": "End.DT4"
+                    }
+                ]
+            }
+        }
+    },
     "SRV6_MY_LOCATOR_INVALID_FUNC_LEN": {
         "sonic-srv6:sonic-srv6": {
             "sonic-srv6:SRV6_MY_LOCATORS": {

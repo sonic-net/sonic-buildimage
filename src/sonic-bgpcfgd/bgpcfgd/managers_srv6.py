@@ -7,6 +7,8 @@ supported_SRv6_behaviors = {
     'uN',
     'uA',
     'uDT46',
+    'uDT4',
+    'uDT6',
 }
 
 DEFAULT_VRF = "default"
@@ -121,7 +123,7 @@ class SRv6Mgr(Manager):
             log_err("Found a SRv6 SID config entry with action {} that does not match the locator block: {} | {}; locator {}".format(data['action'], key, data, locator))
             return False
 
-        # uN SIDs must fit within the locator node prefix; uA/uDT46 may use function bits beyond it.
+        # uN SIDs must fit within the locator node prefix; uA/uDT46/uDT4/uDT6 may use function bits beyond it.
         if data['action'] == 'uN' and not locator_prefix.supernet_of(sid_prefix):
             log_err("Found a SRv6 SID config entry with action {} that does not match the locator prefix: {} | {}; locator {}".format(data['action'], key, data, locator))
             return False
