@@ -35,6 +35,9 @@ generate a package, modify a runner, or clear a cache.
   `enable_debug_layer` also builds their debug archives. Compare timings for
   the same archive selection. The image-build duration excludes post-build
   validation, VM disk generation and BIOS/UEFI guest boot checks.
+- Job matching ignores a leading `[OPTIONAL]` label for classification, phase
+  attribution and installer timing enrichment. Displayed names retain the label,
+  and historical names without it remain supported.
 - Record the run's source commit separately from the current PR head. Historical
   evidence does not establish that the latest PR revision passed.
 - Resolve each PR's selected base branch independently of historical PR metadata.
