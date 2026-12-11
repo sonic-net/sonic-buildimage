@@ -560,7 +560,11 @@ class PinnedCheckoutTests(unittest.TestCase):
             self.assertEqual(
                 steps[0]["template"], "cache-equivalence-checkout.yml"
             )
-        self.assertFalse(CHECKOUT[0]["submodules"])
+        self.assertFalse(
+            CHECKOUT[0]["${{ if eq(parameters.checkoutRepository, true) }}"][0][
+                "submodules"
+            ]
+        )
         self.assertFalse(COMPARE[0]["parameters"]["submodules"])
         result = self.pin(self.source)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -604,6 +608,24 @@ class PinnedCheckoutTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.git(clone, "rev-parse", "HEAD"), self.source)
+
+    def test_recovery_checks_out_once_before_selecting_original_source(self):
+        recovery = yaml.safe_load(
+            (ROOT / ".azure-pipelines/cache-equivalence-recovery.yml").read_text()
+        )["stages"][0]["jobs"][0]["steps"]
+        build = next(
+            step for step in recovery
+            if step.get("template") == "cache-equivalence-steps.yml"
+        )
+        self.assertEqual(
+            recovery[0]["template"], "cache-equivalence-checkout.yml"
+        )
+        self.assertFalse(build["parameters"]["checkoutRepository"])
+        self.assertTrue(build["parameters"]["fetchSource"])
+        self.assertEqual(
+            STEPS[0]["parameters"]["checkoutRepository"],
+            "${{ parameters.checkoutRepository }}",
+        )
 
 
 class ArtifactTransferTests(unittest.TestCase):

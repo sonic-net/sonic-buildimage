@@ -2,6 +2,9 @@ parameters:
 - name: tree
   type: string
   values: [A, B, C]
+- name: checkoutRepository
+  type: boolean
+  default: true
 - name: sourceVersion
   type: string
   default: $(Build.SourceVersion)
@@ -18,6 +21,7 @@ parameters:
 steps:
 - template: cache-equivalence-checkout.yml
   parameters:
+    checkoutRepository: ${{ parameters.checkoutRepository }}
     sourceVersion: ${{ parameters.sourceVersion }}
     fetchSource: ${{ parameters.fetchSource }}
 

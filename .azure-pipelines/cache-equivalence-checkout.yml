@@ -1,4 +1,7 @@
 parameters:
+- name: checkoutRepository
+  type: boolean
+  default: true
 - name: submodules
   type: boolean
   default: true
@@ -10,9 +13,10 @@ parameters:
   default: false
 
 steps:
-- checkout: self
-  fetchDepth: 0
-  submodules: false
+- ${{ if eq(parameters.checkoutRepository, true) }}:
+  - checkout: self
+    fetchDepth: 0
+    submodules: false
 
 - script: |
     set -euo pipefail
