@@ -1016,6 +1016,86 @@ assert config == original, 'Rendering mutated the ConfigDB input'
         argument = ['-a', json.dumps({'SNMP_COMMUNITY': communities}), '-t', snmpd_conf_template]
         return self.run_script(argument)
 
+    def render_snmpd_trap_conf(self, traps):
+        snmpd_conf_template = os.path.join(self.test_dir, '..', '..', '..', 'dockers', 'docker-snmp', 'snmpd.conf.j2')
+        argument = ['-a', json.dumps({'SNMP_TRAP_CONFIG': traps}), '-t', snmpd_conf_template]
+        return self.run_script(argument)
+
+    def test_snmpd_trap_rendering(self):
+        destinations = (
+            ('192.0.2.1', '162', 'None', 'public'),
+            ('192.0.2.2', 1162, 'mgmt', 'trap-community_1'),
+            ('2001:db8::1', '65535', 'VrfBlue', 'trap.community'),
+            ('trap.example.invalid', '162', 'None', 'public'),
+        )
+        for address, port, vrf, community in destinations:
+            traps = {
+                'v{}TrapDest'.format(version): {
+                    'DestIp': address, 'DestPort': port,
+                    'vrf': vrf, 'Community': community,
+                }
+                for version in (1, 2, 3)
+            }
+            output = self.render_snmpd_trap_conf(traps)
+            target = '{}:{}{}'.format(address, port, '%' + vrf if vrf != 'None' else '')
+            trap_lines = [line for line in output.splitlines()
+                          if line.startswith(('trapsink ', 'trap2sink '))]
+            self.assertEqual(trap_lines, [
+                'trapsink {} {}'.format(target, community),
+                'trap2sink {} {}'.format(target, community),
+                'trapsink {} {}'.format(target, community),
+            ])
+
+        for traps in (None, {}):
+            output = self.render_snmpd_trap_conf(traps)
+            self.assertFalse(any(line.startswith(('trapsink ', 'trap2sink '))
+                                 for line in output.splitlines()))
+
+    def test_snmpd_trap_configuration_injection(self):
+        whitespace_separators = (' ', '\t', '\v', '\f', '\n', '\r', '\r\n', u'\u2028')
+        destination = {
+            'DestIp': '192.0.2.1', 'DestPort': '162',
+            'vrf': 'VrfBlue', 'Community': 'public',
+        }
+        for field in ('DestIp', 'DestPort', 'vrf', 'Community'):
+            for separator in whitespace_separators:
+                unsafe = dict(destination)
+                unsafe[field] += separator + '# trap boundary marker'
+                expected = dict(destination)
+                expected[field] += '#trapboundarymarker'
+                traps = {'v{}TrapDest'.format(version): unsafe for version in (1, 2, 3)}
+                output = self.render_snmpd_trap_conf(traps)
+                target = '{}:{}%{}'.format(expected['DestIp'], expected['DestPort'], expected['vrf'])
+                trap_lines = [line for line in output.splitlines()
+                              if line.startswith(('trapsink ', 'trap2sink '))]
+                self.assertEqual(trap_lines, [
+                    'trapsink {} {}'.format(target, expected['Community']),
+                    'trap2sink {} {}'.format(target, expected['Community']),
+                    'trapsink {} {}'.format(target, expected['Community']),
+                ], '{} separator {!r}'.format(field, separator))
+                self.assertFalse(any(line.strip() == '# trap boundary marker'
+                                     for line in output.splitlines()))
+                for control in ('\t', '\v', '\f', '\r', u'\u2028'):
+                    self.assertNotIn(control, output)
+
+    def test_snmpd_trap_normalized_vrf_sentinel(self):
+        for vrf in (None, ' N\ton\ne '):
+            traps = {
+                'v{}TrapDest'.format(version): {
+                    'DestIp': '192.0.2.1', 'DestPort': '162',
+                    'vrf': vrf, 'Community': 'public',
+                }
+                for version in (1, 2, 3)
+            }
+            output = self.render_snmpd_trap_conf(traps)
+            trap_lines = [line for line in output.splitlines()
+                          if line.startswith(('trapsink ', 'trap2sink '))]
+            self.assertEqual(trap_lines, [
+                'trapsink 192.0.2.1:162 public',
+                'trap2sink 192.0.2.1:162 public',
+                'trapsink 192.0.2.1:162 public',
+            ])
+
     def test_snmpd_community_rendering(self):
         communities = {
             'readcommunity': {'TYPE': 'RO'},
