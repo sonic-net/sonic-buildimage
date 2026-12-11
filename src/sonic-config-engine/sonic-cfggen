@@ -564,7 +564,8 @@ def main():
             sys.exit(1)
         deep_update(data, {'PORT': ports})
 
-        brkout_table = get_breakout_mode(hwsku, platform, args.port_config)
+        brkout_table = get_breakout_mode(
+            hwsku, platform, args.port_config, asic_id, hwsku_config_file=args.hwsku_config)
         if  brkout_table is not None:
             deep_update(data, {'BREAKOUT_CFG': brkout_table})
 
