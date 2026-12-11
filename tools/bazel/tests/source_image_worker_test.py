@@ -671,14 +671,15 @@ class ImageWorkerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {
                 "SOURCE_INPUTS_RUN": "1", "GH_TOKEN": "test-only", "GITHUB_REPOSITORY": "securely1g/sonic-buildimage"}):
             args = SimpleNamespace(artifacts=Path(directory))
-            for kind in ("valid", "foreign repository", "failed job", "expired artifact"):
+            for kind in ("valid", "optional label", "foreign repository", "failed job", "expired artifact"):
                 records = copy.deepcopy([selected, jobs, artifacts])
+                if kind == "optional label": records[1]["jobs"][0]["name"] = "[OPTIONAL] OCI regression checks (AMD64)"
                 if kind == "foreign repository": records[0]["repository"]["full_name"] = "elsewhere/repo"
                 if kind == "failed job": records[1]["jobs"][0]["conclusion"] = "failure"
                 if kind == "expired artifact": records[2]["artifacts"][0]["expired"] = True
                 with self.subTest(kind=kind), patch.object(worker, "open_https",
                         side_effect=[io.StringIO(json.dumps(record)) for record in records]):
-                    if kind == "valid":
+                    if kind in ("valid", "optional label"):
                         worker.verify_input_run(args)
                         self.assertEqual(json.loads((args.artifacts / "worker-input-run.json").read_text())["artifact"], 3)
                     else:

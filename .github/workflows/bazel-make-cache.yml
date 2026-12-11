@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   checks:
-    name: Make cache regression tests
+    name: "[OPTIONAL] Make cache regression tests"
     runs-on: [self-hosted, Linux, X64, ubuntu-x64]
     steps:
       - &restore_workspace_access
@@ -84,7 +84,7 @@ jobs:
         run: python3 -B -m tools.bazel.ci.cleanup_container_bazel --migrated-job --mark-artifacts
 
   native:
-    name: Make in sonic-slave (${{ matrix.architecture }})
+    name: "[OPTIONAL] Make in sonic-slave (${{ matrix.architecture }})"
     if: github.event_name == 'workflow_dispatch'
     needs: checks
     env:

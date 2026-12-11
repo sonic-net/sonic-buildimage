@@ -112,7 +112,8 @@ def verify_input_run(args):
             re.fullmatch(r"[0-9a-f]{40}", selected["head_sha"]), "Unexpected source-download workflow")
     jobs = api("actions/runs/" + run_id + "/jobs?per_page=100")
     require(jobs["total_count"] <= 100, "Source-download job inventory requires another page")
-    producer = [job for job in jobs["jobs"] if job["name"] == "OCI regression checks (AMD64)" and job["conclusion"] == "success"]
+    producer = [job for job in jobs["jobs"]
+                if job["name"].removeprefix("[OPTIONAL] ") == "OCI regression checks (AMD64)" and job["conclusion"] == "success"]
     require(len(producer) == 1 and all(any(step["name"] == name and step["conclusion"] == "success"
         for step in producer[0]["steps"]) for name in ("Retain the verified GitLab source downloads", "Upload the source downloads for the VS job")),
         "The source-download producer has not succeeded")
