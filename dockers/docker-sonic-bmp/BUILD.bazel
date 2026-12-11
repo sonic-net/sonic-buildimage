@@ -40,7 +40,7 @@ apt_layer(
     name = "debian_runtime",
     base = _PARENT,
     dependency_set = "bmp_runtime_debian",
-    lock = "@sonic_build_infra//apt:apt.lock.json",
+    lock = "//tools/bazel/apt:apt.lock.json",
     packages = APT_INPUTS["bmp_runtime_debian"]["amd64"],
     policy = {"schema": 1, "image": "docker-sonic-bmp", "architecture": "amd64", "distribution": "trixie", "retained_source": "none", "features": {}},
     variant = "runtime",
@@ -93,7 +93,7 @@ apt_layer(
     name = "debian_debug",
     base = ":docker-sonic-bmp",
     dependency_set = "sysmgr_debug_debian",
-    lock = "@sonic_build_infra//apt:apt.lock.json",
+    lock = "//tools/bazel/apt:apt.lock.json",
     packages = APT_INPUTS["sysmgr_debug_debian"]["amd64"],
     policy = {
         "schema": 1,

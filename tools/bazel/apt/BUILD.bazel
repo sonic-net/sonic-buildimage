@@ -1,0 +1,9 @@
+# Bazel's APT inputs on Make's Debian snapshot; regenerate with apt_lock.py update.
+exports_files(
+    [
+        "apt.lock.json",
+        "requests.json",
+        "sources.json",
+    ],
+    visibility = ["//visibility:public"],
+)

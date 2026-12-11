@@ -36,7 +36,7 @@ MAKE_FEATURES = {
     "docker-sonic-gnmi": ("dialout_enabled", "@sonic_gnmi//tools/bazel:enable_dialout"),
     PMON: ("pddf_enabled", "//dockers/docker-platform-monitor:pddf"),
 }
-DASH_LOCK = "@sonic_build_infra//apt:apt.lock.json"
+DASH_LOCK = "//tools/bazel/apt:apt.lock.json"
 APT_REPORT_FAMILIES = {"docker-orchagent", "docker-sonic-gnmi", "docker-sonic-otel", "docker-dash-engine", P4RT}
 
 # The baseline is the owner's declared runtime OCI parent. A debug companion

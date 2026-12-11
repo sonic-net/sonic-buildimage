@@ -64,7 +64,7 @@ FIPS OpenSSH client's `libedit2` and `libfido2-1` runtime libraries) from
 `sysmgr_debug_debian` via `@orchagent_debug_apt_inputs` and `:debug_lock_view`,
 omitting unused `openssh-server` dependencies such as `libwtmpdb0`.
 
-`@sonic_build_infra//apt:apt.lock.json` is the canonical reviewed package
+`//tools/bazel/apt:apt.lock.json` is the canonical reviewed package
 record, including exact source identities and data/control hashes. Normal builds
 import this shared owner lock for `orchagent_debian` and derive `:debug_lock_view`
 directly from it. The same lock supplies the base and other container
