@@ -1,18 +1,16 @@
 from __future__ import print_function
+import os
 from setuptools import setup
 import sys
 import pkg_resources
 from packaging import version
 
+# Runtime dependencies, one per line; BUILD.bazel reads the same file
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
+    dependencies = f.read().splitlines()
+
 # sonic_dependencies, version requirement only supports '>='
-sonic_dependencies = ['sonic-py-common']
-
-dependencies = [
-    'natsort',
-    'docker'
-]
-
-dependencies += sonic_dependencies
+sonic_dependencies = [d for d in dependencies if d.startswith('sonic-')]
 for package in sonic_dependencies:
     try:
         package_dist = pkg_resources.get_distribution(package.split(">=")[0])

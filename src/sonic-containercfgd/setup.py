@@ -1,8 +1,10 @@
+import os
+
 from setuptools import setup
 
-dependencies = [
-    'sonic_py_common',
-]
+# Runtime dependencies, one per line; BUILD.bazel reads the same file
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
+    dependencies = f.read().splitlines()
 
 setup(
     name='sonic-containercfgd',

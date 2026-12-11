@@ -10,7 +10,7 @@ site_packages(
     author = 'SONiC Team',
     author_email = 'linuxnetdev@microsoft.com',
     homepage = 'https://github.com/Azure/sonic-buildimage',
-    requires = ['natsort', 'docker', 'sonic-py-common'],
+    requires_file = 'install-requirements.txt',
     classifiers = ['Development Status :: 4 - Beta', 'Environment :: No Input/Output (Daemon)', 'Intended Audience :: Developers', 'Intended Audience :: Information Technology', 'Intended Audience :: System Administrators', 'License :: OSI Approved :: Apache Software License', 'Natural Language :: English', 'Operating System :: POSIX :: Linux', 'Programming Language :: Python :: 3.7', 'Topic :: System :: Hardware'],
     python_tag = 'py3',
     regular_file_mode = '0644',
