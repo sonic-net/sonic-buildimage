@@ -894,8 +894,8 @@ def test_runtime_metadata_uses_supplied_hwsku(monkeypatch, tmp_path):
     monkeypatch.setattr(device_info, "is_chassis", lambda: False)
     monkeypatch.setattr(device_info, "is_multi_npu", lambda: False)
     monkeypatch.setattr(device_info, "is_macsec_supported", lambda: 0)
-    monkeypatch.setattr(device_info, "get_platform", lambda: "test-platform")
-    monkeypatch.setattr(device_info, "get_path_to_platform_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(device_info, "get_platform", lambda *, use_tcp=True: "test-platform")
+    monkeypatch.setattr(device_info, "get_path_to_platform_dir", lambda *, use_tcp=True: str(tmp_path))
     sku_path = tmp_path / "test-sku"
     sku_path.mkdir()
     (sku_path / "port_config.ini").touch()
