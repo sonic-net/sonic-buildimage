@@ -79,9 +79,8 @@
   ],
   "packageRules": [
     {
-      "description": "Renovate merges the updates the preset labels automerge: security updates below a major version, except patched modules. Renovate ignores check results (ignoreTests) and tries to merge on each run once the renovate-approve app has approved the pull request; GitHub rejects the merge until the branch's required checks pass, so optional checks such as ms_conflict no longer hold it. Reviewers are still assigned. They are rebased only on a conflict, not each time master moves as the preset does: CI here runs 10 to 13 hours and master moves every few hours, so each rebase cancelled the run, and master does not require a branch to be up to date to merge.",
+      "description": "Renovate merges the updates the preset labels automerge: security updates, except patched modules. Renovate ignores check results (ignoreTests) and tries to merge on each run once the renovate-approve app has approved the pull request; GitHub rejects the merge until the branch's required checks pass, so optional checks such as ms_conflict no longer hold it. Reviewers are still assigned. They are rebased only on a conflict, not each time master moves as the preset does: CI here runs 10 to 13 hours and master moves every few hours, so each rebase cancelled the run, and master does not require a branch to be up to date to merge.",
       "matchJsonata": ["isVulnerabilityAlert = true and $not('patched-module' in addLabels)"],
-      "matchUpdateTypes": ["patch", "minor"],
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false,
