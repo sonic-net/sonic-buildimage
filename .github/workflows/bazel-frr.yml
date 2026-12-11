@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   native:
-    name: Native FRR and sonic-fib (${{ matrix.architecture }}, ${{ matrix.distribution }})
+    name: "[OPTIONAL] Native FRR and sonic-fib (${{ matrix.architecture }}, ${{ matrix.distribution }})"
     strategy:
       fail-fast: false
       matrix:

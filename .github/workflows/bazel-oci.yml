@@ -41,7 +41,7 @@ env:
 
 jobs:
   dhcp_relay_source_image:
-    name: DHCP relay source image (AMD64, K3s)
+    name: "[OPTIONAL] DHCP relay source image (AMD64, K3s)"
     if: github.event_name == 'workflow_dispatch' && inputs.source_image == 'dhcp-relay'
     runs-on: [self-hosted, Linux, X64, sonic-slave-container-k3s]
     timeout-minutes: 360
@@ -183,7 +183,7 @@ jobs:
           compression-level: 1
 
   dhcp_relay_runtime:
-    name: Run installed DHCP relay images (AMD64)
+    name: "[OPTIONAL] Run installed DHCP relay images (AMD64)"
     needs: dhcp_relay_source_image
     env:
       TESTED_REVISION: ${{ inputs.source_revision }}
@@ -252,7 +252,7 @@ jobs:
     if: >-
       !cancelled() && needs.checks.result == 'success' &&
       (needs.vs_container.result == 'success' || needs.vs_container.result == 'skipped')
-    name: Container archive (${{ matrix.name }})
+    name: "[OPTIONAL] Container archive (${{ matrix.name }})"
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -699,7 +699,7 @@ jobs:
         run: python3 -B -m tools.bazel.ci.cleanup_container_bazel --mark-artifacts
 
   package_amd64:
-    name: Container package tests (${{ matrix.name }})
+    name: "[OPTIONAL] Container package tests (${{ matrix.name }})"
     needs: [checks, vs_container]
     # Fork PRs and explicit source-only runs retain their standalone package tests.
     if: >-
@@ -727,6 +727,7 @@ jobs:
     steps: *package_test_steps
 
   native_sysmgr_amd64:
+    name: "[OPTIONAL] native_sysmgr_amd64"
     needs: vs_container
     if: needs.vs_container.outputs.sysmgr_artifact_id != ''
     uses: ./.github/workflows/bazel-sysmgr.yml
@@ -736,18 +737,21 @@ jobs:
       run_source_tests: ${{ contains(fromJSON(needs.vs_container.outputs.source_workflows), 'bazel-sysmgr.yml') }}
 
   kernel_packages_amd64:
+    name: "[OPTIONAL] kernel_packages_amd64"
     needs: vs_container
     uses: ./.github/workflows/bazel-kernel-bundle.yml
     with:
       vs_artifact_id: ${{ needs.vs_container.outputs.kernel_artifact_id }}
 
   frr_python_amd64:
+    name: "[OPTIONAL] frr_python_amd64"
     needs: vs_container
     uses: ./.github/workflows/bazel-frr-python.yml
     with:
       vs_artifact_id: ${{ needs.vs_container.outputs.python_packages_artifact_id }}
 
   yang_models:
+    name: "[OPTIONAL] yang_models"
     needs: vs_container
     if: needs.vs_container.outputs.python_packages_artifact_id != ''
     uses: ./.github/workflows/bazel-yang-models.yml
@@ -756,7 +760,7 @@ jobs:
 
   checks:
     if: github.event_name != 'workflow_dispatch' || inputs.source_image == 'none'
-    name: OCI regression checks (AMD64)
+    name: "[OPTIONAL] OCI regression checks (AMD64)"
     runs-on: [self-hosted, Linux, X64, ubuntu-x64]
     outputs:
       p4_sources_artifact_id: ${{ steps.p4_sources_upload.outputs.artifact-id }}
@@ -981,7 +985,7 @@ jobs:
         run: python3 -B -m tools.bazel.ci.cleanup_container_bazel --migrated-job --mark-artifacts
 
   vs_container:
-    name: VS installer in SONiC slave (AMD64)
+    name: "[OPTIONAL] VS installer in SONiC slave (AMD64)"
     needs: [checks]
     permissions:
       contents: read
@@ -2030,7 +2034,7 @@ jobs:
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
 
   installer_validation:
-    name: Validate the published VS installer (AMD64)
+    name: "[OPTIONAL] Validate the published VS installer (AMD64)"
     needs: vs_container
     runs-on: [self-hosted, linux, bazel-x64]
     timeout-minutes: 30
@@ -2102,7 +2106,7 @@ jobs:
             --github-output "$GITHUB_OUTPUT"
 
   validate_container:
-    name: Validate ${{ matrix.image }} (AMD64)
+    name: "[OPTIONAL] Validate ${{ matrix.image }} (AMD64)"
     needs: [vs_container, installer_validation]
     strategy:
       fail-fast: false
@@ -2162,7 +2166,7 @@ jobs:
         run: rm -rf -- "$BUNDLE_DIR"
 
   validate_component:
-    name: Validate component ${{ matrix.component }} (AMD64)
+    name: "[OPTIONAL] Validate component ${{ matrix.component }} (AMD64)"
     needs: vs_container
     if: needs.vs_container.outputs.component_matrix != '{"include":[]}'
     runs-on: [self-hosted, linux, bazel-x64]
@@ -2199,7 +2203,7 @@ jobs:
             --revision "$GITHUB_SHA" --debug "$DEBUG" --directory "$BUNDLE"
 
   archive_acceptance:
-    name: Container archive (AMD64)
+    name: "[OPTIONAL] Container archive (AMD64)"
     needs: [archive, package_amd64, kernel_packages_amd64, frr_python_amd64, vs_container, installer_validation, validate_container, validate_component, native_sysmgr_amd64, yang_models]
     if: always() && !cancelled() && needs.vs_container.result != 'skipped'
     runs-on: [self-hosted, linux, bazel-x64]

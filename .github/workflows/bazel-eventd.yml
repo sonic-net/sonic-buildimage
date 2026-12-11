@@ -43,7 +43,7 @@ permissions:
 
 jobs:
   native:
-    name: Native event services (${{ matrix.architecture }})
+    name: "[OPTIONAL] Native event services (${{ matrix.architecture }})"
     strategy:
       fail-fast: false
       matrix:
