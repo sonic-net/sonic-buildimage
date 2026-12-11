@@ -129,15 +129,16 @@ their owning targets.
 
 ## Python dependencies
 
-Each component owns its direct Python requirements. Core py-common dependencies
-and its test runner belong in `../sonic-py-common/requirements.in`. Config-engine
-includes that file with `-r` and adds its own packages in this directory's
-`requirements.in`.
+Each component owns its direct Python requirements, and each pin lives in one
+`requirements.in`: the one of the package that needs it. Core py-common
+dependencies and its test runner belong in `../sonic-py-common/requirements.in`.
+Config-engine adds its own packages in this directory's `requirements.in`.
+Build tools (setuptools, wheel, pytest-runner and installer, in py-common's
+`requirements.in`) carry no version; the lock records it.
 
 The Python supervisor utility owns its direct dependency in
-`../sonic-supervisord-utilities/requirements.in`, which this input also includes.
-It uses the same lock and pip hub, including the Trixie image's tracked
-Supervisor 4.3.0 version.
+`../sonic-supervisord-utilities/requirements.in`. It uses the same lock and pip
+hub, including the Trixie image's tracked Supervisor 4.3.0 version.
 
 Keep one checked-in `requirements_lock.txt` here for both components. It records
 their resolved package versions and hashes; `MODULE.bazel` loads it once as
@@ -152,17 +153,21 @@ which owns Make's exact source revision and patches. The pip source pin remains
 for the legacy SWSSSDK test dependency; production consumers use
 `@redis_dump_load//:redisdl` and `@redis_dump_load//:wheel`.
 
-After editing either input, regenerate the shared lock from the repository root
-with uv 0.12.18, for the native Linux AMD64/ARM64 Python 3.13 builds:
+The lock's header names every input as a source: this directory's
+`requirements.in` and those of sonic-py-common, sonic-supervisord-utilities,
+sonic-yang-mgmt and docker-base-trixie. There are no `-r` includes, so Renovate
+edits the input that pins a package and regenerates the lock in the same pull
+request. After editing an input, regenerate the locks from the repository root,
+for the native Linux AMD64/ARM64 Python 3.13 builds:
 
 ```sh
-uv pip compile src/sonic-config-engine/requirements.in \
-  --python-version=3.13 --generate-hashes \
-  --output-file=src/sonic-config-engine/requirements_lock.txt
+python3 -B -m tools.bazel.ci.check_python_locks --write
 ```
 
-Keep `=` between each option and its value. Renovate regenerates the lock from the
-command in its header and reads only that form.
+This runs the command in each lock's header with the `uv` on `PATH`; use the
+version that the `Python locks` workflow pins. Keep `=` between each option and its value in a
+header: Renovate reads only that form. The workflow fails a pull request whose
+locks do not match their inputs.
 
 Review the resulting version and hash changes and validate both native
 architectures. Do not add a separate py-common lock: both components must use

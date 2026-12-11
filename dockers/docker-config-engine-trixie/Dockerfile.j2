@@ -10,10 +10,7 @@ RUN apt update         && \
     apt install -y        \
         apt-utils         \
         build-essential   \
-        python3-dev       \
-        python3-cffi      \
-        python3-redis     \
-        python3-yaml
+        python3-dev
 
 {%- if CONFIGURED_ARCH == "armhf" or CONFIGURED_ARCH == "arm64" %}
 RUN apt install -y        \
@@ -26,6 +23,8 @@ RUN apt install -y        \
 # enum34 causes Python 're' package to not work properly as it redefines an incompatible enum.py module
 # https://github.com/robshakir/pyangbind/issues/232
 RUN pip3 install pyangbind==0.8.7
+# libyang's Python binding needs cffi; pip owns it, as it owns redis and PyYAML.
+RUN pip3 install cffi
 RUN pip3 uninstall -y enum34
 
 {% if docker_config_engine_trixie_debs.strip() %}

@@ -587,6 +587,8 @@ py_test(
     main = "integration/component_pytest_runner.py",
     python_version = "3.13",
     deps = [
+        # Patched redisdl first: swsssdk's pip dependency is the unpatched upstream.
+        "@redis_dump_load//:redisdl",
         "//src/sonic-py-common:sonic_py_common",
         requirement("grpcio"),
         requirement("grpcio-tools"),

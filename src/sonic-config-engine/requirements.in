@@ -1,18 +1,18 @@
-# Include the complete common package in the same resolved lock.
--r ../sonic-py-common/requirements.in
--r ../sonic-supervisord-utilities/requirements.in
--r ../sonic-yang-mgmt/requirements.in
--r ../../dockers/docker-base-trixie/requirements.in
+# The shared lock's header also names the requirements.in of sonic-py-common,
+# sonic-supervisord-utilities, sonic-yang-mgmt and docker-base-trixie: one
+# resolved set, with each pin in the package that needs it.
 
 # Match the config-engine image's tracked Python versions where specified.
 bitarray==2.8.1
 Jinja2==3.1.6
-lxml==6.1.3
-MarkupSafe==3.0.3
+lxml==6.2.0
+MarkupSafe==3.0.4
 netaddr==0.8.0
 pyang==2.7.1
 pyangbind==0.8.7
 six==1.17.0
+# libyang's Python binding imports _cffi_backend; its Debian package does not declare it.
+cffi==1.17.1
 
 # Existing pytest fixtures emulate the Redis clients used by cfggen.
 mockredispy==2.9.3
