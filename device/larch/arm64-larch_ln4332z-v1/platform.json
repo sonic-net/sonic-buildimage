@@ -5,26 +5,26 @@
             "lanes": "32,33,34,35",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth1/1"
+                    "etp1"
                 ],
                 "1x40G": [
-                    "Eth1/1"
+                    "etp1"
                 ],
                 "2x50G": [
-                    "Eth1/1",
-                    "Eth1/3"
+                    "etp1a",
+                    "etp1b"
                 ],
                 "4x25G": [
-                    "Eth1/1",
-                    "Eth1/2",
-                    "Eth1/3",
-                    "Eth1/4"
+                    "etp1a",
+                    "etp1b",
+                    "etp1c",
+                    "etp1d"
                 ],
                 "4x10G": [
-                    "Eth1/1",
-                    "Eth1/2",
-                    "Eth1/3",
-                    "Eth1/4"
+                    "etp1a",
+                    "etp1b",
+                    "etp1c",
+                    "etp1d"
                 ]
             }
         },
@@ -33,26 +33,26 @@
             "lanes": "36,37,38,39",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth2/1"
+                    "etp2"
                 ],
                 "1x40G": [
-                    "Eth2/1"
+                    "etp2"
                 ],
                 "2x50G": [
-                    "Eth2/1",
-                    "Eth2/3"
+                    "etp2a",
+                    "etp2b"
                 ],
                 "4x25G": [
-                    "Eth2/1",
-                    "Eth2/2",
-                    "Eth2/3",
-                    "Eth2/4"
+                    "etp2a",
+                    "etp2b",
+                    "etp2c",
+                    "etp2d"
                 ],
                 "4x10G": [
-                    "Eth2/1",
-                    "Eth2/2",
-                    "Eth2/3",
-                    "Eth2/4"
+                    "etp2a",
+                    "etp2b",
+                    "etp2c",
+                    "etp2d"
                 ]
             }
         },
@@ -61,26 +61,26 @@
             "lanes": "40,41,42,43",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth3/1"
+                    "etp3"
                 ],
                 "1x40G": [
-                    "Eth3/1"
+                    "etp3"
                 ],
                 "2x50G": [
-                    "Eth3/1",
-                    "Eth3/3"
+                    "etp3a",
+                    "etp3b"
                 ],
                 "4x25G": [
-                    "Eth3/1",
-                    "Eth3/2",
-                    "Eth3/3",
-                    "Eth3/4"
+                    "etp3a",
+                    "etp3b",
+                    "etp3c",
+                    "etp3d"
                 ],
                 "4x10G": [
-                    "Eth3/1",
-                    "Eth3/2",
-                    "Eth3/3",
-                    "Eth3/4"
+                    "etp3a",
+                    "etp3b",
+                    "etp3c",
+                    "etp3d"
                 ]
             }
         },
@@ -89,26 +89,26 @@
             "lanes": "44,45,46,47",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth4/1"
+                    "etp4"
                 ],
                 "1x40G": [
-                    "Eth4/1"
+                    "etp4"
                 ],
                 "2x50G": [
-                    "Eth4/1",
-                    "Eth4/3"
+                    "etp4a",
+                    "etp4b"
                 ],
                 "4x25G": [
-                    "Eth4/1",
-                    "Eth4/2",
-                    "Eth4/3",
-                    "Eth4/4"
+                    "etp4a",
+                    "etp4b",
+                    "etp4c",
+                    "etp4d"
                 ],
                 "4x10G": [
-                    "Eth4/1",
-                    "Eth4/2",
-                    "Eth4/3",
-                    "Eth4/4"
+                    "etp4a",
+                    "etp4b",
+                    "etp4c",
+                    "etp4d"
                 ]
             }
         },
@@ -117,26 +117,26 @@
             "lanes": "0,1,2,3",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth5/1"
+                    "etp5"
                 ],
                 "1x40G": [
-                    "Eth5/1"
+                    "etp5"
                 ],
                 "2x50G": [
-                    "Eth5/1",
-                    "Eth5/3"
+                    "etp5a",
+                    "etp5b"
                 ],
                 "4x25G": [
-                    "Eth5/1",
-                    "Eth5/2",
-                    "Eth5/3",
-                    "Eth5/4"
+                    "etp5a",
+                    "etp5b",
+                    "etp5c",
+                    "etp5d"
                 ],
                 "4x10G": [
-                    "Eth5/1",
-                    "Eth5/2",
-                    "Eth5/3",
-                    "Eth5/4"
+                    "etp5a",
+                    "etp5b",
+                    "etp5c",
+                    "etp5d"
                 ]
             }
         },
@@ -145,26 +145,26 @@
             "lanes": "4,5,6,7",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth6/1"
+                    "etp6"
                 ],
                 "1x40G": [
-                    "Eth6/1"
+                    "etp6"
                 ],
                 "2x50G": [
-                    "Eth6/1",
-                    "Eth6/3"
+                    "etp6a",
+                    "etp6b"
                 ],
                 "4x25G": [
-                    "Eth6/1",
-                    "Eth6/2",
-                    "Eth6/3",
-                    "Eth6/4"
+                    "etp6a",
+                    "etp6b",
+                    "etp6c",
+                    "etp6d"
                 ],
                 "4x10G": [
-                    "Eth6/1",
-                    "Eth6/2",
-                    "Eth6/3",
-                    "Eth6/4"
+                    "etp6a",
+                    "etp6b",
+                    "etp6c",
+                    "etp6d"
                 ]
             }
         },
@@ -173,26 +173,26 @@
             "lanes": "8,9,10,11",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth7/1"
+                    "etp7"
                 ],
                 "1x40G": [
-                    "Eth7/1"
+                    "etp7"
                 ],
                 "2x50G": [
-                    "Eth7/1",
-                    "Eth7/3"
+                    "etp7a",
+                    "etp7b"
                 ],
                 "4x25G": [
-                    "Eth7/1",
-                    "Eth7/2",
-                    "Eth7/3",
-                    "Eth7/4"
+                    "etp7a",
+                    "etp7b",
+                    "etp7c",
+                    "etp7d"
                 ],
                 "4x10G": [
-                    "Eth7/1",
-                    "Eth7/2",
-                    "Eth7/3",
-                    "Eth7/4"
+                    "etp7a",
+                    "etp7b",
+                    "etp7c",
+                    "etp7d"
                 ]
             }
         },
@@ -201,26 +201,26 @@
             "lanes": "12,13,14,15",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth8/1"
+                    "etp8"
                 ],
                 "1x40G": [
-                    "Eth8/1"
+                    "etp8"
                 ],
                 "2x50G": [
-                    "Eth8/1",
-                    "Eth8/3"
+                    "etp8a",
+                    "etp8b"
                 ],
                 "4x25G": [
-                    "Eth8/1",
-                    "Eth8/2",
-                    "Eth8/3",
-                    "Eth8/4"
+                    "etp8a",
+                    "etp8b",
+                    "etp8c",
+                    "etp8d"
                 ],
                 "4x10G": [
-                    "Eth8/1",
-                    "Eth8/2",
-                    "Eth8/3",
-                    "Eth8/4"
+                    "etp8a",
+                    "etp8b",
+                    "etp8c",
+                    "etp8d"
                 ]
             }
         },
@@ -229,26 +229,26 @@
             "lanes": "16,17,18,19",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth9/1"
+                    "etp9"
                 ],
                 "1x40G": [
-                    "Eth9/1"
+                    "etp9"
                 ],
                 "2x50G": [
-                    "Eth9/1",
-                    "Eth9/3"
+                    "etp9a",
+                    "etp9b"
                 ],
                 "4x25G": [
-                    "Eth9/1",
-                    "Eth9/2",
-                    "Eth9/3",
-                    "Eth9/4"
+                    "etp9a",
+                    "etp9b",
+                    "etp9c",
+                    "etp9d"
                 ],
                 "4x10G": [
-                    "Eth9/1",
-                    "Eth9/2",
-                    "Eth9/3",
-                    "Eth9/4"
+                    "etp9a",
+                    "etp9b",
+                    "etp9c",
+                    "etp9d"
                 ]
             }
         },
@@ -257,26 +257,26 @@
             "lanes": "20,21,22,23",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth10/1"
+                    "etp10"
                 ],
                 "1x40G": [
-                    "Eth10/1"
+                    "etp10"
                 ],
                 "2x50G": [
-                    "Eth10/1",
-                    "Eth10/3"
+                    "etp10a",
+                    "etp10b"
                 ],
                 "4x25G": [
-                    "Eth10/1",
-                    "Eth10/2",
-                    "Eth10/3",
-                    "Eth10/4"
+                    "etp10a",
+                    "etp10b",
+                    "etp10c",
+                    "etp10d"
                 ],
                 "4x10G": [
-                    "Eth10/1",
-                    "Eth10/2",
-                    "Eth10/3",
-                    "Eth10/4"
+                    "etp10a",
+                    "etp10b",
+                    "etp10c",
+                    "etp10d"
                 ]
             }
         },
@@ -285,26 +285,26 @@
             "lanes": "24,25,26,27",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth11/1"
+                    "etp11"
                 ],
                 "1x40G": [
-                    "Eth11/1"
+                    "etp11"
                 ],
                 "2x50G": [
-                    "Eth11/1",
-                    "Eth11/3"
+                    "etp11a",
+                    "etp11b"
                 ],
                 "4x25G": [
-                    "Eth11/1",
-                    "Eth11/2",
-                    "Eth11/3",
-                    "Eth11/4"
+                    "etp11a",
+                    "etp11b",
+                    "etp11c",
+                    "etp11d"
                 ],
                 "4x10G": [
-                    "Eth11/1",
-                    "Eth11/2",
-                    "Eth11/3",
-                    "Eth11/4"
+                    "etp11a",
+                    "etp11b",
+                    "etp11c",
+                    "etp11d"
                 ]
             }
         },
@@ -313,26 +313,26 @@
             "lanes": "28,29,30,31",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth12/1"
+                    "etp12"
                 ],
                 "1x40G": [
-                    "Eth12/1"
+                    "etp12"
                 ],
                 "2x50G": [
-                    "Eth12/1",
-                    "Eth12/3"
+                    "etp12a",
+                    "etp12b"
                 ],
                 "4x25G": [
-                    "Eth12/1",
-                    "Eth12/2",
-                    "Eth12/3",
-                    "Eth12/4"
+                    "etp12a",
+                    "etp12b",
+                    "etp12c",
+                    "etp12d"
                 ],
                 "4x10G": [
-                    "Eth12/1",
-                    "Eth12/2",
-                    "Eth12/3",
-                    "Eth12/4"
+                    "etp12a",
+                    "etp12b",
+                    "etp12c",
+                    "etp12d"
                 ]
             }
         },
@@ -341,26 +341,26 @@
             "lanes": "48,49,50,51",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth13/1"
+                    "etp13"
                 ],
                 "1x40G": [
-                    "Eth13/1"
+                    "etp13"
                 ],
                 "2x50G": [
-                    "Eth13/1",
-                    "Eth13/3"
+                    "etp13a",
+                    "etp13b"
                 ],
                 "4x25G": [
-                    "Eth13/1",
-                    "Eth13/2",
-                    "Eth13/3",
-                    "Eth13/4"
+                    "etp13a",
+                    "etp13b",
+                    "etp13c",
+                    "etp13d"
                 ],
                 "4x10G": [
-                    "Eth13/1",
-                    "Eth13/2",
-                    "Eth13/3",
-                    "Eth13/4"
+                    "etp13a",
+                    "etp13b",
+                    "etp13c",
+                    "etp13d"
                 ]
             }
         },
@@ -369,26 +369,26 @@
             "lanes": "52,53,54,55",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth14/1"
+                    "etp14"
                 ],
                 "1x40G": [
-                    "Eth14/1"
+                    "etp14"
                 ],
                 "2x50G": [
-                    "Eth14/1",
-                    "Eth14/3"
+                    "etp14a",
+                    "etp14b"
                 ],
                 "4x25G": [
-                    "Eth14/1",
-                    "Eth14/2",
-                    "Eth14/3",
-                    "Eth14/4"
+                    "etp14a",
+                    "etp14b",
+                    "etp14c",
+                    "etp14d"
                 ],
                 "4x10G": [
-                    "Eth14/1",
-                    "Eth14/2",
-                    "Eth14/3",
-                    "Eth14/4"
+                    "etp14a",
+                    "etp14b",
+                    "etp14c",
+                    "etp14d"
                 ]
             }
         },
@@ -397,26 +397,26 @@
             "lanes": "56,57,58,59",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth15/1"
+                    "etp15"
                 ],
                 "1x40G": [
-                    "Eth15/1"
+                    "etp15"
                 ],
                 "2x50G": [
-                    "Eth15/1",
-                    "Eth15/3"
+                    "etp15a",
+                    "etp15b"
                 ],
                 "4x25G": [
-                    "Eth15/1",
-                    "Eth15/2",
-                    "Eth15/3",
-                    "Eth15/4"
+                    "etp15a",
+                    "etp15b",
+                    "etp15c",
+                    "etp15d"
                 ],
                 "4x10G": [
-                    "Eth15/1",
-                    "Eth15/2",
-                    "Eth15/3",
-                    "Eth15/4"
+                    "etp15a",
+                    "etp15b",
+                    "etp15c",
+                    "etp15d"
                 ]
             }
         },
@@ -425,26 +425,26 @@
             "lanes": "60,61,62,63",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth16/1"
+                    "etp16"
                 ],
                 "1x40G": [
-                    "Eth16/1"
+                    "etp16"
                 ],
                 "2x50G": [
-                    "Eth16/1",
-                    "Eth16/3"
+                    "etp16a",
+                    "etp16b"
                 ],
                 "4x25G": [
-                    "Eth16/1",
-                    "Eth16/2",
-                    "Eth16/3",
-                    "Eth16/4"
+                    "etp16a",
+                    "etp16b",
+                    "etp16c",
+                    "etp16d"
                 ],
                 "4x10G": [
-                    "Eth16/1",
-                    "Eth16/2",
-                    "Eth16/3",
-                    "Eth16/4"
+                    "etp16a",
+                    "etp16b",
+                    "etp16c",
+                    "etp16d"
                 ]
             }
         },
@@ -453,26 +453,26 @@
             "lanes": "64,65,66,67",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth17/1"
+                    "etp17"
                 ],
                 "1x40G": [
-                    "Eth17/1"
+                    "etp17"
                 ],
                 "2x50G": [
-                    "Eth17/1",
-                    "Eth17/3"
+                    "etp17a",
+                    "etp17b"
                 ],
                 "4x25G": [
-                    "Eth17/1",
-                    "Eth17/2",
-                    "Eth17/3",
-                    "Eth17/4"
+                    "etp17a",
+                    "etp17b",
+                    "etp17c",
+                    "etp17d"
                 ],
                 "4x10G": [
-                    "Eth17/1",
-                    "Eth17/2",
-                    "Eth17/3",
-                    "Eth17/4"
+                    "etp17a",
+                    "etp17b",
+                    "etp17c",
+                    "etp17d"
                 ]
             }
         },
@@ -481,26 +481,26 @@
             "lanes": "68,69,70,71",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth18/1"
+                    "etp18"
                 ],
                 "1x40G": [
-                    "Eth18/1"
+                    "etp18"
                 ],
                 "2x50G": [
-                    "Eth18/1",
-                    "Eth18/3"
+                    "etp18a",
+                    "etp18b"
                 ],
                 "4x25G": [
-                    "Eth18/1",
-                    "Eth18/2",
-                    "Eth18/3",
-                    "Eth18/4"
+                    "etp18a",
+                    "etp18b",
+                    "etp18c",
+                    "etp18d"
                 ],
                 "4x10G": [
-                    "Eth18/1",
-                    "Eth18/2",
-                    "Eth18/3",
-                    "Eth18/4"
+                    "etp18a",
+                    "etp18b",
+                    "etp18c",
+                    "etp18d"
                 ]
             }
         },
@@ -509,26 +509,26 @@
             "lanes": "72,73,74,75",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth19/1"
+                    "etp19"
                 ],
                 "1x40G": [
-                    "Eth19/1"
+                    "etp19"
                 ],
                 "2x50G": [
-                    "Eth19/1",
-                    "Eth19/3"
+                    "etp19a",
+                    "etp19b"
                 ],
                 "4x25G": [
-                    "Eth19/1",
-                    "Eth19/2",
-                    "Eth19/3",
-                    "Eth19/4"
+                    "etp19a",
+                    "etp19b",
+                    "etp19c",
+                    "etp19d"
                 ],
                 "4x10G": [
-                    "Eth19/1",
-                    "Eth19/2",
-                    "Eth19/3",
-                    "Eth19/4"
+                    "etp19a",
+                    "etp19b",
+                    "etp19c",
+                    "etp19d"
                 ]
             }
         },
@@ -537,26 +537,26 @@
             "lanes": "76,77,78,79",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth20/1"
+                    "etp20"
                 ],
                 "1x40G": [
-                    "Eth20/1"
+                    "etp20"
                 ],
                 "2x50G": [
-                    "Eth20/1",
-                    "Eth20/3"
+                    "etp20a",
+                    "etp20b"
                 ],
                 "4x25G": [
-                    "Eth20/1",
-                    "Eth20/2",
-                    "Eth20/3",
-                    "Eth20/4"
+                    "etp20a",
+                    "etp20b",
+                    "etp20c",
+                    "etp20d"
                 ],
                 "4x10G": [
-                    "Eth20/1",
-                    "Eth20/2",
-                    "Eth20/3",
-                    "Eth20/4"
+                    "etp20a",
+                    "etp20b",
+                    "etp20c",
+                    "etp20d"
                 ]
             }
         },
@@ -565,26 +565,26 @@
             "lanes": "96,97,98,99",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth21/1"
+                    "etp21"
                 ],
                 "1x40G": [
-                    "Eth21/1"
+                    "etp21"
                 ],
                 "2x50G": [
-                    "Eth21/1",
-                    "Eth21/3"
+                    "etp21a",
+                    "etp21b"
                 ],
                 "4x25G": [
-                    "Eth21/1",
-                    "Eth21/2",
-                    "Eth21/3",
-                    "Eth21/4"
+                    "etp21a",
+                    "etp21b",
+                    "etp21c",
+                    "etp21d"
                 ],
                 "4x10G": [
-                    "Eth21/1",
-                    "Eth21/2",
-                    "Eth21/3",
-                    "Eth21/4"
+                    "etp21a",
+                    "etp21b",
+                    "etp21c",
+                    "etp21d"
                 ]
             }
         },
@@ -593,26 +593,26 @@
             "lanes": "100,101,102,103",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth22/1"
+                    "etp22"
                 ],
                 "1x40G": [
-                    "Eth22/1"
+                    "etp22"
                 ],
                 "2x50G": [
-                    "Eth22/1",
-                    "Eth22/3"
+                    "etp22a",
+                    "etp22b"
                 ],
                 "4x25G": [
-                    "Eth22/1",
-                    "Eth22/2",
-                    "Eth22/3",
-                    "Eth22/4"
+                    "etp22a",
+                    "etp22b",
+                    "etp22c",
+                    "etp22d"
                 ],
                 "4x10G": [
-                    "Eth22/1",
-                    "Eth22/2",
-                    "Eth22/3",
-                    "Eth22/4"
+                    "etp22a",
+                    "etp22b",
+                    "etp22c",
+                    "etp22d"
                 ]
             }
         },
@@ -621,26 +621,26 @@
             "lanes": "104,105,106,107",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth23/1"
+                    "etp23"
                 ],
                 "1x40G": [
-                    "Eth23/1"
+                    "etp23"
                 ],
                 "2x50G": [
-                    "Eth23/1",
-                    "Eth23/3"
+                    "etp23a",
+                    "etp23b"
                 ],
                 "4x25G": [
-                    "Eth23/1",
-                    "Eth23/2",
-                    "Eth23/3",
-                    "Eth23/4"
+                    "etp23a",
+                    "etp23b",
+                    "etp23c",
+                    "etp23d"
                 ],
                 "4x10G": [
-                    "Eth23/1",
-                    "Eth23/2",
-                    "Eth23/3",
-                    "Eth23/4"
+                    "etp23a",
+                    "etp23b",
+                    "etp23c",
+                    "etp23d"
                 ]
             }
         },
@@ -649,26 +649,26 @@
             "lanes": "108,109,110,111",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth24/1"
+                    "etp24"
                 ],
                 "1x40G": [
-                    "Eth24/1"
+                    "etp24"
                 ],
                 "2x50G": [
-                    "Eth24/1",
-                    "Eth24/3"
+                    "etp24a",
+                    "etp24b"
                 ],
                 "4x25G": [
-                    "Eth24/1",
-                    "Eth24/2",
-                    "Eth24/3",
-                    "Eth24/4"
+                    "etp24a",
+                    "etp24b",
+                    "etp24c",
+                    "etp24d"
                 ],
                 "4x10G": [
-                    "Eth24/1",
-                    "Eth24/2",
-                    "Eth24/3",
-                    "Eth24/4"
+                    "etp24a",
+                    "etp24b",
+                    "etp24c",
+                    "etp24d"
                 ]
             }
         },
@@ -677,26 +677,26 @@
             "lanes": "112,113,114,115",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth25/1"
+                    "etp25"
                 ],
                 "1x40G": [
-                    "Eth25/1"
+                    "etp25"
                 ],
                 "2x50G": [
-                    "Eth25/1",
-                    "Eth25/3"
+                    "etp25a",
+                    "etp25b"
                 ],
                 "4x25G": [
-                    "Eth25/1",
-                    "Eth25/2",
-                    "Eth25/3",
-                    "Eth25/4"
+                    "etp25a",
+                    "etp25b",
+                    "etp25c",
+                    "etp25d"
                 ],
                 "4x10G": [
-                    "Eth25/1",
-                    "Eth25/2",
-                    "Eth25/3",
-                    "Eth25/4"
+                    "etp25a",
+                    "etp25b",
+                    "etp25c",
+                    "etp25d"
                 ]
             }
         },
@@ -705,26 +705,26 @@
             "lanes": "116,117,118,119",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth26/1"
+                    "etp26"
                 ],
                 "1x40G": [
-                    "Eth26/1"
+                    "etp26"
                 ],
                 "2x50G": [
-                    "Eth26/1",
-                    "Eth26/3"
+                    "etp26a",
+                    "etp26b"
                 ],
                 "4x25G": [
-                    "Eth26/1",
-                    "Eth26/2",
-                    "Eth26/3",
-                    "Eth26/4"
+                    "etp26a",
+                    "etp26b",
+                    "etp26c",
+                    "etp26d"
                 ],
                 "4x10G": [
-                    "Eth26/1",
-                    "Eth26/2",
-                    "Eth26/3",
-                    "Eth26/4"
+                    "etp26a",
+                    "etp26b",
+                    "etp26c",
+                    "etp26d"
                 ]
             }
         },
@@ -733,26 +733,26 @@
             "lanes": "120,121,122,123",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth27/1"
+                    "etp27"
                 ],
                 "1x40G": [
-                    "Eth27/1"
+                    "etp27"
                 ],
                 "2x50G": [
-                    "Eth27/1",
-                    "Eth27/3"
+                    "etp27a",
+                    "etp27b"
                 ],
                 "4x25G": [
-                    "Eth27/1",
-                    "Eth27/2",
-                    "Eth27/3",
-                    "Eth27/4"
+                    "etp27a",
+                    "etp27b",
+                    "etp27c",
+                    "etp27d"
                 ],
                 "4x10G": [
-                    "Eth27/1",
-                    "Eth27/2",
-                    "Eth27/3",
-                    "Eth27/4"
+                    "etp27a",
+                    "etp27b",
+                    "etp27c",
+                    "etp27d"
                 ]
             }
         },
@@ -761,26 +761,26 @@
             "lanes": "124,125,126,127",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth28/1"
+                    "etp28"
                 ],
                 "1x40G": [
-                    "Eth28/1"
+                    "etp28"
                 ],
                 "2x50G": [
-                    "Eth28/1",
-                    "Eth28/3"
+                    "etp28a",
+                    "etp28b"
                 ],
                 "4x25G": [
-                    "Eth28/1",
-                    "Eth28/2",
-                    "Eth28/3",
-                    "Eth28/4"
+                    "etp28a",
+                    "etp28b",
+                    "etp28c",
+                    "etp28d"
                 ],
                 "4x10G": [
-                    "Eth28/1",
-                    "Eth28/2",
-                    "Eth28/3",
-                    "Eth28/4"
+                    "etp28a",
+                    "etp28b",
+                    "etp28c",
+                    "etp28d"
                 ]
             }
         },
@@ -789,26 +789,26 @@
             "lanes": "80,81,82,83",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth29/1"
+                    "etp29"
                 ],
                 "1x40G": [
-                    "Eth29/1"
+                    "etp29"
                 ],
                 "2x50G": [
-                    "Eth29/1",
-                    "Eth29/3"
+                    "etp29a",
+                    "etp29b"
                 ],
                 "4x25G": [
-                    "Eth29/1",
-                    "Eth29/2",
-                    "Eth29/3",
-                    "Eth29/4"
+                    "etp29a",
+                    "etp29b",
+                    "etp29c",
+                    "etp29d"
                 ],
                 "4x10G": [
-                    "Eth29/1",
-                    "Eth29/2",
-                    "Eth29/3",
-                    "Eth29/4"
+                    "etp29a",
+                    "etp29b",
+                    "etp29c",
+                    "etp29d"
                 ]
             }
         },
@@ -817,26 +817,26 @@
             "lanes": "84,85,86,87",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth30/1"
+                    "etp30"
                 ],
                 "1x40G": [
-                    "Eth30/1"
+                    "etp30"
                 ],
                 "2x50G": [
-                    "Eth30/1",
-                    "Eth30/3"
+                    "etp30a",
+                    "etp30b"
                 ],
                 "4x25G": [
-                    "Eth30/1",
-                    "Eth30/2",
-                    "Eth30/3",
-                    "Eth30/4"
+                    "etp30a",
+                    "etp30b",
+                    "etp30c",
+                    "etp30d"
                 ],
                 "4x10G": [
-                    "Eth30/1",
-                    "Eth30/2",
-                    "Eth30/3",
-                    "Eth30/4"
+                    "etp30a",
+                    "etp30b",
+                    "etp30c",
+                    "etp30d"
                 ]
             }
         },
@@ -845,26 +845,26 @@
             "lanes": "88,89,90,91",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth31/1"
+                    "etp31"
                 ],
                 "1x40G": [
-                    "Eth31/1"
+                    "etp31"
                 ],
                 "2x50G": [
-                    "Eth31/1",
-                    "Eth31/3"
+                    "etp31a",
+                    "etp31b"
                 ],
                 "4x25G": [
-                    "Eth31/1",
-                    "Eth31/2",
-                    "Eth31/3",
-                    "Eth31/4"
+                    "etp31a",
+                    "etp31b",
+                    "etp31c",
+                    "etp31d"
                 ],
                 "4x10G": [
-                    "Eth31/1",
-                    "Eth31/2",
-                    "Eth31/3",
-                    "Eth31/4"
+                    "etp31a",
+                    "etp31b",
+                    "etp31c",
+                    "etp31d"
                 ]
             }
         },
@@ -873,26 +873,26 @@
             "lanes": "92,93,94,95",
             "breakout_modes": {
                 "1x100G": [
-                    "Eth32/1"
+                    "etp32"
                 ],
                 "1x40G": [
-                    "Eth32/1"
+                    "etp32"
                 ],
                 "2x50G": [
-                    "Eth32/1",
-                    "Eth32/3"
+                    "etp32a",
+                    "etp32b"
                 ],
                 "4x25G": [
-                    "Eth32/1",
-                    "Eth32/2",
-                    "Eth32/3",
-                    "Eth32/4"
+                    "etp32a",
+                    "etp32b",
+                    "etp32c",
+                    "etp32d"
                 ],
                 "4x10G": [
-                    "Eth32/1",
-                    "Eth32/2",
-                    "Eth32/3",
-                    "Eth32/4"
+                    "etp32a",
+                    "etp32b",
+                    "etp32c",
+                    "etp32d"
                 ]
             }
         }

@@ -5,7 +5,7 @@
             "lanes": "0,1,2,3",
             "breakout_modes": {
                 "1x100G[40G]": [
-                    "one00GigE48"
+                    "etp1"
                 ]
             }
         },
@@ -14,7 +14,7 @@
             "lanes": "4,5,6,7",
             "breakout_modes": {
                 "1x100G[40G]": [
-                    "one00GigE49"
+                    "etp2"
                 ]
             }
         },
@@ -23,7 +23,7 @@
             "lanes": "8,9,10,11",
             "breakout_modes": {
                 "1x100G[40G]": [
-                    "one00GigE50"
+                    "etp3"
                 ]
             }
         },
@@ -32,7 +32,7 @@
             "lanes": "12,13,14,15",
             "breakout_modes": {
                 "1x100G[40G]": [
-                    "one00GigE51"
+                    "etp4"
                 ]
             }
         },
@@ -41,7 +41,7 @@
             "lanes": "16,17,18,19",
             "breakout_modes": {
                 "1x100G[40G]": [
-                    "one00GigE52"
+                    "etp5"
                 ]
             }
         },
@@ -50,7 +50,7 @@
             "lanes": "20,21,22,23",
             "breakout_modes": {
                 "1x100G[40G]": [
-                    "one00GigE53"
+                    "etp6"
                 ]
             }
         },
@@ -59,7 +59,7 @@
             "lanes": "24",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE0"
+                    "etp7"
                 ]
             }
         },
@@ -68,7 +68,7 @@
             "lanes": "25",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE1"
+                    "etp8"
                 ]
             }
         },
@@ -77,7 +77,7 @@
             "lanes": "26",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE2"
+                    "etp9"
                 ]
             }
         },
@@ -86,7 +86,7 @@
             "lanes": "27",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE3"
+                    "etp10"
                 ]
             }
         },
@@ -95,7 +95,7 @@
             "lanes": "28",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE4"
+                    "etp11"
                 ]
             }
         },
@@ -104,7 +104,7 @@
             "lanes": "29",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE5"
+                    "etp12"
                 ]
             }
         },
@@ -113,7 +113,7 @@
             "lanes": "30",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE6"
+                    "etp13"
                 ]
             }
         },
@@ -122,7 +122,7 @@
             "lanes": "31",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE7"
+                    "etp14"
                 ]
             }
         },
@@ -131,7 +131,7 @@
             "lanes": "32",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE8"
+                    "etp15"
                 ]
             }
         },
@@ -140,7 +140,7 @@
             "lanes": "33",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE9"
+                    "etp16"
                 ]
             }
         },
@@ -149,7 +149,7 @@
             "lanes": "34",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE10"
+                    "etp17"
                 ]
             }
         },
@@ -158,7 +158,7 @@
             "lanes": "35",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE11"
+                    "etp18"
                 ]
             }
         },
@@ -167,7 +167,7 @@
             "lanes": "36",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE12"
+                    "etp19"
                 ]
             }
         },
@@ -176,7 +176,7 @@
             "lanes": "37",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE13"
+                    "etp20"
                 ]
             }
         },
@@ -185,7 +185,7 @@
             "lanes": "38",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE14"
+                    "etp21"
                 ]
             }
         },
@@ -194,7 +194,7 @@
             "lanes": "39",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE15"
+                    "etp22"
                 ]
             }
         },
@@ -203,7 +203,7 @@
             "lanes": "40",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE16"
+                    "etp23"
                 ]
             }
         },
@@ -212,7 +212,7 @@
             "lanes": "41",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE17"
+                    "etp24"
                 ]
             }
         },
@@ -221,7 +221,7 @@
             "lanes": "42",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE18"
+                    "etp25"
                 ]
             }
         },
@@ -230,7 +230,7 @@
             "lanes": "43",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE19"
+                    "etp26"
                 ]
             }
         },
@@ -239,7 +239,7 @@
             "lanes": "44",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE20"
+                    "etp27"
                 ]
             }
         },
@@ -248,7 +248,7 @@
             "lanes": "45",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE21"
+                    "etp28"
                 ]
             }
         },
@@ -257,7 +257,7 @@
             "lanes": "46",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE22"
+                    "etp29"
                 ]
             }
         },
@@ -266,7 +266,7 @@
             "lanes": "47",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE23"
+                    "etp30"
                 ]
             }
         },
@@ -275,7 +275,7 @@
             "lanes": "48",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE24"
+                    "etp31"
                 ]
             }
         },
@@ -284,7 +284,7 @@
             "lanes": "49",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE25"
+                    "etp32"
                 ]
             }
         },
@@ -293,7 +293,7 @@
             "lanes": "50",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE26"
+                    "etp33"
                 ]
             }
         },
@@ -302,7 +302,7 @@
             "lanes": "51",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE27"
+                    "etp34"
                 ]
             }
         },
@@ -311,7 +311,7 @@
             "lanes": "52",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE28"
+                    "etp35"
                 ]
             }
         },
@@ -320,7 +320,7 @@
             "lanes": "53",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE29"
+                    "etp36"
                 ]
             }
         },
@@ -329,7 +329,7 @@
             "lanes": "54",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE30"
+                    "etp37"
                 ]
             }
         },
@@ -338,7 +338,7 @@
             "lanes": "55",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE31"
+                    "etp38"
                 ]
             }
         },
@@ -347,7 +347,7 @@
             "lanes": "56",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE32"
+                    "etp39"
                 ]
             }
         },
@@ -356,7 +356,7 @@
             "lanes": "57",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE33"
+                    "etp40"
                 ]
             }
         },
@@ -365,7 +365,7 @@
             "lanes": "58",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE34"
+                    "etp41"
                 ]
             }
         },
@@ -374,7 +374,7 @@
             "lanes": "59",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE35"
+                    "etp42"
                 ]
             }
         },
@@ -383,7 +383,7 @@
             "lanes": "60",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE36"
+                    "etp43"
                 ]
             }
         },
@@ -392,7 +392,7 @@
             "lanes": "73",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE37"
+                    "etp44"
                 ]
             }
         },
@@ -401,7 +401,7 @@
             "lanes": "74",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE38"
+                    "etp45"
                 ]
             }
         },
@@ -410,7 +410,7 @@
             "lanes": "64",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE39"
+                    "etp46"
                 ]
             }
         },
@@ -419,7 +419,7 @@
             "lanes": "65",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE40"
+                    "etp47"
                 ]
             }
         },
@@ -428,7 +428,7 @@
             "lanes": "66",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE41"
+                    "etp48"
                 ]
             }
         },
@@ -437,7 +437,7 @@
             "lanes": "67",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE42"
+                    "etp49"
                 ]
             }
         },
@@ -446,7 +446,7 @@
             "lanes": "68",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE43"
+                    "etp50"
                 ]
             }
         },
@@ -455,7 +455,7 @@
             "lanes": "69",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE44"
+                    "etp51"
                 ]
             }
         },
@@ -464,7 +464,7 @@
             "lanes": "70",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE45"
+                    "etp52"
                 ]
             }
         },
@@ -473,7 +473,7 @@
             "lanes": "71",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE46"
+                    "etp53"
                 ]
             }
         },
@@ -482,7 +482,7 @@
             "lanes": "72",
             "breakout_modes": {
                 "1x10G": [
-                    "tenGigE47"
+                    "etp54"
                 ]
             }
         }
