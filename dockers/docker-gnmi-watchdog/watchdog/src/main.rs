@@ -9,6 +9,11 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use redis::Commands;
+
+#[cfg(test)]
+mod redis_tests;
+
+const CONFIG_DB_REDIS_URL: &str = "redis+unix:///var/run/redis/redis.sock?db=4";
 use serde::Serialize;
 
 const WATCHDOG_PORT: u16 = 51000;
@@ -288,7 +293,7 @@ fn load_xpath_list() -> (Vec<String>, Vec<String>) {
 // Open a Redis connection to CONFIG_DB (DB 4) and fetch one hash field.
 // Returns None on any error (client creation, connection, or HGET failure).
 fn redis_hget(hash: &str, field: &str) -> Option<String> {
-    let client = match redis::Client::open("redis://127.0.0.1:6379/4") {
+    let client = match redis::Client::open(CONFIG_DB_REDIS_URL) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("Redis client error {hash}.{field}: {e}");
@@ -312,7 +317,7 @@ fn redis_hget(hash: &str, field: &str) -> Option<String> {
 }
 
 fn redis_hgetall(hash: &str) -> Hash {
-    let client = match redis::Client::open("redis://127.0.0.1:6379/4") {
+    let client = match redis::Client::open(CONFIG_DB_REDIS_URL) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("Redis client error {hash}: {e}");
