@@ -3,6 +3,9 @@
   "extends": ["local>sonic-net/sonic-pipelines//renovate/default"],
   "cloneSubmodules": true,
   "cloneSubmodulesFilter": ["src/sonic-swss-common"],
+  "constraints": {
+    "uv": "0.13.13"
+  },
   "dockerfile": {
     "description": "Every Dockerfile here is a Jinja template whose base image is a SONiC container or a Debian image the version freeze owns. The one plain Dockerfile, docker-basic_router, starts from docker-base, a local image",
     "enabled": false
@@ -74,6 +77,14 @@
         "\"(?<depName>[A-Za-z0-9][A-Za-z0-9._-]*)==(?<currentValue>\\d[^\"]*)\""
       ],
       "depNameTemplate": "{{{replace '[-_.]+' '-' (lowercase depName)}}}",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "description": "uv, which writes the Python locks: uv.toml for CI and developers, constraints.uv for the locks Renovate regenerates. Both move in one pull request",
+      "customType": "regex",
+      "managerFilePatterns": ["/^uv\\.toml$/", "/^renovate\\.json$/"],
+      "matchStrings": ["required-version = \"==(?<currentValue>\\d+\\.\\d+\\.\\d+)\"", "\"constraints\": \\{\\s*\"uv\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "uv",
       "datasourceTemplate": "pypi"
     }
   ],
@@ -159,6 +170,12 @@
       "matchDatasources": ["pypi"],
       "matchJsonata": ["$contains(baseBranch, /^(20261[12]|20(2[7-9]|[3-9][0-9])(0[1-9]|1[0-2]))$/) and $not(isVulnerabilityAlert = true)"],
       "enabled": false
+    },
+    {
+      "description": "uv gets its own pull request, so this rule comes after the pip pins group above, which would also take it. In the pypi group, the branch's uv.toml would require the new uv while Renovate regenerates the locks with the old one from the base branch's constraints.uv, and every lock would fail",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["uv"],
+      "groupName": null
     }
   ]
 }

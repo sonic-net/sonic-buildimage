@@ -37,12 +37,13 @@ PDDF Python API and its pinned jsonschema wheel. With `SONIC_USE_PDDF_FRAMEWORK=
 Make passes `--//dockers/docker-platform-monitor:pddf=false` to omit that layer.
 
 Both Python layers check their producer wheel metadata against the committed
-lock files. Regenerate the affected lock with uv 0.11.0.
+lock files. Regenerate the affected lock with uv 0.11.0; `UV_NO_CONFIG=1` skips
+the repository's `uv.toml`, which requires the uv of the other Python locks.
 
 ```sh
-bazel run //dockers/docker-platform-monitor/bazel/python:update -- \
+UV_NO_CONFIG=1 bazel run //dockers/docker-platform-monitor/bazel/python:update -- \
   --uv "$(command -v uv)"
-bazel run //dockers/docker-platform-monitor/bazel/pddf:update -- \
+UV_NO_CONFIG=1 bazel run //dockers/docker-platform-monitor/bazel/pddf:update -- \
   --uv "$(command -v uv)"
 ```
 
