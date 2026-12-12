@@ -327,7 +327,7 @@ SLAVE_BASE_TAG_COMPUTED := $(shell \
 		$(SLAVE_DIR)/sources.list.* \
 		$(SLAVE_DIR)/buildinfo/versions/versions-* 2>/dev/null) \
 	| sha1sum \
-	| awk '{print substr($$1,0,11);}')
+	| awk '{print substr($$1,1,11);}')
 
 ifeq ($(SONIC_SLAVE_REUSE_SLAVE),y)
 override SLAVE_BASE_IMAGE := $(SONIC_SLAVE_REUSE_EFFECTIVE_IMAGE)
@@ -344,7 +344,7 @@ SLAVE_TAG = $(shell \
 		 $(SLAVE_DIR)/buildinfo/versions/versions-* \
 	&& echo $(USER)/$(PWD)/$(CONFIGURED_ARCH)) \
 	| sha1sum \
-	| awk '{print substr($$1,0,11);}')
+	| awk '{print substr($$1,1,11);}')
 
 COLLECT_DOCKER=DEFAULT_CONTAINER_REGISTRY=$(DEFAULT_CONTAINER_REGISTRY) \
 	SONIC_VERSION_CACHE=$(SONIC_VERSION_CACHE) \
