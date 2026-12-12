@@ -66,7 +66,7 @@ py_test(
     args = [
         "$(rootpath :ssg_test_binary)",
         "$(rootpath @sonic_swss_common//tools/bazel/runtime:run_with_runtime.py)",
-        "$(rootpath @patchelf//:patchelf)",
+        "$(rootpath @sonic_build_infra//tools/build_tools:patchelf)",
         "$(rootpath @sonic_swss_common//tools/bazel/runtime:test_runtime)",
         "$(rootpath tests/testfiles/database.service)",
         "$(rootpath @sonic_build_infra//tools/build_tools:python3)",
@@ -75,7 +75,7 @@ py_test(
         ":ssg_test_binary",
         "@sonic_swss_common//tools/bazel/runtime:run_with_runtime.py",
         "@sonic_swss_common//tools/bazel/runtime:test_runtime",
-        "@patchelf//:patchelf",
+        "@sonic_build_infra//tools/build_tools:patchelf",
         "@sonic_build_infra//tools/build_tools:python3",
     ] + glob(["tests/testfiles/*"]),
 )

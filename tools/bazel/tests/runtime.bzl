@@ -14,13 +14,13 @@ def common_runtime_test(
         name = name,
         srcs = ["@sonic_swss_common//tools/bazel/runtime:run_with_runtime.py"],
         args = [
-            "$(rootpath @patchelf//:patchelf)",
+            "$(rootpath @sonic_build_infra//tools/build_tools:patchelf)",
             "$(rootpath " + runtime + ")",
             "-",
         ] + select({
             "@sonic_swss_common//tools/bazel:yang_modules_enabled": ["enabled"],
             "//conditions:default": ["disabled"],
         }) + ["$(rootpath " + binary + ")"] + test_args,
-        data = [runtime, binary, "@patchelf//:patchelf"] + data,
+        data = [runtime, binary, "@sonic_build_infra//tools/build_tools:patchelf"] + data,
         **kwargs
     )
