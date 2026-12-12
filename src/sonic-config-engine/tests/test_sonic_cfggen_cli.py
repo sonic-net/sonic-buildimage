@@ -56,7 +56,8 @@ class CfggenCliTest(unittest.TestCase):
         # openconfig_acl is a public setup.py module even though this CLI does
         # not import it. Exercise its bitarray/pyangbind dependency closure too.
         for name in (
-            "asic_sensors_config", "config_samples", "minigraph", "minigraph_ext",
+            "asic_sensors_config", "config_samples", "gearbox_sensors_config",
+            "minigraph", "minigraph_ext",
             "openconfig_acl", "portconfig", "smartswitch_config", "sonic_yang_cfg_generator",
         ):
             with self.subTest(module=name):

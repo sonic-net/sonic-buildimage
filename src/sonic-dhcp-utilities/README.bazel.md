@@ -26,9 +26,12 @@ To update the test lock, use uv 0.12.18 and preserve existing locked versions:
 
 ```sh
 uv pip compile src/sonic-dhcp-utilities/requirements.in \
-  --python-version 3.13 --generate-hashes --no-emit-index-url \
-  --output-file src/sonic-dhcp-utilities/requirements_lock.txt
+  --python-version=3.13 --generate-hashes \
+  --output-file=src/sonic-dhcp-utilities/requirements_lock.txt
 ```
+
+Keep `=` between each option and its value. Renovate regenerates the lock from the
+command in its header and reads only that form.
 
 Docker consumers install this wheel through the shared `wheel_layer` rule and
 validate its runtime closure. No parallel direct-source installation is needed.

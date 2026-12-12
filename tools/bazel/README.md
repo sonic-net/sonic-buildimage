@@ -432,10 +432,11 @@ Keep raw Bazel Java/client and execution logs private: they can contain client
 environment values. CI publishes only sanitized cache receipts and the explicit
 image-validation artifact list.
 
-To test the real Make path, first run Common's manual **Bazel remote cache
-validation** workflow from `master` with `seed_for_make=true`. After it succeeds, dispatch
-buildimage's **Common cache reuse through Make** workflow with that run ID as
-`seed_run`. Each native AMD64/ARM64 job downloads only seed evidence, checks out
+For the manual Make cache experiment, use a successful cache-seed run from
+the same owner's `sonic-swss-common` repository. The producer must publish
+`common-buildimage-cache-amd64` and `common-buildimage-cache-arm64` with the
+cross-repository cache receipts. Pass its run ID to **Common cache reuse
+through Make** as `seed_run`. Each native AMD64/ARM64 job downloads only seed evidence, checks out
 the exact Common source revision, and starts with no local Bazel outputs or
 action cache. It resolves the published native `sonic-slave-trixie` builder to
 an immutable digest, runs outer Make's `configure` and
@@ -565,7 +566,7 @@ image archive target at the current published registry revision:
 
 ```sh
 export SONIC_BAZEL_REGISTRY_REVISION=$(git ls-remote --exit-code \
-  https://github.com/securely1g/sonic-bazel-registry.git refs/heads/main | cut -f1)
+  https://github.com/sonic-net/sonic-bazel-registry.git refs/heads/main | cut -f1)
 tools/bazel/ci/review_bazel.sh query //dockers/docker-database:docker-database.gz
 ```
 

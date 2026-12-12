@@ -20,9 +20,12 @@ Update the additional test lock with uv 0.12.18 and a Python 3.13 interpreter:
 
 ```sh
 uv pip compile dockers/docker-dhcp-relay/cli-plugin-tests/requirements.in \
-  --python-version 3.13 --generate-hashes --no-emit-index-url \
-  --output-file dockers/docker-dhcp-relay/cli-plugin-tests/requirements_lock.txt
+  --python-version=3.13 --generate-hashes \
+  --output-file=dockers/docker-dhcp-relay/cli-plugin-tests/requirements_lock.txt
 ```
+
+Keep `=` between each option and its value. Renovate regenerates the lock from the
+command in its header and reads only that form.
 
 The standard rules_python source-wheel handling uses the matching runner's GCC
 for the external Netifaces test dependency, as config-engine already does for
