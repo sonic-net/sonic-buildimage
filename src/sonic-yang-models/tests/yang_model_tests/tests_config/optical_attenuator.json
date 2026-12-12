@@ -1,0 +1,125 @@
+{
+    "VALID_OTN_ATTENUATOR": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "attenuation-mode": "CONSTANT_ATTENUATION",
+                        "target-output-power": "5.0",
+                        "attenuation": "10.0",
+                        "enabled": true
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_ATTENUATOR_SYSTEM_CONTROLLED": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "attenuation-mode": "SYSTEM_CONTROLLED",
+                        "max-output-power": "10.0",
+                        "max-output-power-threshold": "3.0",
+                        "enabled": true
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_ATTENUATOR_INVALID_MODE": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "attenuation-mode": "UNKNOWN_MODE"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_ATTENUATOR_NAMES_COLLIDING_ON_CONFIG_DB_KEY": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0"
+                    },
+                    {
+                        "name": "VOA0-0|"
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_ATTENUATOR_NAME_32_BYTES": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA00000000000000000000000000000"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_ATTENUATOR_NAME_33_BYTES": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA000000000000000000000000000000"
+                    }
+                ]
+            }
+        }
+    },
+
+    "VALID_OTN_ATTENUATOR_SAI_MAX_VALUES": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "attenuation": "42949672.95",
+                        "target-output-power": "21474836.47"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_ATTENUATOR_ATTENUATION_ABOVE_SAI_MAX": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "attenuation": "42949672.96"
+                    }
+                ]
+            }
+        }
+    },
+
+    "OTN_ATTENUATOR_TARGET_OUTPUT_POWER_ABOVE_SAI_MAX": {
+        "sonic-optical-attenuator:sonic-optical-attenuator": {
+            "sonic-optical-attenuator:OTN_ATTENUATOR": {
+                "OTN_ATTENUATOR_LIST": [
+                    {
+                        "name": "VOA0-0",
+                        "target-output-power": "21474836.48"
+                    }
+                ]
+            }
+        }
+    }
+}
