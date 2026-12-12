@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 
 import yaml
 
@@ -15,7 +16,9 @@ ROOT = Path(__file__).resolve().parents[2]
 PIPELINE = yaml.safe_load(
     (ROOT / ".azure-pipelines/azure-pipelines-cache-equivalence.yml").read_text()
 )
-NORMAL_STAGES = PIPELINE["stages"][1]["${{ if eq(parameters.reuseBuildId, 0) }}"]
+NORMAL_STAGES = PIPELINE["stages"][1][
+    "${{ if and(eq(parameters.reuseBuildId, 0), eq(parameters.reuseABuildId, 0)) }}"
+]
 STEPS = yaml.safe_load(
     (ROOT / ".azure-pipelines/cache-equivalence-steps.yml").read_text()
 )["steps"]
@@ -367,7 +370,10 @@ else:
         for job in JOBS:
             self.assertGreaterEqual(job["timeoutInMinutes"], 1440)
             self.assertEqual(job["workspace"]["clean"], "all")
-        downloads = COMPARE[2]["${{ each tree in split('B,C', ',') }}"]
+        downloads = next(
+            step["${{ each tree in split('B,C', ',') }}"] for step in COMPARE
+            if "${{ each tree in split('B,C', ',') }}" in step
+        )
         self.assertEqual(
             downloads[0]["${{ if eq(parameters.reuseBuildId, 0) }}"][0]["download"],
             "current",
@@ -379,6 +385,18 @@ else:
         for tree in ("A", "B", "C"):
             result = self.run_script(script_named(f"Build {tree}"))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            wheel = self.staging / f"tree{tree}/target/python-wheels/fixture.whl"
+            wheel.parent.mkdir(parents=True)
+            with zipfile.ZipFile(wheel, "w") as archive:
+                entry = zipfile.ZipInfo(
+                    "fixture.py",
+                    date_time=(2026, 1, ord(tree) - ord("A") + 1, 0, 0, 0),
+                )
+                archive.writestr(entry, "value = 1\n")
+            manifest_path = self.staging / f"tree{tree}/manifest.json"
+            manifest = json.loads(manifest_path.read_text())
+            manifest["files"]["python-wheels/fixture.whl"] = ARTIFACTS.digest(wheel)
+            manifest_path.write_text(json.dumps(manifest))
             shutil.rmtree(self.root / "target")
             (self.staging / f"tree{tree}").rename(
                 self.root / f"cache-equivalence-tree{tree}-vs"
@@ -389,6 +407,90 @@ else:
         for output in ("baseline", "report"):
             report = self.staging / output / "equivalence-report.json"
             self.assertTrue(report.stat().st_size)
+            results = json.loads(report.read_text())["results"]
+            self.assertTrue(any(
+                result["artifact"] == "python-wheels/fixture.whl"
+                and result["classification"] == "COSMETIC"
+                for result in results
+            ))
+
+    def test_comparison_prerequisites_install_missing_tools_and_fail_closed(self):
+        self.install_command("sudo", """#!/usr/bin/python3
+import json
+import os
+from pathlib import Path
+import sys
+with open(os.environ["TRACE"], "a") as trace:
+    trace.write(json.dumps(sys.argv[1:]) + "\\n")
+if "install" in sys.argv and not os.environ.get("BROKEN_INSTALL"):
+    Path("tools-installed").touch()
+""")
+        probe = """
+command() {
+    if [[ "$1" == "-v" ]]; then
+        case "$2" in
+            unzip|unsquashfs|qemu-img|fdisk|debugfs)
+                [[ -f tools-installed ]]
+                return
+                ;;
+            *) return 0 ;;
+        esac
+    fi
+    builtin command "$@"
+}
+"""
+        script = probe + script_named("Prepare and verify comparison", COMPARE)
+        result = self.run_script(script, BROKEN_INSTALL="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Required cache-equivalence tool unavailable: unzip", result.stderr)
+        (self.root / "make.jsonl").unlink()
+        result = self.run_script(script)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = [
+            json.loads(line)
+            for line in (self.root / "make.jsonl").read_text().splitlines()
+        ]
+        self.assertEqual(calls[0], ["-n", "apt-get", "update"])
+        self.assertEqual(
+            set(calls[1][7:]),
+            {"unzip", "squashfs-tools", "qemu-utils", "fdisk", "e2fsprogs"},
+        )
+        (self.root / "make.jsonl").unlink()
+        result = self.run_script(script)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.root / "make.jsonl").exists())
+
+    def test_comparison_only_reuses_a_and_bc_without_any_build_stage(self):
+        stages = PIPELINE["stages"][2]["${{ if ne(parameters.reuseABuildId, 0) }}"]
+        self.assertEqual([stage["stage"] for stage in stages], ["Compare"])
+        job = stages[0]["jobs"][0]
+        self.assertEqual(job["workspace"]["clean"], "all")
+        steps = job["steps"]
+        script = script_named("Validate comparison-only", steps)
+        result = self.run_script(script, REUSED_BC_BUILD="0")
+        self.assertNotEqual(result.returncode, 0)
+        result = self.run_script(script, REUSED_BC_BUILD="1303408")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            steps[1]["parameters"]["reuseABuildId"],
+            "${{ parameters.reuseABuildId }}",
+        )
+        a = next(
+            step["${{ else }}"][0]["inputs"] for step in COMPARE
+            if "${{ else }}" in step
+        )
+        self.assertEqual(a["pipelineId"], "${{ parameters.reuseABuildId }}")
+        self.assertTrue(a["allowFailedBuilds"])
+        self.assertEqual(a["artifactName"], "cache-equivalence-treeA-$(cacheNs)")
+        preflight = next(
+            index for index, step in enumerate(COMPARE)
+            if step.get("displayName") == "Prepare and verify comparison prerequisites"
+        )
+        download = next(
+            index for index, step in enumerate(COMPARE)
+            if "${{ if eq(parameters.reuseABuildId, 0) }}" in step
+        )
+        self.assertLess(preflight, download)
 
     def test_locked_b_ignores_republished_tags_and_rejects_wrong_pulled_content(self):
         self.prepare()

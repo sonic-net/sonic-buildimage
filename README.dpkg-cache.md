@@ -191,6 +191,20 @@ or relaxing any provenance/integrity checks, then creates new baseline/report
 artifacts. A mismatched original A cannot be reused as a valid baseline.
 Recovery does not rerun the independent audit or claim it as current-run proof.
 
+If all three build artifacts already exist with matching provenance, also set
+`reuseABuildId` to the run containing fresh A. This selects **comparison only**:
+no audit, image build or package build runs. `reuseBuildId` still selects B/C;
+`reuseSourceVersion` remains the original package SHA. The current pipeline
+revision supplies comparison tooling. All three original manifests and file
+hashes are verified unchanged before a new fresh A/B baseline and A/C report
+are generated. `reuseSlaveImages` is not needed when no image is rebuilt.
+
+Comparison jobs check their extraction prerequisites before downloading build
+artifacts. Missing wheel, squashfs, disk-image, partition, ext filesystem and
+ELF tools are installed using noninteractive APT, then checked again. A missing
+tool fails the job rather than generating an incomplete baseline. Baselines
+with extraction errors are not valid proof, even if a report artifact exists.
+
 A C build with no recorded cache restores fails rather than claiming equivalence.
 Missing comparison reports mean validation did not complete, not that the cache
 passed. Each leg publishes build logs, resource diagnostics, cache-hit evidence,

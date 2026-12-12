@@ -5,14 +5,52 @@ parameters:
 - name: reuseBuildId
   type: number
   default: 0
+- name: reuseABuildId
+  type: number
+  default: 0
 
 steps:
 - template: cache-equivalence-checkout.yml
   parameters:
     submodules: false
 
-- download: current
-  artifact: cache-equivalence-treeA-$(cacheNs)
+- script: |
+    set -euo pipefail
+    tools=(python3 dpkg-deb objcopy objdump unzip unsquashfs qemu-img fdisk debugfs)
+    packages=(python3 dpkg binutils binutils unzip squashfs-tools qemu-utils fdisk e2fsprogs)
+    declare -A missing=()
+    for index in "${!tools[@]}"; do
+      if ! command -v "${tools[$index]}" > /dev/null; then
+        missing["${packages[$index]}"]=1
+      fi
+    done
+    if (( ${#missing[@]} )); then
+      sudo -n apt-get update
+      sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install \
+        -y --no-install-recommends "${!missing[@]}"
+    fi
+    for tool in "${tools[@]}"; do
+      command -v "$tool" || {
+        echo "Required cache-equivalence tool unavailable: $tool" >&2
+        exit 1
+      }
+    done
+  displayName: 'Prepare and verify comparison prerequisites'
+
+- ${{ if eq(parameters.reuseABuildId, 0) }}:
+  - download: current
+    artifact: cache-equivalence-treeA-$(cacheNs)
+- ${{ else }}:
+  - task: DownloadPipelineArtifact@2
+    inputs:
+      buildType: specific
+      project: $(System.TeamProject)
+      definition: $(System.DefinitionId)
+      buildVersionToDownload: specific
+      pipelineId: ${{ parameters.reuseABuildId }}
+      allowFailedBuilds: true
+      artifactName: cache-equivalence-treeA-$(cacheNs)
+      targetPath: $(Pipeline.Workspace)/cache-equivalence-treeA-$(cacheNs)
 - ${{ each tree in split('B,C', ',') }}:
   - ${{ if eq(parameters.reuseBuildId, 0) }}:
     - download: current
