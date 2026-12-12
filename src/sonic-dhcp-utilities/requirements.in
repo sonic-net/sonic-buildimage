@@ -10,4 +10,4 @@ markupsafe==3.0.3
 six==1.17.0
 
 # Preserve the existing setup.cfg coverage gate.
-pytest-cov==7.0.0
+pytest-cov==7.1.0

@@ -12,9 +12,9 @@ sonic_dependencies = ['sonic-py-common']
 
 # Common dependencies for Python 2 and 3
 dependencies = [
-    'bitarray==2.8.5',
+    'bitarray==2.9.3',
     'lxml>=4.9.1',
-    'netaddr==0.8.0',
+    'netaddr==0.10.1',
 ]
 
 if sys.version_info.major == 3:
@@ -37,7 +37,7 @@ else:
         # Jinja2 v3.0.0+ dropped support for Python 2.7.
         'future',
         'Jinja2<3.1.7',
-        'pyangbind==0.6.0',
+        'pyangbind==0.8.7',
         # PyYAML 6.0 and newer dropped support for Python 2.7
         'pyyaml==5.4.1',
     ]
