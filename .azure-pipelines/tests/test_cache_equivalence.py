@@ -889,6 +889,20 @@ if args[0] == "cp" and args[2].endswith(":/cache.tgz"):
 
 
 class SedutilPackagingTests(unittest.TestCase):
+    def test_sedutil_rules_preserve_the_default_make_goal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            makefile = Path(directory) / "Makefile"
+            makefile.write_text(
+                "CONFIGURED_ARCH := amd64\nDEBS_PATH := target/debs\n"
+                "include rules/sedutil.mk\n"
+                "all:\n\t@printf 'original default goal\\n'\n"
+            )
+            result = subprocess.run(
+                ["/usr/bin/make", "-s", "-f", str(makefile)],
+                cwd=ROOT, capture_output=True, text=True, check=True,
+            )
+            self.assertEqual(result.stdout, "original default goal\n")
+
     def test_sedutil_package_modes_do_not_depend_on_caller_umask(self):
         source = (ROOT / "slave.mk").read_text().split(
             "$(addprefix $(DEBS_PATH)/, $(SONIC_MAKE_DEBS)) :", 1
