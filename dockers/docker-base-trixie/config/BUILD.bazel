@@ -146,13 +146,13 @@ account_layer(
     groups = [{
         "name": "redis",
         "password": "x",
-        "gid": 101,
+        "gid": 400,
     }],
     users = [{
         "username": "redis",
         "password": "x",
-        "uid": 100,
-        "gid": 101,
+        "uid": 400,
+        "gid": 400,
         "home": "/var/lib/redis",
         "shell": "/usr/sbin/nologin",
     }],
