@@ -1,0 +1,11 @@
+--- a/uds.c	2026-12-08 13:24:43.118099870 -0500
++++ b/uds.c	2026-12-08 13:24:43.118099870 -0500
+@@ -72,7 +72,7 @@
+ 	strncpy(sa.sun_path, name, sizeof(sa.sun_path) - 1);
+ 
+ 	if (!unlink(name))
+-		pr_err("uds: removed existing %s", name);
++		pr_warning("uds: removed existing %s", name);
+ 
+ 	err = bind(fd, (struct sockaddr *) &sa, sizeof(sa));
+ 	if (err < 0) {
