@@ -211,7 +211,7 @@ class TestDeviceInfo(object):
             mock_localhost_info.return_value = "Mellanox-SN2700"
             for _ in range(5):
                 assert device_info.get_hwsku() == "Mellanox-SN2700"
-            mock_localhost_info.assert_called_once_with("hwsku")
+            mock_localhost_info.assert_called_once_with("hwsku", use_tcp=True)
         finally:
             device_info.hwsku_info = None
 
@@ -234,6 +234,38 @@ class TestDeviceInfo(object):
             assert mock_localhost_info.call_count == 3
         finally:
             device_info.hwsku_info = None
+
+    @pytest.mark.parametrize("lookup", [
+        "get_path_to_platform_dir",
+        "get_paths_to_platform_and_hwsku_dirs",
+        "get_path_to_port_config_file",
+    ])
+    def test_device_paths_read_cold_metadata_over_unix(self, lookup, tmp_path, monkeypatch):
+        monkeypatch.delenv("PLATFORM", raising=False)
+        monkeypatch.setattr(device_info, "MACHINE_CONF_PATH", str(tmp_path / "machine.conf"))
+        monkeypatch.setattr(device_info, "HOST_DEVICE_PATH", str(tmp_path))
+        monkeypatch.setattr(device_info, "CONTAINER_PLATFORM_PATH", str(tmp_path / "container-platform"))
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        platform_dir = tmp_path / "test-platform"
+        hwsku_dir = platform_dir / "test-sku"
+        hwsku_dir.mkdir(parents=True)
+        port_config = hwsku_dir / "port_config.ini"
+        port_config.touch()
+        expected = {
+            "get_path_to_platform_dir": str(platform_dir),
+            "get_paths_to_platform_and_hwsku_dirs": (str(platform_dir), str(hwsku_dir)),
+            "get_path_to_port_config_file": str(port_config),
+        }
+        connector = mock.Mock()
+        connector.return_value.get_table.return_value = {
+            "localhost": {"platform": "test-platform", "hwsku": "test-sku"},
+        }
+        monkeypatch.setattr(device_info, "ConfigDBConnector", connector)
+
+        assert getattr(device_info, lookup)(use_tcp=False) == expected[lookup]
+        assert connector.call_args_list
+        assert all(call == mock.call(use_unix_socket_path=True) for call in connector.call_args_list)
+        assert device_info.hwsku_info == (None if lookup == "get_path_to_platform_dir" else "test-sku")
 
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.get_sonic_version_info")
@@ -862,8 +894,8 @@ def test_runtime_metadata_uses_supplied_hwsku(monkeypatch, tmp_path):
     monkeypatch.setattr(device_info, "is_chassis", lambda: False)
     monkeypatch.setattr(device_info, "is_multi_npu", lambda: False)
     monkeypatch.setattr(device_info, "is_macsec_supported", lambda: 0)
-    monkeypatch.setattr(device_info, "get_platform", lambda: "test-platform")
-    monkeypatch.setattr(device_info, "get_path_to_platform_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(device_info, "get_platform", lambda *, use_tcp=True: "test-platform")
+    monkeypatch.setattr(device_info, "get_path_to_platform_dir", lambda *, use_tcp=True: str(tmp_path))
     sku_path = tmp_path / "test-sku"
     sku_path.mkdir()
     (sku_path / "port_config.ini").touch()
