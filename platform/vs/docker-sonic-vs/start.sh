@@ -142,7 +142,7 @@ fi
 
 /usr/bin/configdb-load.sh
 
-if [ "$HWSKU" = "brcm_gearbox_vs" ]; then
+if [ "$HWSKU" = "brcm_gearbox_vs" ] || [ "$HWSKU" = "brcm_gearbox_breakout_vs" ]; then
     supervisorctl start gbsyncd
     supervisorctl start gearsyncd
 fi
