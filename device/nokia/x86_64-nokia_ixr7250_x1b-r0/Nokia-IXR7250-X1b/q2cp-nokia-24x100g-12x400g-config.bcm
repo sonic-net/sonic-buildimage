@@ -1126,6 +1126,12 @@ ucode_port_36=CDGE1:core_0.36
 ucode_port_37=RCY0:core_0.37
 ucode_port_38=OLP:core_1.38
 
+#Eventor Port for SFLOW
+ucode_port_39=EVENTOR:core_0.39
+tm_port_header_type_in_39=INJECTED
+eventor_sbus_dma_channels=1,0,1,1
+sai_eventor_port_lane_base=1000
+
 ######################################################################################################
 # NIF Serdes DFE & LPDFE ON FIREFLY
 # EDITED ON 23-NOV-2023 by josmond
