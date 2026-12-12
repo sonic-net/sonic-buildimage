@@ -11,7 +11,7 @@ the registered `sonic-yang-mgmt` library and its libyang binding, and pinned
 Python packages. These targets use Python 3.13 on native AMD64 and ARM64
 with a Debian Trixie execution environment for the native dependencies.
 Install `build-essential` for the native GCC/G++ execution tools: the pinned
-bitarray 2.8.1 dependency builds a Python 3.13 wheel from source, and the pip
+bitarray 2.8.5 dependency builds a Python 3.13 wheel from source, and the pip
 hub explicitly selects these compilers.
 `//src/sonic-config-engine:templates` exposes the existing `data/*` templates.
 
@@ -145,12 +145,13 @@ their resolved package versions and hashes; `MODULE.bazel` loads it once as
 resolving the requirements again.
 
 The source suites use `swsssdk` from the exact revision recorded by Make's
-submodule. Its Python 3 metadata requires `redis>=4.5.4`, so this lock selects
-4.5.4 even though the legacy Trixie builder initially installs 3.5.3.
-`redis-dump-load` uses the registry module `redis-dump-load@1.1.sonic.1`,
-which owns Make's exact source revision and patches. The pip source pin remains
-for the legacy SWSSSDK test dependency; production consumers use
-`@redis_dump_load//:redisdl` and `@redis_dump_load//:wheel`.
+submodule through the test-only `@legacy_swsssdk//:swsssdk` target. Its Python 3
+metadata requires `redis>=4.5.4`, so this lock selects 4.5.4 even though the legacy
+Trixie builder initially installs 3.5.3. The SDK target depends directly on
+`@redis_dump_load//:redisdl`, which uses Make's exact source revision and patches.
+Do not add a pip `redis-dump-load` dependency: its unpatched module would shadow
+the patched library in source tests. Installed-wheel tests use
+`@redis_dump_load//:wheel`.
 
 After editing either input, regenerate the shared lock from the repository root
 with uv 0.12.18, for the native Linux AMD64/ARM64 Python 3.13 builds:

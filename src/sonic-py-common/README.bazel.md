@@ -18,9 +18,13 @@ Keep installed package declarations aligned with `setup.py`. Declare a new
 third-party import in `BUILD.bazel` and this directory's `requirements.in`.
 Config-engine includes that file and resolves both components into one shared
 `src/sonic-config-engine/requirements_lock.txt`; both use `@config_engine_pip`
-for pip dependencies. Production
-`redis-dump-load` uses the registry module; its pip source pin is retained only
-for the legacy SWSSSDK test dependency.
+for pip dependencies. Both production and legacy SWSSSDK tests use the patched
+`@redis_dump_load` library. The test-only `@legacy_swsssdk//:swsssdk` target uses
+Make's pinned SDK source without pulling an unpatched pip copy of `redisdl`
+into the test runfiles.
+The full source suite also installs the patched Redis wheel into its private
+dependency fixture so `setup.py` subprocesses can verify its real distribution
+metadata when building sdists.
 For example, change the `natsort` pin here, then
 [regenerate the shared lock](../sonic-config-engine/README.bazel.md#python-dependencies).
 SONiC libraries depend on targets maintained by their owning repositories.
