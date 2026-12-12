@@ -1,6 +1,7 @@
 """Run a component's complete existing pytest suite in writable declared inputs."""
 
 import argparse
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -42,6 +43,7 @@ def main():
     parser.add_argument("--yang-config", type=Path)
     parser.add_argument("--cfggen", type=Path)
     parser.add_argument("--sibling-setup", type=Path, action="append", default=[])
+    parser.add_argument("--dependency-wheel", type=Path, action="append", default=[])
     args = parser.parse_args()
     # Preserve the runfiles path: resolving an individual source symlink would
     # copy undeclared files from the original checkout outside the sandbox.
@@ -71,8 +73,14 @@ def main():
     # same empty build-host context, then let individual tests supply them.
     for name in ("PLATFORM", "NAMESPACE_ID", "CFGGEN_UNIT_TESTING", "CFGGEN_UNIT_TESTING_TOPOLOGY"):
         os.environ.pop(name, None)
-    with tempfile.TemporaryDirectory(prefix="sonic-component-tests-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sonic-component-tests-") as temporary, ExitStack() as stack:
         root = Path(temporary)
+        if args.dependency_wheel:
+            from tools.bazel.tests.integration.installed_wheel_fixture import installed_wheels
+
+            dependency = stack.enter_context(installed_wheels(
+                [path.absolute() for path in args.dependency_wheel], exclude_source_roots=[]))
+            imports.insert(0, str(dependency.site))
         if cfggen:
             # Existing component tests invoke the installed command by name.
             commands = root / "bin"
