@@ -361,5 +361,12 @@
         "eStr": [
             "Vlan4095 is reserved"
         ]
+    },
+    "BGP_GLOBALS_EBGP_REQUIRES_POLICY_FALSE": {
+        "desc": "BGP_GLOBALS with ebgp_requires_policy disabled."
+    },
+    "BGP_GLOBALS_EBGP_REQUIRES_POLICY_INVALID": {
+        "desc": "BGP_GLOBALS with a non-boolean ebgp_requires_policy.",
+        "eStrKey": "InvalidValue"
     }
 }

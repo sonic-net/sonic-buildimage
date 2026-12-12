@@ -9,6 +9,9 @@
   * [Incremental Configuration](#incremental-configuration)
 * [<strong>Redis and Json Schema</strong>](#redis-and-json-schema)
   * [ACL and Mirroring](#acl-and-mirroring)
+  * [BGP Globals (frr_mgmt_framework)](#bgp-globals-frr_mgmt_framework)
+  * [Device-wide routing knobs (frr_mgmt_framework)](#device-wide-routing-knobs-frr_mgmt_framework)
+  * [Route Map (frr_mgmt_framework)](#route-map-frr_mgmt_framework)
   * [BGP BBR](#bgp-bbr)
   * [ASIC SDK health event](#asic-sdk-health-event)
   * [BGP Device Global](#bgp-device-global)
@@ -452,6 +455,82 @@ DSCP's queue mapping, explicitly set `TC_ACTION` to that DSCP's traffic class
 from the ingress port's effective `DSCP_TO_TC_MAP`. The egress port's
 `TC_TO_QUEUE_MAP` determines the queue. Update the rule's `TC_ACTION` if that
 DSCP-to-TC mapping changes.
+
+### BGP Globals (frr_mgmt_framework)
+
+The **BGP_GLOBALS** table holds per-VRF BGP instance configuration in `frr_mgmt_framework`
+(FRR "unified") mode. The **ebgp_requires_policy** field controls whether an eBGP session
+requires an inbound/outbound policy before routes are accepted or advertised. It defaults to
+true (FRR's built-in default); set it to false to allow eBGP routes without a configured policy.
+
+```
+{
+    "BGP_GLOBALS": {
+        "default": {
+            "local_asn": "65100",
+            "ebgp_requires_policy": "false"
+        }
+    }
+}
+```
+
+### Device-wide routing knobs (frr_mgmt_framework)
+
+Three `DEVICE_METADATA|localhost` fields are consumed by `frr_mgmt_framework` to reproduce
+settings the bgpcfgd path renders from its own templates. All three are optional and
+opt-in: when a field is absent nothing is emitted and the routing stack's own default
+applies, so an upgrade changes no existing installation.
+
+| Field | Effect | When unset |
+|---|---|---|
+| **nexthop_group_keep_time** | Seconds (1-3600) to retain an unused nexthop group before deleting it. | Routing stack default (180 seconds) |
+| **zebra_nexthop** | `enabled` programs nexthop groups into the kernel; `disabled` turns that off. | Routing stack default |
+| **suppress-fib-pending** | `enabled` makes BGP wait for FIB installation before announcing routes. | Routing stack default |
+
+**nexthop_group_keep_time** is only supported when `frr_mgmt_framework_config` is true; on
+the bgpcfgd path the value is fixed by that module's own template. The other two fields are
+shared with the bgpcfgd path — **suppress-fib-pending** is also what `config
+suppress-fib-pending` writes and what `route_check.py` reads, so it stays the single source
+of truth regardless of which daemon renders the routing config.
+
+**nexthop_group_keep_time** and **suppress-fib-pending** apply both at boot (template render)
+and at runtime, so a CONFIG_DB write takes effect without a `config reload`.
+**zebra_nexthop** only takes effect at boot, as its model describes.
+
+```
+{
+    "DEVICE_METADATA": {
+        "localhost": {
+            "frr_mgmt_framework_config": "true",
+            "nexthop_group_keep_time": "1",
+            "zebra_nexthop": "enabled",
+            "suppress-fib-pending": "enabled"
+        }
+    }
+}
+```
+
+### Route Map (frr_mgmt_framework)
+
+The **ROUTE_MAP** table defines route-map entries (keyed by `name|stmt_name`) in
+`frr_mgmt_framework` mode. In addition to the match/set clauses, the following fields are
+supported:
+
+- **set_on_match_action** — route-map continue-flow action after a match: `ON_MATCH_NEXT`
+  (fall through to the next entry) or `ON_MATCH_GOTO` (jump to **set_on_match_goto**).
+- **set_on_match_goto** — target entry sequence number for `ON_MATCH_GOTO` (uint16, 1..65535). It must be greater than this entry's `stmt_name`, is required when **set_on_match_action** is `ON_MATCH_GOTO`, and is refused otherwise.
+
+```
+{
+    "ROUTE_MAP": {
+        "FROM_BGP_PEER_V4|10": {
+            "route_operation": "permit",
+            "call_route_map": "ALLOW_LIST_DEPLOYMENT_ID_0_V4",
+            "set_on_match_action": "ON_MATCH_NEXT"
+        }
+    }
+}
+```
 
 ### BGP BBR
 

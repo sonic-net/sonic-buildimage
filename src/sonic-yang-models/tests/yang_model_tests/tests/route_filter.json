@@ -71,6 +71,14 @@
         "desc": "Configure route map table with non-existent set extended community set name.",
         "eStrKey": "LeafRef"
     },
+    "ROUTE_MAP_ON_MATCH_GOTO_MISSING_TARGET": {
+        "desc": "Configure route map table with set_on_match_action ON_MATCH_GOTO but no set_on_match_goto target.",
+        "eStr": ["set_on_match_goto must be set"]
+    },
+    "ROUTE_MAP_ON_MATCH_GOTO_BACKWARD_TARGET": {
+        "desc": "Configure route map table with a set_on_match_goto target not greater than stmt_name.",
+        "eStr": ["set_on_match_goto must be greater than"]
+    },
     "ROUTE_PREFIX_VALID": {
         "desc": "Configure prefix table."
     },
@@ -135,6 +143,12 @@
         "eStr": [
             "Vlan4095 is reserved"
         ]
+    },
+    "ROUTE_MAP_ON_MATCH_NEXT_VALID": {
+        "desc": "Configure route map table with set_on_match_action ON_MATCH_NEXT."
+    },
+    "ROUTE_MAP_ON_MATCH_NEXT_WITH_GOTO": {
+        "desc": "Configure route map table with a set_on_match_goto target while set_on_match_action is ON_MATCH_NEXT.",
+        "eStrKey": "When"
     }
 }
-

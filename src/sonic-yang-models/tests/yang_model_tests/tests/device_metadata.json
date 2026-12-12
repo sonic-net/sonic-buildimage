@@ -324,5 +324,18 @@
     "DEVICE_METADATA_INVALID_HOSTNAME_CRLF": {
         "desc": "Verifying hostname rejects a carriage return and line feed.",
         "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_VALID_NEXTHOP_GROUP_KEEP_TIME": {
+        "desc": "DEVICE_METADATA nexthop_group_keep_time with frr_mgmt_framework_config true."
+    },
+    "DEVICE_METADATA_NEXTHOP_GROUP_KEEP_TIME_NO_FRR_MGMT": {
+        "desc": "DEVICE_METADATA nexthop_group_keep_time without frr_mgmt_framework_config.",
+        "eStr": [
+            "nexthop_group_keep_time is only supported when frr_mgmt_framework_config is true"
+        ]
+    },
+    "DEVICE_METADATA_NEXTHOP_GROUP_KEEP_TIME_OUT_OF_RANGE": {
+        "desc": "DEVICE_METADATA nexthop_group_keep_time above the 3600 second maximum.",
+        "eStrKey": "Range"
     }
 }

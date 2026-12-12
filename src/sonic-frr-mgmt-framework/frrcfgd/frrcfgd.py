@@ -509,6 +509,26 @@ def handle_rmap_set_metric(daemon, cmd_str, op, st_idx, args, data):
                                    CommandArgument(daemon, True, metric_param)))
     return cmd_list
 
+def handle_rmap_on_match(daemon, cmd_str, op, st_idx, args, data):
+    # Render the route-map 'on-match' continue-flow clause from the set_on_match_action enum
+    # (ON_MATCH_NEXT -> 'on-match next', ON_MATCH_GOTO -> 'on-match goto <seq>' using the
+    # companion set_on_match_goto value). Mirrors handle_rmap_set_metric's action+value shape.
+    no_op = 'no ' if op == CachedDataWithOp.OP_DELETE else ''
+    action = args[0] if len(args) >= 1 else ''
+    goto = args[1] if len(args) >= 2 else ''
+    if action == 'ON_MATCH_NEXT':
+        on_match_param = 'next'
+    elif action == 'ON_MATCH_GOTO':
+        if goto == '':
+            syslog.syslog(syslog.LOG_ERR, 'set_on_match_action ON_MATCH_GOTO requires set_on_match_goto: {}'.format(args))
+            return None
+        on_match_param = 'goto {}'.format(goto)
+    else:
+        syslog.syslog(syslog.LOG_ERR, 'invalid set_on_match_action {}'.format(action))
+        return None
+    return [cmd_str.format(CommandArgument(daemon, True, no_op),
+                           CommandArgument(daemon, True, on_match_param))]
+
 class BGPKeyMapInfo:
     def __init__(self, cmd_str, hdlr, data):
         self.daemons, self.run_cmd = extract_cmd_daemons(cmd_str)
@@ -1799,6 +1819,7 @@ class BGPConfigDaemon:
                       ('disable_ebgp_connected_rt_check',               '{no:no-prefix}bgp disable-ebgp-connected-route-check', ['true', 'false']),
                       ('fast_external_failover',                        '{no:no-prefix}bgp fast-external-failover', ['true', 'false', True]),
                       ('network_import_check',                          '{no:no-prefix}bgp network import-check', ['true', 'false']),
+                      ('ebgp_requires_policy',                          '{no:no-prefix}bgp ebgp-requires-policy', ['true', 'false', True]),
                       ('graceful_shutdown',                             '{no:no-prefix}bgp graceful-shutdown', ['true', 'false']),
                       ('rr_clnt_to_clnt_reflection',                    '{no:no-prefix}bgp client-to-client reflection', ['true', 'false', True]),
                       ('max_dynamic_neighbors',                         '{no:no-prefix}bgp listen limit {}'),
@@ -1942,6 +1963,7 @@ class BGPConfigDaemon:
                          ('match_as_path',                  '[bgpd]{no:no-prefix}match as-path {}'),
                          ('match_src_vrf',                  '[bgpd]{no:no-prefix}match source-vrf {}'),
                          ('call_route_map',                 '{no:no-prefix}call {:enable-only}'),
+                         (['set_on_match_action', '+set_on_match_goto'], '{}on-match {} ', handle_rmap_on_match),
                          ('set_origin',                     '[bgpd]{no:no-prefix}set origin {:tolower}'),
                          ('set_local_pref',                 '[bgpd]{no:no-prefix}set local-preference {}'),
                          ('set_next_hop',                   '{no:no-prefix}set ip next-hop {}'),
@@ -2104,8 +2126,26 @@ class BGPConfigDaemon:
                              ('icmp_tos', 'tos {}', handle_ip_sla_common),
                            ]
 
+    # Device-wide routing knobs living in DEVICE_METADATA|localhost. bgpcfgd renders these
+    # from its zebra template; frrcfgd did not, so a frrcfgd DUT silently ran with different
+    # behaviour -- e.g. losing 'zebra nexthop-group keep 1' reverts nexthop-group retention
+    # to FRR's 180s default, which shows up much later as unstable nexthop-group counts.
+    #
+    # Every entry is opt-in: an absent field emits nothing and leaves FRR's own default in
+    # place, so upgrading changes no existing installation. Only an explicit value -- set by
+    # an operator or by the sonic-mgmt config migrator -- alters behaviour.
+    #
+    # 'bgp suppress-fib-pending' is deliberately NOT here: it is rendered in the default
+    # BGP instance only, as bgpcfgd does, so metadata_handler() frames it with that
+    # instance's 'router bgp <asn>'. 'zebra_nexthop' is not here either: its YANG model
+    # says it only takes effect at boot, so it is rendered by the startup template alone.
+    device_metadata_key_map = [
+            ('nexthop_group_keep_time', '[zebra]{no:no-prefix}zebra nexthop-group keep {}'),
+    ]
 
-    tbl_to_key_map = {'BGP_GLOBALS':                    global_key_map,
+
+    tbl_to_key_map = {'DEVICE_METADATA':                device_metadata_key_map,
+                      'BGP_GLOBALS':                    global_key_map,
                       'BGP_GLOBALS_AF':                 global_af_key_map,
                       'BGP_GLOBALS_LISTEN_PREFIX':      listen_prefix_key_map,
                       'BGP_NEIGHBOR':                   cmn_key_map[0:2] + nbr_key_map + cmn_key_map[2:],
@@ -2354,6 +2394,8 @@ class BGPConfigDaemon:
             self.metadata_asn = db_entry['bgp_asn']
         else:
             self.metadata_asn = None
+        self.suppress_fib_pending = (db_entry['suppress-fib-pending']
+                                     if 'suppress-fib-pending' in db_entry else None)
         if 'docker_routing_config_mode' in db_entry:
             self.config_mode = db_entry['docker_routing_config_mode']
         else:
@@ -2570,6 +2612,48 @@ class BGPConfigDaemon:
         else:
             syslog.syslog(syslog.LOG_ERR, 'Ignore invalid DEVICE_METADATA bgp_asn: {!r}'.format(
                 data['bgp_asn']))
+        self.__update_suppress_fib_pending(data)
+        # Device-wide zebra knobs (see device_metadata_key_map). Routed through the common
+        # table path so a CONFIG_DB change is pushed to FRR live, not only at the next
+        # config reload / template render.
+        self.bgp_table_handler_common(table, key, data)
+
+    def __update_suppress_fib_pending(self, data):
+        """Apply DEVICE_METADATA|localhost:suppress-fib-pending to FRR.
+
+        Rendered in the default BGP instance only, as bgpcfgd does; FRR's top-level
+        'bgp suppress-fib-pending' would also apply it to every VRF instance, which
+        bgpcfgd does not. DEVICE_METADATA stays the single source of truth -- it is what
+        `config suppress-fib-pending` writes and what route_check.py reads.
+
+        Absent from the start emits nothing; removing the field restores the default
+        (disabled), matching what the startup template renders after a restart.
+        """
+        state = (data or {}).get('suppress-fib-pending')
+        if state is None and self.suppress_fib_pending is not None:
+            state = 'disabled'
+        self.suppress_fib_pending = state
+        self.__apply_suppress_fib_pending()
+
+    def __apply_suppress_fib_pending(self):
+        state = self.suppress_fib_pending
+        if state is None:
+            return
+        if state not in ('enabled', 'disabled'):
+            syslog.syslog(syslog.LOG_ERR,
+                          '[bgp cfgd] invalid suppress-fib-pending value {}'.format(state))
+            return
+        local_asn = self.bgp_asn.get(self.DEFAULT_VRF)
+        if local_asn is None:
+            # applied when BGP_GLOBALS|default creates the instance
+            syslog.syslog(syslog.LOG_DEBUG,
+                          '[bgp cfgd] no default BGP instance yet; deferring suppress-fib-pending')
+            return
+        no_prefix = '' if state == 'enabled' else 'no '
+        command = ['vtysh', '-c', 'configure terminal',
+                   '-c', 'router bgp {} vrf {}'.format(local_asn, self.DEFAULT_VRF),
+                   '-c', '{}bgp suppress-fib-pending'.format(no_prefix)]
+        self.__run_command('DEVICE_METADATA', command, ['bgpd'])
 
     def bfd_handler(self, table, key, data):
         syslog.syslog(syslog.LOG_INFO, '[bgp cfgd](bfd) value for {} changed to {}'.format(key, data))
@@ -2752,13 +2836,15 @@ class BGPConfigDaemon:
             chk_attrs = ['asn', 'peer_type', 'peer_group_name']
         else:
             chk_attrs = ['peer_group_name']
-        for attr in chk_attrs:
-            val = data.get(attr, None)
-            if val is not None:
-                if val.op == CachedDataWithOp.OP_ADD:
-                    return 'apply'
-                elif val.op == CachedDataWithOp.OP_DELETE:
-                    return 'delete'
+        ops = {data[attr].op for attr in chk_attrs if attr in data}
+        if CachedDataWithOp.OP_DELETE in ops:
+            # 'no neighbor X remote-as' and 'no neighbor X peer-group' both make bgpd drop
+            # the peer: if the row still names a remote-as, type or group, render it again
+            keep_attrs = ['asn', 'peer_type'] if is_pg else ['asn', 'peer_type', 'peer_group_name']
+            kept = {data[attr].op for attr in keep_attrs if attr in data} - {CachedDataWithOp.OP_DELETE}
+            return 'recreate' if kept else 'delete'
+        if CachedDataWithOp.OP_ADD in ops:
+            return 'apply'
         return None
 
     def __apply_config_op_success(self, data, cfg_data={}):
@@ -2903,6 +2989,8 @@ class BGPConfigDaemon:
                             if self.__run_command(table, command):
                                 syslog.syslog(syslog.LOG_DEBUG, 'set local_asn %s to VRF %s, re-apply all VRF related tables' % (dval.data, vrf))
                                 self.bgp_asn[vrf] = dval.data
+                                if vrf == self.DEFAULT_VRF:
+                                    self.__apply_suppress_fib_pending()
                                 self.__apply_dep_vrf_table(vrf, 'ROUTE_REDISTRIBUTE')
                                 dval.status = CachedDataWithOp.STAT_SUCC
                             else:
@@ -2963,8 +3051,16 @@ class BGPConfigDaemon:
                         cmd += ['-c', 'sid {} locator {} behavior {} vrf {}'.format(key, prefix, data['action'].data, data['decap_vrf'].data)]
                     elif data['action'].data == 'uN':
                         cmd += ['-c', 'sid {} locator {} behavior {} '.format(key, prefix, data['action'].data)]
+                    elif data['action'].data == 'uA':
+                        if 'interface' not in data:
+                            syslog.syslog(syslog.LOG_ERR, 'SRV6_MY_SIDS {}|{}: uA requires interface'.format(prefix, key))
+                            continue
+                        sid_cmd = 'sid {} locator {} behavior uA interface {}'.format(key, prefix, data['interface'].data)
+                        if 'adj' in data:
+                            sid_cmd += ' nexthop {}'.format(data['adj'].data)
+                        cmd += ['-c', sid_cmd]
                     else:
-                        syslog.syslog(syslog.LOG_ERR, 'failed running SRV6 POLICY config command, not support action %s'.format(data['action'].data))
+                        syslog.syslog(syslog.LOG_ERR, 'failed running SRV6 POLICY config command, not support action {}'.format(data['action'].data))
                         continue
                     if not self.__run_command(table, cmd):
                         syslog.syslog(syslog.LOG_ERR, 'failed running SRV6 SRV6_MY_SIDS config command')
@@ -2992,6 +3088,7 @@ class BGPConfigDaemon:
             elif table == 'BGP_NEIGHBOR' or table == 'BGP_PEER_GROUP':
                 is_peer_group = table == 'BGP_PEER_GROUP'
                 if not del_table:
+                    pg_created = False
                     if is_peer_group:
                         # if peer group is not created, create it before setting other attributes
                         if key not in self.bgp_peer_group.setdefault(vrf, {}):
@@ -3002,6 +3099,7 @@ class BGPConfigDaemon:
                                 syslog.syslog(syslog.LOG_ERR, 'failed to create peer-group %s for VRF %s' % (key, vrf))
                                 continue
                             self.bgp_peer_group[vrf][key] = BGPPeerGroup(vrf)
+                            pg_created = True
                     elif not self.__peer_is_ip(key):
                         if key not in self.bgp_intf_nbr.setdefault(vrf, set()):
                             command = ['vtysh', '-c', 'configure terminal',
@@ -3035,13 +3133,22 @@ class BGPConfigDaemon:
                         else:
                             peer_grp.ref_nbrs.discard(key)
                     nbr_action = self.__nbr_impl_action(data, key, is_peer_group)
+                    if pg_created:
+                        # neighbors may have been rejected before the group existed
+                        nbr_action = 'apply'
                     if nbr_action == 'delete':
-                        if not is_peer_group and self.__peer_is_ip(key):
-                            # delete asn or peer_group will delete all neighbor
+                        if not is_peer_group:
+                            # bgpd dropped the peer; forget it, interface neighbors included
                             self.__delete_vrf_neighbor(vrf, key, data, False)
                         elif is_peer_group:
                             # clear associated neighbor list in cache
                             self.__delete_pg_neighbors(vrf, key)
+                    elif nbr_action == 'recreate':
+                        # bgpd dropped the peer with its old remote-as: render the row again
+                        if is_peer_group:
+                            self.__delete_pg_neighbors(vrf, key)
+                        self.__delete_vrf_neighbor(vrf, key, data, is_peer_group)
+                        self.__apply_dep_vrf_table(vrf, table, key)
                     elif nbr_action == 'apply':
                         if is_peer_group:
                             syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s peer_group %s' % (vrf, key))
@@ -3049,13 +3156,9 @@ class BGPConfigDaemon:
                             self.__apply_dep_vrf_table(vrf, 'BGP_GLOBALS_LISTEN_PREFIX', match = match_pg)
                             match_nbr = lambda data: data.get('peer_group_name', None) == key
                             self.__apply_dep_vrf_table(vrf, 'BGP_NEIGHBOR', match = match_nbr)
-                            for af in ['ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn']:
-                                syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s peer_group %s af %s' % (vrf, key, af))
-                                self.__apply_dep_vrf_table(vrf, 'BGP_PEER_GROUP_AF', key, af)
-                        else:
-                            for af in ['ipv4_unicast', 'ipv6_unicast']:
-                                syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s neighbor %s af %s' % (vrf, key, af))
-                                self.__apply_dep_vrf_table(vrf, 'BGP_NEIGHBOR_AF', key, af)
+                        for af in sorted(self.bgp_afi_safi_values):
+                            syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s %s %s af %s' % (vrf, table, key, af))
+                            self.__apply_dep_vrf_table(vrf, table + '_AF', key, af)
                 else:
                     # Neighbor is deleted
                     if is_peer_group:
@@ -4006,6 +4109,15 @@ class BGPConfigDaemon:
                     if not key_map.run_command(self, table, data, cmd_prefix):
                         syslog.syslog(syslog.LOG_ERR, 'failed running PIM config command')
                         continue
+
+            elif table == 'DEVICE_METADATA':
+                # Device-wide zebra knobs (device_metadata_key_map). These are top-level FRR
+                # commands, so the prefix is just 'configure terminal' -- no VRF or router-bgp
+                # framing. suppress-fib-pending is NOT handled here; it is rendered in the
+                # default BGP instance only, so metadata_handler() emits it separately.
+                if not key_map.run_command(self, table, data, ['configure terminal']):
+                    syslog.syslog(syslog.LOG_ERR, 'failed running DEVICE_METADATA config command')
+                    continue
 
             elif table == 'PIM_GLOBALS':
 
