@@ -8,7 +8,6 @@ $(DOCKER_HFT)_PATH = $(DOCKERS_PATH)/$(DOCKER_HFT_STEM)
 
 # countersyncd is shipped by the swss package, which docker-swss-layer-trixie
 # already installs, so docker-hft only adds its own scripts on top of it.
-$(DOCKER_HFT)_DBG_DEPENDS = $($(DOCKER_SWSS_LAYER_TRIXIE)_DBG_DEPENDS)
 $(DOCKER_HFT)_DBG_IMAGE_PACKAGES = $($(DOCKER_SWSS_LAYER_TRIXIE)_DBG_IMAGE_PACKAGES)
 
 $(DOCKER_HFT)_LOAD_DOCKERS += $(DOCKER_SWSS_LAYER_TRIXIE)
