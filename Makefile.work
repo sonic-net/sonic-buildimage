@@ -191,6 +191,13 @@ ifeq ($(ENABLE_DOCKER_BASE_PULL),)
 	override ENABLE_DOCKER_BASE_PULL = n
 endif
 
+ifeq ($(ENABLE_DOCKER_BASE_PULL),y)
+# The '(' before each case pattern keeps the parentheses of $(shell ...) balanced.
+ifeq ($(shell case '$(subst ','\'',$(strip $(DOCKER_BASE_PULL_TIMEOUT)))' in (''|*[!0-9]*) ;; (*) echo ok ;; esac),)
+$(error DOCKER_BASE_PULL_TIMEOUT must be a whole number of seconds, not '$(DOCKER_BASE_PULL_TIMEOUT)')
+endif
+endif
+
 ifeq ($(CONFIGURED_ARCH),amd64)
 SLAVE_BASE_IMAGE = $(SLAVE_DIR)
 MULTIARCH_QEMU_ENVIRON = n
@@ -691,7 +698,7 @@ DOCKER_SLAVE_BASE_BUILD = docker build $(DOCKER_NO_CACHE_FLAG) \
 		    $(SLAVE_DIR) \
 		    $(SPLIT_LOG) $(DOCKER_BASE_LOG)
 
-DOCKER_BASE_PULL = docker pull \
+DOCKER_BASE_PULL = timeout --foreground --kill-after=30 $(DOCKER_BASE_PULL_TIMEOUT) docker pull \
 			$(REGISTRY_SERVER):$(REGISTRY_PORT)$(REGISTRY_SERVER_PATH)/$(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG)
 
 DOCKER_USER_COMMANDS = \
@@ -718,11 +725,13 @@ DOCKER_SLAVE_BASE_INSPECT = \
 		docker inspect --type image $(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG) &> /dev/null; \
 	}
 
+# docker pull exits 130 on Ctrl-C, so the INT trap stops the retry and the local build.
 DOCKER_SLAVE_BASE_PULL_REGISTRY = \
 	[ $(ENABLE_DOCKER_BASE_PULL) == y ] && \
 	{ \
 		echo Image $(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG) not found. Pulling...; \
-		$(DOCKER_BASE_PULL); \
+		trap 'exit 130' INT; \
+		$(DOCKER_BASE_PULL) || { echo "Pull of $(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG) failed or timed out (exit $$?). Retrying..."; $(DOCKER_BASE_PULL); }; \
 	} && \
 	{ \
 		docker tag $(REGISTRY_SERVER):$(REGISTRY_PORT)$(REGISTRY_SERVER_PATH)/$(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG) $(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG) && \

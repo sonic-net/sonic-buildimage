@@ -35,7 +35,7 @@ class SlaveImagesWorkflowTest(unittest.TestCase):
         self.commands.mkdir()
         self.calls = self.directory / "calls.jsonl"
         shim = "#!" + sys.executable + "\n" + r'''
-import json, os, pathlib, sys
+import json, os, pathlib, sys, time
 name = pathlib.Path(sys.argv[0]).name
 args = sys.argv[1:]
 with pathlib.Path(os.environ["CALLS"]).open("a") as output:
@@ -52,7 +52,14 @@ if name == "make" and operation == "showtag":
 elif name == "docker" and operation == "inspect":
     raise SystemExit(0 if os.environ.get("LOCAL_PRESENT") == "1" else 1)
 elif name == "docker" and operation == "pull":
-    raise SystemExit(0 if os.environ.get("PULL_HIT") == "1" else 1)
+    # PULL_HIT has one outcome per attempt (0 miss, 1 hit, h hang); the last one repeats.
+    outcomes = os.environ.get("PULL_HIT") or "0"
+    attempt = sum(json.loads(line)[:2] == ["docker", "pull"]
+                  for line in pathlib.Path(os.environ["CALLS"]).read_text().splitlines())
+    outcome = outcomes[min(attempt, len(outcomes)) - 1]
+    if outcome == "h":
+        time.sleep(60)
+    raise SystemExit(0 if outcome == "1" else 1)
 elif name == "docker" and operation == "image":
     print("{}")
 elif name == "az" and operation == "acr":
@@ -568,31 +575,39 @@ elif name == "stat":
             "SLAVE_DIR := sonic-slave-trixie\nENABLE_DOCKER_BASE_PULL := y\n"
             "SONIC_DPKG_CACHE_METHOD := rwcache\nREGISTRY_SERVER := sonicdev-microsoft.azurecr.io\n"
             "REGISTRY_PORT ?= 443\nPREPARE_DOCKER := echo prepared\n"
-            "COLLECT_DOCKER := echo collected\n"
+            "COLLECT_DOCKER := echo collected\nDOCKER_BASE_PULL_TIMEOUT := 900\n"
             + "".join(assignment(source, name) for name in names) + selection
             + "\nall:\n\t@$(SONIC_SLAVE_BASE_BUILD)\n")
         image = "sonic-slave-trixie:0123456789a"
         cases = [
             ("1", "0", "", 0, ["inspect"]),
             ("0", "1", "", 0, ["inspect", "pull", "tag"]),
-            ("0", "0", "", 0, ["inspect", "pull", "build"]),
-            ("0", "0", "docker build", 1, ["inspect", "pull", "build"]),
+            ("0", "01", "", 0, ["inspect", "pull", "pull", "tag"]),
+            ("0", "h1", "", 0, ["inspect", "pull", "pull", "tag"]),
+            ("0", "0", "", 0, ["inspect", "pull", "pull", "build"]),
+            ("0", "0", "docker build", 1, ["inspect", "pull", "pull", "build"]),
         ]
         for local, hit, failure, status, expected in cases:
             with self.subTest(local=local, hit=hit, failure=failure):
                 self.calls.unlink(missing_ok=True)
+                # A short limit makes the hanging first pull time out.
+                limit = ["DOCKER_BASE_PULL_TIMEOUT=2"] if "h" in hit else []
                 result = subprocess.run(
-                    ["/usr/bin/make", "-s", "-f", str(makefile), "all"],
+                    ["/usr/bin/make", "-s", "-f", str(makefile), "all", *limit],
                     cwd=self.directory, env=dict(self.environment, LOCAL_PRESENT=local,
                                                 PULL_HIT=hit, FAIL_COMMAND=failure),
                     text=True, capture_output=True)
                 self.assertEqual(result.returncode == 0, status == 0, result.stderr)
                 calls = self.recorded()
                 self.assertEqual([call[1] for call in calls], expected)
-                if "pull" in expected:
-                    self.assertIn("sonicdev-microsoft.azurecr.io:443/" + image, calls[1])
-                    if hit == "1":
-                        self.assertEqual(calls[2], ["docker", "tag", calls[1][2], image])
+                pulls = [call for call in calls if call[1] == "pull"]
+                for pull in pulls:
+                    self.assertIn("sonicdev-microsoft.azurecr.io:443/" + image, pull)
+                if len(pulls) == 2:
+                    self.assertIn("failed or timed out (exit " + ("124" if "h" in hit else "1")
+                                  + "). Retrying...", result.stdout)
+                if expected[-1] == "tag":
+                    self.assertEqual(calls[-1], ["docker", "tag", pulls[0][2], image])
                 if "build" in expected:
                     self.assertIn(image, calls[-1])
         for port in ("443", "5000"):
