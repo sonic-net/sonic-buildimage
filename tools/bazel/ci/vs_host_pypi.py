@@ -12,9 +12,12 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.bazel.ci.https_download import open_https
+from scripts.python_lock_pins import pins as lock_pins
 
 LOCK = Path(__file__).with_suffix(".lock")
 CONSTRAINTS = Path("files/build/versions/host-image/versions-py3")
+# The host's Python lock; its versions replace the frozen ones (scripts/prepare_debian_image_buildinfo.sh).
+HOST_LOCK = Path(__file__).resolve().parents[3] / "files/host-python/requirements_lock.txt"
 STOCK_CONFIG = Path("files/image_config/pip/pip.conf")
 STAGING = Path("var/lib/sonic-configured-host-pip")
 # pyangbind requires enum34 during installation. The host extension explicitly
@@ -22,8 +25,16 @@ STAGING = Path("var/lib/sonic-configured-host-pip")
 TRANSIENT_PINS = {"enum34==1.1.10"}
 
 
-def archives(lock, constraints):
-    pins = set(constraints.read_text().splitlines()) | TRANSIENT_PINS
+def host_pins(constraints, host_lock):
+    """The host's versions: the lock's pins, and the frozen versions of everything else."""
+    norm = lambda pin: re.sub(r"[-_.]+", "-", pin.partition("==")[0]).lower()
+    locked = set(lock_pins(host_lock.read_text(), "amd64"))
+    names = {norm(pin) for pin in locked}
+    return locked | {pin for pin in constraints.read_text().splitlines() if norm(pin) not in names}
+
+
+def archives(lock, constraints, host_lock=HOST_LOCK):
+    pins = host_pins(constraints, host_lock) | TRANSIENT_PINS
     seen = set()
     for line in lock.read_text().splitlines():
         if not line or line.startswith("#"):
