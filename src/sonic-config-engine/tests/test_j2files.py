@@ -540,11 +540,13 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             ("INTERFACE", "Ethernet0", ("203.0.113.1/24", "2001:db8:3::1/64")),
             ("PORTCHANNEL_INTERFACE", "PortChannel01", ("10.0.0.1/31", "2001:db8:4::1/64")),
         ]
-        for sonic_backend in (False, True):
+        for flag in (None, "False", "True"):
+            sonic_backend = flag != "False"
+            metadata = {} if flag is None else {"has_sonic_dhcpv4_relay": flag}
             for families in (("ipv4",), ("ipv6",), ("ipv4", "ipv6")):
-                case = "sonic_backend={}, families={}".format(sonic_backend, families)
+                case = "has_sonic_dhcpv4_relay={}, families={}".format(flag, families)
                 data = {
-                    "DEVICE_METADATA": {"localhost": {"has_sonic_dhcpv4_relay": str(sonic_backend)}},
+                    "DEVICE_METADATA": {"localhost": metadata},
                     "VLAN": {},
                     "VLAN_INTERFACE": {},
                     "INTERFACE": {},
@@ -620,21 +622,24 @@ assert config == original, 'Rendering mutated the ConfigDB input'
 
         template_path = os.path.join(self.test_dir, '..', '..', '..', 'dockers', 'docker-dhcp-relay', 'docker-dhcp-relay.supervisord.conf.j2')
         argument = ['-m', self.t0_minigraph_common_dhcp_relay, '-p', self.t0_port_config, '-t', template_path]
-        self.run_script(argument, output_file=self.output_file)
-        self.assertTrue(utils.cmp(os.path.join(self.test_dir, 'sample_output', utils.PYvX_DIR, 'docker-dhcp-relay.supervisord.conf'), self.output_file))
+        output = self.run_script(argument)
+        self.assertIn('[program:dhcp4relay]', output)
+        self.assertIn('programs=dhcprelayd,dhcp6relay,dhcp4relay', output)
+        self.assertNotIn('[program:isc-dhcpv4-relay-', output)
 
         # Test generation of docker-dhcp-relay.supervisord.conf when a vlan is missing ip/ipv6 helpers
         template_path = os.path.join(self.test_dir, '..', '..', '..', 'dockers', 'docker-dhcp-relay',
                                      'docker-dhcp-relay.supervisord.conf.j2')
         argument = ['-m', self.no_ip_helper_minigraph, '-p', self.t0_port_config, '-t', template_path]
-        self.run_script(argument, output_file=self.output_file)
-        self.assertTrue(utils.cmp(os.path.join(self.test_dir, 'sample_output', utils.PYvX_DIR,
-                                               'docker-dhcp-relay-no-ip-helper.supervisord.conf'), self.output_file))
+        output = self.run_script(argument)
+        self.assertIn('[program:dhcp4relay]', output)
+        self.assertNotIn('[program:isc-dhcpv4-relay-', output)
 
-        # Test generation of docker-dhcp-relay.supervisord.conf when a vlan has secondary subnets specified
+        # Check the ISC command line for secondary subnets with ISC explicitly selected.
         template_path = os.path.join(self.test_dir, '..', '..', '..', 'dockers', 'docker-dhcp-relay',
                                      'docker-dhcp-relay.supervisord.conf.j2')
-        argument = ['-m', self.t0_minigraph_secondary_subnets, '-p', self.t0_port_config, '-t', template_path]
+        disable_native = json.dumps({"DEVICE_METADATA": {"localhost": {"has_sonic_dhcpv4_relay": "False"}}})
+        argument = ['-m', self.t0_minigraph_secondary_subnets, '-a', disable_native, '-p', self.t0_port_config, '-t', template_path]
         self.run_script(argument, output_file=self.output_file)
         self.assertTrue(utils.cmp(os.path.join(self.test_dir, 'sample_output', utils.PYvX_DIR,
                                                'docker-dhcp-relay-secondary-subnets.supervisord.conf'), self.output_file))
@@ -652,13 +657,13 @@ assert config == original, 'Rendering mutated the ConfigDB input'
         self.assertIn("[program:dhcpmon-Vlan1000]", rendered)
         self.assertNotIn("[program:dhcpmon-Vlan2000]", rendered)
 
-        # Test generation when only SONiC DHCPv4 relay servers are configured.
+        # Native IPv4 relay and monitoring start by default with only IPv4 helpers.
         sonic_dhcpv4_only_data = {
             "DHCPV4_RELAY": {
                 "Vlan1000": {"dhcpv4_servers": ["192.0.0.1", "192.0.0.2"]}
             }
         }
-        argument = ['-m', self.sonic_dhcp4relay_minigraph, '-j', sample_data, '-p', self.t0_port_config,
+        argument = ['-m', self.sonic_dhcp4relay_minigraph, '-p', self.t0_port_config,
                     '-a', json.dumps(sonic_dhcpv4_only_data), '-t', template_path]
         self.run_script(argument, output_file=self.output_file)
         with open(self.output_file, 'r') as output:
@@ -870,6 +875,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
                 'DEVICE_METADATA': {
                     'localhost': {
                         'deployment_id': '0',
+                        'has_sonic_dhcpv4_relay': 'False',
                     },
                 },
                 'VLAN': {

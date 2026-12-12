@@ -1,3 +1,4 @@
+{% set sonic_dhcpv4_relay = DEVICE_METADATA['localhost'].get('has_sonic_dhcpv4_relay', 'True') == 'True' %}
 [group:dhcpmon]
 programs=
 {%- set add_preceding_comma = { 'flag': False } %}
@@ -5,13 +6,13 @@ programs=
 {% set vlan_v6_list = [] %}
 {# Generate dhcpmon for VLANs with a configured DHCP server and a VLAN address in the same family. #}
 {% for (vlan_name, prefix) in VLAN_INTERFACE | pfx_filter %}
-    {%- if prefix | ipv4 and vlan_name not in vlan_v4_list and 'has_sonic_dhcpv4_relay' in DEVICE_METADATA['localhost'] and DEVICE_METADATA['localhost']['has_sonic_dhcpv4_relay'] == 'True' and DHCPV4_RELAY and vlan_name in DHCPV4_RELAY and 'dhcpv4_servers' in DHCPV4_RELAY[vlan_name] and DHCPV4_RELAY[vlan_name]['dhcpv4_servers']|length > 0 %}
+    {%- if prefix | ipv4 and vlan_name not in vlan_v4_list and sonic_dhcpv4_relay and DHCPV4_RELAY and vlan_name in DHCPV4_RELAY and 'dhcpv4_servers' in DHCPV4_RELAY[vlan_name] and DHCPV4_RELAY[vlan_name]['dhcpv4_servers']|length > 0 %}
         {%- for dhcp_server in DHCPV4_RELAY[vlan_name]['dhcpv4_servers'] %}
             {%- if dhcp_server | ipv4 %}
                 {%- set _ = vlan_v4_list.append(vlan_name | validate_interface_name) %}
             {%- endif %}
         {%- endfor %}
-    {%- elif prefix | ipv4 and vlan_name not in vlan_v4_list and ('has_sonic_dhcpv4_relay' not in DEVICE_METADATA['localhost'] or DEVICE_METADATA['localhost']['has_sonic_dhcpv4_relay'] != 'True') and VLAN and vlan_name in VLAN and 'dhcp_servers' in VLAN[vlan_name] and VLAN[vlan_name]['dhcp_servers']|length > 0 %}
+    {%- elif prefix | ipv4 and vlan_name not in vlan_v4_list and not sonic_dhcpv4_relay and VLAN and vlan_name in VLAN and 'dhcp_servers' in VLAN[vlan_name] and VLAN[vlan_name]['dhcp_servers']|length > 0 %}
         {%- for dhcp_server in VLAN[vlan_name]['dhcp_servers'] %}
             {%- if dhcp_server | ipv4 %}
                 {%- set _ = vlan_v4_list.append(vlan_name | validate_interface_name) %}
