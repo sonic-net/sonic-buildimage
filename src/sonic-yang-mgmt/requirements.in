@@ -1,5 +1,6 @@
 # Match this package's runtime dependencies and Make's config-engine pins.
-# Resolved together with config-engine and py-common in their shared lock.
+# A source of this package's lock and of config-engine's shared lock: an edit
+# here regenerates both.
 ijson==3.5.1
 jsondiff==2.2.1
 jsonpointer==3.1.1

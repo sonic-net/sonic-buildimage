@@ -58,5 +58,5 @@ checked_python_runtime(
     sources = [":owner"],
     third_party = [":dependencies"],
     inherited_third_party = [":inherited_dependencies"],
-    update_command = "python3 dockers/docker-dhcp-relay/python/update_lock.py --bazel bazel --uv uv",
+    update_command = "UV_NO_CONFIG=1 python3 dockers/docker-dhcp-relay/python/update_lock.py --bazel bazel --uv uv",
 )
