@@ -20,6 +20,11 @@ def _uses_writer_policy(unix_socket_path):
     entries = json.loads(contents)
     if isinstance(entries, dict):
         entries = [entries]
+    if not isinstance(entries, list) or any(
+        not isinstance(entry, dict) or not isinstance(entry.get('unix_socket'), str)
+        for entry in entries
+    ):
+        raise ValueError('Redis writer policy must list Unix sockets')
     return any(entry['unix_socket'] == unix_socket_path for entry in entries)
 
 
@@ -94,8 +99,13 @@ def sonic_db_dump_load():
         if options.conntype == 'unix_socket' and not unix_socket_path:
             parser.error('The requested database has no configured Unix socket')
 
-        if unix_socket_path and options.password is not None and _uses_writer_policy(unix_socket_path):
-            parser.error('--password is only supported for legacy Unix restores without a writer policy')
+        if unix_socket_path and options.password is not None:
+            try:
+                uses_writer_policy = _uses_writer_policy(unix_socket_path)
+            except (OSError, ValueError, RecursionError):
+                parser.error('Cannot use --password with an invalid or unreadable Redis writer policy')
+            if uses_writer_policy:
+                parser.error('--password is only supported for legacy Unix restores without a writer policy')
 
         stream = open(args[0], 'rb') if args else sys.stdin
         try:

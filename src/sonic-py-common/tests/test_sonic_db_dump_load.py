@@ -3,7 +3,7 @@ import json
 import sys
 from sonic_py_common.sonic_db_dump_load import sonic_db_dump_load
 from swsscommon.swsscommon import SonicDBKey
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import pytest
 import redisdl
 
@@ -164,6 +164,39 @@ def test_unix_load_only_accepts_password_for_legacy_endpoint(endpoint, policy_so
             pool.assert_called_once_with(unix_socket_path='/run/redis/state.sock', db=6,
                                          encoding='utf-8', password='legacy-password', authenticate=True)
             load.assert_called_once()
+
+
+@pytest.mark.parametrize('contents', [
+    pytest.param(b'{', id='invalid-json'),
+    pytest.param(b'{"username": "sonic-trusted-writer"}', id='missing-socket'),
+    pytest.param(b'{"unix_socket": null}', id='invalid-socket'),
+    pytest.param(b'""', id='invalid-policy-type'),
+    pytest.param(b'[' * 1500 + b']' * 1500, id='nested-json'),
+    pytest.param(b' ' * 4097, id='oversized-policy'),
+    pytest.param(None, id='unreadable-policy'),
+])
+def test_unix_load_rejects_password_when_policy_cannot_be_checked(endpoint, contents, capsys, tmp_path):
+    _, pool = endpoint
+    if contents is None:
+        path = Mock()
+        path.open.side_effect = PermissionError
+    else:
+        path = tmp_path / 'local.json'
+        path.write_bytes(contents)
+
+    argv = ['sonic-db-load', '-t', 'unix_socket', '-n', 'CONFIG_DB', '-w', 'legacy-password']
+    with patch.object(sys, 'argv', argv), \
+            patch('sonic_py_common.sonic_db_dump_load._REDIS_WRITER_POLICY', path), \
+            patch('redisdl.load') as load:
+        with pytest.raises(SystemExit) as error:
+            sonic_db_dump_load()
+
+    assert error.value.code == 2
+    stderr = capsys.readouterr().err
+    assert stderr.startswith('Usage: sonic-db-load')
+    assert stderr.endswith('error: Cannot use --password with an invalid or unreadable Redis writer policy\n')
+    pool.assert_not_called()
+    load.assert_not_called()
 
 
 def test_tcp_load_keeps_its_endpoint_without_native_auth(endpoint):
