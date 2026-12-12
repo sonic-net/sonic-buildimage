@@ -36,6 +36,7 @@
   * [BMP](#bmp)
   * [DSCP_TO_TC_MAP](#dscp_to_tc_map)
   * [EVPN](#evpn)
+  * [BRIDGE_PORT_PROTECTION](#bridge_port_protection)
   * [FDB_SYNC](#fdb_sync)
   * [FG_NHG](#fg_nhg)
   * [FG_NHG_MEMBER](#fg_nhg_member)
@@ -1461,6 +1462,35 @@ The **EVPN_MH_GLOBAL** table has a single `default` entry for device-wide EVPN m
     }
 }
 ```
+
+### BRIDGE_PORT_PROTECTION
+
+The **BRIDGE_PORT_PROTECTION** table stores per-PortChannel protection policy. The key references an existing **PORTCHANNEL** entry. The current implementation supports software protection on PORT-type bridge ports; physical interfaces, subinterfaces and hardware-mode tunables are not supported by this model.
+
+| Field | Values | Effective default |
+| --- | --- | --- |
+| `protection_mode` | `SOFTWARE` | `SOFTWARE` in this implementation |
+| `admin_mode` | `AUTO`, `PRIMARY`, `PROTECTION` | `AUTO` |
+| `revertive` | Boolean | `true` |
+| `wait_to_restore_time_ms` | Unsigned integer `0..4294967295`, milliseconds | `0` |
+| `t_binding_hold_ms` | Unsigned integer `0..4294967295`, milliseconds | `5000` |
+
+Unspecified fields use the model and SWSS defaults. In software mode `AUTO` follows aggregate PortChannel operational state and SWSS selects SAI PRIMARY/PROTECTION. With revertive recovery enabled, the wait-to-restore interval requires continuous link-up; zero means no delay. Oper-down overrides even PRIMARY intent. Recovery to an explicit PRIMARY intent uses the same stability window regardless of revertive. Pending protection suppresses a port-down FDB flush only through `t_binding_hold_ms`; zero disables that hold. Expiry allows the deferred flush without cancelling backup-resolution retries. The `revertive=true` default follows the [SONiC bridge-port protection HLD](https://github.com/sonic-net/SONiC/pull/2556).
+
+```json
+{
+    "BRIDGE_PORT_PROTECTION": {
+        "PortChannel0": {
+            "protection_mode": "SOFTWARE",
+            "admin_mode": "AUTO",
+            "revertive": "true",
+            "wait_to_restore_time_ms": "5000"
+        }
+    }
+}
+```
+
+FRR owns the backup next-hop group and publishes its binding separately through FPM; no backup group ID is configured in this table. The [bridge-port protection HLD §10.3](https://github.com/sonic-net/SONiC/blob/1754f42ca82dfe133bc6b0fa74b7b028d0565056/doc/vxlan/EVPN/BridgePort_Protection_HLD.md#103-config-db-enhancements) specifies that this same policy row also enables the FRR `evpn mh bridge-port-protection` command through the EVPN-MH configuration renderer, without a second enable field. That renderer is a separate integration dependency; the SOFTWARE YANG model and FPM encoder in this change do not provide it. Remove the protection row before deleting the referenced PortChannel.
 
 ### FDB_SYNC
 
