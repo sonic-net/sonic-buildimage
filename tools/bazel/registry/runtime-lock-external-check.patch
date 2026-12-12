@@ -1,0 +1,536 @@
+diff --git a/python/runtime_lock.bzl b/python/runtime_lock.bzl
+index a675432..e178636 100644
+--- a/python/runtime_lock.bzl
++++ b/python/runtime_lock.bzl
+@@ -86,16 +86,19 @@ python_runtime_plan = rule(
+ def _check_impl(ctx):
+     validation = ctx.actions.declare_file(ctx.label.name + ".tar")
+     source_tars = depset(transitive = [target[PythonRuntimeInfo].tars for target in ctx.attr.sources]).to_list()
++    if ctx.file.requirements and ctx.file.inputs:
++        owned = ["--requirements", ctx.file.requirements, "--inputs", ctx.file.inputs]
++    elif not ctx.file.requirements and not ctx.file.inputs:
++        owned = ["--external-lock"]
++    else:
++        fail("give both requirements and inputs for a lock runtime_lock generates, or neither for a lock another tool generates")
+     arguments = [
+         "check",
+         "--plan",
+         ctx.file.plan,
+-        "--requirements",
+-        ctx.file.requirements,
+         "--lock",
+         ctx.file.lock,
+-        "--inputs",
+-        ctx.file.inputs,
++    ] + owned + [
+         "--validation-tar",
+         validation,
+         "--update-command",
+@@ -109,7 +112,7 @@ def _check_impl(ctx):
+     _run(
+         ctx,
+         arguments,
+-        [ctx.file.plan, ctx.file.requirements, ctx.file.lock, ctx.file.inputs] + source_tars + ctx.files.third_party,
++        [ctx.file.plan, ctx.file.lock] + ctx.files.requirements + ctx.files.inputs + source_tars + ctx.files.third_party,
+         [validation],
+         "PythonRuntimeLockCheck",
+     )
+@@ -120,24 +123,29 @@ python_runtime_lock_check = rule(
+     doc = "Validate reviewed lock inputs read-only and produce an empty TAR only on success.",
+     attrs = dict(_EXECUTION_ATTRS, **{
+         "plan": attr.label(allow_single_file = True, mandatory = True),
+-        "requirements": attr.label(allow_single_file = True, mandatory = True),
++        "requirements": attr.label(allow_single_file = True, doc = "Omit with inputs for a lock another tool generates."),
+         "lock": attr.label(allow_single_file = True, mandatory = True),
+-        "inputs": attr.label(allow_single_file = True, mandatory = True),
++        "inputs": attr.label(allow_single_file = True, doc = "Omit with requirements for a lock another tool generates."),
+         "update_command": attr.string(mandatory = True),
+         "sources": attr.label_list(providers = [PythonRuntimeInfo]),
+         "third_party": attr.label_list(allow_files = True),
+     }),
+ )
+ 
+-def checked_python_runtime(name, plan, requirements, lock, inputs, sources = [], third_party = [], inherited_sources = [], inherited_third_party = [], update_command = "", **kwargs):
++def checked_python_runtime(name, plan, requirements = None, lock = None, inputs = None, sources = [], third_party = [], inherited_sources = [], inherited_third_party = [], update_command = "", **kwargs):
+     """Assemble runtime TARs with a mandatory, read-only lock freshness check.
+ 
+     Args:
+         name: Final runtime TAR target consumed by OCI or rootfs.
+         plan: python_runtime_plan target, independent of the lock.
+-        requirements: Checked-in exported external dependency requests.
++        requirements: Checked-in exported external dependency requests. Omit it
++            and inputs when another tool generates the lock (for example a
++            `uv pip compile --universal` lock under the consumer's own check):
++            the check then requires the lock to cover the plan's requests for
++            its target, reading only the lines whose markers apply there.
+         lock: Checked-in requirements_lock.txt consumed by pip.parse.
+         inputs: Checked-in input identity/digest record from runtime_lock update.
++            Omit it together with requirements for a lock another tool generates.
+         sources: Source installation targets or python_runtime_packages collectors.
+         third_party: New third-party installation TARs added by this consumer.
+         inherited_sources: Parent-layer source providers checked without reinstalling.
+@@ -149,6 +157,8 @@ def checked_python_runtime(name, plan, requirements, lock, inputs, sources = [],
+     """
+     if not update_command:
+         fail("checked_python_runtime requires the actual update_command")
++    if not lock:
++        fail("checked_python_runtime requires lock")
+     python_runtime_lock_check(
+         name = name + "_lock_check",
+         plan = plan,
+diff --git a/python/runtime_lock.py b/python/runtime_lock.py
+index 025cab0..69a0513 100644
+--- a/python/runtime_lock.py
++++ b/python/runtime_lock.py
+@@ -2,6 +2,9 @@
+ 
+ PEP 508 requirements, versions and marker evaluation use the pinned packaging
+ library. Only the explicit update command invokes uv or writes workspace locks.
++A lock that another tool generates (for example a `uv pip compile --universal`
++lock the consumer keeps under its own check) can be checked with
++`check --external-lock` instead.
+ """
+ 
+ import argparse
+@@ -164,8 +167,12 @@ def requirements_text(plan):
+     return "# Generated from source Requires-Dist for this target environment.\n" + "".join(value + "\n" for value in requests)
+ 
+ 
+-def locked_packages(content):
+-    """Parse uv's hash-locked requirements output with standard requirements."""
++def locked_packages(content, environment=None):
++    """Parse uv's hash-locked requirements output with standard requirements.
++
++    With a target environment, lines whose marker does not apply are skipped,
++    as pip skips them, so a universal lock reads as the target installs it.
++    """
+     logical = content.replace("\\\n", " ")
+     packages = {}
+     for line in logical.splitlines():
+@@ -177,6 +184,8 @@ def locked_packages(content):
+         hashes = re.findall(r"--hash=sha256:([a-f0-9]{64})(?=\s|$)", line)
+         requirement_text = re.sub(r"\s+--hash=\S+", "", line).strip()
+         requirement = Requirement(requirement_text)
++        if environment is not None and requirement.marker is not None and not requirement.marker.evaluate(environment):
++            continue
+         if not hashes:
+             raise RuntimeLockError("locked distribution has no SHA256 hashes: " + str(requirement))
+         pins = list(requirement.specifier)
+@@ -191,13 +200,30 @@ def locked_packages(content):
+     return packages
+ 
+ 
+-def validate_lock(plan, content):
+-    packages = locked_packages(content)
++def validate_lock(plan, content, external=False):
++    """Return the third-party distributions the lock installs on the plan's target.
++
++    A lock this tool generates never names a source distribution. A lock
++    another tool generates may also serve installs that take those names from
++    the lock: it may name one only at the version the plan's source provides,
++    and that name is then not expected from the third-party layer.
++    """
++    environment = target_environment(plan["python_version"], plan["python_platform"], plan.get("marker_environment"))
++    packages = locked_packages(content, environment)
+     requests, _ = external_requests(plan)
+     provided = {canonicalize_name(name) for name in plan.get("source_distributions", [])}
+     provided.update(canonicalize_name(source["distribution"]) for source in plan["sources"])
+-    if set(packages) & provided:
+-        raise RuntimeLockError("source distributions appeared in external runtime lock: " + ", ".join(sorted(set(packages) & provided)))
++    overlap = set(packages) & provided
++    if overlap and not external:
++        raise RuntimeLockError("source distributions appeared in external runtime lock: " + ", ".join(sorted(overlap)))
++    sources = {canonicalize_name(source["distribution"]): source for source in plan["sources"]}
++    for name in sorted(overlap):
++        package, source = packages[name], sources.get(name)
++        if source is None:
++            raise RuntimeLockError(f"lock pins {package['requirement']}, a source distribution with no producer in the plan")
++        if package["version"] is None or Version(package["version"]) != Version(source["version"]):
++            raise RuntimeLockError(f"lock pins {package['requirement']}, but the plan's source provides {name}=={source['version']}")
++        del packages[name]
+     for raw in requests:
+         requirement = Requirement(raw)
+         name = canonicalize_name(requirement.name)
+@@ -231,6 +257,24 @@ def check(plan, requirements, lock, inputs):
+     return record
+ 
+ 
++def check_external(plan, lock):
++    """Check a lock another tool generates; never invoke a resolver.
++
++    The lock's owner checks that the lock matches its own sources. This checks
++    that it covers the plan: every request from the roots and the source
++    closure is locked at a version that satisfies it, so the lock is stale here
++    when a root or a source's Requires-Dist moves past it. The third-party
++    packages' own requirements are checked from their installed metadata by
++    verify_installation, which the Bazel check always runs.
++    """
++    if plan.get("constraints"):
++        # Only uv applies constraints, and runtime_lock never resolves this lock.
++        raise RuntimeLockError("a lock another tool generates takes its constraints in its own sources; "
++                               "remove them from the plan: " + ", ".join(item["label"] for item in plan["constraints"]))
++    if not Path(lock).is_file():
++        raise RuntimeLockError("missing runtime lock input: " + str(lock))
++    return validate_lock(plan, Path(lock).read_bytes().decode(), external=True)
++
+ 
+ def installed_distributions(archives, site_packages=None):
+     result = {}
+@@ -261,8 +305,8 @@ def installed_distributions(archives, site_packages=None):
+     return result
+ 
+ 
+-def verify_installation(plan, lock_content, source_tars, third_party_tars):
+-    expected_external = validate_lock(plan, lock_content)
++def verify_installation(plan, lock_content, source_tars, third_party_tars, external=False):
++    expected_external = validate_lock(plan, lock_content, external)
+     expected_sources = {canonicalize_name(source["distribution"]): source for source in plan["sources"]
+                         if canonicalize_name(source["distribution"]) in plan["selected_sources"]}
+     sources = installed_distributions(source_tars, plan.get("site_packages"))
+@@ -412,12 +456,17 @@ def main(argv=None):
+     export.add_argument("--output", required=True)
+     for name in ("check", "update"):
+         command = commands.add_parser(name)
+-        for field in ("plan", "requirements", "lock", "inputs"):
++        for field in ("plan", "lock"):
+             command.add_argument("--" + field, required=True)
++        # A check of a lock another tool generates has no requests or record.
++        for field in ("requirements", "inputs"):
++            command.add_argument("--" + field, required=name == "update")
+         if name == "update":
+             command.add_argument("--uv", required=True)
+             command.add_argument("--cache-dir")
+         else:
++            command.add_argument("--external-lock", action="store_true",
++                                 help="check a lock another tool generates; omit --requirements and --inputs")
+             command.add_argument("--validation-tar")
+             command.add_argument("--source-tar", action="append", default=[])
+             command.add_argument("--third-party-tar", action="append", default=[])
+@@ -432,9 +481,17 @@ def main(argv=None):
+             update(read_json(args.plan), args.requirements, args.lock, args.inputs, args.uv, args.cache_dir)
+         else:
+             plan = read_json(args.plan)
+-            check(plan, args.requirements, args.lock, args.inputs)
++            if args.external_lock:
++                if args.requirements is not None or args.inputs is not None:
++                    raise RuntimeLockError("--external-lock takes no --requirements or --inputs")
++                check_external(plan, args.lock)
++            elif not (args.requirements and args.inputs):
++                raise RuntimeLockError("check needs --requirements and --inputs, or --external-lock")
++            else:
++                check(plan, args.requirements, args.lock, args.inputs)
+             if args.verify_installation:
+-                verify_installation(plan, Path(args.lock).read_text(), args.source_tar, args.third_party_tar)
++                verify_installation(plan, Path(args.lock).read_text(), args.source_tar, args.third_party_tar,
++                                    args.external_lock)
+             if args.validation_tar:
+                 with tarfile.open(args.validation_tar, "w", format=tarfile.GNU_FORMAT):
+                     pass
+diff --git a/python/site_packages.md b/python/site_packages.md
+index ef54584..f376145 100644
+--- a/python/site_packages.md
++++ b/python/site_packages.md
+@@ -187,7 +187,9 @@ Normal build actions never execute uv or mutate a lock. Missing/stale input
+ records, changed source metadata, modified lock files, missing installed packages
+ or wrong installed versions fail with `update_command`. The CLI `check` command
+ can also validate plan/requirements/lock/input consistency before installation;
+-it takes the same four input options as `update` and performs no mutation.
++it takes the same four input options as `update` and performs no mutation. For a
++lock another tool generates, `check --external-lock` takes only `--plan` and
++`--lock` (see `wheel_layer.md`).
+ 
+ `//python/tests:runtime_lock_test` covers source graph and marker contracts.
+ `python/tests:runtime_lock_tests.bzl` exposes `runtime_lock_update_test(name, uv)`
+diff --git a/python/tests/inherited_runtime_fixture.bzl b/python/tests/inherited_runtime_fixture.bzl
+index 0a563d7..5e53ee7 100644
+--- a/python/tests/inherited_runtime_fixture.bzl
++++ b/python/tests/inherited_runtime_fixture.bzl
+@@ -28,7 +28,21 @@ def inherited_runtime_fixture():
+         inherited_sources = [":inherited_parent"], inherited_third_party = [":inherited_external"],
+         plan = ":inherited_plan", requirements = ":inherited.requirements.in", lock = ":inherited.requirements_lock.txt",
+         inputs = ":inherited.inputs.json", update_command = "fixed inheritance test fixture")
+-    labels = {"runtime": ":inherited_runtime", "plan": ":inherited_plan", "lock": ":inherited.requirements_lock.txt",
++    # The same runtime checked against a lock another tool generates: a universal
++    # lock whose win32-only line does not apply to the plan's target.
++    write_file(name = "inherited_universal_lock", out = "inherited.universal_lock.txt", content = [
++        "# This file was autogenerated by uv via the following command:",
++        "#    uv pip compile external.in --universal --generate-hashes --output-file=inherited.universal_lock.txt",
++        "external==2.0 \\",
++        "    --hash=sha256:" + "e" * 64,
++        "windows-only==1.0 ; sys_platform == 'win32' \\",
++        "    --hash=sha256:" + "f" * 64,
++    ])
++    checked_python_runtime(name = "inherited_external_lock_runtime", sources = [":inherited_child"],
++        inherited_sources = [":inherited_parent"], inherited_third_party = [":inherited_external"],
++        plan = ":inherited_plan", lock = ":inherited_universal_lock", update_command = "fixed universal lock fixture")
++    labels = {"runtime": ":inherited_runtime", "external_lock_runtime": ":inherited_external_lock_runtime",
++        "plan": ":inherited_plan", "lock": ":inherited.requirements_lock.txt",
+         "child": ":inherited_child", "parent": ":inherited_parent", "wrong": ":inherited_wrong",
+         "external": ":inherited_external", "unexpected": ":leaf"}
+     py_test(name = "inherited_runtime_test", srcs = ["inherited_runtime_test.py"], main = "inherited_runtime_test.py",
+diff --git a/python/tests/inherited_runtime_test.py b/python/tests/inherited_runtime_test.py
+index 732b8ea..5cf5a06 100644
+--- a/python/tests/inherited_runtime_test.py
++++ b/python/tests/inherited_runtime_test.py
+@@ -15,6 +15,13 @@ class InheritanceTest(unittest.TestCase):
+         self.assertNotIn("opt/runtime/site/external.py", names)
+         self.assertFalse(any("parent-1.0.dist-info/" in name or "external-2.0.dist-info/" in name for name in names))
+ 
++    def test_lock_generated_elsewhere_gives_the_same_runtime(self):
++        # The proof is that the target builds: its check action, which skips the
++        # win32 line and verifies the installation, is a flattened input. The unit
++        # tests cover the failures.
++        with tarfile.open(ARGS.runtime) as owned, tarfile.open(ARGS.external_lock_runtime) as external:
++            self.assertEqual({member.name for member in owned}, {member.name for member in external})
++
+     def test_changed_parent_and_unplanned_package_are_rejected(self):
+         plan = json.loads(Path(ARGS.plan).read_text())
+         lock = Path(ARGS.lock).read_text()
+@@ -26,7 +33,7 @@ class InheritanceTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     parser = argparse.ArgumentParser()
+-    for name in ["runtime", "plan", "lock", "child", "parent", "wrong", "external", "unexpected"]:
++    for name in ["runtime", "external_lock_runtime", "plan", "lock", "child", "parent", "wrong", "external", "unexpected"]:
+         parser.add_argument("--" + name, required=True)
+     ARGS, remaining = parser.parse_known_args()
+     unittest.main(argv=[__file__] + remaining)
+diff --git a/python/tests/runtime_lock_test.py b/python/tests/runtime_lock_test.py
+index 436172a..602991b 100644
+--- a/python/tests/runtime_lock_test.py
++++ b/python/tests/runtime_lock_test.py
+@@ -16,8 +16,8 @@ from unittest.mock import patch
+ import runtime_lock
+ 
+ from runtime_lock import (
+-    RuntimeLockError, canonical_json, check, digest, external_requests,
+-    installed_distributions, make_plan, requirements_text, target_environment,
++    RuntimeLockError, canonical_json, check, check_external, digest, external_requests,
++    installed_distributions, locked_packages, make_plan, requirements_text, target_environment,
+     validate_lock, verify_installation,
+ )
+ 
+@@ -46,6 +46,132 @@ class ProvidedDistributionLockTest(unittest.TestCase):
+             validate_lock(value, "idna==3.10" + hashed + "local-service==1.2" + hashed)
+ 
+ 
++HASH = " --hash=sha256:" + "a" * 64 + "\n"
++
++
++def metadata_tar(path, name, version, root="opt/runtime/site"):
++    payload = f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n\n".encode()
++    with tarfile.open(path, "w") as archive:
++        member = tarfile.TarInfo(f"{root}/{name.replace('-', '_')}-{version}.dist-info/METADATA")
++        member.size = len(payload)
++        archive.addfile(member, io.BytesIO(payload))
++    return path
++
++
++class ExternalLockTest(unittest.TestCase):
++    """A lock another tool generates, e.g. `uv pip compile --universal`."""
++
++    def write(self, directory, text):
++        path = Path(directory) / "requirements_lock.txt"
++        path.write_text(text)
++        return path
++
++    def service(self, requires=("idna>=3", "numpy")):
++        return plan([source("local-service", requires=requires)], roots=["local-service"])
++
++    def test_lines_whose_markers_do_not_apply_to_the_target_are_skipped(self):
++        universal = ("# This file was autogenerated by uv via the following command:\n"
++                     "#    uv pip compile requirements.in --universal --generate-hashes\n"
++                     "idna==3.10 ; sys_platform == 'linux' \\\n    --hash=sha256:" + "b" * 64 + "\n"
++                     "    # via local-service\n"
++                     "numpy==1.26.4 ; python_full_version < '3.12'" + HASH +
++                     "numpy==2.1.0 ; python_full_version >= '3.12'" + HASH +
++                     "pywin32==306 ; sys_platform == 'win32'" + HASH)
++        with tempfile.TemporaryDirectory() as directory:
++            packages = check_external(self.service(), self.write(directory, universal))
++        self.assertEqual(set(packages), {"idna", "numpy"})
++        self.assertEqual(packages["numpy"]["version"], "2.1.0")
++        # Without a target, the lines are read as written (callers outside this module rely on this).
++        self.assertIn("pywin32", locked_packages("pywin32==306 ; sys_platform == 'win32'" + HASH))
++        with self.assertRaisesRegex(RuntimeLockError, "duplicate locked distribution: numpy"):
++            locked_packages(universal)
++
++    def test_marker_environment_overrides_select_lines(self):
++        value = self.service(requires=["idna"])
++        value["marker_environment"] = {"platform_machine": "aarch64"}
++        lock = "idna==3.10 ; platform_machine == 'x86_64'" + HASH + "idna==3.9 ; platform_machine == 'aarch64'" + HASH
++        self.assertEqual(validate_lock(value, lock, external=True)["idna"]["version"], "3.9")
++
++    def test_lock_that_no_longer_covers_the_plan_is_stale(self):
++        with tempfile.TemporaryDirectory() as directory:
++            with self.assertRaisesRegex(RuntimeLockError, "lacks required distribution: numpy"):
++                check_external(self.service(), self.write(directory, "idna==3.10" + HASH))
++            with self.assertRaisesRegex(RuntimeLockError, "does not satisfy idna>=3"):
++                check_external(self.service(), self.write(directory, "idna==2.10" + HASH + "numpy==2.1.0" + HASH))
++            # A request whose only line is for another platform is not locked for this target.
++            with self.assertRaisesRegex(RuntimeLockError, "lacks required distribution: idna"):
++                check_external(self.service(), self.write(directory, "idna==3.10 ; sys_platform == 'win32'" + HASH + "numpy==2.1.0" + HASH))
++            with self.assertRaisesRegex(RuntimeLockError, "missing runtime lock input"):
++                check_external(self.service(), Path(directory) / "absent.txt")
++            constrained = self.service()
++            constrained["constraints"] = [{"label": "//image:constraints.txt", "content": "idna<3\n"}]
++            with self.assertRaisesRegex(RuntimeLockError, "takes its constraints in its own sources"):
++                check_external(constrained, self.write(directory, "idna==3.10" + HASH + "numpy==2.1.0" + HASH))
++
++    def test_patch_release_selects_lines_split_on_python_full_version(self):
++        lock = "idna==3.9 ; python_full_version < '3.13.2'" + HASH + "idna==3.10 ; python_full_version >= '3.13.2'" + HASH
++        for python, version in [("3.13", "3.9"), ("3.13.5", "3.10")]:
++            value = plan([source("local-service", requires=["idna"])], roots=["local-service"], python_version=python)
++            self.assertEqual(validate_lock(value, lock, external=True)["idna"]["version"], version)
++
++    def test_source_distribution_in_lock_must_match_the_source_version(self):
++        value = plan([source("local-service", requires=["idna>=3", "blkinfo"]), source("blkinfo", version="0.2.0")],
++                     roots=["local-service"])
++        same = "blkinfo==0.2.0" + HASH + "idna==3.10" + HASH
++        self.assertEqual(set(validate_lock(value, same, external=True)), {"idna"})
++        with self.assertRaisesRegex(RuntimeLockError, "source distributions appeared"):
++            validate_lock(value, same)
++        with self.assertRaisesRegex(RuntimeLockError, r"lock pins blkinfo==0.3.0, but the plan's source provides blkinfo==0.2.0"):
++            validate_lock(value, "blkinfo==0.3.0" + HASH + "idna==3.10" + HASH, external=True)
++        declared = plan([source("local-service", requires=["idna>=3"])], roots=["local-service"],
++                        source_distributions=["blkinfo"])
++        with self.assertRaisesRegex(RuntimeLockError, "no producer in the plan"):
++            validate_lock(declared, same, external=True)
++
++    def test_installation_expects_only_the_third_party_lines_for_the_target(self):
++        value = plan([source("local-service", requires=["idna>=3", "blkinfo"], python=""),
++                      source("blkinfo", version="0.2.0", python="")], roots=["local-service"])
++        lock = "blkinfo==0.2.0" + HASH + "idna==3.10" + HASH + "pywin32==306 ; sys_platform == 'win32'" + HASH
++        with tempfile.TemporaryDirectory() as directory:
++            blkinfo = metadata_tar(Path(directory) / "blkinfo.tar", "blkinfo", "0.2.0")
++            idna = metadata_tar(Path(directory) / "idna.tar", "idna", "3.10")
++            service_meta = Path(directory) / "service-meta.tar"
++            payload = b"Metadata-Version: 2.1\nName: local-service\nVersion: 1.2\nRequires-Dist: idna>=3\nRequires-Dist: blkinfo\n\n"
++            with tarfile.open(service_meta, "w") as archive:
++                member = tarfile.TarInfo("opt/runtime/site/local_service-1.2.dist-info/METADATA")
++                member.size = len(payload)
++                archive.addfile(member, io.BytesIO(payload))
++            verify_installation(value, lock, [service_meta, blkinfo], [idna], external=True)
++            with self.assertRaisesRegex(RuntimeLockError, "source distributions appeared"):
++                verify_installation(value, lock, [service_meta, blkinfo], [idna])
++            with self.assertRaisesRegex(RuntimeLockError, "third-party installation set differs"):
++                verify_installation(value, lock, [service_meta, blkinfo], [idna, blkinfo], external=True)
++
++    def test_command_line_takes_both_owned_inputs_or_the_external_flag(self):
++        value = self.service()
++        with tempfile.TemporaryDirectory() as directory:
++            plan_path = Path(directory) / "plan.json"
++            plan_path.write_text(json.dumps(value))
++            lock = self.write(directory, "idna==3.10" + HASH + "numpy==2.1.0" + HASH)
++            base = ["check", "--plan", str(plan_path), "--lock", str(lock), "--update-command", "regenerate it"]
++            runtime_lock.main(base + ["--external-lock"])
++            for extra, message in [([], "needs --requirements and --inputs, or --external-lock"),
++                                   (["--requirements", str(lock)], "needs --requirements and --inputs"),
++                                   (["--external-lock", "--inputs", str(lock)], "takes no --requirements or --inputs"),
++                                   (["--external-lock", "--requirements", ""], "takes no --requirements or --inputs")]:
++                stderr = io.StringIO()
++                with patch("sys.stderr", stderr), self.assertRaises(SystemExit) as raised:
++                    runtime_lock.main(base + extra)
++                self.assertEqual(raised.exception.code, 1)
++                self.assertIn(message, stderr.getvalue())
++                self.assertIn("Update with: regenerate it", stderr.getvalue())
++            lock.write_text("idna==3.10" + HASH)
++            stderr = io.StringIO()
++            with patch("sys.stderr", stderr), self.assertRaises(SystemExit):
++                runtime_lock.main(base + ["--external-lock"])
++            self.assertIn("lacks required distribution: numpy", stderr.getvalue())
++
++
+ class DebianInstalledMetadataTest(unittest.TestCase):
+     def test_pep376_and_legacy_debian_metadata_have_the_same_distribution_identity(self):
+         # Python importlib.metadata consumes both dist-info and egg-info.
+diff --git a/python/tests/runtime_lock_update_test.py b/python/tests/runtime_lock_update_test.py
+index b2c9360..7519eef 100644
+--- a/python/tests/runtime_lock_update_test.py
++++ b/python/tests/runtime_lock_update_test.py
+@@ -12,12 +12,13 @@ import hashlib
+ import io
+ import json
+ from pathlib import Path
++import subprocess
+ import sys
+ import tempfile
+ import unittest
+ import zipfile
+ 
+-from runtime_lock import RuntimeLockError, check, locked_packages, update
++from runtime_lock import RuntimeLockError, check, check_external, locked_packages, update
+ from runtime_lock_test import plan, source
+ 
+ 
+@@ -149,6 +150,24 @@ class RealUvUpdateTest(unittest.TestCase):
+         with self.assertRaisesRegex(RuntimeLockError, "lock content changed"):
+             check(value, self.req, self.lock, self.inputs)
+ 
++    def test_universal_lock_generated_elsewhere_is_checked_for_the_target(self):
++        # The consumer generates and checks this lock itself (H4 in sonic-net/SONiC#2714).
++        wheel(self.links, "fixture-crossplatform", "1.0", ["fixture-transitive>=1", "fixture-windows ; sys_platform == 'win32'"])
++        wheel(self.links, "fixture-windows", "1.0")
++        sources = self.root / "host.in"
++        sources.write_text("fixture-crossplatform\n")
++        subprocess.run([str(UV), "--cache-dir", str(self.cache), "pip", "compile", str(sources), "--universal",
++                        "--python-version", "3.11", "--generate-hashes", "--no-index", "--find-links", str(self.links),
++                        "--output-file", str(self.lock)], check=True, capture_output=True)
++        text = self.lock.read_text()
++        self.assertIn("fixture-windows==1.0 ; sys_platform == 'win32'", text)
++        value = plan([source("image-service", requires=["fixture-crossplatform"])], roots=["image-service"],
++                     python_version="3.11", uv_version=UV_VERSION)
++        self.assertEqual(set(check_external(value, self.lock)), {"fixture-crossplatform", "fixture-transitive"})
++        value["sources"][0]["requires_dist"].append("fixture-added")
++        with self.assertRaisesRegex(RuntimeLockError, "lacks required distribution: fixture-added"):
++            check_external(value, self.lock)
++
+ 
+ if __name__ == "__main__":
+     parser = argparse.ArgumentParser()
+diff --git a/python/wheel_layer.md b/python/wheel_layer.md
+index f161862..260a2eb 100644
+--- a/python/wheel_layer.md
++++ b/python/wheel_layer.md
+@@ -59,6 +59,42 @@ The exact selected owner wheel identity participates in the plan digest, so a
+ changed wheel requires a reviewed lock-input update even when dependencies stay
+ unchanged. Ordinary builds never resolve dependencies or rewrite locks.
+ 
++### A lock another tool generates
++
++When the consumer keeps the lock itself, for example a `uv pip compile --universal`
++lock it regenerates and checks against its own sources, omit `requirements` and
++`inputs`. The lock must carry SHA256 hashes (`--generate-hashes`), as `pip.parse`
++requires:
++
++```starlark
++checked_python_runtime(
++    name = "runtime",
++    plan = ":runtime_plan",
++    lock = "//python:requirements_lock.txt",
++    sources = [":owner_python"],
++    third_party = [":external_python"],
++    update_command = "the consumer's lock update command",
++)
++```
++
++The check reads only the lock lines whose markers apply to the plan's target, as
++pip and `pip.parse` do. Every request from the roots and the source closure must
++be locked at a version that satisfies it, so the check fails when a root or a
++source's Requires-Dist moves past the lock. The lock may name a distribution the
++plan builds from source only at that source's version; it is then expected from
++the source layer, not the third-party layer. A consumer that installs
++`all_whl_requirements` from the same lock must leave the names it builds from
++source out of `third_party`; the installation check fails otherwise. That check
++also verifies the third-party packages' own requirements from their installed
++metadata.
++
++`runtime_lock` never resolves or writes this lock, and nothing here checks that it
++matches the consumer's sources: that is the consumer's own lock check. The plan's
++`constraints` belong in that lock's own sources and are rejected here; its index
++and `uv_version` settings are not used. Give `python_version` with the patch
++release the image runs (for example `3.13.5`) when the lock is universal: uv can
++split a universal lock on `python_full_version`, and `3.13` reads as `3.13.0`.
++
+ Optional `runtime_deps` collects other source `PythonRuntimeInfo` providers without
+ installing their files in this layer. The provider contains the transitive TARs
+ and metadata; this target's `DefaultInfo` remains its own TAR. Inherited image

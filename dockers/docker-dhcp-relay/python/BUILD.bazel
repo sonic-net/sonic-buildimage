@@ -4,14 +4,15 @@ load("@config_engine_pip//:requirements.bzl", inherited_wheel = "whl_requirement
 load("@dhcp_relay_pip//:requirements.bzl", "whl_requirement")
 load("@sonic_build_infra//python:runtime_lock.bzl", "checked_python_runtime", "python_runtime_plan")
 load("@sonic_build_infra//python:wheel_layer.bzl", "wheel_layer")
+load("//tools/bazel/runtime_requires:runtime_requires.bzl", "runtime_requires")
 
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
-    "constraints.txt",
-    "requirements.in",
+    "provided.txt",
     "requirements_lock.txt",
-    "requirements_lock.inputs.json",
+    "requires.in",
+    "roots.in",
 ])
 
 wheel_layer(
@@ -39,11 +40,11 @@ wheel_layer(
 
 python_runtime_plan(
     name = "plan",
-    constraints = ["constraints.txt"],
     packages = [":owner"],
     python_platform = "x86_64-unknown-linux-gnu",
     python_version = "3.13",
-    roots = ["sonic-dhcp-utilities", "jinja2"],
+    # Pip packages: names only; versions are in roots.in.
+    roots = ["sonic-dhcp-utilities", "freezegun", "jinja2", "markupsafe", "psutil", "python-dateutil", "six"],
     site_packages = ["/usr/local/lib/python3.13/dist-packages"],
     source_distributions = ["sonic-dhcp-utilities"],
     uv_version = "0.12.18",
@@ -52,11 +53,15 @@ python_runtime_plan(
 checked_python_runtime(
     name = "runtime",
     plan = ":plan",
-    requirements = "requirements.in",
-    lock = "requirements_lock.txt",
-    inputs = "requirements_lock.inputs.json",
+    lock = ":requires",
     sources = [":owner"],
     third_party = [":dependencies"],
     inherited_third_party = [":inherited_dependencies"],
-    update_command = "python3 dockers/docker-dhcp-relay/python/update_lock.py --bazel bazel --uv uv",
+    update_command = 'bazel run //dockers/docker-dhcp-relay/python:requires.update -- --uv "$(command -v uv)"',
+)
+
+runtime_requires(
+    name = "requires",
+    constraints = ["//src/sonic-config-engine:requirements_lock.txt"],
+    plan = ":plan",
 )

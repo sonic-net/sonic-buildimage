@@ -4,14 +4,15 @@ load("@config_engine_pip//:requirements.bzl", parent_whl = "whl_requirement")
 load("@pmon_runtime_pip//:requirements.bzl", child_whl = "whl_requirement")
 load("@sonic_build_infra//python:runtime_lock.bzl", "checked_python_runtime")
 load("@sonic_build_infra//python:wheel_layer.bzl", "wheel_layer")
-load("//tools/bazel/image/vs/python:update.bzl", "runtime_lock_update")
+load("//tools/bazel/runtime_requires:runtime_requires.bzl", "runtime_requires")
 
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
-    "requirements.in",
+    "provided.txt",
     "requirements_lock.txt",
-    "runtime.inputs.json",
+    "requires.in",
+    "roots.in",
 ])
 
 wheel_layer(
@@ -69,19 +70,18 @@ checked_python_runtime(
         "//dockers/docker-platform-monitor/bazel:apt_redis",
     ],
     inherited_third_party = [":parent_third_party"],
-    inputs = "runtime.inputs.json",
-    lock = "requirements_lock.txt",
+    lock = ":requires",
     plan = "//dockers/docker-platform-monitor/bazel:python_plan",
-    requirements = "requirements.in",
     sources = [
         "//tools/bazel/image/vs/python:platform_common_runtime",
         "@sonic_platform_daemons//:daemons.runtime",
     ],
     third_party = [":third_party"],
-    update_command = 'bazel run //dockers/docker-platform-monitor/bazel/python:update -- --uv "$(command -v uv)"',
+    update_command = 'bazel run //dockers/docker-platform-monitor/bazel/python:requires.update -- --uv "$(command -v uv)"',
 )
 
-runtime_lock_update(
-    name = "update",
+runtime_requires(
+    name = "requires",
+    constraints = ["//src/sonic-config-engine:requirements_lock.txt"],
     plan = "//dockers/docker-platform-monitor/bazel:python_plan",
 )

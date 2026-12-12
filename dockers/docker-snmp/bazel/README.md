@@ -16,7 +16,7 @@ It does not build Debian packages or import Make-produced project artifacts.
 | Debug OpenSSH client | `FIPS_OPENSSH_CLIENT` | Existing `@sonic_fips//openssh:openssh-client.runtime`, with its matching symbols |
 | Final output | Docker archive | Reproducible `docker-snmp.gz` and `docker-snmp-dbg.gz`, exported through the shared archive rule |
 
-Regenerate the external Python wheel lock with uv 0.12.18 from the repository root:
+Regenerate the external Python wheel lock with the uv version in uv.toml from the repository root:
 
 ```sh
 uv --system-certs pip compile files/build/versions-public/dockers/docker-snmp/versions-py3 \
