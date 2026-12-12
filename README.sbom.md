@@ -107,11 +107,12 @@ to maintain.
 | `.deb` built or fetched by a recipe | `pkg:deb/sonic/<name>@<version>` | Supplier SONiC, or the vendor for SDK downloads. |
 | Its source repository | `pkg:github/<owner>/<repo>@<commit>` | The `.deb` depends on it. |
 | Patched Debian or upstream source | `pkg:deb/sonic/...` | `pedigree.ancestors` names the upstream; `pedigree.patches[]` lists each patch with its SHA-256, and `resolves[]` the CVEs a patch says it fixes. |
-| apt-installed package | `pkg:deb/<origin>/<name>@<version>?distro=<distro>` | `<origin>` is the apt repository: `debian`, `docker` (docker-ce), or `sonic` for a package installed from a local `.deb`. |
-| pip-installed package | `pkg:pypi/<name>@<version>` | |
+| apt-installed package | `pkg:deb/<origin>/<name>@<version>?distro=<distro>` | `<origin>` is the apt repository: `debian`, `docker` (docker-ce), or `sonic` for a package installed from a local `.deb`. A scope with no apt lists uses another shipped scope's origin for the same version; a package nothing names has no supplier. A package from a third-party apt repository has a `distribution` reference to it, with `<suite>/<component> <arch>` as the comment, as `apt-cache policy` prints it (no `<arch>` for a flat repository); the distro's own have none, since snapshot mirrors freeze its URL and the purl already names the distro. |
+| `.deb` downloaded from GitHub (`versions-web`) | `pkg:deb/<owner>/<name>@<version>?distro=<distro>` | Supplier is the GitHub owner; the URL is its `distribution` reference. |
+| pip-installed package | `pkg:pypi/<name>@<version>` | One whose metadata file (scanned, or where `pip3 inspect` found it) a `.deb` installed (python3-urllib3's urllib3) hangs off that `.deb` (`sonic:installed_by`), if that `.deb` alone owns it in every scope it is in and is in no other. |
 | Container | `pkg:oci/<name>@<version>` | Its packages hang off it in `dependencies[]`. |
 | Rust / Go / Python linked into a SONiC `.deb` | `pkg:cargo/...`, `pkg:golang/...`, `pkg:pypi/...` | Read from the binaries; `sonic:source_deb` names the `.deb`. |
-| Go module in a scanned program | `pkg:golang/...` | Hangs off an `application` component for the program. |
+| Go module in a scanned program | `pkg:golang/...` | Hangs off an `application` component for the program, which hangs off the `.deb` that installed it (`sonic:installed_by`) under the same rule; such a program is one component across those scopes. |
 | Out-of-tree kernel module package | `pkg:deb/sonic/...` | Depends on the kernel image. |
 | In-tree kernel module (`.ko`) | `pkg:generic/<module>` | From the scanner, no version; over half of all components. |
 | Vendor SDK or HAL | `pkg:deb/sonic/...` | Supplier from the download URL, EULA name as license. |
@@ -241,11 +242,14 @@ jq '.components[] | select((.licenses // []) == []) | .name' $SBOM
   Debian's, the scanner covers them.
 - Every recipe-built `.deb` and wheel is listed, shipped or not:
   golang, `-dev` and `-dbgsym` packages included.
-- A package no apt list names is taken as SONiC's
-  (`pkg:deb/sonic/...`). A Debian package whose installed version has
-  left the apt lists (a stale base layer) lands there too, and scanners
-  miss its CVEs; the build warns with the names of any such package no
-  recipe built.
+- A downloaded `.deb` is recognized only from GitHub and if named
+  `<name>_<version>[_...].deb`.
+- A package apt does not list is taken as SONiC's
+  (`pkg:deb/sonic/...`) if it was installed from a local `.deb` or its
+  scope's apt listed other packages, unless it was downloaded from GitHub. A Debian
+  package whose installed version has left the apt lists (a stale base
+  layer) lands there too, and scanners miss its CVEs; the build warns
+  with the names of any such package no recipe built.
 
 ## File map
 
@@ -263,5 +267,5 @@ jq '.components[] | select((.licenses // []) == []) | .name' $SBOM
 | `scripts/sbom_diff.py`, `scripts/sbom_vuln_scan.py`, `scripts/sbom_vuln_diff.py` | Comparison and scanning. |
 | `scripts/sbom_extract_vex_from_patches.py`, `vex/` | VEX statements. |
 | `scripts/sbom_upload_openpsirt.sh`, `.azure-pipelines/upload-sbom-openpsirt.yml` | Upload to OpenPSIRT. |
-| `src/sonic-build-hooks/scripts/collect_version_files`, `post_run_cleanup` | Per-scope snapshots: copyrights, lockfiles, package origins, installed packages. |
+| `src/sonic-build-hooks/scripts/collect_version_files`, `post_run_cleanup` | Per-scope snapshots: copyrights, lockfiles, package origins, installed packages, executable owners, Python package locations. |
 | `scripts/prepare_docker_buildinfo.sh` | Passes `ENABLE_SBOM` into container builds. |
