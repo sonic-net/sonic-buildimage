@@ -55,6 +55,16 @@
 {% if 'summary_only' in af_ag_val and af_ag_val['summary_only'] == 'true' %}
 {% set af_ag_ns.ag_end = af_ag_ns.ag_end + 'summary-only' %}
 {% endif %}
+{% if 'policy' in af_ag_val and af_ag_val['policy'] %}
+{% set ag_policy = af_ag_val['policy'] %}
+{% if ag_policy is sequence and ag_policy is not string %}
+{% set ag_policy = ag_policy|first %}
+{% endif %}
+{% if af_ag_ns.ag_end and not af_ag_ns.ag_end.endswith(' ') %}
+{% set af_ag_ns.ag_end = af_ag_ns.ag_end + ' ' %}
+{% endif %}
+{% set af_ag_ns.ag_end = af_ag_ns.ag_end + 'route-map ' + ag_policy %}
+{% endif %}
   aggregate-address {{af_ag_key[2]}} {{af_ag_ns.ag_end}}
 {% endif %}
 {% endfor %}
