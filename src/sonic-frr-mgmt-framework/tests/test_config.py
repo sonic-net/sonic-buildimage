@@ -652,3 +652,22 @@ def test_bgp_confederation_template():
         BGP_GLOBALS={'default': {'local_asn': '65100'}}
     )
     assert 'bgp confederation' not in result
+
+
+@pytest.mark.parametrize('mode,pfx,af', [('IPv4', '10.0.0.0/24', 'ip'),
+                                         ('IPv6', 'fc00::/64', 'ipv6')])
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_route_map_match_next_hop_set_uses_prefix_set_af(run_cmd, mode, pfx, af):
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    daemon = BGPConfigDaemon()
+    hdlr = dict(daemon.table_handler_list)
+
+    hdlr['PREFIX_SET']('PREFIX_SET', 'NH_SET', {'mode': mode})
+    hdlr['PREFIX']('PREFIX', 'NH_SET|10|%s|exact' % pfx, {'action': 'permit'})
+    run_cmd.reset_mock()
+    hdlr['ROUTE_MAP']('ROUTE_MAP', 'RM_NH|10',
+                      {'route_operation': 'permit', 'match_next_hop_set': 'NH_SET'})
+
+    cmds = [arg for call in run_cmd.call_args_list for arg in call[0][1]]
+    assert 'match %s next-hop prefix-list NH_SET' % af in cmds
