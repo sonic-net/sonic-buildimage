@@ -1,5 +1,6 @@
 # Module versions, source commits and package snapshots remain pinned.
-common --registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main
+# TODO(sonic-net/sonic-bazel-registry#64): back to main once rules_rs 0.1.0.sonic.1 is published.
+common --registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/d67b3445735a23889ce83cf3f23d163d91ef1199
 common --registry=https://bcr.bazel.build
 
 # Reuse prepared dependencies across local checkouts and fresh output bases.

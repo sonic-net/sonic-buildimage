@@ -7,9 +7,9 @@ use sonic_supervisord_utilities_rs::{
 use injectorpp::interface::injector::*;
 use injectorpp::interface::injector::InjectorPP;
 use mio::Token;
-use scopeguard::guard;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
+use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 // Global state for progressive time mocking
@@ -56,15 +56,11 @@ impl sonic_supervisord_utilities_rs::proc_exit_listener::Poller for MockPoller {
         // Create a temporary pipe just to generate a real mio event
         let (read_fd, write_fd) = nix::unistd::pipe()?;
         
-        // Ensure read_fd is closed in all code paths (even on error) using RAII guard
-        let _read_fd_guard = guard(read_fd, |fd| {
-            let _ = nix::unistd::close(fd);
-        });
-        
-        let mut source = mio::unix::SourceFd(&read_fd);
+        let raw_read_fd = read_fd.as_raw_fd();
+        let mut source = mio::unix::SourceFd(&raw_read_fd);
         
         // Write something to the pipe to make it readable
-        nix::unistd::write(write_fd, &[1])?;
+        nix::unistd::write(&write_fd, &[1])?;
         nix::unistd::close(write_fd)?;
         
         // Create a temporary registry and poll to generate a real event
@@ -74,7 +70,7 @@ impl sonic_supervisord_utilities_rs::proc_exit_listener::Poller for MockPoller {
         // Poll the temporary poll to get real events
         temp_poll.poll(events, Some(std::time::Duration::from_millis(1)))?;
         
-        // read_fd will be automatically closed when _read_fd_guard goes out of scope
+        // read_fd is an OwnedFd: it is closed when it goes out of scope
         Ok(())
     }
     
