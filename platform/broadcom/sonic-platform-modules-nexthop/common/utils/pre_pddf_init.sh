@@ -10,6 +10,8 @@ log() {
   logger -t "pre_pddf_init" "$@"
 }
 
+nh_gen platform_components_json
+
 PRIMARY="/usr/local/bin/asic_init_wrapper.py"
 FALLBACK="/usr/local/bin/asic_init.sh"
 if [[ -f "$PRIMARY" ]]; then
