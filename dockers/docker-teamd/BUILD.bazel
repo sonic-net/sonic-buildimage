@@ -22,7 +22,7 @@ alias(
 )
 
 _BASE = "//dockers/docker-swss-layer-trixie:docker-swss-layer-trixie"
-_LOCK = "@sonic_build_infra//apt:apt.lock.json"
+_LOCK = "//tools/bazel/apt:apt.lock.json"
 _COMPATIBLE = [
     "@platforms//cpu:x86_64",
     "@platforms//os:linux",

@@ -75,7 +75,7 @@ the Dockerfile-aligned mapping in `../BUILD.bazel`, and update the corresponding
 installed-content expectations in `tools/bazel/ci/sysmgr_image.py`. CI compares
 the installed configuration with the original files and generated text.
 
-Sysmgr uses `@sonic_build_infra//apt:apt.lock.json` for its runtime, debug and
+Sysmgr uses `//tools/bazel/apt:apt.lock.json` for its runtime, debug and
 test package sets. Refresh those sets through `sonic-build-infra/apt/requests.json`
 and the infrastructure owner's APT workflow. Preserve the snapshot URLs and
 review the shared lock, selected runtime closure and package metadata together.

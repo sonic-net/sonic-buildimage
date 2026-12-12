@@ -25,7 +25,7 @@ IMAGES = ("docker-dash-engine", "docker-dash-engine-dbg")
 BASE = "//dockers/docker-base-trixie:docker-base-trixie"
 OPTIONS = [build.MAKE_METADATA_OPTION, "--platforms=@sonic_build_infra//platforms:x86_64_trixie",
            "--host_platform=@sonic_build_infra//platforms:x86_64_trixie"]
-APT_LOCK = "@sonic_build_infra//apt:apt.lock.json"
+APT_LOCK = "//tools/bazel/apt:apt.lock.json"
 TARGETS = {
     **{name + ".gz": OWNER + name + ".gz" for name in IMAGES},
     "runtime-apt.json": OWNER + "runtime_apt_selection",

@@ -84,10 +84,10 @@ checks, as do the other native source packages.
 
 The interpreter in the retained Make container was ordinary Debian Python,
 not SONiC's host-image FIPS Python build. It remains a pinned Debian input here.
-The five Python 3.13 packages use `3.13.5-2+deb13u4`; glibc uses
-`2.41-12+deb13u3`, and Perl uses `5.40.1-6`. The Debian seed is the immutable
-`trixie-20260713` manifest in `MODULE.bazel`; APT uses the shared July 2026
-snapshots. Downstream exact-version development packages must use that same set.
+The Debian seed is Make's `debian:trixie` digest, pinned in `MODULE.bazel`;
+APT uses Make's snapshot (`tools/bazel/apt`). Python 3.13, glibc and Perl come
+from that lock, and downstream exact-version development packages must use the
+same set.
 
 Third-party Python dependencies use the one checked lock in
 `src/sonic-config-engine/requirements_lock.txt`. This replaces the Make
@@ -183,10 +183,9 @@ The owner's original suites remain in their separate producer workflows.
 ## Refreshing APT and Python inputs
 
 The base, config-engine and base-debug sets use the shared reviewed
-`@sonic_build_infra//apt:apt.lock.json`. Refresh their roots through
-`sonic-build-infra/apt/requests.json` and the infrastructure owner's APT workflow.
-Review versions, architectures, dependency edges and archive hashes before
-selecting the published infrastructure update in `MODULE.bazel`.
+`//tools/bazel/apt:apt.lock.json`. Their roots come from
+`sonic-build-infra/apt/requests.json`; versions move with Make's snapshot through
+`tools/bazel/apt/apt_lock.py update`, which the weekly version upgrade runs.
 
 Normal builds import that shared lock and select `base_debian`,
 `config_engine_debian` and `base_debug_debian`.

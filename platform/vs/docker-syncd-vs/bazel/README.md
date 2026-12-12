@@ -186,7 +186,7 @@ and source package metadata remain part of the image. The original
 `Dockerfile.j2`, `start.sh`, `supervisord.conf`, `critical_processes` and Make
 image manifest remain the behavioral reference.
 
-The canonical package list is `@sonic_build_infra//apt:apt.lock.json`.
+The canonical package list is `//tools/bazel/apt:apt.lock.json`.
 `apt.import_lock` reads its package URLs, checksums, architectures and dependency
 edges during repository setup and exposes the standard Distroless package targets.
 Syncd selects `syncd_vs_debian` for runtime and `syncd_vs_vim_debug_debian` for

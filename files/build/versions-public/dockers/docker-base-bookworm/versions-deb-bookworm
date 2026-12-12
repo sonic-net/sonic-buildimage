@@ -88,6 +88,6 @@ rsyslog==8.2302.0-1+deb12u2
 rsyslog-relp==8.2302.0-1+deb12u2
 socat==1.8.0.3-1+deb13u1
 symcrypt-openssl==0.1
-tzdata==2026c-0+deb12u1
+tzdata==2026f-0+deb12u1
 vim-common==2:9.0.1378-2+deb12u2
 vim-tiny==2:9.0.1378-2+deb12u2

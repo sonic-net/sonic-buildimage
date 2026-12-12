@@ -88,7 +88,7 @@ pull requests, pushes to `master`, and manual Bazel OCI runs.
 ## External inputs
 
 APT repositories import only the infrastructure owner's production lock at
-`@sonic_build_infra//apt:apt.lock.json`. The four runtime library roots use
+`//tools/bazel/apt:apt.lock.json`. The four runtime library roots use
 an `apt_inputs` subset of `libteam_deps`; this excludes development packages.
 The OCI selector generates its runtime lock view directly from those four roots
 and the shared infrastructure lock, using the same rule as the SWSS parent.
