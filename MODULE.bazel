@@ -94,7 +94,11 @@ bazel_dep(
 )
 single_version_override(
     module_name = "sonic-build-infra",
-    patches = ["//tools/bazel/registry:elf-runtime-cache-links.patch"],
+    patches = [
+        "//tools/bazel/registry:elf-runtime-cache-links.patch",
+        # sonic-net/sonic-build-infra#38 until its registry release.
+        "//tools/bazel/registry:runtime-lock-external-check.patch",
+    ],
     patch_strip = 1,
 )
 bazel_dep(name = "grub", version = "2.12.sonic.2")
@@ -952,7 +956,7 @@ http_archive(
 pip.parse(
     hub_name = "vs_runtime_pip",
     python_version = "3.13",
-    requirements_lock = "//tools/bazel/image/vs/python:requirements_lock.txt",
+    requirements_lock = "//files/host-python:requirements_lock.txt",
     download_only = True,
     extra_pip_args = ["--only-binary=:all:"],
 )
