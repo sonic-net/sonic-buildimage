@@ -61,6 +61,7 @@
   * [MUX_CABLE](#mux_cable)
   * [MUX_LINKMGR](#mux_linkmgr)
   * [NEIGH](#neigh)
+  * [NEXTHOP_TRACKING](#nexthop_tracking)
   * [NTP Global Configuration](#ntp-global-configuration)
   * [NTP Servers](#ntp-servers)
   * [Peer Switch](#peer-switch)
@@ -2125,6 +2126,40 @@ Static Nbr:
         "Vlan100|100.1.1.5": {
             "neigh": "00:02:02:03:04:05",
             "family": "IPv4"
+        }
+    }
+}
+```
+
+### NEXTHOP_TRACKING
+
+The **NEXTHOP_TRACKING** table controls whether zebra resolves tracked next-hops
+through the default route. It is keyed by VRF name: `default` or a VRF from the
+**VRF** table. bgpcfgd applies it in the default config mode and frrcfgd when
+`frr_mgmt_framework_config` is enabled; the boot configuration renders it too.
+ * `ipv4_resolve_via_default`: allow IPv4 next-hops to resolve through the default route
+   (FRR `ip nht resolve-via-default`); `false` renders the `no` form.
+ * `ipv6_resolve_via_default`: the same for IPv6 (`ipv6 nht resolve-via-default`).
+
+When a field is not set, or is deleted, the default applies:
+
+| VRF | `ipv4_resolve_via_default` | `ipv6_resolve_via_default` |
+|---|---|---|
+| `default` | enabled, unless `DEVICE_METADATA` `cloudtype` is `Public` | disabled |
+| other VRFs | enabled | enabled |
+
+The default is worked out when the entry changes, so a change of `cloudtype` applies to
+unset fields after the next config reload or restart.
+
+```json
+{
+    "NEXTHOP_TRACKING": {
+        "default": {
+            "ipv4_resolve_via_default": "true",
+            "ipv6_resolve_via_default": "false"
+        },
+        "Vrf_blue": {
+            "ipv6_resolve_via_default": "false"
         }
     }
 }

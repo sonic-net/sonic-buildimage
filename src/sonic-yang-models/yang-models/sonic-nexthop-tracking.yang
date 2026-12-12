@@ -1,0 +1,75 @@
+module sonic-nexthop-tracking {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-nexthop-tracking";
+    prefix nht;
+
+    import sonic-vrf {
+        prefix vrf;
+    }
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description
+        "SONiC next-hop tracking (NHT) route resolution settings for zebra.";
+
+    revision 2026-12-08 {
+        description
+            "Initial revision.";
+    }
+
+    container sonic-nexthop-tracking {
+
+        container NEXTHOP_TRACKING {
+
+            description "Next-hop tracking settings, one entry per VRF.";
+
+            list NEXTHOP_TRACKING_LIST {
+
+                key "vrf_name";
+
+                leaf vrf_name {
+                    type union {
+                        type string {
+                            pattern "default";
+                        }
+                        type leafref {
+                            path "/vrf:sonic-vrf/vrf:VRF/vrf:VRF_LIST/vrf:name";
+                        }
+                    }
+                    description "VRF name: default or a VRF from the VRF table.";
+                }
+
+                leaf ipv4_resolve_via_default {
+                    description
+                        "Allow IPv4 next-hop tracking to resolve through the default
+                         route (FRR 'ip nht resolve-via-default'); false renders the
+                         'no' form. When not set, the default applies: for the
+                         default VRF, enabled unless DEVICE_METADATA cloudtype is
+                         Public; for other VRFs, enabled (FRR traditional-profile
+                         default).";
+                    type boolean;
+                }
+
+                leaf ipv6_resolve_via_default {
+                    description
+                        "Allow IPv6 next-hop tracking to resolve through the default
+                         route (FRR 'ipv6 nht resolve-via-default'); false renders the
+                         'no' form. When not set, the default applies: for the
+                         default VRF, disabled; for other VRFs, enabled (FRR
+                         traditional-profile default).";
+                    type boolean;
+                }
+            }
+            /* end of NEXTHOP_TRACKING_LIST */
+        }
+        /* end of container NEXTHOP_TRACKING */
+    }
+    /* end of container sonic-nexthop-tracking */
+}
+/* end of module sonic-nexthop-tracking */
