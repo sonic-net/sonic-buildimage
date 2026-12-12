@@ -24,6 +24,10 @@ module sonic-portchannel {
 
     description "Link Aggregation Group (LAG/PortChannel) configuration using LACP";
 
+    revision 2026-12-03 {
+        description "Add proxy ARP configuration for PortChannel interfaces.";
+    }
+
     revision 2025-06-24 {
         description "Add LACP System MAC address";
     }
@@ -232,6 +236,11 @@ module sonic-portchannel {
 			description "Enable/Disable IPv6 link local address on portchannel interface";
 			type stypes:mode-status;
 			default disable;
+		}
+
+		leaf proxy_arp {
+			description "Enable or disable proxy ARP on the PortChannel interface";
+			type stypes:admin_mode;
 		}
 
                 leaf mac_addr {

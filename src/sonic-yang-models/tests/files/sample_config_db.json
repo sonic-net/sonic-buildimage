@@ -154,6 +154,7 @@
         },
         "PORTCHANNEL_INTERFACE": {
                 "PortChannel0003": {
+                    "proxy_arp": "enabled",
                     "nat_zone": "1",
                     "loopback_action": "drop",
                     "ipv6_use_link_local_only": "enable",
@@ -1338,6 +1339,7 @@
         },
         "VLAN_SUB_INTERFACE": {
             "Ethernet12.10": {
+                "proxy_arp": "disabled",
                 "admin_status": "up",
                 "loopback_action": "drop",
                 "ipv6_use_link_local_only": "enable"
@@ -1345,6 +1347,7 @@
             "Ethernet12.10|10.0.1.56/31": {},
             "Ethernet12.10|fc00::1:71/126": {},
             "Po0003.10": {
+                "proxy_arp": "enabled",
                 "admin_status": "up",
                 "vlan": "10"
             },

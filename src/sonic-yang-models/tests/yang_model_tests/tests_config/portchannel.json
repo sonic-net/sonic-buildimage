@@ -182,6 +182,12 @@
                 ]
             },
             "sonic-portchannel:PORTCHANNEL_INTERFACE": {
+                "PORTCHANNEL_INTERFACE_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "proxy_arp": "disabled"
+                    }
+                ],
                 "PORTCHANNEL_INTERFACE_IPPREFIX_LIST": [
                     {
                         "name": "PortChannel0001",
@@ -770,6 +776,84 @@
                         "name": "PortChannel0001",
                         "admin_status": "up",
                         "lag_type": "DYNAMIC"
+                    }
+                ]
+            }
+        }
+    },
+    "PORTCHANNEL_INTERFACE_VALID_PROXY_ARP_ENABLED": {
+        "sonic-portchannel:sonic-portchannel": {
+            "sonic-portchannel:PORTCHANNEL": {
+                "PORTCHANNEL_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "admin_status": "up"
+                    }
+                ]
+            },
+            "sonic-portchannel:PORTCHANNEL_INTERFACE": {
+                "PORTCHANNEL_INTERFACE_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "proxy_arp": "enabled"
+                    }
+                ],
+                "PORTCHANNEL_INTERFACE_IPPREFIX_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "ip_prefix": "1.1.1.1/24"
+                    }
+                ]
+            }
+        }
+    },
+    "PORTCHANNEL_INTERFACE_VALID_PROXY_ARP_DISABLED": {
+        "sonic-portchannel:sonic-portchannel": {
+            "sonic-portchannel:PORTCHANNEL": {
+                "PORTCHANNEL_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "admin_status": "up"
+                    }
+                ]
+            },
+            "sonic-portchannel:PORTCHANNEL_INTERFACE": {
+                "PORTCHANNEL_INTERFACE_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "proxy_arp": "disabled"
+                    }
+                ],
+                "PORTCHANNEL_INTERFACE_IPPREFIX_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "ip_prefix": "1.1.1.1/24"
+                    }
+                ]
+            }
+        }
+    },
+    "PORTCHANNEL_INTERFACE_INVALID_PROXY_ARP": {
+        "sonic-portchannel:sonic-portchannel": {
+            "sonic-portchannel:PORTCHANNEL": {
+                "PORTCHANNEL_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "admin_status": "up"
+                    }
+                ]
+            },
+            "sonic-portchannel:PORTCHANNEL_INTERFACE": {
+                "PORTCHANNEL_INTERFACE_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "proxy_arp": "true"
+                    }
+                ],
+                "PORTCHANNEL_INTERFACE_IPPREFIX_LIST": [
+                    {
+                        "name": "PortChannel0001",
+                        "ip_prefix": "1.1.1.1/24"
                     }
                 ]
             }
