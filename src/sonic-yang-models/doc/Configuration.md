@@ -4047,6 +4047,74 @@ implementation's responsibility, not this schema's. Carriage return and
 line feed characters are not allowed, since each entry is rendered as
 exactly one `KEY=VALUE` line.
 
+### CSIG_PROFILE, CSIG_GLOBAL, and CSIG_PORT
+
+The **CSIG_PROFILE** table defines Congestion Signaling profiles backed by
+SAI TAM INT objects. **CSIG_GLOBAL** selects profiles for whole-switch
+activation, and **CSIG_PORT** configures the standard per-port INT deletion
+and metadata attributes.
+
+```json
+{
+    "CSIG_PROFILE": {
+        "ABW_COMPACT": {
+            "tag_type": "compact",
+            "device_id": "0",
+            "inline": "true",
+            "ether_type": "0x9900",
+            "signal_type": "abw",
+            "bw_time_interval": "128",
+            "quant_bands": "4",
+            "quant_band_ids": ["0", "1", "2", "3"],
+            "quant_band_ranges": [
+                "0-999999999",
+                "1000000000-9999999999",
+                "10000000000-99999999999",
+                "100000000000-18446744073709551615"
+            ],
+            "csig_d_bit": "false"
+        }
+    },
+    "CSIG_GLOBAL": {
+        "GLOBAL": {
+            "admin_status": "enabled",
+            "profiles": ["ABW_COMPACT"]
+        }
+    },
+    "CSIG_PORT": {
+        "Ethernet0": {
+            "int_delete": "false",
+            "int_metadata": "1"
+        }
+    }
+}
+```
+
+**CSIG_PROFILE** fields map to the standard SAI TAM INT CSIG attributes.
+`tag_type` is `compact` or `wide`; `signal_type` is `abw`, `abwc`, `delay`,
+or `nqd`. `bw_time_interval` is valid for `abw` and `abwc`. For compact
+profiles, the ordered `quant_band_ids` and `quant_band_ranges` lists must
+each contain `quant_bands` entries. A range uses inclusive
+`<uint64>-<uint64>` syntax. Wide profiles instead set `quant_bands`,
+`wide_quant_base_value`, and
+`wide_quant_step_value`. `csig_d_bit` controls D-bit updates for trimmed
+packets.
+
+**CSIG_GLOBAL** has one key, `GLOBAL`. Setting `admin_status` to `enabled`
+requires at least one profile. The orchestrator creates a TAM container for
+the selected profiles and adds it to the switch TAM object list. Disable
+CSIG before changing or deleting an active profile.
+
+**CSIG_PORT** is keyed by a physical port name. `int_delete` and
+`int_metadata` map to `SAI_PORT_ATTR_INT_DELETE` and
+`SAI_PORT_ATTR_INT_METADATA`.
+
+Selective ACL activation is a later phase. That phase adds the standard
+CSIG compact EtherType, wide EtherType, signal type, and D-bit match fields,
+plus INT insert/delete and TAM INT object actions, to the ACL schema and
+orchestration. The whole-switch model above does not depend on those ACL
+changes.
+
 # For Developers
 
 ## Generating Application Config by Jinja2 Template
