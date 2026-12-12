@@ -450,6 +450,24 @@ run_pip_command()
             result=$?
         fi
         [ "$result" == 0 ] || [ "$found" == "y" ] || [ "$install" != "y" ] && break
+        # A package built from source, such as one with no wheel for this architecture, can
+        # need build tools, or a build backend, that are not installed here (a missing backend
+        # fails as BackendUnavailable). Build it once more in pip's isolated build environment,
+        # which fetches them for the build only. The frozen versions stay constraints on
+        # everything the install puts in place. A build that wrote the wrong version, such as
+        # a setuptools_scm one without setuptools_scm, does not fail, so pip discards it as an
+        # inconsistent version; build isolated before releasing any pin.
+        if [ "$hook_no_isolation" == "y" ] &&
+           grep -qE 'metadata-generation-failed|failed-wheel-build|Failed building wheel|Failed to build|BackendUnavailable|has inconsistent version' $pip_log; then
+            echo "pip build hook: a package failed to build without build isolation, building it isolated; the frozen versions stay constraints" 1>&2
+            local isolated=()
+            for param in "${parameters[@]}"; do
+                [ "$param" == "--no-build-isolation" ] || isolated+=("$param")
+            done
+            parameters=("${isolated[@]}")
+            hook_no_isolation=n
+            continue
+        fi
         # The resolver names each frozen pin that blocks it, such as a pin whose newer
         # dependents need a newer release, or one with no usable wheel on this architecture.
         # pip also names a package whose pin it cannot apply because the installed copy came
@@ -474,21 +492,6 @@ run_pip_command()
             newly_released+=" $name"
         done
         [ "$(wc -l < $tmp_version_file)" != "$before" ] && continue
-        # A package built from source, such as one with no wheel for this architecture, can
-        # need build tools that are not installed here. Build it once more in pip's isolated
-        # build environment, which fetches them for the build only. The frozen versions stay
-        # constraints on everything the install puts in place.
-        if [ "$hook_no_isolation" == "y" ] &&
-           grep -qE 'metadata-generation-failed|failed-wheel-build|Failed building wheel|Failed to build' $pip_log; then
-            echo "pip build hook: a package failed to build without build isolation, building it isolated; the frozen versions stay constraints" 1>&2
-            local isolated=()
-            for param in "${parameters[@]}"; do
-                [ "$param" == "--no-build-isolation" ] || isolated+=("$param")
-            done
-            parameters=("${isolated[@]}")
-            hook_no_isolation=n
-            continue
-        fi
         # Nothing changed; the same install would fail the same way.
         break
     done
