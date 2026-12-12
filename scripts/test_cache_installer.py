@@ -35,7 +35,7 @@ class InstallerTests(unittest.TestCase):
         )
 
     def squashfs(self, name, changing="A", tool="correct", mode=0o775,
-                 capability=None, unreadable=False):
+                 capability=None, unreadable=False, extra_files=None):
         root = self.root / (name + "-root")
         (root / "usr/local/bin").mkdir(parents=True)
         (root / "usr/local/bin/tool").write_text(tool)
@@ -43,6 +43,10 @@ class InstallerTests(unittest.TestCase):
         os.link(root / "usr/local/bin/tool", root / "usr/local/bin/hardlink")
         (root / "usr/local/bin").chmod(mode)
         (root / "changing").write_text(changing)
+        for path, content in (extra_files or {}).items():
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
         image = self.root / (name + ".squashfs")
         args = [
             "mksquashfs", str(root), str(image), "-noappend", "-no-progress",
@@ -155,6 +159,48 @@ class InstallerTests(unittest.TestCase):
         result, entry, _ = self.compare("timestamps", left, right)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(entry["classification"], "COSMETIC")
+
+    def test_archive_suffixes_without_archive_magic_are_compared_raw(self):
+        contents = {
+            "usr/share/doc/README.gz": b"automatically generated plain text",
+            "usr/share/examples/sample.tar": b"not a tar archive",
+            "usr/share/examples/sample.zip": b"not a zip archive",
+            "usr/share/examples/sample.squashfs": b"not a squashfs image",
+        }
+        left = self.onie("a", self.squashfs("a", extra_files=contents), stamp=1)
+        right = self.onie("b", self.squashfs("b", extra_files=contents), stamp=2)
+        result, entry, _ = self.compare("opaque-equal", left, right)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(entry["classification"], "COSMETIC")
+        contents["usr/share/doc/README.gz"] = b"stale plain text"
+        changed = self.onie("c", self.squashfs("c", extra_files=contents))
+        result, entry, _ = self.compare("opaque-drift", left, changed)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(entry["classification"], "SEMANTIC")
+
+    def test_gzip_format_change_is_not_hidden_by_equal_decoded_bytes(self):
+        path = "usr/share/doc/README.gz"
+        left = self.onie("a", self.squashfs("a", extra_files={path: b"content"}))
+        right = self.onie("b", self.squashfs(
+            "b", extra_files={path: gzip.compress(b"content")},
+        ))
+        result, entry, _ = self.compare("gzip-type", left, right)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(entry["classification"], "SEMANTIC")
+
+    def test_corrupt_recognized_gzip_fails_with_exact_member_context(self):
+        path = "usr/share/doc/README.gz"
+        left = self.onie("a", self.squashfs(
+            "a", extra_files={path: gzip.compress(b"content")},
+        ))
+        right = self.onie("b", self.squashfs(
+            "b", extra_files={path: gzip.compress(b"content")[:-3]},
+        ))
+        result, entry, report = self.compare("gzip-corrupt", left, right)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual(entry["classification"], "ERROR")
+        log = (report.parent / "installer-details/sonic-vs.bin/extraction.log")
+        self.assertIn("installer/fs.zip!/fs.squashfs!/" + path, log.read_text())
 
     def test_dos_and_gpt_qcow_layout_changes_are_cosmetic(self):
         squashfs = self.squashfs("root")

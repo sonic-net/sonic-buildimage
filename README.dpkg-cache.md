@@ -116,6 +116,12 @@ changes the affected key, and that cache restore or rebuild produces the intende
 artifact. Merely clearing the cache or building once with caching disabled does
 not fix an incomplete key.
 
+Custom `SONIC_MAKE_DEBS` packages can set `<target>_BUILD_UMASK` before
+their nested Make recipe runs. Unset packages retain the caller's umask.
+Track an opted-in value in that package's `_DEP_FLAGS`, as `sedutil.dep` does:
+sedutil uses `0022` so directory permissions do not depend on the worker's
+umask, and its tracked rules/flags invalidate older cached packages.
+
 ## Scheduled cache-equivalence validation
 
 The separate `Azure.sonic-buildimage.cache-equivalence` pipeline builds two
@@ -215,6 +221,11 @@ changed member paths and extraction failures are saved under
 `installer-details/` in each report. Baselines match actual changed members,
 never just an image size or a
 count of changed files. Unreadable/partial payloads are errors, not equivalence.
+Archive decoding requires matching payload magic as well as a recognized
+filename suffix. Plain-text dpkg alternatives records ending in `.gz` are
+compared as raw bytes; recognized but corrupt compressed archives remain errors.
+Failures identify the full nested member path. Seekable ONIE/ZIP members are
+read directly rather than copying the complete ZIP payload to temporary disk.
 
 A C build with no recorded cache restores fails rather than claiming equivalence.
 Missing comparison reports mean validation did not complete, not that the cache

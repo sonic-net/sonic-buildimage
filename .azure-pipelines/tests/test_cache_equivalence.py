@@ -1,10 +1,12 @@
 import argparse
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -884,6 +886,98 @@ if args[0] == "cp" and args[2].endswith(":/cache.tgz"):
             with self.subTest(env=env):
                 result = self.collect(**env)
                 self.assertNotEqual(result.returncode, 0)
+
+
+class SedutilPackagingTests(unittest.TestCase):
+    def test_sedutil_package_modes_do_not_depend_on_caller_umask(self):
+        source = (ROOT / "slave.mk").read_text().split(
+            "$(addprefix $(DEBS_PATH)/, $(SONIC_MAKE_DEBS)) :", 1
+        )[1]
+        recipe = source.split("# Build project and take package\n", 1)[1]
+        recipe = recipe.split("\t\t# Archive patched source", 1)[0]
+        for caller, configured, expected in (
+            (0o002, None, 0o755), (0o022, None, 0o755), (0o002, "", 0o775),
+        ):
+            with self.subTest(caller=caller, configured=configured):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    project = root / "source"
+                    project.mkdir()
+                    packaging = (ROOT / "src/sedutil/Makefile").read_text()
+                    # Exercise the unchanged packaging recipe, without its cleanup.
+                    (project / "Makefile").write_text(
+                        packaging.split("\n\t# Cleanup", 1)[0]
+                    )
+                    archive = root / "sedutil-cli-1.15-5ad84d8.zip"
+                    with zipfile.ZipFile(archive, "w") as bundle:
+                        bundle.writestr("sedutil-cli", b"fixed executable bytes")
+                    commands = root / "bin"
+                    commands.mkdir()
+                    wget = commands / "wget"
+                    wget.write_text(
+                        "#!/usr/bin/python3\n"
+                        "import os,shutil,sys\n"
+                        "from pathlib import Path\n"
+                        "shutil.copyfile(os.environ['OFFLINE_ARCHIVE'], "
+                        "Path(sys.argv[-1]).name)\n"
+                    )
+                    wget.chmod(0o755)
+                    (root / "target/debs").mkdir(parents=True)
+                    makefile = root / "Makefile"
+                    makefile.write_text(
+                        ".ONESHELL:\nSHELL := /bin/bash\n.SHELLFLAGS := -ec\n"
+                        "export CONFIGURED_ARCH := amd64\n"
+                        f"include {ROOT / 'rules/sedutil.mk'}\n"
+                        "$(SEDUTIL)_SRC_PATH := source\n"
+                        "DEBS_PATH := target/debs\nSONIC_CONFIG_MAKE_JOBS := 1\n"
+                        "$(DEBS_PATH)/%:\n" + recipe
+                    )
+                    name = "sedutil_1.15-5ad84d8_amd64.deb"
+                    arguments = ["/usr/bin/make", "-s", "target/debs/" + name]
+                    if configured is not None:
+                        arguments.append(name + "_BUILD_UMASK=" + configured)
+                    result = subprocess.run(
+                        arguments, cwd=root, capture_output=True, text=True,
+                        umask=caller, env=dict(
+                            os.environ, PATH=f"{commands}:{os.environ['PATH']}",
+                            OFFLINE_ARCHIVE=str(archive),
+                        ),
+                    )
+                    self.assertEqual(result.returncode, 0,
+                                     result.stdout + result.stderr)
+                    payload = subprocess.run(
+                        ["dpkg-deb", "--fsys-tarfile",
+                         str(root / "target/debs" / name)],
+                        check=True, capture_output=True,
+                    ).stdout
+                    with tarfile.open(fileobj=io.BytesIO(payload)) as package:
+                        for item in package:
+                            if item.isdir():
+                                self.assertEqual(item.mode, expected, item.name)
+                        self.assertEqual(
+                            package.getmember("./usr/local/bin/sedutil-cli").mode,
+                            0o755,
+                        )
+
+    def test_sedutil_umask_changes_the_cache_key_flags(self):
+        with tempfile.TemporaryDirectory() as directory:
+            makefile = Path(directory) / "Makefile"
+            makefile.write_text(
+                "CONFIGURED_ARCH := amd64\nSRC_PATH := src\n"
+                "SONIC_COMMON_FLAGS_LIST := common\n"
+                "include rules/sedutil.mk rules/sedutil.dep\n"
+                "all:\n\t@printf '%s\\n' '$($(SEDUTIL)_DEP_FLAGS)'\n"
+            )
+            flags = []
+            for mask in ("0022", "0027"):
+                result = subprocess.run(
+                    ["/usr/bin/make", "-s", "-f", str(makefile),
+                     "sedutil_1.15-5ad84d8_amd64.deb_BUILD_UMASK=" + mask],
+                    cwd=ROOT, capture_output=True, text=True, check=True,
+                )
+                flags.append(result.stdout)
+                self.assertIn(mask, result.stdout)
+            self.assertNotEqual(*flags)
 
 
 class PrebuiltSlaveTests(unittest.TestCase):

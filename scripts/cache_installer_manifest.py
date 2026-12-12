@@ -4,6 +4,7 @@
 import argparse
 import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -35,12 +36,48 @@ def digest(stream):
 class PayloadReader:
     def __init__(self, source, size):
         self.source = source
-        self.remaining = size
+        self.start = source.tell()
+        self.size = size
+        self.position = 0
 
-    def read(self, size):
-        data = self.source.read(min(size, self.remaining))
-        self.remaining -= len(data)
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.position
+
+    def seek(self, offset, whence=0):
+        position = (offset if whence == 0 else
+                    self.position + offset if whence == 1 else self.size + offset)
+        if not 0 <= position <= self.size:
+            raise ValueError("Seek outside ONIE payload")
+        self.position = position
+        return position
+
+    def read(self, size=-1):
+        remaining = self.size - self.position
+        if size < 0:
+            size = remaining
+        self.source.seek(self.start + self.position)
+        data = self.source.read(min(size, remaining))
+        self.position += len(data)
         return data
+
+
+class PrefixReader:
+    def __init__(self, prefix, source):
+        self.prefix = io.BytesIO(prefix)
+        self.source = source
+
+    def read(self, size=-1):
+        prefix = self.prefix.read(size)
+        if size < 0:
+            return prefix + self.source.read()
+        return prefix + self.source.read(size - len(prefix))
+
+
+class MemberInspectionError(ValueError):
+    pass
 
 
 class Inventory:
@@ -54,17 +91,53 @@ class Inventory:
         self.entries[key] = value
 
     def stream(self, stream, name, key, depth=0):
+        try:
+            self._stream(stream, name, key, depth)
+        except MemberInspectionError:
+            raise
+        except Exception as error:
+            detail = str(error)
+            if isinstance(error, subprocess.CalledProcessError) and error.stderr:
+                detail += ": " + (
+                    error.stderr.decode(errors="replace")
+                    if isinstance(error.stderr, bytes) else error.stderr
+                )
+            raise MemberInspectionError(
+                f"Cannot inspect installer member {key!r}: {detail}"
+            ) from error
+
+    def _stream(self, stream, name, key, depth):
         if depth > 32:
             raise ValueError("Installer archive nesting exceeds 32 levels")
-        if name.endswith((".tar", ".tar.gz", ".tgz")):
+        try:
+            seekable = stream.seekable()
+        except (AttributeError, OSError):
+            seekable = False
+        if seekable:
+            position = stream.tell()
+            header = stream.read(512)
+            stream.seek(position)
+        else:
+            header = stream.read(512)
+            stream = PrefixReader(header, stream)
+        is_gzip = header.startswith(b"\x1f\x8b")
+        is_tar = header[257:263] in (b"ustar\0", b"ustar ")
+        is_zip = header.startswith((b"PK\x03\x04", b"PK\x05\x06"))
+        if name.endswith((".tar", ".tar.gz", ".tgz")) and (is_gzip or is_tar):
+            self.add(key + "#format", "gzip+tar" if is_gzip else "tar")
             with tarfile.open(fileobj=stream, mode="r|*") as archive:
                 self.tar(archive, key + "!/", depth + 1)
-        elif name.endswith((".zip", ".whl", ".squashfs")):
+        elif ((name.endswith((".zip", ".whl")) and is_zip)
+              or (name.endswith(".squashfs") and header.startswith(b"hsqs"))):
+            self.add(key + "#format",
+                     "squashfs" if name.endswith(".squashfs") else "zip")
             # ZIP central directories and squashfs both require seekable input.
             with tempfile.TemporaryDirectory(dir=self.work) as temporary:
-                payload = Path(temporary) / "payload"
-                with payload.open("wb") as target:
-                    shutil.copyfileobj(stream, target, 1024 * 1024)
+                payload = stream
+                if name.endswith(".squashfs") or not seekable:
+                    payload = Path(temporary) / "payload"
+                    with payload.open("wb") as target:
+                        shutil.copyfileobj(stream, target, 1024 * 1024)
                 if name.endswith(".squashfs"):
                     self.squashfs(payload, Path(temporary) / "root", key + "!/")
                 else:
@@ -80,10 +153,12 @@ class Inventory:
                             if not item.is_dir():
                                 with archive.open(item) as source:
                                     self.stream(source, path, item_key, depth + 1)
-        elif name.endswith(".gz"):
+        elif name.endswith(".gz") and is_gzip:
+            self.add(key + "#format", "gzip")
             with gzip.GzipFile(fileobj=stream) as source:
                 self.add(key + "#content", digest(source))
         else:
+            self.add(key + "#format", "raw")
             self.add(key + "#content", digest(stream))
 
     def tar(self, archive, prefix="", depth=0):
@@ -99,9 +174,10 @@ class Inventory:
                 "gname": item.gname,
                 "link": item.linkname,
                 "device": [item.devmajor, item.devminor],
-                "xattrs": {
+                "pax": {
                     k: v for k, v in item.pax_headers.items()
-                    if k.startswith(("SCHILY.xattr.", "SCHILY.acl."))
+                    if k not in ("mtime", "atime", "ctime", "path",
+                                 "linkpath", "size")
                 },
             })
             if item.isfile():
@@ -213,7 +289,7 @@ class Inventory:
             self.add("@header", hashlib.sha256(normalized).hexdigest())
             self.add("@trailer", digest(source))
             source.seek(offset)
-            with tarfile.open(fileobj=PayloadReader(source, size), mode="r|") as archive:
+            with tarfile.open(fileobj=PayloadReader(source, size), mode="r:") as archive:
                 self.tar(archive)
 
 
