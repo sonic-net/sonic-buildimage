@@ -1,22 +1,44 @@
-{% for ip in DNS_NAMESERVER|sort %}
+{# Preserve configured resolver sequence; legacy rows without sequence remain
+   deterministic after sequenced rows. #}
+{%- set ordered_nameservers = [] -%}
+{%- for ip, row in (DNS_NAMESERVER|default({}, true)).items() -%}
+{%- set raw_sequence = row.get('sequence', '')|string -%}
+{%- set sequence = raw_sequence|int if raw_sequence.isdigit() else 4294967296 -%}
+{%- if sequence < 1 or sequence > 4294967295 -%}
+{%- set sequence = 4294967296 -%}
+{%- endif -%}
+{%- set _ = ordered_nameservers.append((sequence, ip)) -%}
+{%- endfor -%}
+{% for _, ip in ordered_nameservers|sort -%}
 nameserver {{ ip }}
-{% endfor -%}
-
-{%- if DNS_OPTIONS is defined and DNS_OPTIONS["GLOBAL"] is defined %}
-{%   if DNS_OPTIONS["GLOBAL"]["search"] is defined %}
-search {{ DNS_OPTIONS["GLOBAL"]["search"] | join(" ") }}
-{%   endif %}
-{%   set options="" %}
-{%   if DNS_OPTIONS["GLOBAL"]["ndots"] is defined %}
-{%     set options = options ~ ' ndots:' ~ DNS_OPTIONS["GLOBAL"]["ndots"] %}
-{%   endif %}
-{%   if DNS_OPTIONS["GLOBAL"]["timeout"] is defined %}
-{%     set options = options ~ ' timeout:' ~ DNS_OPTIONS["GLOBAL"]["timeout"] %}
-{%   endif %}
-{%   if DNS_OPTIONS["GLOBAL"]["attempts"] is defined %}
-{%     set options = options ~ ' attempts:' ~ DNS_OPTIONS["GLOBAL"]["attempts"] %}
-{%   endif %}
-{%   if options|length > 0 %}
+{% endfor %}
+{%- if DNS_OPTIONS is defined %}
+{#- search wins over domain. domain is the suffix only when search is unset.
+    The ConfigDB row key is GLOBAL. -#}
+{%-   set opts = DNS_OPTIONS.GLOBAL if DNS_OPTIONS.GLOBAL is defined else none %}
+{%-   if opts is mapping %}
+{%-     set domain = opts.get('domain') %}
+{%-     set search = opts.get('search') %}
+{#-     search is a list in ConfigDB JSON, or a comma-separated string. -#}
+{%-     if search is string and search %}
+search {{ search.split(",") | map("trim") | reject("equalto", "") | join(" ") }}
+{%      elif search %}
+search {{ search | join(" ") }}
+{%      elif domain %}
+search {{ domain }}
+{%      endif %}
+{%      set options="" %}
+{%      if opts.ndots is defined %}
+{%        set options = options ~ ' ndots:' ~ opts.ndots %}
+{%      endif %}
+{%      if opts.timeout is defined %}
+{%        set options = options ~ ' timeout:' ~ opts.timeout %}
+{%      endif %}
+{%      if opts.attempts is defined %}
+{%        set options = options ~ ' attempts:' ~ opts.attempts %}
+{%      endif %}
+{%      if options|length > 0 %}
 options{{ options }}
-{%   endif %}
-{% endif -%}
+{%      endif %}
+{%-   endif %}
+{%- endif %}

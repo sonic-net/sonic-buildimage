@@ -203,6 +203,7 @@ _FILES = [
     ("//files/image_config:resolv-config/resolv-config.service", "usr/lib/systemd/system/resolv-config.service", "0644"),
     ("//files/image_config:resolv-config/resolv-config.sh", "usr/bin/resolv-config.sh", "0755"),
     ("//files/image_config:resolv-config/resolv.conf.j2", "usr/share/sonic/templates/resolv.conf.j2", "0644"),
+    ("//files/image_config:resolv-config/00-dns-search-precedence", "etc/resolvconf/update-libc.d/00-dns-search-precedence", "0755"),
     ("//files/image_config:resolv-config/update-containers", "etc/resolvconf/update-libc.d/update-containers", "0755"),
     ("//files/image_config:interfaces/init_interfaces", "etc/network/interfaces", "0644"),
     ("//files/image_config:systemd/network/99-default.link", "etc/systemd/network/99-default.link", "0644"),
