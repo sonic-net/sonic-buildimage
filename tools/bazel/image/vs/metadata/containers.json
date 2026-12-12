@@ -919,6 +919,51 @@
       "default_feature_owner": "",
       "default_feature_state_enabled": ""
     },
+    "docker-restapi-watchdog": {
+      "manifest": {
+        "version": "1.0.0",
+        "package": {
+          "version": "1.0.0",
+          "depends": [],
+          "name": "restapi_watchdog"
+        },
+        "service": {
+          "name": "restapi_watchdog",
+          "requires": [],
+          "after": [],
+          "before": [],
+          "dependent-of": [],
+          "asic-service": false,
+          "host-service": false,
+          "warm-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "fast-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "syslog": {
+            "support-rate-limit": true
+          }
+        },
+        "container": {
+          "privileged": false,
+          "volumes": [],
+          "tmpfs": []
+        },
+        "cli": {
+          "config": "",
+          "show": "",
+          "clear": ""
+        }
+      },
+      "run_options": "-t -v /etc/localtime:/etc/localtime:ro -v /etc/sonic/credentials:/etc/sonic/credentials:ro",
+      "local_package": false,
+      "installed": false,
+      "default_feature_owner": "",
+      "default_feature_state_enabled": ""
+    },
     "docker-router-advertiser": {
       "manifest": {
         "version": "1.0.0",

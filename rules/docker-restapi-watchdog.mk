@@ -26,3 +26,28 @@ $(DOCKER_RESTAPI_WATCHDOG)_CONTAINER_NAME = restapi_watchdog
 $(DOCKER_RESTAPI_WATCHDOG)_RUN_OPT += -t
 $(DOCKER_RESTAPI_WATCHDOG)_RUN_OPT += -v /etc/localtime:/etc/localtime:ro
 $(DOCKER_RESTAPI_WATCHDOG)_RUN_OPT += -v /etc/sonic/credentials:/etc/sonic/credentials:ro
+
+
+ifeq ($(BLDENV),trixie)
+SONIC_BAZEL_SWITCHABLE_IMAGES += $(DOCKER_RESTAPI_WATCHDOG) $(DOCKER_RESTAPI_WATCHDOG_DBG)
+ifeq ($(BUILD_WITH_BAZEL_WHEN_AVAILABLE):$(CONFIGURED_PLATFORM):$(CONFIGURED_ARCH):$(INCLUDE_FIPS):$(DBG_IMAGE_MARK),y:vs:amd64:y:dbg)
+ifeq ($(filter y,$(CROSS_BUILD_ENVIRON) $(MULTIARCH_QEMU_ENVIRON) $(ENABLE_ASAN)),)
+SONIC_BAZEL_DOCKER_IMAGES += $(DOCKER_RESTAPI_WATCHDOG)
+SONIC_BAZEL_DBG_DOCKER_IMAGES += $(DOCKER_RESTAPI_WATCHDOG_DBG)
+$(DOCKER_RESTAPI_WATCHDOG)_BAZEL_TARGET = //dockers/docker-restapi-watchdog:$(DOCKER_RESTAPI_WATCHDOG)
+$(DOCKER_RESTAPI_WATCHDOG_DBG)_PATH = $($(DOCKER_RESTAPI_WATCHDOG)_PATH)
+$(DOCKER_RESTAPI_WATCHDOG_DBG)_BAZEL_TARGET = //dockers/docker-restapi-watchdog:$(DOCKER_RESTAPI_WATCHDOG_DBG)
+SONIC_BAZEL_MANIFESTS += docker-restapi-watchdog docker-restapi-watchdog-dbg
+docker-restapi-watchdog_MANIFEST_IMAGE = $(DOCKER_RESTAPI_WATCHDOG)
+docker-restapi-watchdog-dbg_MANIFEST_IMAGE = $(DOCKER_RESTAPI_WATCHDOG)
+docker-restapi-watchdog-dbg_MANIFEST_SUFFIX = dbg
+$(DOCKER_RESTAPI_WATCHDOG)_BAZEL_DEPENDS = $(TARGET_PATH)/bazel-manifests/docker-base-trixie/manifest.json \
+    $(TARGET_PATH)/bazel-manifests/docker-config-engine-trixie/manifest.json \
+    $(TARGET_PATH)/bazel-manifests/docker-restapi-watchdog/manifest.json \
+    $(TARGET_PATH)/bazel-manifests/docker-restapi-watchdog/image.env
+$(DOCKER_RESTAPI_WATCHDOG_DBG)_BAZEL_DEPENDS = $($(DOCKER_RESTAPI_WATCHDOG)_BAZEL_DEPENDS) \
+    $(TARGET_PATH)/bazel-manifests/docker-restapi-watchdog-dbg/manifest.json
+SONIC_BAZEL_IMAGE_ENVIRONMENTS += docker-restapi-watchdog
+endif
+endif
+endif
