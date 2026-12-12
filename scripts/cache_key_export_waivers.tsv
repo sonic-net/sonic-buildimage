@@ -91,3 +91,4 @@ SONIC_VS_RFS_HANDOFF_SESSION	Private per-invocation directory used to pass the j
 SONIC_VS_RFS_TIMING_FD	File descriptor for CI timing markers written by build_debian.sh during first-stage rootfs preparation; logging only.
 installer_device_data_tar	Final-installer choice between a device-data TAR and DEB. Both are Make prerequisites when selected; vs_configured_host.py also hashes the selected archive and package-registration inputs.
 sonic_su_mode	Shell alias for SECURE_UPGRADE_MODE set in the final installer recipe. It has no value independent of the signing mode and is not read by the cached first-stage rootfs.
+TARGET_BOOTLOADER	Keyed where it matters: folded into every RFS target DEP_FLAGS via RFS_INLINE_ENV_FLAGS in Makefile.cache, which Check 10 does not scan; the only other consumer is the final installer recipe, which has no cache key. Its value derives from CONFIGURED_ARCH/CONFIGURED_PLATFORM, both in SONIC_COMMON_FLAGS_LIST

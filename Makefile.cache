@@ -82,7 +82,7 @@
 SONIC_CACHE_RECIPE_VER := 3
 # Git object hash of slave.mk when SONIC_CACHE_RECIPE_VER was last set/bumped.
 # Used by the guard below to detect unreviewed slave.mk changes.
-SONIC_CACHE_RECIPE_VER_BASELINE := ddcc91ded77111574fbfaefc1354692a4698842b
+SONIC_CACHE_RECIPE_VER_BASELINE := 0b40d80bbafb77122de99749113a1d81ef1a6545
 
 # Guard: warn if slave.mk changed since SONIC_CACHE_RECIPE_VER was last reviewed.
 # This catches the case where someone modifies slave.mk build recipes without
@@ -571,7 +571,9 @@ rfs_secret_fp = $(if $(strip $(1)),$(shell printf '%s' '$(call rfs_shell_escape,
 # IMAGE_TYPE is intentionally NOT in this static list: it is a per-installer value
 # ($($(installer)_IMAGE_TYPE), see slave.mk) and is folded per RFS target below.
 # Track embedding being toggled; certificate contents are hashed through RFS_DEP_FILES.
+# TARGET_BOOTLOADER selects whether the rootfs installs the locally built grub2 debs.
 RFS_INLINE_ENV_FLAGS := $(USERNAME) $(CHANGE_DEFAULT_PASSWORD) $(BMC_NOS_ACCOUNT_USERNAME) \
+                        TARGET_BOOTLOADER=$(TARGET_BOOTLOADER) \
                         $(MASTER_KUBERNETES_VERSION) $(MASTER_CRI_DOCKERD) \
                         $(TRUSTED_GPG_URLS) $(BUILD_PACKAGES_URL) \
                         $(call rfs_secret_fp,$(PASSWORD)) \
