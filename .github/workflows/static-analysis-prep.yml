@@ -30,7 +30,9 @@ jobs:
           fetch-depth: 1
 
       - name: Install dependencies
-        run: sudo apt-get install -y -q devscripts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y -q --no-install-recommends devscripts
 
       - name: Test source package discovery
         run: python3 .azure-pipelines/scripts/test_prepare_source.py
