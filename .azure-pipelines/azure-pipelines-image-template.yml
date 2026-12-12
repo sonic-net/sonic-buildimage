@@ -114,6 +114,7 @@ jobs:
           BRANCH=$(Build.SourceBranchName)
           echo "Branch = $BRANCH"
           PUSH_DOCKER="False"
+          PUSH_DOCKER_RC=0
           if [[ "$PTF_MODIFIED_IN_PR" == "True" ]]; then
             LABELS="ptf-$SYSTEM_PULLREQUEST_PULLREQUESTNUMBER"
             DOCKERS=$(ls target/docker-ptf.gz)
@@ -125,11 +126,12 @@ jobs:
             for f in $DOCKERS; do
               echo $f
               echo "Labels = $LABELS"
-              ./push_docker.sh "$f" "$REGISTRY_SERVER_PUBLIC" "$PORT" "$REGISTRY_USERNAME" "$LABELS"
+              ./push_docker.sh "$f" "$REGISTRY_SERVER_PUBLIC" "$PORT" "$REGISTRY_USERNAME" "$LABELS" || PUSH_DOCKER_RC=$?
             done
           fi
           mkdir -p $(Build.ArtifactStagingDirectory)/target
           mv target/* $(Build.ArtifactStagingDirectory)/target/
+          exit "$PUSH_DOCKER_RC"
         env:
           REGISTRY_SERVER_PUBLIC: $(REGISTRY_SERVER_PUBLIC)
           REGISTRY_USERNAME: $(REGISTRY_USERNAME)
