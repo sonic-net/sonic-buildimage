@@ -140,7 +140,7 @@ class SwssOwnerWorkflowTest(unittest.TestCase):
         # then check the selected Common helper's positional argument contract.
         namespace = {"load": lambda *args: None, "select": lambda choices: choices["//conditions:default"]}
         observed = []
-        namespace["sh_test"] = lambda **kwargs: observed.append(kwargs)
+        namespace["py_test"] = lambda **kwargs: observed.append(kwargs)
         exec(compile((ROOT / "tools/bazel/tests/runtime.bzl").read_text(), "runtime.bzl", "exec"), namespace)
         namespace["common_runtime_test"]("listener_tests", ":listener_tests_binary", test_args=["--test-threads=1"])
         test = observed[0]
@@ -151,6 +151,8 @@ class SwssOwnerWorkflowTest(unittest.TestCase):
             "$(rootpath :listener_tests_binary)", "--test-threads=1"])
         self.assertIn("@sonic_build_infra//tools/build_tools:patchelf", test["data"])
         self.assertNotIn("@patchelf//:patchelf", test["data"])
+        self.assertEqual(test["main"], "@sonic_swss_common//tools/bazel/runtime:run_with_runtime.py")
+        self.assertEqual(test["python_version"], "3.13")
         dependencies = calls(ROOT / "MODULE.bazel", "bazel_dep")
         self.assertEqual([d["version"] for d in dependencies if d["name"] == "patchelf"], ["0.18.0.bcr.1"])
 
