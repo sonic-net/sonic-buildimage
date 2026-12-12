@@ -45,3 +45,17 @@ PING 10.0.0.3 (10.0.0.3) 56(84) bytes of data.
 64 bytes from 10.0.0.3: icmp_seq=2 ttl=63 time=0.148 ms
 64 bytes from 10.0.0.3: icmp_seq=3 ttl=63 time=0.149 ms
 ```
+
+## Two docker-sonic-vs containers back to back
+
+`create_csonic_net.sh` creates one docker bridge per front-panel link and
+attaches two containers to them, so `Ethernet<N>` on one faces `Ethernet<N>` on
+the other. The bridges carry LLDP and EAPOL and leave room for the MACsec header,
+so MACsec can be configured across the pair.
+
+```
+$ docker load < target/docker-sonic-vs.gz
+$ sudo ./create_csonic_net.sh -n 4 csonic1 csonic2
+$ docker exec csonic1 show interfaces status
+$ sudo ./create_csonic_net.sh -d csonic1 csonic2
+```
