@@ -4,16 +4,19 @@ PyYAML==6.0.4
 # The Make-pinned SWSSSDK test library requires Redis Python >=4.5.4.
 redis==4.5.4
 grpcio==1.71.0
-protobuf==5.29.6
+# No version: grpcio-tools bounds it, and the lock records it.
+protobuf
 
 # Generate the gNOI modules with the same version used by the Make image.
 grpcio-tools==1.71.0
 
 # Source and installed-wheel tests use this same reviewed dependency set.
-ijson==3.5.1
+# sonic-yang-mgmt's requirements.in pins ijson.
+ijson
 pytest==8.4.2
 mock==3.0.5
-setuptools==80.9.0
-wheel==0.45.1
-pytest-runner==6.0.1
-installer==0.7.0
+# Build tools: the lock records their versions.
+setuptools
+wheel
+pytest-runner
+installer
