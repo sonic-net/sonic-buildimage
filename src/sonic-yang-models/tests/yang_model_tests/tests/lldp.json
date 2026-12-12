@@ -12,6 +12,14 @@
         "eStrKey" : "InvalidValue",
         "eStr": ["multiplier"]
     },
+    "LLDP_GLOBAL_TEST_INVALID_MGMT_ADDR_INTF": {
+        "desc": "LLDP test global table with mgmt_addr_interface not matching any L3 interface",
+        "eStrKey" : "LeafRef"
+    },
+    "LLDP_GLOBAL_TEST_MGMT_ADDR_INTF_WITH_SUPP_MGMT_TLV": {
+        "desc": "LLDP test global table rejects mgmt_addr_interface when supp_mgmt_address_tlv is true",
+        "eStr": ["mgmt_addr_interface cannot be set when supp_mgmt_address_tlv is true"]
+    },
     "LLDP_PORT_TEST": {
         "desc": "LLDP test LLDP port table"
     },
@@ -24,5 +32,28 @@
         "desc": "LLDP test port table with invalid mode",
         "eStrKey" : "InvalidValue",
         "eStr": ["mode"]
+    },
+    "LLDP_CUSTOM_TLV_TEST": {
+        "desc": "LLDP custom TLV table"
+    },
+    "LLDP_CUSTOM_TLV_TEST_NO_VALUE": {
+        "desc": "LLDP custom TLV without the optional value"
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_OUI": {
+        "desc": "LLDP custom TLV with an OUI that is not three hex bytes",
+        "eStr": ["Invalid OUI"]
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_VALUE": {
+        "desc": "LLDP custom TLV with a value that is not contiguous hex bytes",
+        "eStr": ["Invalid TLV value"]
+    },
+    "LLDP_CUSTOM_TLV_TEST_MISSING_OUI": {
+        "desc": "LLDP custom TLV without the mandatory oui",
+        "eStrKey": "Mandatory"
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_SUBTYPE": {
+        "desc": "LLDP custom TLV with oui_subtype out of range",
+        "eStrKey": "Bounds",
+        "eStr": ["oui_subtype"]
     }
 }

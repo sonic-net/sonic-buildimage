@@ -7,6 +7,22 @@ module sonic-lldp {
         prefix prt;
     }
 
+    import sonic-loopback-interface {
+        prefix lointf;
+    }
+
+    import sonic-vlan {
+        prefix vlan;
+    }
+
+    import sonic-portchannel {
+        prefix lag;
+    }
+
+    import sonic-mgmt_port {
+        prefix mgmtprt;
+    }
+
     organization
         "SONiC";
 
@@ -15,6 +31,12 @@ module sonic-lldp {
 
     description
         "SONiC LLDP yang model";
+
+    revision 2026-12-01 {
+        description
+            "Add LLDP_CUSTOM_TLV table for globally advertised
+            organizationally specific TLVs.";
+    }
 
     revision 2021-07-08 {
         description
@@ -89,6 +111,33 @@ module sonic-lldp {
                         "Suppress sending of Management Address TLV in LLDP frames";
                 }
 
+                leaf mgmt_addr_interface {
+                    must "not(../supp_mgmt_address_tlv = 'true')" {
+                        error-message
+                            "mgmt_addr_interface cannot be set when supp_mgmt_address_tlv is true";
+                    }
+                    type union {
+                        type leafref {
+                            path "/lointf:sonic-loopback-interface/lointf:LOOPBACK_INTERFACE/lointf:LOOPBACK_INTERFACE_LIST/lointf:name";
+                        }
+                        type leafref {
+                            path "/prt:sonic-port/prt:PORT/prt:PORT_LIST/prt:name";
+                        }
+                        type leafref {
+                            path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
+                        }
+                        type leafref {
+                            path "/lag:sonic-portchannel/lag:PORTCHANNEL/lag:PORTCHANNEL_LIST/lag:name";
+                        }
+                        type leafref {
+                            path "/mgmtprt:sonic-mgmt_port/mgmtprt:MGMT_PORT/mgmtprt:MGMT_PORT_LIST/mgmtprt:name";
+                        }
+                    }
+                    description
+                        "Interface whose IP is advertised in the LLDP Management
+                        Address TLV. lldpmgrd resolves the IP at runtime.";
+                }
+
                 leaf supp_system_capabilities_tlv {
                     type boolean;
                     default false;
@@ -97,6 +146,61 @@ module sonic-lldp {
                 }
 
                 uses lldp_mode_config;
+            }
+        }
+
+        container LLDP_CUSTOM_TLV {
+            description
+                "Globally advertised organizationally specific (type 127)
+                LLDP TLVs. Applied with 'lldpcli configure lldp custom-tlv'.";
+
+            list LLDP_CUSTOM_TLV_LIST {
+                key "name";
+
+                leaf name {
+                    type string {
+                        length "1..64";
+                    }
+                    description
+                        "Administrative name of the custom TLV. It is not sent
+                        on the wire.";
+                }
+
+                leaf type {
+                    type uint8;
+                    default 127;
+                    description
+                        "LLDP TLV type. lldpd advertises custom TLVs as
+                        organizationally specific TLVs (127).";
+                }
+
+                leaf oui {
+                    type string {
+                        pattern '[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){2}' {
+                            error-message "Invalid OUI, expected three colon separated hex bytes (for example 00:90:69).";
+                        }
+                    }
+                    mandatory true;
+                    description
+                        "Three byte OUI as colon separated hex bytes.";
+                }
+
+                leaf oui_subtype {
+                    type uint8;
+                    mandatory true;
+                    description
+                        "Organizationally defined subtype (0..255).";
+                }
+
+                leaf value {
+                    type string {
+                        pattern '([0-9a-fA-F]{2})+' {
+                            error-message "Invalid TLV value, expected contiguous hex bytes.";
+                        }
+                    }
+                    description
+                        "Optional TLV information string as contiguous hex bytes.";
+                }
             }
         }
 
