@@ -3,7 +3,9 @@ Description=Initialize BCM Interfaces
 Wants=sys-subsystem-net-devices-bcm0.device sys-subsystem-net-devices-bcm1.device
 After=sys-subsystem-net-devices-bcm0.device sys-subsystem-net-devices-bcm1.device
 BindsTo=sys-subsystem-net-devices-bcm0.device sys-subsystem-net-devices-bcm1.device
+After=asic-init.service
 Before=syncd.service
+PartOf=syncd.service
 
 [Service]
 Type=oneshot
