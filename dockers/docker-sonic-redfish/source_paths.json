@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "packages": {
+    "sonic-dbus-bridge": {
+      "required_paths": [
+        "usr/bin/sonic-dbus-bridge",
+        "usr/bin/bmcweb-activate",
+        "etc/sonic-dbus-bridge/config.yaml",
+        "etc/dbus-1/system.d/com.sonic.RackManager.conf",
+        "etc/dbus-1/system.d/xyz.openbmc_project.Inventory.Manager.conf",
+        "etc/dbus-1/system.d/xyz.openbmc_project.ObjectMapper.conf",
+        "etc/dbus-1/system.d/xyz.openbmc_project.User.Manager.conf"
+      ]
+    },
+    "bmcweb": {
+      "required_paths": [
+        "usr/bin/bmcweb",
+        "etc/pam.d/webserver",
+        "usr/lib/systemd/system/bmcweb.service",
+        "usr/lib/systemd/system/bmcweb.socket"
+      ]
+    }
+  }
+}
