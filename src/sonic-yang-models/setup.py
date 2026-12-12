@@ -175,6 +175,7 @@ yang_files = [
     'sonic-pfc-priority-queue-map.yang',
     'sonic-pfcwd.yang',
     'sonic-platform-node.yang',
+    'sonic-pmon-daemon.yang',
     'sonic-policer.yang',
     'sonic-port-qos-map.yang',
     'sonic-port.yang',

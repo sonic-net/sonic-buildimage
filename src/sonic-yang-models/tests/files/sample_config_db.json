@@ -3372,6 +3372,18 @@
                 "fsstats_sync_interval"   : "86400"
             }
         },
+        "PMON_DAEMON": {
+            "psud": {
+                "implementation": "rust",
+                "platform_api": "native"
+            },
+            "thermalctld": {
+                "implementation": "python"
+            },
+            "ycabled": {
+                "implementation": "rust"
+            }
+        },
         "HEARTBEAT": {
             "orchagent": {
                 "heartbeat_interval"   : "10000",
