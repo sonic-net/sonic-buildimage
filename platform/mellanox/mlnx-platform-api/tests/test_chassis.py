@@ -914,7 +914,7 @@ class TestChassis:
         wait_ready_task.cancel_wait.assert_called_once_with(0)
         chassis._disable_polling_for_asic.assert_called_once_with('asic0')
         chassis._enable_polling_for_asic.assert_not_called()
-        chassis.module_host_mgmt_initializer.set_asic_ready_value.assert_called_once_with(0, False)
+        chassis.module_host_mgmt_initializer.mark_asic_not_ready.assert_called_once_with(0)
 
     @mock.patch('sonic_platform.chassis.os.path.exists', return_value=True)
     @mock.patch('sonic_platform.chassis.utils.read_int_from_file')
@@ -976,7 +976,7 @@ class TestChassis:
         chassis._enable_polling_for_asic.assert_called_once_with('asic0')
         chassis._disable_polling_for_asic.assert_not_called()
         wait_ready_task.cancel_wait.assert_not_called()
-        chassis.module_host_mgmt_initializer.set_asic_ready_value.assert_called_once_with(0, True)
+        chassis.module_host_mgmt_initializer.mark_asic_not_ready.assert_not_called()
 
     @mock.patch('sonic_platform.chassis.os.path.exists', return_value=True)
     @mock.patch('sonic_platform.chassis.utils.read_int_from_file', return_value=1)

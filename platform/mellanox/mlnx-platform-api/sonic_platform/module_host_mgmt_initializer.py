@@ -163,11 +163,12 @@ class ModuleHostMgmtInitializer:
         cmd = os.path.basename(sys.argv[0])
         return DEDICATE_INIT_DAEMON in cmd
     
-    def set_asic_ready_value(self, asic_id, ready_bool):
+    def mark_asic_not_ready(self, asic_id):
         """
-        Update self.initialized_list with ready_bool in case something has changed.
+        Mark the ASIC not initialized and remove its module ready file.
+
+        Args:
+            asic_id (int): 0-based asic index
         """
-        self.initialized_list[asic_id] = ready_bool
-        if not ready_bool:
-            # if the asic becomes not ready, remove it from the ready file
-            self.remove_asics_from_ready_file([asic_id])
+        self.initialized_list[asic_id] = False
+        self.remove_asics_from_ready_file([asic_id])
