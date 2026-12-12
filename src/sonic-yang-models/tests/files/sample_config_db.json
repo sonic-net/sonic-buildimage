@@ -1911,9 +1911,24 @@
             "default": {
                 "router_id": "5.5.5.5",
                 "local_asn": "65001"
+            },
+            "Vrf_blue": {
+                "router_id": "5.5.5.5",
+                "local_asn": "65001",
+                "sid_vpn_per_vrf_export_explicit": "fd00:201:201:1::"
             }
         },
         "BGP_GLOBALS_AF": {
+            "Vrf_blue|ipv4_unicast": {
+                "rd_vpn_export": "65001:100",
+                "rt_vpn_import": ["65001:100"],
+                "rt_vpn_export": ["65001:200"],
+                "rt_vpn_both": ["10.1.1.1:300"],
+                "import_vpn": "true",
+                "export_vpn": "true",
+                "rmap_vpn_import": "map1",
+                "rmap_vpn_export": "map1"
+            },
             "default|ipv4_unicast": {
                 "max_ebgp_paths": "2",
                 "max_ibgp_paths": "2"
