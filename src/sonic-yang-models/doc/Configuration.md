@@ -111,6 +111,7 @@
   * [VDPU](#vdpu-configuration)
   * [DASH HA Global Configuration](#dash-ha-global-configuration)
   * [Prefix List](#prefix-list)
+  * [Routing Policy Community Sets](#routing-policy-community-sets)
   * [NODE_CFG](#node_cfg)
 * [For Developers](#for-developers)
   * [Generating Application Config by Jinja2 Template](#generating-application-config-by-jinja2-template)
@@ -3675,6 +3676,52 @@ Examples:
         "BGP_DENIED_IPV4|10.255.0.0/16": {
             "action": "deny",
             "seq": "30"
+        }
+    }
+}
+```
+
+### Routing Policy Community Sets
+
+COMMUNITY_SET, EXTENDED_COMMUNITY_SET and LARGE_COMMUNITY_SET hold the BGP community lists that route maps match on. frrcfgd renders them as `bgp community-list`, `bgp extcommunity-list` and `bgp large-community-list`.
+
+| Field            | Description                                                                                   |
+|------------------|-----------------------------------------------------------------------------------------------|
+| set_type         | `STANDARD` or `EXPANDED`                                                                      |
+| match_action     | `ANY`: one list entry per member. `ALL`: one list entry that holds every member              |
+| action           | `permit` (default) or `deny`                                                                  |
+| community_member | List members. A STANDARD LARGE_COMMUNITY_SET member is `GLOBAL:LOCAL1:LOCAL2`, each part 0..4294967295. EXPANDED members are regular expressions |
+
+ROUTE_MAP uses these lists and inline values:
+
+| Field                                                    | Description                                                                 |
+|----------------------------------------------------------|-----------------------------------------------------------------------------|
+| match_community, match_ext_community, match_large_community | Name of a COMMUNITY_SET, EXTENDED_COMMUNITY_SET or LARGE_COMMUNITY_SET  |
+| set_community_inline, set_community_ref                  | `set community` values, or the members of a COMMUNITY_SET                   |
+| set_community_additive                                   | `true` adds the communities to the route's existing ones instead of replacing them |
+| set_ext_community_inline, set_ext_community_ref          | `set extcommunity` values (`route-target:X:Y`, `route-origin:X:Y`). FRR always adds extended communities |
+| set_large_community_inline, set_large_community_ref      | `set large-community` values, or the members of a LARGE_COMMUNITY_SET       |
+| set_large_community_additive                             | `true` adds the large communities to the route's existing ones              |
+
+`none` clears the route's communities of that kind. It must be the only value of its inline list, and the matching additive flag cannot be `true` with it.
+
+```json
+{
+    "LARGE_COMMUNITY_SET": {
+        "lc1": {
+            "set_type": "STANDARD",
+            "match_action": "ANY",
+            "action": "permit",
+            "community_member": ["65000:1:1", "65000:1:2"]
+        }
+    },
+    "ROUTE_MAP": {
+        "map1|10": {
+            "route_operation": "permit",
+            "match_large_community": "lc1",
+            "set_community_inline": ["65000:100"],
+            "set_large_community_inline": ["65000:3:3"],
+            "set_large_community_additive": "true"
         }
     }
 }
