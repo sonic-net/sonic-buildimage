@@ -9,7 +9,7 @@ BINARY = systemd-sonic-generator
 $(BINARY): systemd-sonic-generator.cpp
 	rm -f ./systemd-sonic-generator
 
-	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
 install: $(BINARY)
 	mkdir -p $(DESTDIR)
@@ -23,10 +23,10 @@ test: ssg_test
 	./ssg_test
 
 ssg_test: ssg-test.cc systemd-sonic-generator.o
-	$(CXX) $(CXXFLAGS) -ggdb -o $@ $^ $(LDFLAGS)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -ggdb -o $@ $^ $(LDFLAGS)
 
 systemd-sonic-generator.o: systemd-sonic-generator.cpp
-	$(CXX) $(CXXFLAGS) -ggdb -D_SSG_UNITTEST -o $@ -c $^
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -ggdb -D_SSG_UNITTEST -o $@ -c $^
 
 all: $(BINARY) test
 

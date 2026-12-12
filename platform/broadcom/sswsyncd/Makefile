@@ -22,10 +22,10 @@ BCMCMD = bcmcmd
 all: $(DSSERVE) $(BCMCMD)
 
 $(DSSERVE): dsserve.cpp dsserve.h
-	$(CC) -o $@ $< $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $(LIBS)
+	$(CC) -o $@ $< $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(LIBS)
 
 $(BCMCMD): bcmcmd.cpp dsserve.h
-	$(CC) -o $@ $< $(CFLAGS) $(CFLAGS_COMMON) $(CPPFLAGS) $(LDFLAGS) $(LIBS)
+	$(CC) -o $@ $< $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) $(CFLAGS_COMMON) $(LDFLAGS) $(LIBS)
 
 install:
 	install -d $(DESTDIR)/usr/bin
