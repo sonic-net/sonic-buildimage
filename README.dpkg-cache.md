@@ -205,6 +205,17 @@ ELF tools are installed using noninteractive APT, then checked again. A missing
 tool fails the job rather than generating an incomplete baseline. Baselines
 with extraction errors are not valid proof, even if a report artifact exists.
 
+Installer inspection understands ONIE shell/tar/ZIP payloads and compressed
+qcow2 disks with DOS or GPT partition tables. It never executes installer code
+or mounts a filesystem. Squashfs inspection runs under `fakeroot`, retaining
+ownership, permissions, hardlinks and security xattrs without root privileges.
+All rootfs and ONIE payload members are checked, including nested archives; only
+timestamps and container compression/layout are ignored. Original manifests,
+changed member paths and extraction failures are saved under
+`installer-details/` in each report. Baselines match actual changed members,
+never just an image size or a
+count of changed files. Unreadable/partial payloads are errors, not equivalence.
+
 A C build with no recorded cache restores fails rather than claiming equivalence.
 Missing comparison reports mean validation did not complete, not that the cache
 passed. Each leg publishes build logs, resource diagnostics, cache-hit evidence,

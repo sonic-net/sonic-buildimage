@@ -429,7 +429,7 @@ if "install" in sys.argv and not os.environ.get("BROKEN_INSTALL"):
 command() {
     if [[ "$1" == "-v" ]]; then
         case "$2" in
-            unzip|unsquashfs|qemu-img|fdisk|debugfs)
+            unzip|unsquashfs|qemu-img|sfdisk|debugfs|fakeroot)
                 [[ -f tools-installed ]]
                 return
                 ;;
@@ -453,7 +453,8 @@ command() {
         self.assertEqual(calls[0], ["-n", "apt-get", "update"])
         self.assertEqual(
             set(calls[1][7:]),
-            {"unzip", "squashfs-tools", "qemu-utils", "fdisk", "e2fsprogs"},
+            {"unzip", "squashfs-tools", "qemu-utils", "fdisk", "e2fsprogs",
+             "fakeroot"},
         )
         (self.root / "make.jsonl").unlink()
         result = self.run_script(script)

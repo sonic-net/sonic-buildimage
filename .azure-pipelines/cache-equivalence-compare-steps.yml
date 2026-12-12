@@ -16,8 +16,8 @@ steps:
 
 - script: |
     set -euo pipefail
-    tools=(python3 dpkg-deb objcopy objdump unzip unsquashfs qemu-img fdisk debugfs)
-    packages=(python3 dpkg binutils binutils unzip squashfs-tools qemu-utils fdisk e2fsprogs)
+    tools=(python3 dpkg-deb objcopy objdump unzip unsquashfs qemu-img sfdisk debugfs fakeroot)
+    packages=(python3 dpkg binutils binutils unzip squashfs-tools qemu-utils fdisk e2fsprogs fakeroot)
     declare -A missing=()
     for index in "${!tools[@]}"; do
       if ! command -v "${tools[$index]}" > /dev/null; then
