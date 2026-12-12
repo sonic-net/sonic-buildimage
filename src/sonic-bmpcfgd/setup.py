@@ -1,9 +1,10 @@
+import os
+
 import setuptools
 
-
-dependencies = [
-    'sonic_py_common',
-]
+# Runtime dependencies, one per line; BUILD.bazel reads the same file
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
+    dependencies = f.read().splitlines()
 
 setuptools.setup(
     name = 'sonic-bmpcfgd-services',
@@ -19,11 +20,7 @@ setuptools.setup(
         'bmpcfgd',
         'tests'
     ],
-    install_requires = [
-        'jinja2>=2.10',
-        'netaddr==0.8.0',
-        'pyyaml>=6.0.1',
-    ],
+    install_requires = dependencies,
     entry_points={
         'console_scripts': [
             'bmpcfgd = bmpcfgd.bmpcfgd:main',

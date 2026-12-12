@@ -8,7 +8,7 @@ load("//tools/bazel/tests:runtime.bzl", "common_runtime_test")
 
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["setup.py"])
+exports_files(["install-requirements.txt", "setup.py"])
 
 py_library(
     name = "frrcfgd",
@@ -36,7 +36,7 @@ py_wheel(
     entry_points = {"console_scripts": ["frrcfgd = frrcfgd.frrcfgd:main"]},
     homepage = "https://github.com/Azure/sonic-buildimage",
     python_tag = "py3",
-    requires = ["jinja2>=2.10", "netaddr==0.8.0", "pyyaml>=6.0.1"],
+    requires_file = "install-requirements.txt",
     strip_path_prefixes = ["src/sonic-frr-mgmt-framework/"],
     summary = "Utility to dynamically configuration FRR based on config DB data update event",
     version = "1.0",
@@ -56,7 +56,7 @@ filegroup(
     srcs = glob(
         ["frrcfgd/**", "tests/**", "templates/**"],
         exclude = ["**/__pycache__/**", "**/*.pyc"],
-    ) + ["setup.py", "setup.cfg", "pytest.ini"],
+    ) + ["install-requirements.txt", "setup.py", "setup.cfg", "pytest.ini"],
 )
 
 py_test(
@@ -64,7 +64,7 @@ py_test(
     size = "large",
     srcs = ["//tools/bazel/tests:integration/component_pytest_runner.py"],
     args = ["--component-setup=$(rootpath :setup.py)"],
-    data = [":setup.py", ":test_sources"],
+    data = [":install-requirements.txt", ":setup.py", ":test_sources"],
     legacy_create_init = False,
     main = "//tools/bazel/tests:integration/component_pytest_runner.py",
     python_version = "3.13",
@@ -75,7 +75,7 @@ py_binary(
     name = "installed_wheel_probe",
     testonly = True,
     srcs = ["//tools/bazel/tests:integration/frr_python_wheel_probe.py"],
-    data = [":setup.py", "//tools/bazel/tests:sonic_frr_mgmt_framework_test_wheel", ":test_sources"],
+    data = [":install-requirements.txt", ":setup.py", "//tools/bazel/tests:sonic_frr_mgmt_framework_test_wheel", ":test_sources"],
     legacy_create_init = False,
     main = "//tools/bazel/tests:integration/frr_python_wheel_probe.py",
     python_version = "3.13",
@@ -85,7 +85,7 @@ py_binary(
 common_runtime_test(
     name = "installed_wheel_test",
     binary = ":installed_wheel_probe",
-    data = [":setup.py", "//tools/bazel/tests:sonic_frr_mgmt_framework_test_wheel"],
+    data = [":install-requirements.txt", ":setup.py", "//tools/bazel/tests:sonic_frr_mgmt_framework_test_wheel"],
     runtime = "@sonic_swss_common//tools/bazel/runtime:python_test_runtime",
     test_args = [
         "$(rootpath //tools/bazel/tests:sonic_frr_mgmt_framework_test_wheel)",
