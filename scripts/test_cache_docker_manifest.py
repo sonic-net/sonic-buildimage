@@ -103,8 +103,20 @@ class DockerManifestTests(unittest.TestCase):
                                        "dockerfs.tar.gz", "dockerfs.tar.gz")
 
     def test_real_tar_reader_retains_diagnostics_and_detects_layer_drift(self):
-        def inspect(seed, tool="correct"):
+        def inspect(seed, tool="correct", large_metadata=False):
             entries, references = fixture(seed)
+            if large_metadata:
+                root = next(k for k in entries if k.endswith("/diff/changing"))
+                path = root[len(PREFIX):].removesuffix("changing")
+                path += "var/lib/dpkg/info/large.md5sums"
+                references[path] = "".join(
+                    "0" * 32 + f"  usr/include/boost/header_{index}.hpp\n"
+                    for index in range(20000)
+                )
+                self.assertGreater(len(references[path]), 1024 * 1024)
+                entries[PREFIX + path] = {
+                    "type": "0", "mode": 0o644, "link": "",
+                }
             payload = io.BytesIO()
             with tarfile.open(fileobj=payload, mode="w") as archive:
                 for key, metadata in entries.items():
@@ -133,6 +145,8 @@ class DockerManifestTests(unittest.TestCase):
         self.assertNotEqual(left.diagnostics, right.diagnostics)
         self.assertTrue(any("usr/bin/tool#content" in key
                             for key in differences(left.entries, stale.entries)))
+        large = inspect("d", large_metadata=True)
+        self.assertTrue(any("large.md5sums" in key for key in large.entries))
 
     def test_runtime_and_content_ids_do_not_change_logical_members(self):
         left = canonical(*fixture("a"))

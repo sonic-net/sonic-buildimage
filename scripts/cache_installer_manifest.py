@@ -17,7 +17,7 @@ import tarfile
 import tempfile
 import zipfile
 
-from cache_docker_manifest import DockerStore, REPOSITORIES, reference_member
+from cache_docker_manifest import CHECKSUMS, DockerStore, REPOSITORIES, reference_member
 
 
 def member_path(name):
@@ -261,8 +261,9 @@ class Inventory:
             if item.isfile():
                 with archive.extractfile(item) as source:
                     if references is not None and reference_member(path):
-                        data = source.read(1024 * 1024 + 1)
-                        if len(data) > 1024 * 1024:
+                        limit = item.size if CHECKSUMS.fullmatch(path) else 1024 * 1024
+                        data = source.read(limit + 1)
+                        if len(data) > limit:
                             raise ValueError(f"Oversized Docker reference: {key}")
                         references[path] = data.decode()
                         self.stream(io.BytesIO(data), path, key, depth)
