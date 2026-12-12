@@ -910,7 +910,7 @@ class Chassis(ChassisBase):
                         self.poll_obj = None
                         self.registered_fds = {}
                         logger.log_warning('SFPs are not initialized, too early to get change event')
-                        return True, {'sfp': {}}
+                        return {'sfp': {}}
                     self.poll_obj.register(fd, select.POLLERR | select.POLLPRI)
                     self.registered_fds[fd.fileno()] = (s, fd, fd_type)
                     self._fds_before_first_poll.add(fd)
@@ -1098,7 +1098,7 @@ class Chassis(ChassisBase):
                     self.registered_fds = {}
                     self.sfp_states_before_first_poll = {}
                     logger.log_warning('SFPs are not initialized, too early to get change event')
-                    return True, {'sfp': {}}
+                    return {'sfp': {}}
 
                 self.poll_obj.register(fd, select.POLLERR | select.POLLPRI)
                 self.registered_fds[fd.fileno()] = (s, fd)
