@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Regression cases for Docker storage IDs inside installer payloads."""
+
+import copy
+import gzip
+import hashlib
+import io
+import json
+import tarfile
+import tempfile
+import unittest
+
+from cache_docker_manifest import (
+    CONFIG, LAYERS, REPOSITORIES, DockerStore, reference_member,
+)
+from cache_installer_manifest import (
+    Inventory, MemberInspectionError, canonicalize_hardlinks,
+)
+
+
+PREFIX = "installer/fs.zip!/dockerfs.tar.gz!/"
+
+
+def fixture(seed, changing="same", tool="correct", created="same", env="correct"):
+    entries, references = {}, {}
+
+    def put(path, data=b"", kind="0", link=""):
+        entries[PREFIX + path] = {"type": kind, "mode": 0o755, "link": link}
+        if kind == "0":
+            entries[PREFIX + path + "#format"] = "raw"
+            entries[PREFIX + path + "#content"] = hashlib.sha256(data).hexdigest()
+            if reference_member(path):
+                references[path] = data.decode()
+
+    diffs, previous = [], []
+    parent = ""
+    for index, (path, data) in enumerate((
+        ("changing", changing), ("usr/bin/tool", tool),
+    )):
+        diff = "sha256:" + hashlib.sha256(f"{seed}-diff-{index}".encode()).hexdigest()
+        chain = (hashlib.sha256((parent + " " + diff).encode()).hexdigest()
+                 if parent else diff.removeprefix("sha256:"))
+        cache = hashlib.sha256(f"{seed}-cache-{index}".encode()).hexdigest()
+        short = seed.upper() * 25 + str(index)
+        database = LAYERS + chain + "/"
+        put(database + "diff", diff.encode())
+        put(database + "cache-id", cache.encode())
+        put(database + "size", str(100 + ord(seed)).encode())
+        if parent:
+            put(database + "parent", parent.encode())
+        overlay = "overlay2/" + cache
+        put(overlay, kind="5")
+        put(overlay + "/diff", kind="5")
+        put(overlay + "/diff/" + path, data.encode())
+        put(overlay + "/link", short.encode())
+        work = overlay + "/work/work/#" + f"{ord(seed) + index:x}"
+        put(work, kind="3")
+        entries[PREFIX + work].update(device=[0, 0], mode=0)
+        put("overlay2/l/" + short, kind="2", link="../" + cache + "/diff")
+        if previous:
+            put(overlay + "/lower", ":".join(
+                "l/" + link for link in reversed(previous)
+            ).encode())
+        previous.append(short)
+        parent = "sha256:" + chain
+        diffs.append(diff)
+    config = json.dumps({
+        "rootfs": {"type": "layers", "diff_ids": diffs},
+        "created": created, "config": {"Env": ["APP=" + env]},
+    }).encode()
+    identity = hashlib.sha256(config).hexdigest()
+    put(CONFIG + identity, config)
+    put(REPOSITORIES, json.dumps({"Repositories": {
+        "docker-fixture": {"docker-fixture:latest": "sha256:" + identity},
+        "docker-alias": {"docker-alias:latest": "sha256:" + identity},
+    }}).encode())
+    put("volumes/backingFsBlockDev", kind="4")
+    entries[PREFIX + "volumes/backingFsBlockDev"].update(
+        device=[8, ord(seed)], mode=0o600,
+    )
+    return entries, references
+
+
+def canonical(entries, references):
+    return DockerStore(entries, references, PREFIX).canonicalize()
+
+
+def differences(left, right):
+    return {key for key in left.keys() | right.keys()
+            if left.get(key) != right.get(key)}
+
+
+class DockerManifestTests(unittest.TestCase):
+    def test_corrupt_tar_gzip_checksum_is_not_accepted(self):
+        payload = io.BytesIO()
+        with tarfile.open(fileobj=payload, mode="w"):
+            pass
+        compressed = bytearray(gzip.compress(payload.getvalue()))
+        compressed[-8] ^= 1
+        with tempfile.TemporaryDirectory() as work:
+            with self.assertRaisesRegex(MemberInspectionError, "dockerfs.tar.gz"):
+                Inventory(work).stream(io.BytesIO(compressed),
+                                       "dockerfs.tar.gz", "dockerfs.tar.gz")
+
+    def test_real_tar_reader_retains_diagnostics_and_detects_layer_drift(self):
+        def inspect(seed, tool="correct"):
+            entries, references = fixture(seed)
+            payload = io.BytesIO()
+            with tarfile.open(fileobj=payload, mode="w") as archive:
+                for key, metadata in entries.items():
+                    if not isinstance(metadata, dict):
+                        continue
+                    path = key[len(PREFIX):]
+                    item = tarfile.TarInfo(path)
+                    item.type = metadata["type"].encode()
+                    item.mode = metadata["mode"]
+                    item.linkname = metadata["link"]
+                    if item.isfile():
+                        fallback = tool if path.endswith("/usr/bin/tool") else "same"
+                        data = references.get(path, fallback).encode()
+                        item.size = len(data)
+                        archive.addfile(item, io.BytesIO(data))
+                    else:
+                        archive.addfile(item)
+            with tempfile.TemporaryDirectory() as work:
+                inventory = Inventory(work)
+                inventory.stream(io.BytesIO(gzip.compress(payload.getvalue())),
+                                 "dockerfs.tar.gz", "dockerfs.tar.gz")
+                return inventory
+
+        left, right, stale = inspect("a"), inspect("b"), inspect("c", tool="stale")
+        self.assertEqual(left.entries, right.entries)
+        self.assertNotEqual(left.diagnostics, right.diagnostics)
+        self.assertTrue(any("usr/bin/tool#content" in key
+                            for key in differences(left.entries, stale.entries)))
+
+    def test_runtime_and_content_ids_do_not_change_logical_members(self):
+        left = canonical(*fixture("a"))
+        right = canonical(*fixture("b"))
+        self.assertEqual(left, right)
+
+    def test_new_binary_and_config_drift_are_not_masked_by_fresh_noise(self):
+        left = canonical(*fixture("a", changing="A", created="A"))
+        right = canonical(*fixture("b", changing="B", created="B"))
+        known = canonical(*fixture("c", changing="C", created="C"))
+        stale = canonical(*fixture("d", changing="D", created="D",
+                                   tool="stale", env="stale"))
+        baseline = differences(left, right)
+        self.assertTrue(baseline)
+        self.assertTrue(differences(left, known) <= baseline)
+        new = differences(left, stale) - baseline
+        self.assertTrue(any("usr/bin/tool#content" in key for key in new))
+        self.assertTrue(any("#json/config/Env/0" in key for key in new))
+
+    def test_broken_graph_references_fail_closed(self):
+        entries, references = fixture("a")
+        cache_path = next(k for k in references if k.endswith("/cache-id"))
+        lower_path = next(k for k in references if k.endswith("/lower"))
+        config_path = next(k for k in references if k.startswith(CONFIG))
+        size_path = next(k for k in references if k.endswith("/size"))
+        for path, replacement in (
+            (cache_path, "0" * 64),
+            (lower_path, "l/missing"),
+            (config_path, "{}"),
+            (size_path, "invalid"),
+        ):
+            with self.subTest(path=path):
+                changed = dict(references, **{path: replacement})
+                with self.assertRaises(ValueError):
+                    canonical(entries, changed)
+
+    def test_permissions_are_preserved_and_scalar_values_are_hashed(self):
+        entries, references = fixture("a", env="do-not-publish-this-value")
+        left = canonical(entries, references)
+        changed = copy.deepcopy(entries)
+        path = next(k for k in entries if k.endswith("/diff/usr/bin/tool"))
+        changed[path]["mode"] = 0o700
+        self.assertTrue(differences(left, canonical(changed, references)))
+        self.assertNotIn("do-not-publish-this-value", json.dumps(left))
+
+    def test_nested_executable_named_link_is_not_reference_metadata(self):
+        self.assertTrue(reference_member("overlay2/id/link"))
+        self.assertFalse(reference_member("overlay2/id/diff/usr/bin/link"))
+
+    def test_only_docker_host_device_identity_is_cosmetic(self):
+        entries, references = fixture("a")
+        left = canonical(entries, references)
+        changed = copy.deepcopy(entries)
+        changed[PREFIX + "volumes/backingFsBlockDev"]["mode"] = 0o666
+        self.assertTrue(differences(left, canonical(changed, references)))
+        path = next(k for k in entries if k.endswith("/diff/usr/bin/tool"))
+        device = path.removesuffix("usr/bin/tool") + "dev/example"
+        entries[device] = {"type": "4", "mode": 0o600, "device": [8, 1]}
+        changed = copy.deepcopy(entries)
+        changed[device]["device"] = [8, 2]
+        self.assertTrue(differences(canonical(entries, references),
+                                    canonical(changed, references)))
+
+    def test_removed_compressed_doc_checksums_do_not_hide_present_metadata(self):
+        def checksum_fixture(seed, checksum, present=False, documentation=True):
+            entries, references = fixture(seed)
+            member = next(k for k in entries if k.endswith("/diff/changing"))
+            root = member[len(PREFIX):].removesuffix("changing")
+            target = ("usr/share/man/man1/fixture.1.gz" if documentation
+                      else "usr/bin/absent")
+            path = root + "var/lib/dpkg/info/fixture.md5sums"
+            text = checksum * 32 + "  " + target + "\n"
+            entries[PREFIX + path] = {"type": "0", "mode": 0o644, "link": ""}
+            entries[PREFIX + path + "#format"] = "raw"
+            entries[PREFIX + path + "#content"] = hashlib.sha256(text.encode()).hexdigest()
+            references[path] = text
+            if present:
+                member = next(k for k in entries if k.endswith("/diff/usr/bin/tool"))
+                data_root = member.removesuffix("usr/bin/tool")
+                entries[data_root + target] = {
+                    "type": "0", "mode": 0o644, "link": "",
+                }
+                entries[data_root + target + "#content"] = "same payload"
+            return canonical(entries, references)
+
+        self.assertEqual(checksum_fixture("a", "a"),
+                         checksum_fixture("b", "b"))
+        self.assertNotEqual(checksum_fixture("a", "a", present=True),
+                            checksum_fixture("b", "b", present=True))
+        self.assertNotEqual(checksum_fixture("a", "a", documentation=False),
+                            checksum_fixture("b", "b", documentation=False))
+
+    def test_tar_hardlink_payload_member_choice_is_cosmetic(self):
+        def archive(reverse=False, content="same"):
+            first, second = ("b", "a") if reverse else ("a", "b")
+            entries = {
+                "tar!/" + first: {"type": "0", "link": "", "mode": 0o755},
+                "tar!/" + first + "#format": "raw",
+                "tar!/" + first + "#content": content,
+                "tar!/" + second: {
+                    "type": "1", "link": first, "mode": 0o755,
+                },
+            }
+            canonicalize_hardlinks(entries, "tar!/")
+            return entries
+
+        self.assertEqual(archive(), archive(reverse=True))
+        self.assertNotEqual(archive(), archive(reverse=True, content="stale"))
+        broken = {"tar!/a": {"type": "1", "link": "missing", "mode": 0o755}}
+        with self.assertRaisesRegex(ValueError, "Missing tar hardlink"):
+            canonicalize_hardlinks(broken, "tar!/")
+        symlinks = {
+            "tar!/a": {"type": "2", "link": "destination", "mode": 0o777},
+            "tar!/b.gz": {"type": "1", "link": "a", "mode": 0o777},
+        }
+        canonicalize_hardlinks(symlinks, "tar!/")
+        self.assertEqual(symlinks["tar!/a"], symlinks["tar!/b.gz"])
+
+
+if __name__ == "__main__":
+    unittest.main()

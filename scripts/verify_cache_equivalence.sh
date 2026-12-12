@@ -2193,6 +2193,12 @@ compare_installer_deep() {
                 ! cp "$manifest_b" "$diagnostics/manifest-B.json"; then
             ready=false
         fi
+        if [[ -f "$tmp_a/manifest.references.json" ]]; then
+            cp "$tmp_a/manifest.references.json" "$diagnostics/references-A.json" || ready=false
+        fi
+        if [[ -f "$tmp_b/manifest.references.json" ]]; then
+            cp "$tmp_b/manifest.references.json" "$diagnostics/references-B.json" || ready=false
+        fi
     fi
     if $ready; then
         diffset=$(python3 "$helper" diff "$manifest_a" "$manifest_b" \

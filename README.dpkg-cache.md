@@ -225,6 +225,16 @@ filename suffix. Plain-text dpkg alternatives records ending in `.gz` are
 compared as raw bytes; recognized but corrupt compressed archives remain errors.
 Failures identify the full nested member path. Seekable ONIE/ZIP members are
 read directly rather than copying the complete ZIP payload to temporary disk.
+Embedded Docker stores are compared through validated image, ordered-layer and
+overlay references, not random storage IDs. Tar hardlink payload-member choice,
+OverlayFS work-whiteout inode names, derived layer-size accounting and Docker's
+recreated host backing-device identity are canonicalized. Payload bytes,
+permissions, owners, xattrs, hardlink groups and individual image-config fields
+remain checked. For dpkg checksum manifests, hashes of compressed documentation
+absent from the image are derived build metadata; their paths, all present-file
+checksums and all non-documentation checksums remain checked. Original reference
+hashes and storage identities are retained in each installer's reference
+diagnostics without exposing image-config scalar values.
 
 A C build with no recorded cache restores fails rather than claiming equivalence.
 Missing comparison reports mean validation did not complete, not that the cache

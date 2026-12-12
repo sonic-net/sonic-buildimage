@@ -2,6 +2,7 @@
 """Inventory installer payloads without executing the installer or mounting disks."""
 
 import argparse
+from contextlib import nullcontext
 import gzip
 import hashlib
 import io
@@ -15,6 +16,8 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+
+from cache_docker_manifest import DockerStore, REPOSITORIES, reference_member
 
 
 def member_path(name):
@@ -80,10 +83,73 @@ class MemberInspectionError(ValueError):
     pass
 
 
+def canonicalize_hardlinks(entries, prefix):
+    headers = {
+        key: value for key, value in entries.items()
+        if key.startswith(prefix) and "!/" not in key[len(prefix):]
+        and isinstance(value, dict) and value.get("type") in ("0", "\0", "1", "2")
+    }
+    groups = {}
+    for key, value in headers.items():
+        if value["type"] != "1":
+            continue
+        target, seen = key, set()
+        while headers[target]["type"] == "1":
+            if target in seen:
+                raise ValueError(f"Tar hardlink cycle: {key}")
+            seen.add(target)
+            target = prefix + member_path(headers[target]["link"])
+            if target not in headers:
+                raise ValueError(f"Missing tar hardlink target: {key}")
+        groups.setdefault(target, set()).update((target, key))
+    for target, members in groups.items():
+        metadata = {k: v for k, v in headers[target].items()
+                    if k not in ("type", "link")}
+        for key in members:
+            candidate = {k: v for k, v in headers[key].items()
+                         if k not in ("type", "link")}
+            if candidate != metadata:
+                raise ValueError(f"Inconsistent tar hardlink metadata: {key}")
+        formats = set()
+        for key in members:
+            name = key[len(prefix):]
+            formats.add(
+                "tar" if name.endswith((".tar", ".tar.gz", ".tgz")) else
+                "zip" if name.endswith((".zip", ".whl")) else
+                "squashfs" if name.endswith(".squashfs") else
+                "gzip" if name.endswith(".gz") else "raw"
+            )
+        kind = "2" if headers[target]["type"] == "2" else "0"
+        link = headers[target]["link"] if kind == "2" else ""
+        if kind == "0" and len(formats) != 1:
+            raise ValueError(f"Ambiguous hardlinked archive formats: {target}")
+        content = {
+            suffix: entries[target + suffix]
+            for suffix in ("#format", "#content") if target + suffix in entries
+        }
+        if content.get("#format") in ("tar", "gzip+tar", "zip", "squashfs"):
+            content.update({
+                key[len(target):]: value for key, value in entries.items()
+                if key.startswith(target + "!/")
+            })
+        for key in members:
+            entries[key] = dict(metadata, type=kind, link=link)
+            for suffix, value in content.items():
+                if suffix.endswith("#hardlinks") and isinstance(value, list):
+                    value = [
+                        key + path[len(target):]
+                        if path.startswith(target + "!/") else path
+                        for path in value
+                    ]
+                entries[key + suffix] = value
+            entries[key + "#hardlinks"] = sorted(members)
+
+
 class Inventory:
     def __init__(self, work):
         self.work = Path(work)
         self.entries = {}
+        self.diagnostics = {}
 
     def add(self, key, value):
         if key in self.entries:
@@ -125,8 +191,20 @@ class Inventory:
         is_zip = header.startswith((b"PK\x03\x04", b"PK\x05\x06"))
         if name.endswith((".tar", ".tar.gz", ".tgz")) and (is_gzip or is_tar):
             self.add(key + "#format", "gzip+tar" if is_gzip else "tar")
-            with tarfile.open(fileobj=stream, mode="r|*") as archive:
-                self.tar(archive, key + "!/", depth + 1)
+            references = {} if PurePosixPath(name).name == "dockerfs.tar.gz" else None
+            decoded = gzip.GzipFile(fileobj=stream) if is_gzip else nullcontext(stream)
+            with decoded as payload:
+                with tarfile.open(fileobj=payload, mode="r|") as archive:
+                    self.tar(archive, key + "!/", depth + 1, references)
+            if references is not None and REPOSITORIES in references:
+                prefix = key + "!/"
+                store = DockerStore(self.entries, references, prefix)
+                normalized = store.canonicalize()
+                for member in [k for k in self.entries if k.startswith(prefix)]:
+                    del self.entries[member]
+                for member, value in normalized.items():
+                    self.add(member, value)
+                self.diagnostics[key] = store.diagnostics()
         elif ((name.endswith((".zip", ".whl")) and is_zip)
               or (name.endswith(".squashfs") and header.startswith(b"hsqs"))):
             self.add(key + "#format",
@@ -161,7 +239,7 @@ class Inventory:
             self.add(key + "#format", "raw")
             self.add(key + "#content", digest(stream))
 
-    def tar(self, archive, prefix="", depth=0):
+    def tar(self, archive, prefix="", depth=0, references=None):
         for item in archive:
             path = member_path(item.name)
             key = prefix + path
@@ -182,7 +260,14 @@ class Inventory:
             })
             if item.isfile():
                 with archive.extractfile(item) as source:
-                    self.stream(source, path, key, depth)
+                    if references is not None and reference_member(path):
+                        data = source.read(1024 * 1024 + 1)
+                        if len(data) > 1024 * 1024:
+                            raise ValueError(f"Oversized Docker reference: {key}")
+                        references[path] = data.decode()
+                        self.stream(io.BytesIO(data), path, key, depth)
+                    else:
+                        self.stream(source, path, key, depth)
         # Consume gzip/ZIP checksums too, without accepting a hidden second tar.
         while True:
             padding = archive.fileobj.read(1024 * 1024)
@@ -190,6 +275,7 @@ class Inventory:
                 break
             if padding.strip(b"\0"):
                 raise ValueError("Nonzero data after end of tar archive")
+        canonicalize_hardlinks(self.entries, prefix)
 
     def squashfs(self, image, root, prefix="", offset=0):
         options = ["-o", str(offset)]
@@ -324,6 +410,10 @@ def main():
                 args.input, Path(work) / "root", offset=args.offset,
             )
         args.output.write_text(json.dumps(inventory.entries, sort_keys=True))
+        if inventory.diagnostics:
+            args.output.with_suffix(".references.json").write_text(
+                json.dumps(inventory.diagnostics, sort_keys=True)
+            )
 
 
 if __name__ == "__main__":
