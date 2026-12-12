@@ -236,11 +236,12 @@ else
     sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install j2cli
 fi
 
+# Versions of pip packages come from files/host-python/requirements_lock.txt (via the pip build hook).
 # Install Python client for Redis
 if [[ $batch_packages == y ]]; then
-    install_pip_package_batch "{{redis_dump_load_py3_wheel_path}}" "redis==3.5.3"
+    install_pip_package_batch "{{redis_dump_load_py3_wheel_path}}" redis
 else
-    sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "redis==3.5.3"
+    sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install redis
 
     # Install redis-dump-load Python 3 package
     # Note: the scripts will be overwritten by corresponding Python 2 package
@@ -251,7 +252,7 @@ fi
 # Install Python module for psutil
 if [[ $batch_packages == y ]]; then
     install_pip_package_batch "{{sonic_py_common_py3_wheel_path}}" \
-        psutil blkinfo ipaddr "grpcio==1.71.0" "grpcio-tools==1.71.0" smbus2 python-ipmi telnetlib3
+        psutil blkinfo ipaddr grpcio grpcio-tools smbus2 python-ipmi telnetlib3
 else
     sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install psutil
 
@@ -263,8 +264,8 @@ else
 
     # Install Python module for grpcio and grpcio-tools
     if [[ $CONFIGURED_ARCH == amd64 || $CONFIGURED_ARCH == arm64 || $CONFIGURED_ARCH == armhf ]]; then
-        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "grpcio==1.71.0"
-        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "grpcio-tools==1.71.0"
+        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install grpcio
+        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install grpcio-tools
     fi
 
     # Install Python module for smbus2
@@ -302,9 +303,12 @@ install_pip_package {{sonic_yang_mgmt_py3_wheel_path}}
 # cannot uninstall/upgrade it later. When a downstream wheel (e.g. sonic-utilities
 # via docker-image-py) requires a newer regex, pip fails with "uninstall-no-record-file".
 # Let pip own regex instead: it is pulled in transitively by pyangbind below.
-sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-lxml
+# pip owns lxml too, except on armhf: PyPI has no armv7l wheel for it.
+if [[ $CONFIGURED_ARCH == armhf ]]; then
+    sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-lxml
+fi
 
-sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install pyangbind==0.8.7
+sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install pyangbind
 sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 uninstall -y enum34
 
 # Install SONiC config engine Python 3 package
@@ -322,9 +326,13 @@ install_pip_package {{pddf_platform_api_base_py3_wheel_path}}
 # Install system-health Python 3 package
 install_pip_package {{system_health_py3_wheel_path}}
 
-# Install m2crypto, cryptography, cffi, and pynacl packages, used by sonic-utilities
-# Install python packages used by sonic-utilities
-sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-m2crypto python3-cryptography python3-cffi python3-natsort python3-netifaces python3-paramiko python3-scp python3-enlighten python3-requests python3-click
+# Install python packages used by sonic-utilities; pip installs the rest of files/host-python's lock.
+# Debian's cryptography uses the system OpenSSL (the FIPS one); PyPI's wheel bundles its own.
+sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-m2crypto python3-cryptography python3-natsort python3-netifaces python3-enlighten
+# PyPI has no armv7l wheels for these
+if [[ $CONFIGURED_ARCH == armhf ]]; then
+    sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-cffi python3-nacl
+fi
 
 # install libffi-dev to match utilities' dependency.
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install libffi-dev
@@ -700,7 +708,7 @@ sudo LANG=C chroot $FILESYSTEM_ROOT systemctl enable systemd-bootchart
 {% endif %}
 {% endif %}
 
-sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install azure-storage==0.36.0
+sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install azure-storage
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-watchdog
 
 # sonic-ctrmgrd-rs is required by container script

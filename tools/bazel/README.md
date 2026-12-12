@@ -633,12 +633,13 @@ host scripts, configuration and selected options. When the installer selects
 the VS device-data TAR, the key includes that TAR, its installation script and
 the Debian metadata used to register its files. The legacy path keys on the
 device-data DEB. On a miss the producer uses
-the dated Debian snapshots and a private wheelhouse. The VS-specific
+the dated Debian snapshots and a private wheelhouse. The producer takes
+the host Python lock's archives from PyPI, choosing the CPython 3.13 Linux
+x86-64 distribution among each pin's locked hashes, or its source distribution
+when a compatible wheel is unavailable. The VS-specific
 `tools/bazel/ci/vs_host_pypi.lock` records the SHA-256 and download URL for the
-public Python archives consumed by the host. When updating a host Python
-dependency, select the CPython 3.13 Linux x86-64 distribution for the pinned
-host version, or its source distribution when a compatible wheel is unavailable.
-The producer verifies the locked bytes before pip uses them.
+host's other public Python archives. The producer verifies the locked bytes
+before pip uses them.
 
 CI retains the configured snapshot from master pushes. PRs can restore it.
 The existing base cache continues to cover debootstrap. The fresh-rootfs

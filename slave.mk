@@ -1783,7 +1783,8 @@ $(vs_configured_release): check-vs-boot-mode
 
 $(TARGET_PATH)/sonic-vs.bin: $(vs_configured_release) scripts/build_vs_configured_host.sh \
         tools/bazel/ci/vs_configured_host.py tools/bazel/ci/vs_configured_host.bzl \
-        tools/bazel/ci/vs_host_pypi.py tools/bazel/ci/vs_host_pypi.lock
+        tools/bazel/ci/vs_host_pypi.py tools/bazel/ci/vs_host_pypi.lock \
+        scripts/python_lock_pins.py files/host-python/requirements_lock.txt
 endif
 
 # Strict SBOM generation consumes the package fragment from the .deb build.
