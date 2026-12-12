@@ -236,11 +236,12 @@ else
     sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install j2cli
 fi
 
+# Versions of pip packages come from files/host-python/requirements_lock.txt (via the pip build hook).
 # Install Python client for Redis
 if [[ $batch_packages == y ]]; then
-    install_pip_package_batch "{{redis_dump_load_py3_wheel_path}}" "redis==3.5.3"
+    install_pip_package_batch "{{redis_dump_load_py3_wheel_path}}" redis
 else
-    sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "redis==3.5.3"
+    sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install redis
 
     # Install redis-dump-load Python 3 package
     # Note: the scripts will be overwritten by corresponding Python 2 package
@@ -251,7 +252,7 @@ fi
 # Install Python module for psutil
 if [[ $batch_packages == y ]]; then
     install_pip_package_batch "{{sonic_py_common_py3_wheel_path}}" \
-        psutil blkinfo ipaddr "grpcio==1.71.0" "grpcio-tools==1.71.0" smbus2 python-ipmi telnetlib3
+        psutil blkinfo ipaddr grpcio grpcio-tools smbus2 python-ipmi telnetlib3
 else
     sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install psutil
 
@@ -263,8 +264,8 @@ else
 
     # Install Python module for grpcio and grpcio-tools
     if [[ $CONFIGURED_ARCH == amd64 || $CONFIGURED_ARCH == arm64 || $CONFIGURED_ARCH == armhf ]]; then
-        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "grpcio==1.71.0"
-        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "grpcio-tools==1.71.0"
+        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install grpcio
+        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install grpcio-tools
     fi
 
     # Install Python module for smbus2
@@ -304,7 +305,7 @@ install_pip_package {{sonic_yang_mgmt_py3_wheel_path}}
 # Let pip own regex instead: it is pulled in transitively by pyangbind below.
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-lxml
 
-sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install pyangbind==0.8.7
+sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install pyangbind
 sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 uninstall -y enum34
 
 # Install SONiC config engine Python 3 package
@@ -700,7 +701,7 @@ sudo LANG=C chroot $FILESYSTEM_ROOT systemctl enable systemd-bootchart
 {% endif %}
 {% endif %}
 
-sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install azure-storage==0.36.0
+sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install azure-storage-file-share
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install python3-watchdog
 
 # sonic-ctrmgrd-rs is required by container script
