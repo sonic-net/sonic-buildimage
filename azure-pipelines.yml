@@ -96,6 +96,52 @@ stages:
         ./scripts/audit_dep_completeness.sh --verbose --base "origin/${TARGET}"
       displayName: 'audit_dep_completeness.sh --base origin/<target> (fails on PR-introduced P0)'
 
+- stage: RedisAuth
+  displayName: 'Redis authentication tests'
+  dependsOn: []
+  condition: eq(variables['Build.Reason'], 'PullRequest')
+  pool:
+    vmImage: 'ubuntu-22.04'
+  jobs:
+  - job: redis_auth_tests
+    displayName: 'Run the Redis authentication suite'
+    timeoutInMinutes: 15
+    steps:
+    - checkout: self
+      fetchDepth: 1
+      persistCredentials: false
+    - bash: |
+        set -euo pipefail
+        docker build --tag sonic-redis-auth-ci - <<'DOCKERFILE'
+        FROM debian:trixie-20260918@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c
+        RUN apt-get update \
+            && apt-get install -y --no-install-recommends jq python3-jinja2 python3-pytest redis-server \
+            && rm -rf /var/lib/apt/lists/*
+        DOCKERFILE
+
+        docker run --rm --interactive --network none --user 0:0 \
+          --mount "type=bind,source=$BUILD_SOURCESDIRECTORY,target=/source,readonly" \
+          --workdir /source \
+          --env PYTHONDONTWRITEBYTECODE=1 --env PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+          sonic-redis-auth-ci bash -euo pipefail <<'TESTS'
+        test "$(id -u)" -eq 0
+        getent passwd redis >/dev/null
+        redis-server --version
+        report=/tmp/redis-auth-results.xml
+        python3 -m pytest -q -ra -p no:cacheprovider --junitxml="$report" files/image_config/redis-auth/tests
+        python3 - "$report" <<'PY'
+        import sys
+        import xml.etree.ElementTree as ET
+
+        cases = ET.parse(sys.argv[1]).findall(".//testcase")
+        skipped = sum(case.find("skipped") is not None for case in cases)
+        if not cases or skipped:
+            sys.exit(f"Expected tests to run without skips, got {len(cases)} tests and {skipped} skips")
+        print(f"Validated {len(cases)} Redis authentication tests with no skips")
+        PY
+        TESTS
+      displayName: 'Test as root with Redis in an isolated Trixie container'
+
 - stage: BuildVS
   pool: sonicso1ES-amd64
   dependsOn: []
