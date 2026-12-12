@@ -11,7 +11,7 @@ RUN apt-get update              \
     && apt-get install -y       \
     python3-pip             
 
-RUN pip3 install setuptools==51.0.0
+RUN pip3 install setuptools==84.1.0
 RUN pip3 install crc16          \
         netifaces               \
         getmac                  \
@@ -42,7 +42,7 @@ debs/{{ deb }}{{' '}}
 # Remove old ptf package
 RUN dpkg -r python-ptf
 
-RUN pip3 install setuptools==51.0.0
+RUN pip3 install setuptools==84.1.0
 # Install new ptf package
 RUN git clone https://github.com/p4lang/ptf.git \
         && cd ptf                               \
