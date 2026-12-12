@@ -118,11 +118,5 @@
     "DHCP_SERVER_IPV4_VLAN_MISSING": {
         "desc": "Configure DHCP_SERVER_IPV4 on a VLAN that does not exist.",
         "eStrKey": "LeafRef"
-    },
-    "DHCP_SERVER_IPV4_VLAN_4095": {
-        "desc": "Configure DHCP_SERVER_IPV4 on Vlan4095.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
     }
 }

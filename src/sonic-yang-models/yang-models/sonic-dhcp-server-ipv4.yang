@@ -59,9 +59,6 @@ module sonic-dhcp-server-ipv4 {
                 key "name";
 
                 leaf name {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     description
                         "The VLAN or midplane bridge the DHCP server serves; it must exist in its
                          table.";

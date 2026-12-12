@@ -73,9 +73,6 @@ module sonic-bgp-neighbor {
                 key "neighbor";
 
                 leaf neighbor {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     type union {
                         type inet:ip-address;
                         type leafref {
@@ -123,9 +120,6 @@ module sonic-bgp-neighbor {
                 }
 
                 leaf neighbor {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     type union {
                         type inet:ip-address;
                         type leafref {

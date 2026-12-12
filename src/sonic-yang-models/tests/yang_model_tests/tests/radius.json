@@ -39,11 +39,5 @@
     "RADIUS_SERVER_SRC_INTF_VLAN_MISSING_TEST": {
         "desc": "RADIUS server src_intf naming a VLAN that does not exist is refused.",
         "eStrKey": "LeafRef"
-    },
-    "RADIUS_SERVER_SRC_INTF_VLAN_4095_TEST": {
-        "desc": "RADIUS server src_intf of Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
     }
 }

@@ -161,9 +161,6 @@ module sonic-route-map {
                 }
 
                 leaf match_interface{
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     type route-map-intf;
                     description "Match based on interface";
                 }
@@ -209,9 +206,6 @@ module sonic-route-map {
                 }
 
                 leaf-list match_neighbor {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     type union {
                         type inet:ip-address;
                         type leafref {

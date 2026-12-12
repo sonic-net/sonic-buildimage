@@ -55,9 +55,6 @@ module sonic-dhcpv4-relay {
                 key "name";
 
                 leaf name {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     description "The VLAN the relay serves; it must exist in VLAN.";
                     type leafref {
                         path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
@@ -85,9 +82,6 @@ module sonic-dhcpv4-relay {
                 }
 
                 leaf source_interface {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     description
                         "The port, port channel, VLAN or loopback whose address is the source IP
                          address of the relayed packet; it must exist in its table.";
