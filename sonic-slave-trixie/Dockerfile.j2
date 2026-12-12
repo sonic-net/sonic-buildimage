@@ -811,9 +811,26 @@ RUN eatmydata apt install -y python-is-python3
 
 # Install Bazel build system (amd64 and arm64 architectures are supported using this method)
 # TODO(PINS): Remove once pre-build Bazel binaries are available for armhf (armv7l)
+# bazelisk_sha256 pins the release's bazelisk-linux-<arch>.sha256 file, which
+# holds the binary's sha256, so the binary is checked against it in turn.
+# bazelisk's checksum files carry no file name, so Renovate cannot map the
+# binary's own hash to a new release, but it can hash the checksum file: it
+# updates bazelisk_version and bazelisk_sha256 together, so keep them adjacent.
+{%- if CONFIGURED_ARCH == "amd64" %}
+ARG bazelisk_version=v1.31.0
+ARG bazelisk_sha256=c0d453936d2a2d133a6789e022337d7b6a3aae534ea01a28e93bf5f49b38213e
+{%- elif CONFIGURED_ARCH == "arm64" %}
+ARG bazelisk_version=v1.31.0
+ARG bazelisk_sha256=ff696d685e170f1bf12420bbdd11e470569c7553924764aeb31704518a245990
+{%- endif %}
 {%- if CONFIGURED_ARCH == "amd64" or CONFIGURED_ARCH == "arm64" %}
-ARG bazelisk_url=https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-{{ CONFIGURED_ARCH }}
-RUN curl -fsSL -o /usr/local/bin/bazel ${bazelisk_url} && chmod 755 /usr/local/bin/bazel
+RUN bazelisk_url=https://github.com/bazelbuild/bazelisk/releases/download/${bazelisk_version}/bazelisk-linux-{{ CONFIGURED_ARCH }} \
+ && curl -fsSL -o /tmp/bazelisk.sha256 ${bazelisk_url}.sha256 \
+ && echo "${bazelisk_sha256}  /tmp/bazelisk.sha256" | sha256sum -c - \
+ && curl -fsSL -o /usr/local/bin/bazel ${bazelisk_url} \
+ && echo "$(cat /tmp/bazelisk.sha256)  /usr/local/bin/bazel" | sha256sum -c - \
+ && chmod 755 /usr/local/bin/bazel \
+ && rm /tmp/bazelisk.sha256
 {% endif -%}
 
 # Install Rust

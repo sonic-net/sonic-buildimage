@@ -459,10 +459,16 @@ RUN eatmydata apt install -y \
 {%- endif %}
 
 {%- if CONFIGURED_ARCH == "amd64" %}
-# Upgrade CMAKE version
-RUN wget https://github.com/Kitware/CMake/releases/download/v3.27.6/cmake-3.27.6-linux-x86_64.sh
-RUN chmod +x cmake-3.27.6-linux-x86_64.sh
-RUN sudo ./cmake-3.27.6-linux-x86_64.sh --skip-license --prefix=/usr
+# Upgrade CMAKE version. Renovate updates CMAKE_TAG and CMAKE_SHA256 together
+# from the release's published SHA-256 list, so keep the two lines adjacent.
+ARG CMAKE_TAG=v3.27.6
+ARG CMAKE_SHA256=8c449dabb2b2563ec4e6d5e0fb0ae09e729680efab71527b59015131cea4a042
+RUN cmake_sh="cmake-${CMAKE_TAG#v}-linux-x86_64.sh" \
+ && wget -O "${cmake_sh}" "https://github.com/Kitware/CMake/releases/download/${CMAKE_TAG}/${cmake_sh}" \
+ && echo "${CMAKE_SHA256}  ${cmake_sh}" | sha256sum -c - \
+ && chmod +x "${cmake_sh}" \
+ && sudo ./"${cmake_sh}" --skip-license --prefix=/usr \
+ && rm "${cmake_sh}"
 RUN sudo apt-get update -y
 {%- endif %}
 
@@ -695,9 +701,26 @@ LABEL "com.azure.dev.pipelines.agent.handler.node.path"="/usr/bin/node"
 
 # Install Bazel build system (amd64 and arm64 architectures are supported using this method)
 # TODO(PINS): Remove once pre-build Bazel binaries are available for armhf (armv7l)
+# bazelisk_sha256 pins the release's bazelisk-linux-<arch>.sha256 file, which
+# holds the binary's sha256, so the binary is checked against it in turn.
+# bazelisk's checksum files carry no file name, so Renovate cannot map the
+# binary's own hash to a new release, but it can hash the checksum file: it
+# updates bazelisk_version and bazelisk_sha256 together, so keep them adjacent.
+{%- if CONFIGURED_ARCH == "amd64" %}
+ARG bazelisk_version=v1.31.0
+ARG bazelisk_sha256=c0d453936d2a2d133a6789e022337d7b6a3aae534ea01a28e93bf5f49b38213e
+{%- elif CONFIGURED_ARCH == "arm64" %}
+ARG bazelisk_version=v1.31.0
+ARG bazelisk_sha256=ff696d685e170f1bf12420bbdd11e470569c7553924764aeb31704518a245990
+{%- endif %}
 {%- if CONFIGURED_ARCH == "amd64" or CONFIGURED_ARCH == "arm64" %}
-ARG bazelisk_url=https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-{{ CONFIGURED_ARCH }}
-RUN curl -fsSL -o /usr/local/bin/bazel ${bazelisk_url} && chmod 755 /usr/local/bin/bazel
+RUN bazelisk_url=https://github.com/bazelbuild/bazelisk/releases/download/${bazelisk_version}/bazelisk-linux-{{ CONFIGURED_ARCH }} \
+ && curl -fsSL -o /tmp/bazelisk.sha256 ${bazelisk_url}.sha256 \
+ && echo "${bazelisk_sha256}  /tmp/bazelisk.sha256" | sha256sum -c - \
+ && curl -fsSL -o /usr/local/bin/bazel ${bazelisk_url} \
+ && echo "$(cat /tmp/bazelisk.sha256)  /usr/local/bin/bazel" | sha256sum -c - \
+ && chmod 755 /usr/local/bin/bazel \
+ && rm /tmp/bazelisk.sha256
 # Bazel requires "python"
 # TODO(PINS): remove when Bazel is okay with "python3" binary name
 RUN eatmydata apt install -y python-is-python3
