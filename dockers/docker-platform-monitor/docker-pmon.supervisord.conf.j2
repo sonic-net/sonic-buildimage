@@ -174,10 +174,18 @@ dependent_startup_wait_for=rsyslogd:running
 {% if DEVICE_METADATA and 'subtype' in DEVICE_METADATA['localhost'] and DEVICE_METADATA['localhost']['subtype'] == 'DualToR' %}
 {% if not skip_ycabled %}
 [program:ycabled]
+{#
+    The Python ycabled unless "use_rust_ycabled" is true: set by
+    pmon_daemon_control.json, or by CONFIG_DB PMON_DAEMON|ycabled through
+    pmon_daemon_select.py. The command is computed into a variable and emitted
+    as a plain expression, so that under trim_blocks every directive keeps its
+    own line.
+#}
+{% set command = "nice -n -20 " ~ ("/usr/bin/ycabled" if use_rust_ycabled else "python3 /usr/local/bin/ycabled") %}
 {% if delay_ycabled %}
-command=bash -c "sleep 30 && nice -n -20 python3 /usr/local/bin/ycabled"
+command=bash -c "sleep 30 && {{ command }}"
 {% else %}
-command=nice -n -20 python3 /usr/local/bin/ycabled
+command={{ command }}
 {% endif %}
 priority=7
 autostart=false
