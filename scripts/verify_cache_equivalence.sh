@@ -2147,9 +2147,12 @@ compare_installer_deep() {
     local is_img_gz=false
     [[ "$name" == *.img.gz ]] && is_img_gz=true
 
-    local has_semantic=false
-    local diff_details=""
-
+    local manifest_a="$tmp_a/manifest.json" manifest_b="$tmp_b/manifest.json"
+    local diagnostics="$OUTPUT_DIR/installer-details/$name"
+    mkdir -p "$diagnostics"
+    local extraction_log="$diagnostics/extraction.log"
+    local helper="$SCRIPT_DIR/cache_installer_manifest.py"
+    local ready=true
     if $is_img_gz; then
         # .img.gz: decompress, find squashfs, extract file/package lists.
         # Decompression MUST succeed — a failed/partial gunzip would otherwise
@@ -2173,288 +2176,112 @@ compare_installer_deep() {
             return
         fi
 
-        # Extract squashfs from raw image (offset varies; use unsquashfs -s to find it)
-        # The squashfs is typically at a known offset or we can scan for the magic bytes
-        local sqfs_a sqfs_b
-        sqfs_a=$(extract_installer_squashfs "$tmp_a/image.img" "$tmp_a")
-        sqfs_b=$(extract_installer_squashfs "$tmp_b/image.img" "$tmp_b")
-
-        if [[ -z "$sqfs_a" || -z "$sqfs_b" ]]; then
-            # Fallback: compare decompressed image sizes
-            local size_a size_b
-            size_a=$(stat -c%s "$tmp_a/image.img" 2>/dev/null || echo "0")
-            size_b=$(stat -c%s "$tmp_b/image.img" 2>/dev/null || echo "0")
-            if [[ "$size_a" == "$size_b" ]]; then
-                # Same size — check if identical
-                if cmp -s "$tmp_a/image.img" "$tmp_b/image.img"; then
-                    echo "COSMETIC (gzip header only)"
-                    record_result "$name" "COSMETIC" "Decompressed content identical; gzip header differs"
-                else
-                    # Same size but different content and we can't extract — flag as SEMANTIC
-                    # (we have no way to prove it's cosmetic without payload inspection)
-                    echo "SEMANTIC (content differs, extraction unavailable)"
-                    record_result "$name" "SEMANTIC" "Decompressed content differs ($size_a bytes); squashfs extraction unavailable for deeper analysis"
-                fi
-            else
-                # Different decompressed image size with no way to extract the
-                # squashfs payload. The raw installer image size is deterministic,
-                # so ANY size delta is evidence of a real content change — we
-                # cannot prove it cosmetic without payload inspection. Flag
-                # SEMANTIC rather than masking small deltas as "alignment".
-                local size_diff pct_diff
-                size_diff=$((size_a > size_b ? size_a - size_b : size_b - size_a))
-                local larger=$((size_a > size_b ? size_a : size_b))
-                pct_diff=$(python3 -c "print(f'{100*$size_diff/$larger:.2f}')" 2>/dev/null || echo "0")
-                echo "SEMANTIC (size diff: $size_diff bytes / ${pct_diff}%, extraction unavailable)"
-                record_result "$name" "SEMANTIC" "Decompressed size differs by $size_diff bytes (${pct_diff}%); squashfs extraction unavailable to prove equivalence"
-                has_semantic=true
-            fi
-            rm -rf "$tmp_a" "$tmp_b"
-            return
-        fi
-
-        # Compare squashfs file listings
-        local files_a files_b
-        files_a=$(find "$sqfs_a" -type f | sed "s|$sqfs_a||" | sort)
-        files_b=$(find "$sqfs_b" -type f | sed "s|$sqfs_b||" | sort)
-
-        local file_diff
-        file_diff=$(diff <(echo "$files_a") <(echo "$files_b") 2>/dev/null || true)
-
-        if [[ -n "$file_diff" ]]; then
-            local diff_count
-            diff_count=$(echo "$file_diff" | grep -c "^[<>]" || true)
-            has_semantic=true
-            diff_details="File list differs by $diff_count entries"
-        fi
-
-        # Content hash comparison: hash key configs/scripts in the squashfs
-        # For binaries, strip debug info before hashing to avoid build-id noise
-        if ! $has_semantic; then
-            local hash_list_a hash_list_b
-            hash_list_a=$(mktemp)
-            hash_list_b=$(mktemp)
-
-            # Hash config/script files directly (text — no normalization needed)
-            find "$sqfs_a" \( -path "*/etc/sonic/*" -o -path "*/etc/supervisor/*" \) \
-                -type f -exec sha256sum {} \; 2>/dev/null | \
-                sed "s|$sqfs_a||" | sort -k2 > "$hash_list_a"
-            find "$sqfs_b" \( -path "*/etc/sonic/*" -o -path "*/etc/supervisor/*" \) \
-                -type f -exec sha256sum {} \; 2>/dev/null | \
-                sed "s|$sqfs_b||" | sort -k2 > "$hash_list_b"
-
-            # For binaries, strip debug/build-id then hash (avoids build-id false positives)
-            if has_tool objcopy; then
-                local bin_tmp
-                bin_tmp=$(mktemp -d -p "${TMPDIR:-${OUTPUT_DIR:-/tmp}}" 2>/dev/null || mktemp -d)
-                for dir_pair in "$sqfs_a:a" "$sqfs_b:b"; do
-                    local sqfs_dir="${dir_pair%%:*}" side="${dir_pair##*:}"
-                    local target_file="$hash_list_a"
-                    [[ "$side" == "b" ]] && target_file="$hash_list_b"
-                    find "$sqfs_dir" \( -path "*/usr/bin/*" -o -path "*/usr/sbin/*" \) \
-                        -type f | while read -r bin_file; do
-                        local stripped="$bin_tmp/stripped_$$"
-                        if file "$bin_file" 2>/dev/null | grep -q "ELF"; then
-                            objcopy --strip-debug --remove-section=.note.gnu.build-id \
-                                "$bin_file" "$stripped" 2>/dev/null || cp "$bin_file" "$stripped"
-                        else
-                            cp "$bin_file" "$stripped"
-                        fi
-                        local h
-                        h=$(sha256sum "$stripped" | cut -d' ' -f1)
-                        echo "$h  ${bin_file#$sqfs_dir}" >> "$target_file"
-                        rm -f "$stripped"
-                    done
-                done
-                rm -rf "$bin_tmp"
-            else
-                # No objcopy — hash raw binaries (may produce false positives from build-ids)
-                find "$sqfs_a" \( -path "*/usr/bin/*" -o -path "*/usr/sbin/*" \) \
-                    -type f -exec sha256sum {} \; 2>/dev/null | \
-                    sed "s|$sqfs_a||" >> "$hash_list_a"
-                find "$sqfs_b" \( -path "*/usr/bin/*" -o -path "*/usr/sbin/*" \) \
-                    -type f -exec sha256sum {} \; 2>/dev/null | \
-                    sed "s|$sqfs_b||" >> "$hash_list_b"
-            fi
-
-            # Sort and compare
-            local content_diff
-            content_diff=$(diff <(sort -k2 "$hash_list_a") <(sort -k2 "$hash_list_b") 2>/dev/null || true)
-            if [[ -n "$content_diff" ]]; then
-                local content_diff_count
-                content_diff_count=$(echo "$content_diff" | grep -c "^[<>]" || true)
-                content_diff_count=${content_diff_count:-0}
-                if [[ $content_diff_count -gt 0 ]]; then
-                    has_semantic=true
-                    diff_details="${diff_details:+$diff_details; }Content hash differs in $((content_diff_count / 2)) files"
-                fi
-            fi
-            rm -f "$hash_list_a" "$hash_list_b"
-        fi
-
-        # Compare installed package lists with versions (dpkg status)
-        local pkgs_a pkgs_b
-        pkgs_a=$(find "$sqfs_a" -path "*/var/lib/dpkg/status" -exec grep -E "^(Package|Version):" {} \; 2>/dev/null | \
-            paste -d' ' - - | sort)
-        pkgs_b=$(find "$sqfs_b" -path "*/var/lib/dpkg/status" -exec grep -E "^(Package|Version):" {} \; 2>/dev/null | \
-            paste -d' ' - - | sort)
-
-        if [[ -n "$pkgs_a" && -n "$pkgs_b" ]]; then
-            local pkg_diff
-            pkg_diff=$(diff <(echo "$pkgs_a") <(echo "$pkgs_b") 2>/dev/null || true)
-            if [[ -n "$pkg_diff" ]]; then
-                local pkg_diff_count
-                pkg_diff_count=$(echo "$pkg_diff" | grep -c "^[<>]" || true)
-                has_semantic=true
-                diff_details="${diff_details:+$diff_details; }Package list differs by $pkg_diff_count entries"
-            fi
-        fi
+        inventory_installer_squashfs "$tmp_a/image.img" "$tmp_a" "$manifest_a" \
+            >> "$extraction_log" 2>&1 || ready=false
+        inventory_installer_squashfs "$tmp_b/image.img" "$tmp_b" "$manifest_b" \
+            >> "$extraction_log" 2>&1 || ready=false
     else
-        # .bin files: ONIE installer script + payload
-        # Compare decompressed content
-        local size_a size_b
-        size_a=$(stat -c%s "$file_a")
-        size_b=$(stat -c%s "$file_b")
-
-        if [[ "$size_a" == "$size_b" ]]; then
-            # Same size, check if content identical after skipping ONIE shell script header
-            # ONIE .bin installers have a variable-length shell script header (typically 4KB-50KB)
-            # terminated by a binary payload marker.
-            local sha_payload_a sha_payload_b
-            local skip_bytes_a skip_bytes_b
-            # Find payload offset independently for each file
-            skip_bytes_a=$(python3 -c "
-import sys
-data = open('$file_a', 'rb').read(65536)
-for i in range(512, len(data) - 2):
-    if data[i:i+2] == b'\x1f\x8b' or data[i:i+6] == b'\xfd7zXZ\x00':
-        print(i); sys.exit(0)
-print(512)
-" 2>/dev/null || echo "512")
-            skip_bytes_b=$(python3 -c "
-import sys
-data = open('$file_b', 'rb').read(65536)
-for i in range(512, len(data) - 2):
-    if data[i:i+2] == b'\x1f\x8b' or data[i:i+6] == b'\xfd7zXZ\x00':
-        print(i); sys.exit(0)
-print(512)
-" 2>/dev/null || echo "512")
-            sha_payload_a=$(tail -c "+$((skip_bytes_a + 1))" "$file_a" | sha256sum | cut -d' ' -f1)
-            sha_payload_b=$(tail -c "+$((skip_bytes_b + 1))" "$file_b" | sha256sum | cut -d' ' -f1)
-            if [[ "$sha_payload_a" == "$sha_payload_b" ]]; then
-                echo "COSMETIC (header differs, payload identical)"
-                record_result "$name" "COSMETIC" "Payload identical; header/script differs (skip_a=$skip_bytes_a, skip_b=$skip_bytes_b)"
-                rm -rf "$tmp_a" "$tmp_b"
-                return
-            fi
-            # Payload differs — this is SEMANTIC (don't fall through to header-only check)
-            has_semantic=true
-            diff_details="Binary payload differs after header (skip_a=$skip_bytes_a, skip_b=$skip_bytes_b)"
-        fi
-
-        # Different size — always SEMANTIC for .bin
-        if ! $has_semantic; then
-            has_semantic=true
-            diff_details="Binary content differs (size A: $size_a, B: $size_b)"
-        fi
+        fakeroot python3 "$helper" onie "$file_a" "$manifest_a" --work "$tmp_a" \
+            >> "$extraction_log" 2>&1 || ready=false
+        fakeroot python3 "$helper" onie "$file_b" "$manifest_b" --work "$tmp_b" \
+            >> "$extraction_log" 2>&1 || ready=false
     fi
 
-    if $has_semantic; then
-        echo "SEMANTIC — $diff_details"
-        record_result "$name" "SEMANTIC" "$diff_details"
+    local diffset=""
+    if $ready; then
+        if ! cp "$manifest_a" "$diagnostics/manifest-A.json" || \
+                ! cp "$manifest_b" "$diagnostics/manifest-B.json"; then
+            ready=false
+        fi
+    fi
+    if $ready; then
+        diffset=$(python3 "$helper" diff "$manifest_a" "$manifest_b" \
+            --details "$diagnostics/differences.json" 2>> "$extraction_log") || ready=false
+    fi
+    if ! $ready; then
+        echo "ERROR (installer payload inspection failed)"
+        record_result "$name" "ERROR" "Installer payload inspection failed; see installer-details/$name/extraction.log"
+    elif [[ -n "$diffset" ]]; then
+        local diff_count
+        diff_count=$(printf '%s\n' "$diffset" | wc -l)
+        echo "SEMANTIC ($diff_count payload member differences)"
+        record_result "$name" "SEMANTIC" "Installer payload differs in $diff_count members; see installer-details/$name/differences.json" "$diffset"
     else
         echo "COSMETIC"
-        record_result "$name" "COSMETIC" "Squashfs content identical; metadata/compression differs"
+        record_result "$name" "COSMETIC" "Installer payload content and permissions identical; timestamps/compression differ"
     fi
 
     rm -rf "$tmp_a" "$tmp_b"
 }
 
-# Extract squashfs from a raw disk image
-# Returns path to extracted squashfs root, or empty string on failure
-extract_squashfs() {
-    local image="$1" dest="$2"
-    local sqfs_dir="$dest/squashfs-root"
-
-    # Method 1: Find squashfs magic (hsqs) using grep -boa (fast, no Python memory load)
-    local offset
-    offset=$(grep -boa 'hsqs' "$image" 2>/dev/null | head -1 | cut -d: -f1)
-
-    if [[ -n "$offset" ]]; then
-        # Extract squashfs starting at offset
-        dd if="$image" bs=1 skip="$offset" 2>/dev/null | unsquashfs -d "$sqfs_dir" -f /dev/stdin >/dev/null 2>&1
-        if [[ -d "$sqfs_dir" && $(find "$sqfs_dir" -type f | wc -l) -gt 100 ]]; then
-            echo "$sqfs_dir"
-            return
-        fi
-    fi
-
-    # Method 2: Try unsquashfs directly (works if image IS a squashfs)
-    unsquashfs -d "$sqfs_dir" -f "$image" >/dev/null 2>&1
-    if [[ -d "$sqfs_dir" && $(find "$sqfs_dir" -type f | wc -l) -gt 100 ]]; then
-        echo "$sqfs_dir"
-        return
-    fi
-
-    echo ""
+# Inventory seekable squashfs input; partial extraction is never evidence of equality.
+inventory_squashfs() {
+    local image="$1" dest="$2" manifest="$3" offset="${4:-0}"
+    fakeroot python3 "$SCRIPT_DIR/cache_installer_manifest.py" squashfs "$image" "$manifest" \
+        --work "$dest" --offset "$offset"
 }
 
-# Extract the installer's embedded rootfs squashfs from either:
-#   - a raw/squashfs image, or
-#   - a qcow2/raw disk image containing /image-*/fs.squashfs in the rootfs partition.
-extract_installer_squashfs() {
-    local image="$1" dest="$2"
-    local sqfs_dir
-
-    sqfs_dir=$(extract_squashfs "$image" "$dest")
-    if [[ -n "$sqfs_dir" ]]; then
-        echo "$sqfs_dir"
-        return
+inventory_installer_squashfs() {
+    local image="$1" dest="$2" manifest="$3"
+    local inspect_image="$image"
+    local image_format
+    image_format=$(qemu-img info --output=json "$image" | python3 -c \
+        'import json,sys
+info = json.load(sys.stdin)
+if info.get("backing-filename") or info["format"] not in ("raw", "qcow2"):
+    raise ValueError("Installer must be a standalone raw/qcow2 image")
+print(info["format"])') || return 1
+    if [[ "$image_format" == "qcow2" ]]; then
+        inspect_image="$dest/image.raw"
+        qemu-img convert -O raw "$image" "$inspect_image" || return 1
     fi
 
-    if has_tool qemu-img && has_tool fdisk && has_tool debugfs; then
-        local inspect_image="$image"
-        local raw_image="$dest/image.raw"
-
-        if qemu-img info "$image" 2>/dev/null | grep -q "file format: qcow2"; then
-            qemu-img convert -O raw "$image" "$raw_image" >/dev/null 2>&1 || {
-                echo ""
-                return
-            }
-            inspect_image="$raw_image"
-        fi
-
-        local part_info part_start part_sectors
-        part_info=$(fdisk -l "$inspect_image" 2>/dev/null | awk '/ Linux filesystem$/ {print $2, $4; exit}')
-        if [[ -n "$part_info" ]]; then
-            read -r part_start part_sectors <<< "$part_info"
-
-            local part_image="$dest/rootfs-partition.ext4"
-            dd if="$inspect_image" of="$part_image" bs=512 skip="$part_start" count="$part_sectors" conv=sparse status=none 2>/dev/null || {
-                echo ""
-                return
-            }
-
-            local image_dir
-            image_dir=$(printf 'ls -p /\nquit\n' | debugfs -f - "$part_image" 2>/dev/null | \
-                awk -F/ '/image-.*\/\/$/ {print $5; exit}')
-
-            if [[ -n "$image_dir" ]]; then
-                local embedded_sqfs="$dest/fs.squashfs"
-                debugfs -R "dump /$image_dir/fs.squashfs $embedded_sqfs" "$part_image" >/dev/null 2>&1 || true
-                if [[ -s "$embedded_sqfs" ]]; then
-                    sqfs_dir="$dest/squashfs-root"
-                    unsquashfs -d "$sqfs_dir" -f "$embedded_sqfs" >/dev/null 2>&1 || true
-                    if [[ -d "$sqfs_dir" && $(find "$sqfs_dir" -type f | wc -l) -gt 100 ]]; then
-                        echo "$sqfs_dir"
-                        return
-                    fi
-                fi
+    # sfdisk JSON handles DOS boot flags, GPT and non-512-byte sector sizes.
+    local partitions
+    if ! sfdisk --json "$inspect_image" > "$dest/partitions.json"; then
+        # Only scan unpartitioned input: an ext4 file may be fragmented, so a
+        # superblock found inside a disk is not necessarily a contiguous image.
+        local offset
+        while IFS= read -r offset; do
+            [[ -n "$offset" ]] || continue
+            if unsquashfs -s -o "$offset" "$inspect_image" >/dev/null 2>&1; then
+                inventory_squashfs "$inspect_image" "$dest" "$manifest" "$offset"
+                return $?
             fi
-        fi
+        done < <(grep -abo 'hsqs' "$inspect_image" | cut -d: -f1)
+        return 1
     fi
-
-    echo ""
+    partitions=$(python3 -c '
+import json,os,sys
+table = json.load(sys.stdin)["partitiontable"]
+sector_size = int(table.get("sectorsize", 512))
+image_size = os.stat(sys.argv[1]).st_size
+for partition in table["partitions"]:
+    start, size = int(partition["start"]), int(partition["size"])
+    if (sector_size <= 0 or start < 0 or size <= 0
+            or (start + size) * sector_size > image_size):
+        raise ValueError("Invalid partition extent")
+    print(start * sector_size, size * sector_size)
+' "$inspect_image" < "$dest/partitions.json") || return 1
+    local start size image_dir
+    local part_image="$dest/partition.ext4" embedded_sqfs="$dest/fs.squashfs"
+    while read -r start size; do
+        [[ -n "$start" ]] || continue
+        dd if="$inspect_image" of="$part_image" bs=1M iflag=skip_bytes,count_bytes \
+            skip="$start" count="$size" conv=sparse status=none || return 1
+        while IFS= read -r image_dir; do
+            [[ -n "$image_dir" ]] || continue
+            rm -f "$embedded_sqfs"
+            debugfs -R "dump /$image_dir/fs.squashfs $embedded_sqfs" "$part_image"
+            if [[ -s "$embedded_sqfs" ]]; then
+                inventory_squashfs "$embedded_sqfs" "$dest" "$manifest"
+                return $?
+            fi
+        done < <(debugfs -R 'ls -p /' "$part_image" | \
+            awk -F/ '$6 ~ /^image-[[:alnum:]._+-]+$/ {print $6}')
+    done <<< "$partitions"
+    echo "No readable /image-*/fs.squashfs in installer disk" >&2
+    return 1
 }
 
 # ═══════════════════════════════════════════════════════════════════════════════

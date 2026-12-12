@@ -80,6 +80,9 @@
 #  *                 BLDENV/arch; reuse at own risk if stale vs. current slave Dockerfiles.
 #  *                 With DPKG cache write modes, a reused tag that differs from the computed
 #  *                 base tag is rejected.
+#  * SONIC_SLAVE_REQUIRE_PREBUILT: Fail instead of building a missing slave base image.
+#  *                 Set to y with ENABLE_DOCKER_BASE_PULL=y on resource-limited CI agents.
+#  *                 Default: n
 #  * BUILD_WITH_BAZEL_WHEN_AVAILABLE: Build eligible kernel packages and targets
 #  *                 registered in SONIC_BAZEL_DOCKER_IMAGES with Bazel instead of the legacy
 #  *                 `docker build` flow.
@@ -757,6 +760,10 @@ SONIC_SLAVE_BASE_BUILD = \
 	} || \
 	{ \
 		set -o pipefail ; \
+		if [ "$(SONIC_SLAVE_REQUIRE_PREBUILT)" = y ]; then \
+			echo "ERROR: Required slave base image $(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG) is unavailable. Publish the matching image to the build registry before retrying; local slave builds are disabled."; \
+			exit 1; \
+		fi; \
 		echo Image $(SLAVE_BASE_IMAGE):$(SLAVE_BASE_TAG) not found. Building... ; \
 		$(PREPARE_DOCKER) ; \
 		$(DOCKER_SLAVE_BASE_BUILD) ; \

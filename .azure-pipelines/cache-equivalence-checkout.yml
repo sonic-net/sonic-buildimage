@@ -1,0 +1,53 @@
+parameters:
+- name: checkoutRepository
+  type: boolean
+  default: true
+- name: submodules
+  type: boolean
+  default: true
+- name: sourceVersion
+  type: string
+  default: $(Build.SourceVersion)
+- name: fetchSource
+  type: boolean
+  default: false
+
+steps:
+- ${{ if eq(parameters.checkoutRepository, true) }}:
+  - checkout: self
+    fetchDepth: 0
+    submodules: false
+
+- script: |
+    set -euo pipefail
+    diagnostics="$(Build.ArtifactStagingDirectory)/diagnostics"
+    mkdir -p "$diagnostics"
+    {
+      echo "Expected source: $EXPECTED_SOURCE"
+      echo "Agent checkout: $(git rev-parse HEAD)"
+      if [[ ! "$EXPECTED_SOURCE" =~ ^[[:xdigit:]]{40}$ ]]; then
+        echo "##vso[task.logissue type=error]Expected a full immutable source SHA."
+        exit 1
+      fi
+      if [[ "${FETCH_SOURCE:-false}" == [Tt][Rr][Uu][Ee] ]]; then
+        git fetch --no-tags origin "$EXPECTED_SOURCE"
+      fi
+      git checkout --detach "$EXPECTED_SOURCE"
+      actual=$(git rev-parse HEAD)
+      echo "Pinned checkout: $actual"
+      if [[ "$actual" != "$EXPECTED_SOURCE" ]]; then
+        echo "##vso[task.logissue type=error]Source mismatch: expected $EXPECTED_SOURCE, got $actual"
+        exit 1
+      fi
+    } 2>&1 | tee "$diagnostics/checkout.txt"
+  env:
+    EXPECTED_SOURCE: ${{ parameters.sourceVersion }}
+    FETCH_SOURCE: ${{ lower(parameters.fetchSource) }}
+  displayName: 'Pin checkout to authorized source commit'
+
+- ${{ if eq(parameters.submodules, true) }}:
+  - script: |
+      set -euo pipefail
+      git submodule sync --recursive
+      git submodule update --init --recursive
+    displayName: 'Initialize submodules at authorized source pins'
