@@ -1,19 +1,21 @@
 # Runtime dependencies for the complete Python 3 package.
 natsort==8.4.0
 PyYAML==6.0.4
-# The Make-pinned SWSSSDK test library requires Redis Python >=4.5.4.
-redis==4.5.4
-grpcio==1.71.0
-protobuf==5.29.6
-
-# Generate the gNOI modules with the same version used by the Make image.
-grpcio-tools==1.71.0
+# The version Make's config-engine image installs (the SWSSSDK test library
+# requires >=4.5.4).
+redis==6.1.0
+# The versions Make's config-engine image installs. The gNOI generator,
+# grpcio-tools, has its own lock in generator/.
+grpcio==1.85.4
+protobuf==7.36.2
 
 # Source and installed-wheel tests use this same reviewed dependency set.
-ijson==3.5.1
+# sonic-yang-mgmt's requirements.in pins ijson.
+ijson
 pytest==8.4.2
 mock==3.0.5
-setuptools==80.9.0
-wheel==0.45.1
-pytest-runner==6.0.1
-installer==0.7.0
+# Build tools: the lock records their versions.
+setuptools
+wheel
+pytest-runner
+installer

@@ -55,6 +55,7 @@ wheel_layer(
         "pyyaml",
         "six",
         "tabulate",
+        "typing-extensions",
     ]],
 )
 
@@ -78,7 +79,7 @@ checked_python_runtime(
         "@sonic_platform_daemons//:daemons.runtime",
     ],
     third_party = [":third_party"],
-    update_command = 'bazel run //dockers/docker-platform-monitor/bazel/python:update -- --uv "$(command -v uv)"',
+    update_command = 'UV_NO_CONFIG=1 bazel run //dockers/docker-platform-monitor/bazel/python:update -- --uv "$(command -v uv)"',
 )
 
 runtime_lock_update(

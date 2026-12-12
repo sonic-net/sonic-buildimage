@@ -16,16 +16,17 @@ The utilities wheel includes its original database fixtures. The host-services
 gitlink `b9cbca03cd08313438b742f3eff87a9416e70d14`; the suite uses these original
 fixtures rather than replacement mocks or undeclared neighboring checkouts.
 
-Update the additional test lock with uv 0.12.18 and a Python 3.13 interpreter:
+Update the additional test lock by editing `requirements.in` and regenerating
+it from the repository root:
 
 ```sh
-uv pip compile dockers/docker-dhcp-relay/cli-plugin-tests/requirements.in \
-  --python-version=3.13 --generate-hashes \
-  --output-file=dockers/docker-dhcp-relay/cli-plugin-tests/requirements_lock.txt
+python3 -B -m tools.bazel.ci.check_python_locks --write
 ```
 
-Keep `=` between each option and its value. Renovate regenerates the lock from the
-command in its header and reads only that form.
+It uses the `uv` on `PATH`; use the version that the `Python locks` workflow pins.
+
+Keep `=` between each option and its value in the lock's header. Renovate
+regenerates the lock from that command and reads only that form.
 
 The standard rules_python source-wheel handling uses the matching runner's GCC
 for the external Netifaces test dependency, as config-engine already does for

@@ -39,7 +39,7 @@ checked_python_runtime(
     requirements = "requirements.in",
     sources = [":platform_api"],
     third_party = [":dependencies"],
-    update_command = 'bazel run //dockers/docker-platform-monitor/bazel/pddf:update -- --uv "$(command -v uv)"',
+    update_command = 'UV_NO_CONFIG=1 bazel run //dockers/docker-platform-monitor/bazel/pddf:update -- --uv "$(command -v uv)"',
 )
 
 runtime_lock_update(
