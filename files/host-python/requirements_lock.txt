@@ -1173,6 +1173,7 @@ requests==2.34.2 \
     --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0 \
     --hash=sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed
     # via
+    #   -r files/host-python/requires.in
     #   azure-storage
     #   docker
 scp==0.14.5 \
@@ -1215,6 +1216,7 @@ urllib3==2.8.0 \
     --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3 \
     --hash=sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63
     # via
+    #   -r files/host-python/requires.in
     #   docker
     #   requests
 wcwidth==0.9.5 \
@@ -1248,6 +1250,7 @@ wcwidth==0.9.5 \
     --hash=sha256:ff7b3f3d69c38a45840349ad8d33e61d7ebaf0f2cd74b659f8baf5660d807f39 \
     --hash=sha256:ff9601ca3d5c3de3748c029c0e1c9c66e72115d0b31922b6707b024be61bd947
     # via
+    #   -r files/host-python/requires.in
     #   blessed
     #   telnetlib3
 win-inet-pton==1.1.0 ; sys_platform == 'win32' \

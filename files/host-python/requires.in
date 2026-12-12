@@ -17,9 +17,12 @@ prettyprinter>=0.18.0
 protobuf
 protobuf<8,>=5.29.6
 pyroute2>=0.7.7
+requests>=2.25.0
 scp==0.14.5
 semantic-version>=2.8.5
 six>=1.16.0
 tabulate==0.9.0
 toposort==1.6
+urllib3>=2
+wcwidth>=0.1.4
 xmltodict==0.12.0
