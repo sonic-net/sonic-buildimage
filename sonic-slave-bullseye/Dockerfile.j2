@@ -575,7 +575,7 @@ RUN TMP_DIR=$(mktemp -d) && \
     eatmydata dpkg -i $TMP_DIR/libjpeg*-dev*.deb && \
     rm -rf $TMP_DIR
 {%- endif %}
-RUN pip3 install pillow==9.4.0
+RUN pip3 install pillow==13.0.0
 
 # For p4 build
 RUN pip3 install \
