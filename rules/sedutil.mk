@@ -4,6 +4,9 @@ SEDUTIL = sedutil_$(SEDUTIL_VERSION)_$(CONFIGURED_ARCH).deb
 $(SEDUTIL)_SRC_PATH = $(SRC_PATH)/sedutil
 $(SEDUTIL)_BUILD_UMASK = 0022
 
+$(DEBS_PATH)/$(SEDUTIL): private export SONIC_PACKAGE_BUILD_UMASK := $($(SEDUTIL)_BUILD_UMASK)
+$(DEBS_PATH)/$(SEDUTIL): private SHELL := $(abspath scripts/package_build_shell/bash)
+
 SONIC_MAKE_DEBS += $(SEDUTIL)
 
 export SEDUTIL_GITHUB_URL

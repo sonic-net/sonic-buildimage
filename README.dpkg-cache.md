@@ -116,11 +116,10 @@ changes the affected key, and that cache restore or rebuild produces the intende
 artifact. Merely clearing the cache or building once with caching disabled does
 not fix an incomplete key.
 
-Custom `SONIC_MAKE_DEBS` packages can set `<target>_BUILD_UMASK` before
-their nested Make recipe runs. Unset packages retain the caller's umask.
-Track an opted-in value in that package's `_DEP_FLAGS`, as `sedutil.dep` does:
-sedutil uses `0022` so directory permissions do not depend on the worker's
-umask, and its tracked rules/flags invalidate older cached packages.
+Sedutil uses a private, target-specific shell wrapper with a `0022` umask so
+directory permissions do not depend on the worker's umask. Its `.dep` tracks
+the wrapper and the configured umask value, invalidating older cached packages
+without changing shared build recipes or other packages' cache keys.
 
 ## Scheduled cache-equivalence validation
 

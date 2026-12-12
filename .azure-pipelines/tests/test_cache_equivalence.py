@@ -897,6 +897,7 @@ class SedutilPackagingTests(unittest.TestCase):
         recipe = recipe.split("\t\t# Archive patched source", 1)[0]
         for caller, configured, expected in (
             (0o002, None, 0o755), (0o022, None, 0o755), (0o002, "", 0o775),
+            (0o002, "invalid", None),
         ):
             with self.subTest(caller=caller, configured=configured):
                 with tempfile.TemporaryDirectory() as directory:
@@ -923,14 +924,18 @@ class SedutilPackagingTests(unittest.TestCase):
                     )
                     wget.chmod(0o755)
                     (root / "target/debs").mkdir(parents=True)
+                    (root / "scripts/package_build_shell").mkdir(parents=True)
+                    shutil.copy2(ROOT / "scripts/package_build_shell/bash",
+                                 root / "scripts/package_build_shell/bash")
                     makefile = root / "Makefile"
                     makefile.write_text(
                         ".ONESHELL:\nSHELL := /bin/bash\n.SHELLFLAGS := -ec\n"
                         "export CONFIGURED_ARCH := amd64\n"
+                        "DEBS_PATH := target/debs\n"
                         f"include {ROOT / 'rules/sedutil.mk'}\n"
                         "$(SEDUTIL)_SRC_PATH := source\n"
-                        "DEBS_PATH := target/debs\nSONIC_CONFIG_MAKE_JOBS := 1\n"
-                        "$(DEBS_PATH)/%:\n" + recipe
+                        "SONIC_CONFIG_MAKE_JOBS := 1\n"
+                        "$(DEBS_PATH)/%:\n\t@:\n" + recipe + "\t@:\n"
                     )
                     name = "sedutil_1.15-5ad84d8_amd64.deb"
                     arguments = ["/usr/bin/make", "-s", "target/debs/" + name]
@@ -943,6 +948,10 @@ class SedutilPackagingTests(unittest.TestCase):
                             OFFLINE_ARCHIVE=str(archive),
                         ),
                     )
+                    if expected is None:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertFalse((root / "target/debs" / name).exists())
+                        continue
                     self.assertEqual(result.returncode, 0,
                                      result.stdout + result.stderr)
                     payload = subprocess.run(
