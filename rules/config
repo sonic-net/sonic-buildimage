@@ -473,7 +473,14 @@ PIP_HTTP_TIMEOUT ?= 60
 # Install VS runtime images from an offline bundle on first Docker startup.
 DOCKER_LOAD_ON_BOOT ?= n
 
+# DOCKERFS_COMPRESSION_ALGO - configures the algorithm used for dockerfs compression
+# supported options:
+#     gzip: - default if not set
+#     zstd:
+# DOCKERFS_COMPRESSION_ALGO = zstd
+
 # BUILD_REDUCE_IMAGE_SIZE - reduce the image size as much as possbible
+# If y - overrides DOCKERFS_COMPRESSION_ALGO with zstd
 BUILD_REDUCE_IMAGE_SIZE = n
 
 # Add timeout on some process which may hangs
