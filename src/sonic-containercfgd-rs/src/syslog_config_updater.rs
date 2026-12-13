@@ -128,6 +128,7 @@ impl SonicDatabaseChanges for SyslogConfigUpdater {
             let exit_code = Command::new("sonic-cfggen")
                 .args([
                     "-d",
+                    "--redis-unix-socket",
                     "-t",
                     "/usr/share/sonic/templates/rsyslog-container.conf.j2",
                     "-a",
