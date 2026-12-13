@@ -2,6 +2,25 @@
 
 DEV=$2
 
+# Same allow-list as docker_image_ctl.j2 / topology.sh: PLATFORM/HWSKU/DEV
+# come from CONFIG_DB or argv and are expanded into device paths used by this
+# root script. Reject '/', spaces, leading dash, '.' and '..'. Empty DEV is
+# allowed (single-ASIC).
+function is_safe_hwsku()
+{
+    [[ "$1" != -* ]] && [[ "$1" != "." ]] && [[ "$1" != ".." ]] && [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]
+}
+
+function reject_unsafe_path_component()
+{
+    if [ -n "$2" ] && ! is_safe_hwsku "$2"; then
+        echo "Error: invalid $1 value; expected a directory name matching [A-Za-z0-9._-]. Refusing to run swss.sh." >&2
+        exit 1
+    fi
+}
+
+reject_unsafe_path_component DEV "$DEV"
+
 SERVICE="swss"
 PEER="syncd"
 DEBUGLOG="/tmp/swss-syncd-debug$DEV.log"
@@ -455,7 +474,7 @@ start() {
         rm -rf /tmp/cache
         MEDIA_SETTINGS_PLATFORM_PATH="/usr/share/sonic/device/$PLATFORM/media_settings.json"
         MEDIA_SETTINGS_HWSKU_PATH="/usr/share/sonic/device/$PLATFORM/$HWSKU/media_settings.json"
-        if [ -f $MEDIA_SETTINGS_PLATFORM_PATH ] || [ -f $MEDIA_SETTINGS_HWSKU_PATH ]; then
+        if [ -f "$MEDIA_SETTINGS_PLATFORM_PATH" ] || [ -f "$MEDIA_SETTINGS_HWSKU_PATH" ]; then
             if [ "$( docker inspect -f '{{.State.Running}}' pmon )" != "true" ]; then
                 debug "pmon not running so skip restarting xcvrd"
             else
@@ -587,9 +606,9 @@ stop() {
 
 function check_peer_gbsyncd()
 {
-    GEARBOX_CONFIG=/usr/share/sonic/device/$PLATFORM/$HWSKU/$DEV/gearbox_config.json
+    GEARBOX_CONFIG="/usr/share/sonic/device/$PLATFORM/$HWSKU/$DEV/gearbox_config.json"
 
-    if [ -f $GEARBOX_CONFIG ]; then
+    if [ -f "$GEARBOX_CONFIG" ]; then
         PEER="$PEER gbsyncd"
     fi
 }
@@ -665,6 +684,8 @@ fi
 
 PLATFORM=`$SONIC_DB_CLI CONFIG_DB hget 'DEVICE_METADATA|localhost' platform`
 HWSKU=`$SONIC_DB_CLI CONFIG_DB hget 'DEVICE_METADATA|localhost' hwsku`
+reject_unsafe_path_component PLATFORM "$PLATFORM"
+reject_unsafe_path_component HWSKU "$HWSKU"
 
 check_peer_gbsyncd
 check_macsec
