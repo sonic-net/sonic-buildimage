@@ -358,7 +358,9 @@ class Inventory:
             size = int(size_match[1])
             if size <= 0 or offset + size > image.stat().st_size:
                 raise ValueError("ONIE payload is truncated")
-            checksum = hashlib.sha1()
+            # ONIE mandates this format checksum; artifact integrity uses SHA256.
+            # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+            checksum = hashlib.sha1(usedforsecurity=False)
             remaining = size
             while remaining:
                 data = source.read(min(remaining, 1024 * 1024))

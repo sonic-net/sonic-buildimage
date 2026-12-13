@@ -82,10 +82,13 @@ class InstallerTests(unittest.TestCase):
             info.mtime = stamp
             archive.addfile(info, io.BytesIO(data))
         data = payload.getvalue()
+        # Match ONIE's required non-security checksum in the fixture.
+        # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+        checksum = hashlib.sha1(data, usedforsecurity=False).hexdigest()
         header = (
             f"#!/bin/sh\n# {header_comment}\n"
             f"payload_image_size={len(data)}\n"
-            f"payload_sha1={hashlib.sha1(data).hexdigest()}\n"
+            f"payload_sha1={checksum}\n"
             "exit_marker\n"
         ).encode()
         image = self.root / (name + ".bin")
