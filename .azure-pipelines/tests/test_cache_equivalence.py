@@ -890,28 +890,31 @@ if args[0] == "cp" and args[2].endswith(":/cache.tgz"):
 
 class SedutilPackagingTests(unittest.TestCase):
     def test_sedutil_rules_preserve_the_default_make_goal(self):
-        with tempfile.TemporaryDirectory() as directory:
-            makefile = Path(directory) / "Makefile"
-            makefile.write_text(
-                "CONFIGURED_ARCH := amd64\nDEBS_PATH := target/debs\n"
-                "include rules/sedutil.mk\n"
-                "all:\n\t@printf 'original default goal\\n'\n"
-            )
-            result = subprocess.run(
-                ["/usr/bin/make", "-s", "-f", str(makefile)],
-                cwd=ROOT, capture_output=True, text=True, check=True,
-            )
-            self.assertEqual(result.stdout, "original default goal\n")
+        for prefix in ("", "existing:\n\t@printf 'original default goal\\n'\n"):
+            with self.subTest(prefix=prefix):
+                with tempfile.TemporaryDirectory() as directory:
+                    makefile = Path(directory) / "Makefile"
+                    makefile.write_text(
+                        prefix
+                        + "CONFIGURED_ARCH := amd64\nDEBS_PATH := target/debs\n"
+                        "include rules/sedutil.mk\n"
+                        "all:\n\t@printf 'original default goal\\n'\n"
+                    )
+                    result = subprocess.run(
+                        ["/usr/bin/make", "-s", "-f", str(makefile)],
+                        cwd=ROOT, capture_output=True, text=True, check=True,
+                    )
+                    self.assertEqual(result.stdout, "original default goal\n")
 
     def test_sedutil_package_modes_do_not_depend_on_caller_umask(self):
-        source = (ROOT / "slave.mk").read_text().split(
-            "$(addprefix $(DEBS_PATH)/, $(SONIC_MAKE_DEBS)) :", 1
-        )[1]
-        recipe = source.split("# Build project and take package\n", 1)[1]
-        recipe = recipe.split("\t\t# Archive patched source", 1)[0]
+        marker = "$(addprefix $(DEBS_PATH)/, $(SONIC_MAKE_DEBS)) :"
+        source = (ROOT / "slave.mk").read_text().split(marker, 1)[1]
+        recipe = marker + source.split(
+            "# Build project with dpkg-buildpackage", 1
+        )[0]
         for caller, configured, expected in (
             (0o002, None, 0o755), (0o022, None, 0o755), (0o002, "", 0o775),
-            (0o002, "invalid", None),
+            (0o022, "0002", 0o775), (0o002, "invalid", None),
         ):
             with self.subTest(caller=caller, configured=configured):
                 with tempfile.TemporaryDirectory() as directory:
@@ -937,22 +940,24 @@ class SedutilPackagingTests(unittest.TestCase):
                         "Path(sys.argv[-1]).name)\n"
                     )
                     wget.chmod(0o755)
-                    (root / "target/debs").mkdir(parents=True)
+                    (root / "target/debs/trixie").mkdir(parents=True)
+                    (root / ".platform").touch()
                     (root / "scripts/package_build_shell").mkdir(parents=True)
                     shutil.copy2(ROOT / "scripts/package_build_shell/bash",
                                  root / "scripts/package_build_shell/bash")
                     makefile = root / "Makefile"
                     makefile.write_text(
-                        ".ONESHELL:\nSHELL := /bin/bash\n.SHELLFLAGS := -ec\n"
+                        ".ONESHELL:\n.SECONDEXPANSION:\n"
+                        "SHELL := /bin/bash\n.SHELLFLAGS := -ec\n"
                         "export CONFIGURED_ARCH := amd64\n"
-                        "DEBS_PATH := target/debs\n"
+                        "DEBS_PATH := target/debs/trixie\n"
                         f"include {ROOT / 'rules/sedutil.mk'}\n"
                         "$(SEDUTIL)_SRC_PATH := source\n"
                         "SONIC_CONFIG_MAKE_JOBS := 1\n"
-                        "$(DEBS_PATH)/%:\n\t@:\n" + recipe + "\t@:\n"
+                        + recipe
                     )
                     name = "sedutil_1.15-5ad84d8_amd64.deb"
-                    arguments = ["/usr/bin/make", "-s", "target/debs/" + name]
+                    arguments = ["/usr/bin/make", "-s", "target/debs/trixie/" + name]
                     if configured is not None:
                         arguments.append(name + "_BUILD_UMASK=" + configured)
                     result = subprocess.run(
@@ -964,13 +969,13 @@ class SedutilPackagingTests(unittest.TestCase):
                     )
                     if expected is None:
                         self.assertNotEqual(result.returncode, 0)
-                        self.assertFalse((root / "target/debs" / name).exists())
+                        self.assertFalse((root / "target/debs/trixie" / name).exists())
                         continue
                     self.assertEqual(result.returncode, 0,
                                      result.stdout + result.stderr)
                     payload = subprocess.run(
                         ["dpkg-deb", "--fsys-tarfile",
-                         str(root / "target/debs" / name)],
+                         str(root / "target/debs/trixie" / name)],
                         check=True, capture_output=True,
                     ).stdout
                     with tarfile.open(fileobj=io.BytesIO(payload)) as package:
