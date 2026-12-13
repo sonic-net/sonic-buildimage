@@ -1,5 +1,7 @@
+{%- set gnmi_cfg = GNMI if GNMI is defined else {} -%}
+{%- set dev_meta = DEVICE_METADATA if DEVICE_METADATA is defined else {} -%}
 {
-    "certs": {% if "certs" in GNMI.keys() %}{{ GNMI["certs"] }}{% else %}""{% endif %},
-    "gnmi" : {% if "gnmi" in GNMI.keys() %}{{ GNMI["gnmi"] }}{% else %}""{% endif %},
-    "x509" : {% if "x509" in DEVICE_METADATA.keys() %}{{ DEVICE_METADATA["x509"] }}{% else %}""{% endif %}
+    "certs": {% if "certs" in gnmi_cfg.keys() %}{{ gnmi_cfg["certs"] }}{% else %}""{% endif %},
+    "gnmi" : {% if "gnmi" in gnmi_cfg.keys() %}{{ gnmi_cfg["gnmi"] }}{% else %}""{% endif %},
+    "x509" : {% if "x509" in dev_meta.keys() %}{{ dev_meta["x509"] }}{% else %}""{% endif %}
 }
