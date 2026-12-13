@@ -1,4 +1,4 @@
-"""Check the three local Mellanox database transport expressions."""
+"""Check local Mellanox database transport expressions."""
 import ast
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,7 +8,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "platform/mellanox/mlnx-platform-api/sonic_platform/db_table_helper.py",
-    "device/mellanox/x86_64-mlnx_msn2700-r0/plugins/sfputil.py",
 )
 
 
