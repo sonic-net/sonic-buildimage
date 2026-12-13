@@ -232,9 +232,12 @@ recreated host backing-device identity are canonicalized. Payload bytes,
 permissions, owners, xattrs, hardlink groups and individual image-config fields
 remain checked. For dpkg checksum manifests, hashes of compressed documentation
 absent from the image are derived build metadata; their paths, all present-file
-checksums and all non-documentation checksums remain checked. Original reference
-hashes and storage identities are retained in each installer's reference
-diagnostics without exposing image-config scalar values.
+checksums and all non-documentation checksums remain checked; checksum-record
+ordering is cosmetic. In dpkg `status` and `status-old`, numeric `Installed-Size`
+is derived disk accounting, matching the package comparator's policy; package
+versions, installed state, dependencies and all other fields remain checked.
+Original reference hashes and storage identities are retained in each installer's
+reference diagnostics without exposing image-config scalar values.
 
 A C build with no recorded cache restores fails rather than claiming equivalence.
 Missing comparison reports mean validation did not complete, not that the cache

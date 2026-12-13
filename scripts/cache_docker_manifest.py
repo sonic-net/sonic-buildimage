@@ -16,6 +16,9 @@ REPOSITORIES = STORE + "repositories.json"
 CHECKSUMS = re.compile(
     r"^overlay2/([0-9a-f]{64})/diff/var/lib/dpkg/info/[^/]+\.md5sums$"
 )
+STATUS = re.compile(
+    r"^overlay2/([0-9a-f]{64})/diff/var/lib/dpkg/status(?:-old)?$"
+)
 
 
 def reference_member(path):
@@ -23,7 +26,7 @@ def reference_member(path):
     return (
         path.startswith(STORE) and not path.endswith("tar-split.json.gz")
     ) or bool(
-        CHECKSUMS.fullmatch(path)
+        CHECKSUMS.fullmatch(path) or STATUS.fullmatch(path)
     ) or (
         len(parts) == 3 and parts[0] == "overlay2"
         and parts[2] in ("link", "lower")
@@ -64,9 +67,12 @@ class DockerStore:
         self.configs = {}
         self.json = {}
         self.checksum_manifests = {}
+        self.removed_documentation_checksums = set()
+        self.status_manifests = {}
         self.work_names = {}
         self.prepare()
         self.prepare_checksums()
+        self.prepare_status()
         self.prepare_work_names()
 
     def read(self, path):
@@ -190,8 +196,25 @@ class DockerStore:
                     removed_docs = True
                 else:
                     records[target] = checksum
+            self.checksum_manifests[path] = records
             if removed_docs:
-                self.checksum_manifests[path] = records
+                self.removed_documentation_checksums.add(path)
+
+    def prepare_status(self):
+        for path, text in self.references.items():
+            match = STATUS.fullmatch(path)
+            if not match or match[1] not in self.caches:
+                continue
+            key = self.prefix + path + "#content"
+            if self.entries.get(key) != hashlib.sha256(text.encode()).hexdigest():
+                raise ValueError(f"Docker dpkg status mismatch: {path}")
+            # Match the .deb comparator's derived disk-accounting policy only.
+            normalized = re.sub(
+                r"(?m)^Installed-Size: [0-9]+$",
+                "Installed-Size: <derived-package-disk-accounting>", text,
+            )
+            if normalized != text:
+                self.status_manifests[path] = normalized
 
     def prepare_work_names(self):
         # OverlayFS names temporary work whiteouts after host inode numbers.
@@ -260,6 +283,8 @@ class DockerStore:
     def reference(self, path, role):
         if path in self.checksum_manifests:
             return self.checksum_manifests[path]
+        if path in self.status_manifests:
+            return self.status_manifests[path]
         info = self.roles.get(role)
         if not info:
             return None
@@ -335,7 +360,11 @@ class DockerStore:
             "caches": {k: sorted(v) for k, v in self.caches.items()},
             "links": {k: sorted(v) for k, v in self.links.items()},
             "workNames": self.work_names,
-            "removedDocumentationChecksumManifests": sorted(self.checksum_manifests),
+            "packageChecksumManifests": sorted(self.checksum_manifests),
+            "removedDocumentationChecksumManifests": sorted(
+                self.removed_documentation_checksums,
+            ),
+            "derivedInstalledSizeManifests": sorted(self.status_manifests),
             "backingFilesystemDevice": self.entries.get(
                 self.prefix + "volumes/backingFsBlockDev", {},
             ).get("device"),

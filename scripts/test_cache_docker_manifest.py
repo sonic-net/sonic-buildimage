@@ -85,6 +85,17 @@ def canonical(entries, references):
     return DockerStore(entries, references, PREFIX).canonicalize()
 
 
+def package_metadata_fixture(name, text):
+    entries, references = fixture("a")
+    root = next(k for k in entries if k.endswith("/diff/changing"))
+    path = root[len(PREFIX):].removesuffix("changing") + "var/lib/dpkg/" + name
+    entries[PREFIX + path] = {"type": "0", "mode": 0o644, "link": ""}
+    entries[PREFIX + path + "#format"] = "raw"
+    entries[PREFIX + path + "#content"] = hashlib.sha256(text.encode()).hexdigest()
+    references[path] = text
+    return entries, references
+
+
 def differences(left, right):
     return {key for key in left.keys() | right.keys()
             if left.get(key) != right.get(key)}
@@ -117,6 +128,16 @@ class DockerManifestTests(unittest.TestCase):
                 entries[PREFIX + path] = {
                     "type": "0", "mode": 0o644, "link": "",
                 }
+                status = path.removesuffix("info/large.md5sums") + "status"
+                references[status] = "".join(
+                    f"Package: fixture-{index}\nStatus: install ok installed\n"
+                    "Installed-Size: 123\nVersion: 1.0\n\n"
+                    for index in range(20000)
+                )
+                self.assertGreater(len(references[status]), 1024 * 1024)
+                entries[PREFIX + status] = {
+                    "type": "0", "mode": 0o644, "link": "",
+                }
             payload = io.BytesIO()
             with tarfile.open(fileobj=payload, mode="w") as archive:
                 for key, metadata in entries.items():
@@ -147,6 +168,7 @@ class DockerManifestTests(unittest.TestCase):
                             for key in differences(left.entries, stale.entries)))
         large = inspect("d", large_metadata=True)
         self.assertTrue(any("large.md5sums" in key for key in large.entries))
+        self.assertTrue(any("/var/lib/dpkg/status" in key for key in large.entries))
 
     def test_runtime_and_content_ids_do_not_change_logical_members(self):
         left = canonical(*fixture("a"))
@@ -238,6 +260,57 @@ class DockerManifestTests(unittest.TestCase):
                             checksum_fixture("b", "b", present=True))
         self.assertNotEqual(checksum_fixture("a", "a", documentation=False),
                             checksum_fixture("b", "b", documentation=False))
+
+    def test_checksum_record_order_does_not_hide_checksum_changes(self):
+        first = "a" * 32 + "  usr/lib/first.so\n"
+        second = "b" * 32 + "  usr/lib/second.so\n"
+
+        def inspect(text):
+            return canonical(*package_metadata_fixture("info/libsai.md5sums", text))
+
+        left = inspect(first + second)
+        self.assertEqual(left, inspect(second + first))
+        self.assertNotEqual(left, inspect(first + second.replace("b", "c", 1)))
+        self.assertNotEqual(left, inspect(first + second.replace("second", "other")))
+        self.assertNotEqual(left, inspect(first))
+        with self.assertRaisesRegex(ValueError, "Invalid dpkg checksum record"):
+            inspect(first + first)
+
+    def test_dpkg_status_only_normalizes_derived_installed_size(self):
+        text = (
+            "Package: fixture\nStatus: install ok installed\nInstalled-Size: 123\n"
+            "Version: 1.0\nDepends: dependency\nX-Fixture: original\n"
+            "Description: fixture\n Installed-Size: 123\n\n"
+        )
+        for name in ("status", "status-old"):
+            with self.subTest(name=name):
+                def inspect(value):
+                    return canonical(*package_metadata_fixture(name, value))
+
+                left = inspect(text)
+                self.assertEqual(left, inspect(text.replace(
+                    "\nInstalled-Size: 123\n", "\nInstalled-Size: 456\n",
+                )))
+                for old, new in (
+                    ("Version: 1.0", "Version: 2.0"),
+                    ("install ok installed", "deinstall ok config-files"),
+                    ("Depends: dependency", "Depends: different"),
+                    ("X-Fixture: original", "X-Fixture: different"),
+                    (" Installed-Size: 123", " Installed-Size: 456"),
+                    ("\nInstalled-Size: 123\n", "\nInstalled-Size: -1\n"),
+                    ("\nInstalled-Size: 123\n", "\n"),
+                ):
+                    with self.subTest(change=new):
+                        self.assertNotEqual(left, inspect(text.replace(old, new)))
+
+    def test_dpkg_status_reference_must_match_captured_content(self):
+        entries, references = package_metadata_fixture(
+            "status", "Package: fixture\nInstalled-Size: 123\n",
+        )
+        path = next(k for k in references if k.endswith("/var/lib/dpkg/status"))
+        references[path] = references[path].replace("123", "456")
+        with self.assertRaisesRegex(ValueError, "Docker dpkg status mismatch"):
+            canonical(entries, references)
 
     def test_tar_hardlink_payload_member_choice_is_cosmetic(self):
         def archive(reverse=False, content="same"):
