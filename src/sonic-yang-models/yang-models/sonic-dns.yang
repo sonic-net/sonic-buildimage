@@ -17,11 +17,10 @@ module sonic-dns {
     description "Domain Name System (DNS) resolver configuration YANG module for SONiC OS.";
 
     revision 2026-11-17 {
-        description "Add the DNS domain leaf. It is the resolv.conf search suffix when the search list is not set.";
-    }
-
-    revision 2026-11-05 {
-        description "Preserve DNS server sequence and allow options without static nameservers.";
+        description
+            "Preserve DNS server sequence and allow options without static
+             nameservers. Add the DNS domain leaf as the resolver search
+             suffix when the search list is empty.";
     }
 
     revision 2023-02-14 {

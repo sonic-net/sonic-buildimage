@@ -457,7 +457,16 @@ def debconf(img, out, spec, ca_enabled, report):
 # --------------------------------------------------------------------------
 # misc small effects
 
+def configure_resolvconf_order(img, out):
+    path = "/etc/resolvconf/interface-order"
+    if img.exists(path):
+        member = img.member(path)
+        out.file(path, b"mgmt.search\n" + img.read(path),
+                 mode=member.mode, uid=member.uid, gid=member.gid)
+
+
 def misc(img, out, answers, report):
+    configure_resolvconf_order(img, out)
     # Source initramfs-tools-core postinst creates this before Make appends VS modules.
     if img.exists("/var/lib/dpkg/info/initramfs-tools-core.postinst") and not img.exists("/etc/initramfs-tools/modules"):
         modules = img.read("/usr/share/initramfs-tools/modules")

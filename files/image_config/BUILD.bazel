@@ -1,7 +1,11 @@
 filegroup(
     name = "config_engine_test_data",
     testonly = True,
-    srcs = ["rsyslog/rsyslog-config.sh"] + glob([
+    srcs = [
+        "resolv-config/resolv-config.sh",
+        "resolv-config/resolvconf-default",
+        "rsyslog/rsyslog-config.sh",
+    ] + glob([
         "interfaces/*.j2",
         "resolv-config/*.j2",
         "rsyslog/*.j2",
@@ -113,7 +117,7 @@ exports_files(
         "resolv-config/resolv-symlink.conf",
         "resolv-config/resolv.conf.head",
         "resolv-config/resolv.conf.j2",
-        "resolv-config/00-dns-search-precedence",
+        "resolv-config/resolvconf-default",
         "resolv-config/update-containers",
         "rps/rps.py",
         "rsyslog/rsyslog-config.service",

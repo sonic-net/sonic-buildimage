@@ -1,7 +1,7 @@
 {# Preserve configured resolver sequence; legacy rows without sequence remain
    deterministic after sequenced rows. #}
 {%- set ordered_nameservers = [] -%}
-{%- for ip, row in (DNS_NAMESERVER|default({}, true)).items() -%}
+{%- for ip, row in (DNS_NAMESERVER|default({}, true)).items() if not (resolv_options_only|default(false)) -%}
 {%- set raw_sequence = row.get('sequence', '')|string -%}
 {%- set sequence = raw_sequence|int if raw_sequence.isdigit() else 4294967296 -%}
 {%- if sequence < 1 or sequence > 4294967295 -%}
@@ -20,12 +20,21 @@ nameserver {{ ip }}
 {%-     set domain = opts.get('domain') %}
 {%-     set search = opts.get('search') %}
 {#-     search is a list in ConfigDB JSON, or a comma-separated string. -#}
-{%-     if search is string and search %}
-search {{ search.split(",") | map("trim") | reject("equalto", "") | join(" ") }}
-{%      elif search %}
-search {{ search | join(" ") }}
-{%      elif domain %}
-search {{ domain }}
+{%-     set search = search.split(",") if search is string else (search or []) %}
+{%-     set search_tokens = search | map("trim") | reject("equalto", "") | list %}
+{%-     if not search_tokens and domain %}
+{%-       set search_tokens = [domain] %}
+{%-     endif %}
+{%-     if search_tokens and (resolv_options_only|default(false)) %}
+{#-       Debian strips one trailing dot from each suffix while merging. -#}
+{%-       set record_tokens = [] %}
+{%-       for token in search_tokens %}
+{%-         set _ = record_tokens.append(".." if token == "." else token) %}
+{%-       endfor %}
+{%-       set search_tokens = record_tokens %}
+{%-     endif %}
+{%-     if search_tokens %}
+search {{ search_tokens | join(" ") }}
 {%      endif %}
 {%      set options="" %}
 {%      if opts.ndots is defined %}
