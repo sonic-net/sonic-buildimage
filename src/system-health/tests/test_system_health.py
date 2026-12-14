@@ -1423,7 +1423,7 @@ def test_get_all_service_list(mock_config_db, mock_run, mock_docker_client):
     mock_get_table = MagicMock()
     mock_db_data.get_table = mock_get_table
     mock_config_db.return_value = mock_db_data
-    mock_get_table.return_value = {
+    feature_table = {
         'radv': {
             'state': 'enabled',
             'has_global_scope': 'True',
@@ -1440,8 +1440,12 @@ def test_get_all_service_list(mock_config_db, mock_run, mock_docker_client):
             'has_per_asic_scope': 'False',
         }
     }
+    mock_get_table.side_effect = {
+        'FEATURE': feature_table,
+        'DEVICE_METADATA': {'localhost': {'hwsku': 'test-sku'}},
+    }.__getitem__
     sysmon = Sysmonitor()
-    print("mock get table:{}".format(mock_get_table.return_value))
+    print("mock get table:{}".format(feature_table))
     result = sysmon.get_all_service_list()
     print("result get all service list:{}".format(result))
     assert 'radv.service' in result
@@ -1829,6 +1833,108 @@ def test_get_service_from_feature_table():
     assert 'swss.service' not in dir_list
 
 
+def test_feature_rendering_on_supervisor_with_tcp_disabled(tmp_path, monkeypatch):
+    platform = tmp_path / 'test-platform'
+    hwsku = platform / 'test-sku'
+    hwsku.mkdir(parents=True)
+    (platform / 'platform_env.conf').write_text('supervisor=1\n')
+    (platform / 'chassisdb.conf').touch()
+    (hwsku / 'port_config.ini').touch()
+    monkeypatch.setattr(device_info, 'get_platform', lambda **kwargs: platform.name)
+    monkeypatch.setattr(device_info, 'HOST_DEVICE_PATH', str(tmp_path))
+    monkeypatch.setattr(device_info, 'CONTAINER_PLATFORM_PATH', str(tmp_path / 'unused'))
+    connector = MagicMock(side_effect=ConnectionError('TCP disabled'))
+    monkeypatch.setattr(device_info, 'ConfigDBConnector', connector)
+
+    monitor = Sysmonitor()
+    monitor.config_db = MagicMock()
+    port_service_state = (
+        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
+        "enabled{% else %}disabled{% endif %}"
+    )
+    supervisor_service_state = (
+        "{% if DEVICE_RUNTIME_METADATA.get('CHASSIS_METADATA', {}).get('module_type') == 'supervisor' %}"
+        "enabled{% else %}disabled{% endif %}"
+    )
+    monitor.config_db.get_table.side_effect = [
+        {'port-service': {'state': port_service_state},
+         'supervisor-service': {'state': supervisor_service_state}},
+        {'localhost': {'type': 'LeafRouter', 'switch_type': 'voq', 'hwsku': hwsku.name}},
+    ]
+
+    services = []
+    monitor.get_service_from_feature_table(services)
+
+    assert services == ['port-service.service', 'supervisor-service.service']
+    assert monitor.config_db.get_table.call_args_list == [call('FEATURE'), call('DEVICE_METADATA')]
+    connector.assert_not_called()
+
+
+@patch('health_checker.sysmonitor.time.sleep')
+def test_feature_rendering_retries_empty_startup_metadata(mock_sleep, tmp_path, monkeypatch):
+    platform = tmp_path / 'test-platform'
+    hwsku = platform / 'test-sku'
+    hwsku.mkdir(parents=True)
+    (hwsku / 'port_config.ini').touch()
+    monkeypatch.setattr(device_info, 'get_platform', lambda **kwargs: platform.name)
+    monkeypatch.setattr(device_info, 'HOST_DEVICE_PATH', str(tmp_path))
+    monkeypatch.setattr(device_info, 'CONTAINER_PLATFORM_PATH', str(tmp_path / 'unused'))
+    connector = MagicMock(side_effect=ConnectionError('TCP disabled'))
+    monkeypatch.setattr(device_info, 'ConfigDBConnector', connector)
+
+    monitor = Sysmonitor()
+    monitor.config_db = MagicMock()
+    state = (
+        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
+        "enabled{% else %}disabled{% endif %}"
+    )
+    feature_table = {'bgp': {'state': state}, 'teamd': {'state': state}}
+    metadata = {'localhost': {'type': 'ToRRouter', 'switch_type': 'npu', 'hwsku': hwsku.name}}
+    monitor.config_db.get_table.side_effect = [feature_table, {}, feature_table, metadata]
+
+    services = []
+    monitor.get_service_from_feature_table(services)
+
+    assert services == ['bgp.service', 'teamd.service']
+    assert monitor.config_db.get_table.call_args_list == [call('FEATURE'), call('DEVICE_METADATA')] * 2
+    mock_sleep.assert_called_once_with(1)
+    connector.assert_not_called()
+
+
+@pytest.mark.parametrize('hwsku_fields', [{}, {'hwsku': ''}], ids=['missing', 'empty'])
+def test_feature_rendering_keeps_hwsku_during_reload(tmp_path, monkeypatch, hwsku_fields):
+    platform = tmp_path / 'test-platform'
+    hwsku = platform / 'test-sku'
+    hwsku.mkdir(parents=True)
+    (hwsku / 'port_config.ini').touch()
+    monkeypatch.setattr(device_info, 'get_platform', lambda **kwargs: platform.name)
+    monkeypatch.setattr(device_info, 'HOST_DEVICE_PATH', str(tmp_path))
+    monkeypatch.setattr(device_info, 'CONTAINER_PLATFORM_PATH', str(tmp_path / 'unused'))
+    connector = MagicMock(side_effect=ConnectionError('TCP disabled'))
+    monkeypatch.setattr(device_info, 'ConfigDBConnector', connector)
+
+    monitor = Sysmonitor()
+    monitor.config_db = MagicMock()
+    state = (
+        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
+        "enabled{% else %}disabled{% endif %}"
+    )
+    feature_table = {'bgp': {'state': state}, 'teamd': {'state': state}}
+    metadata = {'type': 'ToRRouter', 'switch_type': 'npu'}
+    monitor.config_db.get_table.side_effect = [
+        feature_table, {'localhost': dict(metadata, hwsku=hwsku.name)},
+        feature_table, {'localhost': dict(metadata, **hwsku_fields)},
+    ]
+
+    for _ in range(2):
+        services = []
+        monitor.get_service_from_feature_table(services)
+        assert services == ['bgp.service', 'teamd.service']
+
+    assert monitor.config_db.get_table.call_args_list == [call('FEATURE'), call('DEVICE_METADATA')] * 2
+    connector.assert_not_called()
+
+
 @patch('healthd.time.time')
 @patch('healthd.HealthDaemon.log_notice', side_effect=lambda *args, **kwargs: None)
 @patch('healthd.HealthDaemon.log_warning', side_effect=lambda *args, **kwargs: None)
@@ -1994,7 +2100,7 @@ def test_get_all_service_list_multi_asic(mock_config_db, mock_run, mock_docker_c
     mock_get_table = MagicMock()
     mock_db_data.get_table = mock_get_table
     mock_config_db.return_value = mock_db_data
-    mock_get_table.return_value = {
+    feature_table = {
         'bgp': {
             'state': 'enabled',
             'has_global_scope': 'False',
@@ -2016,6 +2122,10 @@ def test_get_all_service_list_multi_asic(mock_config_db, mock_run, mock_docker_c
             'has_per_asic_scope': 'True',
         },
     }
+    mock_get_table.side_effect = {
+        'FEATURE': feature_table,
+        'DEVICE_METADATA': {'localhost': {'hwsku': 'test-sku'}},
+    }.__getitem__
     sysmon = Sysmonitor()
     result = sysmon.get_all_service_list()
     # Host-level services with has_global_scope=False should be pruned
