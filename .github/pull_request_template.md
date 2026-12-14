@@ -68,6 +68,7 @@ Failure type: <!-- day-one issue / regression / other -->
 - [ ] 202605
 - [ ] 202608
 - [ ] 202611
+- [ ] 202612
 - [ ] N/A
 
 #### Test result
