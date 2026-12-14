@@ -528,7 +528,9 @@ RUN apt-get update && apt-get install -y eatmydata && eatmydata apt-get install 
         meson \
         python3-pyelftools \
         hwdata \
-        libzip-dev
+        libzip-dev \
+# for static zstd compilation
+        musl-tools
 
 # Remove j2cli's deprecated pkg_resources version lookup.
 COPY ["j2cli-importlib-metadata.patch", "/tmp/"]
@@ -790,7 +792,9 @@ RUN eatmydata apt-get install -y \
         qtbase5-dev:$arch \
         libboost-log-dev:$arch \
         libboost-filesystem-dev:$arch \
-        libboost-program-options-dev:$arch
+        libboost-program-options-dev:$arch \
+# for static zstd compilation
+        musl-dev:$arch
 
 RUN apt-get download libgirepository1.0-dev:$arch && eatmydata dpkg --force-all -i libgirepository1.0-dev*
 RUN PATH=/python_virtualenv/env3/bin/:$PATH pip3 install pycairo
