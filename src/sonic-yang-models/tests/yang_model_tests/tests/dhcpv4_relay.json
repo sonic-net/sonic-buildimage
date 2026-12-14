@@ -59,14 +59,10 @@
     },
     "DHCPv4_RELAY_VLAN_4095": {
         "desc": "Add dhcpv4 relay on Vlan4095.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
+        "eStrKey": "Pattern"
     },
     "DHCPv4_RELAY_SOURCE_INTERFACE_VLAN_4095": {
         "desc": "Add dhcpv4 relay with Vlan4095 as source_interface.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
+        "eStrKey": "Pattern"
     }
 }

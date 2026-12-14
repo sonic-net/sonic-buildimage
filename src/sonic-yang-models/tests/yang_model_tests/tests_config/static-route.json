@@ -1367,6 +1367,20 @@
             }
         }
     },
+    "STATIC_ROUTE_TEST_IFNAME_VLAN_4095": {
+        "sonic-static-route:sonic-static-route": {
+            "sonic-static-route:STATIC_ROUTE": {
+                "STATIC_ROUTE_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "prefix": "100.100.115.0/24",
+                        "nexthop": "10.10.10.1",
+                        "ifname": "Vlan4095"
+                    }
+                ]
+            }
+        }
+    },
     "STATIC_ROUTE_TEST_IFNAME_ARITY_MISMATCH": {
         "sonic-static-route:sonic-static-route": {
             "sonic-static-route:STATIC_ROUTE": {
