@@ -137,7 +137,6 @@
 # dhcp relay
 /src/dhcprelay/                         @sonic-net/sonic-fundamentals
 /src/dhcpmon/                           @sonic-net/sonic-fundamentals
-/src/isc-dhcp/                          @sonic-net/sonic-fundamentals
 
 # sflow
 /src/sflow/                             @sonic-net/sonic-dataplane

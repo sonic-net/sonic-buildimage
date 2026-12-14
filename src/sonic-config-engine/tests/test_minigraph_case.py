@@ -113,14 +113,12 @@ class TestCfgGenCaseInsensitive(TestCase):
         expected = {
                    'Vlan1000': {
                        'alias': 'ab1',
-                       'dhcp_servers': ['192.0.0.1', '192.0.0.2'],
                        'dhcpv6_servers': ['fc02:2000::1', 'fc02:2000::2'],
                        'vlanid': '1000',
                        'mac': '00:aa:bb:cc:dd:ee',
                        },
                    'Vlan2000': {
                        'alias': 'ab2',
-                       'dhcp_servers': ['192.0.0.1'],
                        'dhcpv6_servers': ['fc02:2000::3', 'fc02:2000::4'],
                        'vlanid': '2000'
                        }
@@ -129,6 +127,15 @@ class TestCfgGenCaseInsensitive(TestCase):
             utils.to_dict(output.strip()),
             expected
         )
+
+    def test_minigraph_ipv4_relay_helpers(self):
+        args = ['-m', self.sample_graph, '-p', self.port_config, '-v', 'DHCPV4_RELAY']
+        self.assertEqual(utils.to_dict(self.run_script(args).strip()), {
+            'Vlan1000': {'dhcpv4_servers': ['192.0.0.1', '192.0.0.2'],
+                         'agent_relay_mode': 'discard', 'max_hop_count': '10'},
+            'Vlan2000': {'dhcpv4_servers': ['192.0.0.1'],
+                         'agent_relay_mode': 'discard', 'max_hop_count': '10'},
+        })
 
     def test_minigraph_vlan_members(self):
         argument = ['-m', self.sample_graph, '-p', self.port_config, '-v', 'VLAN_MEMBER']

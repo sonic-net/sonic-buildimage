@@ -261,7 +261,7 @@ class TestCfgGen(TestCase):
         self.assertEqual(
             utils.to_dict(output.strip()),
             utils.to_dict(
-                "{'Vlan1000': {'alias': 'ab1', 'dhcp_servers': ['192.0.0.1', '192.0.0.2'], 'vlanid': '1000'}, "
+                "{'Vlan1000': {'alias': 'ab1', 'vlanid': '1000'}, "
                 "'Vlan1001': {'alias': 'ab4', 'vlanid': '1001'},"
                 "'Vlan2001': {'alias': 'ab3', 'vlanid': '2001'},"
                 "'Vlan2000': {'alias': 'ab2', 'vlanid': '2000'},"

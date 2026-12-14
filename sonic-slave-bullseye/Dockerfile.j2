@@ -617,9 +617,6 @@ RUN pip3 install jsonpath_ng
 
 RUN eatmydata apt-get install -y xsltproc
 
-# Install dependencies for isc-dhcp-relay build
-RUN eatmydata apt-get -y build-dep isc-dhcp
-
 # Install vim
 RUN eatmydata apt-get install -y vim
 

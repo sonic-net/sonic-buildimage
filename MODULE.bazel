@@ -443,7 +443,6 @@ source_modules(
     modules = {
         "@lm_sensors//:MODULE.bazel": "lm-sensors",
         "@otelcol_contrib//:MODULE.bazel": "otelcol-contrib",
-        "@isc_dhcp//:MODULE.bazel": "isc-dhcp",
         "@image_gitlinks//:sonic-dhcpmon.MODULE.bazel": "sonic-dhcpmon",
         "@image_gitlinks//:sonic-dhcp-relay.MODULE.bazel": "sonic-dhcp-relay",
         "@image_gitlinks//:sonic-mgmt-framework.MODULE.bazel": "sonic-mgmt-framework",
@@ -802,7 +801,6 @@ source_modules(
 )
 
 # DHCP relay consumes native owner TARs and the shared locked runtime inputs.
-bazel_dep(name = "isc-dhcp", version = "4.4.3.sonic.2", repo_name = "isc_dhcp")
 bazel_dep(name = "sonic-dhcpmon", repo_name = "sonic_dhcpmon")
 local_path_override(module_name = "sonic-dhcpmon", path = "src/dhcpmon")
 bazel_dep(name = "sonic-dhcp-relay", repo_name = "sonic_dhcp_relay")

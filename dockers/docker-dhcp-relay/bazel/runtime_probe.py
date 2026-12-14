@@ -44,21 +44,24 @@ def wait_until(callback, message, timeout=45):
 
 def fixture(native, vlans=True, dualtor=False):
     metadata = {"hostname": "relay-probe", "type": "ToRRouter", "deployment_id": "1",
-                "mac": "02:00:00:00:00:01", "has_sonic_dhcpv4_relay": str(native)}
+                "mac": "02:00:00:00:00:01"}
+    if native is not None:
+        metadata["has_sonic_dhcpv4_relay"] = str(native)
     if dualtor:
         metadata["subtype"] = "DualToR"
-    # Empty tables vanish in Redis; startup needs a real port for its alias map.
     data = {"DEVICE_METADATA": {"localhost": metadata}, "PORT": {"Ethernet0": {"alias": "etp1"}},
             "INTERFACE": {"Ethernet0": {}, "Ethernet0|198.51.100.1/24": {},
                           "Ethernet0|2001:db8:1::1/64": {}},
             "PORTCHANNEL_INTERFACE": {}, "MGMT_INTERFACE": {}, "VLAN": {}, "VLAN_INTERFACE": {},
-            "DHCP_RELAY": {}, "FEATURE": {"dhcp_relay": {"state": "enabled", "set_owner": "local"},
+            "DHCP_RELAY": {}, "DHCPV4_RELAY": {}, "FEATURE": {"dhcp_relay": {"state": "enabled", "set_owner": "local"},
                                            "dhcp_server": {"state": "disabled"}}}
     if vlans:
-        data.update({"VLAN": {"Vlan1000": {"vlanid": "1000", "dhcp_servers": ["198.51.100.2"]}},
+        data.update({"VLAN": {"Vlan1000": {"vlanid": "1000"}},
                      "VLAN_INTERFACE": {"Vlan1000": {}, "Vlan1000|192.0.2.1/24": {},
                                         "Vlan1000|2001:db8::1/64": {}},
-                     "DHCP_RELAY": {"Vlan1000": {"dhcpv6_servers": ["2001:db8:1::2"]}}})
+                     "DHCP_RELAY": {"Vlan1000": {"dhcpv6_servers": ["2001:db8:1::2"]}},
+                     "DHCPV4_RELAY": {"Vlan1000": {"dhcpv4_servers": ["198.51.100.2"],
+                                                   "max_hop_count": "10", "agent_relay_mode": "discard"}}})
     return data
 
 
@@ -154,8 +157,8 @@ def installed_startup(name, data, programs, config_db, counter_db, state_db):
                 return observed
 
             observed = wait_until(pids, "supervisor did not start declared daemons: " + name)
-            require(Path("/tmp/port-name-alias-map.txt").read_text().split() == ["Ethernet0", "etp1"],
-                    "entrypoint did not render the private port alias")
+            require(not Path("/tmp/port-name-alias-map.txt").exists(),
+                    "entrypoint rendered the removed ISC port alias map")
             for daemon, pid in observed.items():
                 binary = shlex.split(programs[daemon])[0]
                 if daemon != "dhcprelayd":
@@ -239,18 +242,20 @@ def main():
     if variant.endswith("-dbg"):
         if "debug_enabled" in report:
             verify_installed_symbols(native)
-        required = {"usr/sbin/" + name for name in ("dhcrelay", "dhcp4relay", "dhcp6relay", "dhcpmon")}
+        required = {"usr/sbin/" + name for name in ("dhcp4relay", "dhcp6relay", "dhcpmon")}
         selected = [pair for pair in report["source_debug_pairs"] if pair["path"] in required]
         require({pair["path"] for pair in selected} == required, "relay debug symbols incomplete")
         debug_checks = [runtime_smoke.debug_pair(pair) for pair in selected]
         for record in debug_checks:
             record["with_symbols"]["source"] = Path(record["with_symbols"]["source"]).name
 
-    cases = [("no-vlan", fixture(False, False), set()),
-             ("isc", fixture(False), {"isc-dhcpv4-relay-Vlan1000", "dhcp6relay", "dhcpmon-Vlan1000"}),
-             ("native", fixture(True), {"dhcp4relay", "dhcp6relay", "dhcpmon-Vlan1000"})]
-    rendered = {name: render_case(name, data, daemons) for name, data, daemons in cases}
-    render_case("dualtor", fixture(True, dualtor=True), {"dhcp4relay", "dhcp6relay", "dhcpmon-Vlan1000"})
+    daemons = {"dhcp4relay", "dhcp6relay", "dhcpmon-Vlan1000"}
+    cases = [("no-vlan", fixture(None, False), {"dhcp4relay"}),
+             ("native", fixture(True), daemons),
+             ("obsolete-selector", fixture(False), daemons),
+             ("missing-selector", fixture(None), daemons)]
+    rendered = {name: render_case(name, data, expected) for name, data, expected in cases}
+    render_case("dualtor", fixture(True, dualtor=True), daemons)
     database = Path("/run/redis/sonic-db/database_config.json")
     database.parent.mkdir(parents=True, exist_ok=True)
     database.write_bytes(Path("/probe/redis/database_config.json").read_bytes())

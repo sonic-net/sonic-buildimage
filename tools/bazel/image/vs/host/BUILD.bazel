@@ -116,6 +116,7 @@ py_test(
 # The Make installer installs these checked-in files directly. Values are
 # destination path and final mode after its explicit chmod operations.
 _FILES = [
+    ("//files/image_config:dhcpv4-relay-native-only", "usr/share/sonic/dhcpv4-relay-native-only", "0644"),
     (":hostname", "etc/hostname", "0644"),
     (":hosts", "etc/hosts", "0644"),
     ("//files/image_config:resolv-config/resolv-symlink.conf", "usr/lib/tmpfiles.d/resolv-symlink.conf", "0644"),

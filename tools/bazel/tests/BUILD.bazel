@@ -1618,3 +1618,11 @@ filegroup(
     srcs = [":source_installation_packages"],
     output_group = "metadata",
 )
+
+
+py_test(
+    name = "dhcp_relay_boot_test",
+    srcs = ["dhcp_relay_boot_test.py"],
+    args = ["$(rootpath //files/image_config:config-setup/config-setup)"],
+    data = ["//files/image_config:config-setup/config-setup"],
+)

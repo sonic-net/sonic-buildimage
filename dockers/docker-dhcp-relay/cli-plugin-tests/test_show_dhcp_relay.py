@@ -118,13 +118,31 @@ def test_plugin_registration():
 def test_dhcp_relay_column_output(feature_table):
     ctx = (
         ({'Vlan1001': {'dhcp_servers': ['192.0.0.1', '192.168.0.2']}}, {}, {}),
-        (MockDb({"FEATURE": feature_table})),
+        MockDb({"FEATURE": feature_table, "DHCPV4_RELAY": {"Vlan1001": {"dhcpv4_servers": ["192.0.0.1", "192.168.0.2"]}}}),
     )
     if "dhcp_server" in feature_table and "state" in feature_table["dhcp_server"] and \
        feature_table["dhcp_server"]["state"] == "enabled":
         assert show.get_dhcp_helper_address(ctx, 'Vlan1001') == 'N/A'
     else:
         assert show.get_dhcp_helper_address(ctx, 'Vlan1001') == '192.0.0.1\n192.168.0.2'
+
+
+@pytest.mark.parametrize("metadata,table,field,expected", [
+    ({}, "DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, "192.0.2.10"),
+    ({"has_sonic_dhcpv4_relay": "False"}, "DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, "192.0.2.10"),
+])
+def test_ipv4_helper_show_respects_relay_default(metadata, table, field, expected):
+    vlan = {"Vlan1000": {"dhcp_servers": ["192.0.2.20"]}}
+    db = MockDb({
+        "DEVICE_METADATA": {"localhost": metadata},
+        "DHCPV4_RELAY": {"Vlan1000": {"dhcpv4_servers": ["192.0.2.10"]}},
+    })
+    with mock.patch.object(show, "config_db", db.cfgdb), \
+         mock.patch.object(show, "get_dhcp_relay") as show_helpers:
+        result = CliRunner().invoke(show.dhcp_relay_ipv4_destination, [])
+        assert result.exit_code == 0, result.output
+        show_helpers.assert_called_once_with(table, field, with_header=True)
+    assert show.get_dhcp_helper_address(((vlan, {}, {}), db), "Vlan1000") == expected
 
 
 @parameterized.expand(COMMON_TEST_DATA)
@@ -213,22 +231,24 @@ def test_is_dhcp_server_enabled(enable_dhcp_server):
     assert result == enable_dhcp_server
 
 
-@pytest.mark.parametrize("command, sonic_dhcpv4_relay, args, expected_call", [
-    (["ipv4", "helper"], False, [], ("VLAN", "dhcp_servers", True)),
-    (["ipv4", "helper"], True, [], ("DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, True)),
-    (["ipv4", "helper"], False, ["--relay-type", "sonic"], ("DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, True)),
-    (["ipv4", "helper"], True, ["--relay-type", "legacy"], ("VLAN", "dhcp_servers", True)),
-    (["ipv6", "destination"], False, [], ("DHCP_RELAY", "dhcpv6_servers", True)),
-    (["ipv6", "destination"], False, ["--relay-type", "legacy"], ("VLAN", "dhcpv6_servers", True)),
+@pytest.mark.parametrize("command, args, expected_call", [
+    (["ipv4", "helper"], [], ("DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS)),
+    (["ipv4", "helper"], ["--relay-type", "sonic"], ("DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS)),
+    (["ipv6", "destination"], [], ("DHCP_RELAY", "dhcpv6_servers")),
+    (["ipv6", "destination"], ["--relay-type", "legacy"], ("VLAN", "dhcpv6_servers")),
 ])
-def test_show_dhcp_relay_relay_type(command, sonic_dhcpv4_relay, args, expected_call):
+def test_show_dhcp_relay_relay_type(command, args, expected_call):
     cli = show.dhcp_relay.commands[command[0]].commands[command[1]]
-    with mock.patch.object(show, "check_sonic_dhcpv4_relay_flag", return_value=sonic_dhcpv4_relay), \
-         mock.patch.object(show, "get_dhcp_relay") as mock_get_dhcp_relay:
+    with mock.patch.object(show, "get_dhcp_relay") as mock_get_dhcp_relay:
         result = CliRunner().invoke(cli, args)
-        assert result.exit_code == 0
-        table_name, entry_name, with_header = expected_call
-        mock_get_dhcp_relay.assert_called_once_with(table_name, entry_name, with_header=with_header)
+        assert result.exit_code == 0, result.output
+        mock_get_dhcp_relay.assert_called_once_with(*expected_call, with_header=True)
+
+
+def test_show_rejects_isc_relay_option():
+    result = CliRunner().invoke(show.dhcp_relay, ["ipv4", "helper", "--relay-type", "legacy"])
+    assert result.exit_code == 2
+    assert "ISC DHCPv4 relay has been removed" in result.output
 
 
 def test_show_dhcprelay_helper_ipv6_relay_type():
@@ -240,7 +260,6 @@ def test_show_dhcprelay_helper_ipv6_relay_type():
 @pytest.mark.parametrize("table_name, entry_name, shown, hidden", [
     ("DHCP_RELAY", "dhcpv6_servers", "fc02:2000::1", "N/A"),
     ("VLAN", "dhcpv6_servers", "fc02:2000::1", "N/A"),
-    ("VLAN", "dhcp_servers", "N/A", "192.0.0.1"),
     ("DHCPV4_RELAY", show.DHCPV4_TABLE_PARAMS, None, "192.0.0.1"),
 ])
 def test_get_dhcp_relay_with_dhcp_server_enabled(table_name, entry_name, shown, hidden, capsys):
@@ -268,6 +287,12 @@ class MockDb(object):
 
         def get_table(self, table_name):
             return self.mock_cfgdb.get(table_name, {})
+
+        def get_entry(self, table_name, key):
+            return self.get_table(table_name).get(key, {})
+
+        def connect(self):
+            pass
 
     def __init__(self, mock_cfgdb):
         self.cfgdb = self.MockCfgDb(mock_cfgdb)

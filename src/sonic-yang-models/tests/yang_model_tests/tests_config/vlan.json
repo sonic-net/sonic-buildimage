@@ -7,9 +7,6 @@
                         "admin_status": "up",
                         "alias": "first_vlan",
                         "description": "server_vlan",
-                        "dhcp_servers": [
-                            "10.186.72.56"
-                        ],
                         "mtu": "9100",
                         "name": "Vlan100"
                     },
@@ -17,9 +14,6 @@
                         "admin_status": "up",
                         "alias": "second_vlan",
                         "description": "server_vlan",
-                        "dhcp_servers": [
-                            "10.186.72.66"
-                        ],
                         "mtu": "9100",
                         "name": "Vlan200",
                         "mac": "00:aa:bb:cc:dd:ee"
@@ -282,7 +276,7 @@
                     {
                         "admin_status": "up",
                         "name": "PortChannel5",
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -431,7 +425,7 @@
                         "lanes": "1",
                         "name": "Ethernet0",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -517,8 +511,8 @@
                 ],
                 "VLAN_INTERFACE_LIST": [
                     {
-                         "name": "Vlan100",
-                         "static_anycast_gateway": "true"
+                        "name": "Vlan100",
+                        "static_anycast_gateway": "true"
                     }
                 ]
             }
@@ -579,8 +573,8 @@
                 ],
                 "VLAN_INTERFACE_LIST": [
                     {
-                         "name": "Vlan100",
-                         "static_anycast_gateway": "true"
+                        "name": "Vlan100",
+                        "static_anycast_gateway": "true"
                     }
                 ]
             }
@@ -650,7 +644,7 @@
                         "lanes": "1",
                         "name": "Ethernet0",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -662,7 +656,7 @@
                         "admin_status": "up",
                         "description": "server_vlan",
                         "dhcp_servers": [
-                            "10.186.72.10"
+                            "2001:db8::10"
                         ],
                         "mtu": "9216",
                         "name": "Vlan300"
@@ -707,7 +701,7 @@
                         "lanes": "1",
                         "name": "Ethernet0",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -865,7 +859,7 @@
                         "lanes": "1",
                         "name": "Ethernet0",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -954,7 +948,7 @@
                         "lanes": "1",
                         "name": "Ethernet0",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -999,7 +993,7 @@
                         "lanes": "1",
                         "name": "Ethernet0",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -1044,7 +1038,7 @@
                         "lanes": "1",
                         "name": "Ethernet0",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -1106,7 +1100,7 @@
                 "VLAN_LIST": [
                     {
                         "name": "Vlan10",
-                        "vlanid":11
+                        "vlanid": 11
                     }
                 ]
             }
@@ -1178,24 +1172,28 @@
         },
         "sonic-mirror-session:sonic-mirror-session": {
             "sonic-mirror-session:MIRROR_SESSION": {
-                "MIRROR_SESSION_LIST": [ {
-                    "name":"mirror_session_dscp",
-                    "type": "SPAN",
-                    "src_port": "Ethernet1",
-                    "dst_port": "Ethernet2"
-                }]
+                "MIRROR_SESSION_LIST": [
+                    {
+                        "name": "mirror_session_dscp",
+                        "type": "SPAN",
+                        "src_port": "Ethernet1",
+                        "dst_port": "Ethernet2"
+                    }
+                ]
             }
         }
     },
     "VLAN_ADD_PORT_CHANNEL_MEMBER": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
-                "PORT_LIST": [{
-                    "admin_status": "up",
-                    "name": "Ethernet1",
-                    "speed": 25000,
-                    "lanes": "1"
-                }]
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "name": "Ethernet1",
+                        "speed": 25000,
+                        "lanes": "1"
+                    }
+                ]
             }
         },
         "sonic-portchannel:sonic-portchannel": {
@@ -1209,8 +1207,8 @@
                         "lacp_key": "auto",
                         "name": "PortChannel0001",
                         "fast_rate": "false",
-                        "fallback" : "false",
-                        "mode" :  "routed"
+                        "fallback": "false",
+                        "mode": "routed"
                     }
                 ]
             },
@@ -1245,12 +1243,14 @@
     "VLAN_ADD_PORT_THAT_IS_UNTAGGED": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
-                "PORT_LIST": [{
-                    "admin_status": "up",
-                    "name": "Ethernet1",
-                    "speed": 25000,
-                    "lanes": "1"
-                }]
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "name": "Ethernet1",
+                        "speed": 25000,
+                        "lanes": "1"
+                    }
+                ]
             }
         },
         "sonic-vlan:sonic-vlan": {
@@ -1283,12 +1283,14 @@
     "VLAN_ADD_PORT_THAT_IS_PRIORITY_TAGGED": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
-                "PORT_LIST": [{
-                    "admin_status": "up",
-                    "name": "Ethernet1",
-                    "speed": 25000,
-                    "lanes": "1"
-                }]
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "name": "Ethernet1",
+                        "speed": 25000,
+                        "lanes": "1"
+                    }
+                ]
             }
         },
         "sonic-vlan:sonic-vlan": {
@@ -1321,12 +1323,14 @@
     "VLAN_ADD_PRIORITY_TAGGED_PORT_THAT_IS_UNTAGGED": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
-                "PORT_LIST": [{
-                    "admin_status": "up",
-                    "name": "Ethernet1",
-                    "speed": 25000,
-                    "lanes": "1"
-                }]
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "name": "Ethernet1",
+                        "speed": 25000,
+                        "lanes": "1"
+                    }
+                ]
             }
         },
         "sonic-vlan:sonic-vlan": {
@@ -1359,12 +1363,14 @@
     "VLAN_PORT_PRIORITY_TAGGED_AND_TAGGED": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
-                "PORT_LIST": [{
-                    "admin_status": "up",
-                    "name": "Ethernet1",
-                    "speed": 25000,
-                    "lanes": "1"
-                }]
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "name": "Ethernet1",
+                        "speed": 25000,
+                        "lanes": "1"
+                    }
+                ]
             }
         },
         "sonic-vlan:sonic-vlan": {
@@ -1484,12 +1490,14 @@
         },
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
-                "PORT_LIST": [{
-                    "admin_status": "up",
-                    "name": "Ethernet1",
-                    "speed": 25000,
-                    "lanes": "1"
-                }]
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "name": "Ethernet1",
+                        "speed": 25000,
+                        "lanes": "1"
+                    }
+                ]
             }
         },
         "sonic-vlan:sonic-vlan": {
@@ -1565,7 +1573,6 @@
             }
         }
     },
-
     "VLAN_INTERFACE_WITH_INVALID_VNET_NAME_REFERENCE": {
         "sonic-vxlan:sonic-vxlan": {
             "sonic-vxlan:VXLAN_TUNNEL": {
@@ -1606,7 +1613,6 @@
             }
         }
     },
-    
     "VLAN_INTERFACE_WITH_MISSING_VNET": {
         "sonic-vlan:sonic-vlan": {
             "sonic-vlan:VLAN": {

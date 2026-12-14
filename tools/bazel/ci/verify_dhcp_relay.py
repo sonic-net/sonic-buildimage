@@ -11,21 +11,22 @@ from tools.bazel.ci import validate_runtime, vs_archive_reuse
 
 PROBE = """
 set -eu
-for bin in dhcrelay dhcp4relay dhcp6relay dhcpmon; do
+for bin in dhcp4relay dhcp6relay dhcpmon; do
     path=/usr/sbin/$bin
     test -x "$path"
     linked=$(ldd "$path")
     if echo "$linked" | grep -F 'not found'; then exit 1; fi
 done
-for package in isc-dhcp-relay sonic-dhcp4relay sonic-dhcp6relay sonic-dhcpmon; do
+for package in sonic-dhcp4relay sonic-dhcp6relay sonic-dhcpmon; do
     test "$(dpkg-query -W -f='${db:Status-Status}' "$package")" = installed
 done
-test -r /etc/default/isc-dhcp-relay
-. /etc/default/isc-dhcp-relay
-test -z "$SERVERS$INTERFACES$OPTIONS"
-for link in /etc/rc[016].d/K01isc-dhcp-relay /etc/rc[2345].d/S01isc-dhcp-relay; do
-    test "$(readlink "$link")" = ../init.d/isc-dhcp-relay
+test ! -e /usr/sbin/dhcrelay
+for package in isc-dhcp-relay isc-dhcp-relay-dbgsym; do
+    status=$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)
+    test "$status" != installed
 done
+test ! -e /etc/default/isc-dhcp-relay
+test ! -e /etc/init.d/isc-dhcp-relay
 test -x /usr/bin/start.sh
 test -r /etc/supervisor/critical_processes
 test -r /usr/share/sonic/templates/docker-dhcp-relay.supervisord.conf.j2

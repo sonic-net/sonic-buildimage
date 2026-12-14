@@ -830,6 +830,10 @@ sudo cp $IMAGE_CONFIGS/config-topology/config-topology.sh $FILESYSTEM_ROOT/usr/b
 # Generate initial SONiC configuration file
 j2 files/build_templates/init_cfg.json.j2 | sudo tee $FILESYSTEM_ROOT/etc/sonic/init_cfg.json
 
+# Host utilities use this image capability before normalizing ISC-era files.
+sudo mkdir -p $FILESYSTEM_ROOT/usr/share/sonic
+sudo cp $IMAGE_CONFIGS/dhcpv4-relay-native-only $FILESYSTEM_ROOT/usr/share/sonic/dhcpv4-relay-native-only
+
 # Copy config-setup script, conf file and service file
 j2 files/build_templates/config-setup.service.j2 | sudo tee $FILESYSTEM_ROOT_USR_LIB_SYSTEMD_SYSTEM/config-setup.service
 sudo cp $IMAGE_CONFIGS/config-setup/config-setup $FILESYSTEM_ROOT/usr/bin/config-setup

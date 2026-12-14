@@ -270,13 +270,10 @@ module sonic-vlan {
 				}
 
 				leaf-list dhcp_servers {
-					description "Configure the dhcp v4 servers";
-					type inet:ip-address;
+					status deprecated;
+					description "Inactive non-IPv4 values preserved from imported legacy helper lists";
+					type inet:ipv6-address;
 					ordered-by user;
-					must "/vlan:sonic-vlan/vlan:VLAN_INTERFACE/vlan:VLAN_INTERFACE_IPPREFIX_LIST
-						[vlan:name=current()/../name and not(contains(vlan:ip-prefix, ':'))]" {
-						error-message "DHCPv4 servers require an IPv4 prefix on the same VLAN";
-					}
 				}
 
 				leaf-list dhcpv6_servers {

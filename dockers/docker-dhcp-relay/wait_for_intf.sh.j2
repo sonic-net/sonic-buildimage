@@ -52,6 +52,5 @@ wait_until_iface_ready {{ name | validate_interface_name | shellquote }} {{ pref
 {% endfor %}
 
 # Wait 10 seconds for the rest of interfaces to get added/populated.
-# dhcrelay listens on each of the interfaces (in addition to the port
-# channels and vlan interfaces)
+# Allow interfaces beyond the port channels and VLAN interfaces to appear.
 sleep 10

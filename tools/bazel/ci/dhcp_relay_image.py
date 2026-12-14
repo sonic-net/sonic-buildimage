@@ -46,8 +46,8 @@ CONFIGS = {
     "start.sh": ("usr/bin/start.sh", 0o755),
     "critical_processes": ("etc/supervisor/critical_processes", 0o644),
     **{name: ("usr/share/sonic/templates/" + name, 0o644) for name in (
-        "docker-dhcp-relay.supervisord.conf.j2", "port-name-alias-map.txt.j2",
-        "wait_for_intf.sh.j2", "dhcp-relay.programs.j2", "dhcpv4-relay.agents.j2",
+        "docker-dhcp-relay.supervisord.conf.j2",
+        "wait_for_intf.sh.j2",
         "dhcpv4-sonic-relay.agents.j2", "dhcpv6-relay.agents.j2", "dhcp-relay.monitors.j2",
     )},
     **{path: (path, 0o644) for path in (
@@ -55,7 +55,7 @@ CONFIGS = {
         "cli/clear/plugins/clear_dhcp_relay.py",
     )},
 }
-NATIVE_RELAYS = ("usr/sbin/dhcrelay", "usr/sbin/dhcp4relay", "usr/sbin/dhcp6relay", "usr/sbin/dhcpmon")
+NATIVE_RELAYS = ("usr/sbin/dhcp4relay", "usr/sbin/dhcp6relay", "usr/sbin/dhcpmon")
 
 
 
@@ -145,15 +145,10 @@ def checked_layouts(paths):
 
 
 def verify_relay_files(files):
-    """Check the installed service links, native programs and original configuration files."""
-    for level, action in (("0", "K"), ("1", "K"), ("2", "S"), ("3", "S"),
-                          ("4", "S"), ("5", "S"), ("6", "K")):
-        path = "etc/rc" + level + ".d/" + action + "01isc-dhcp-relay"
-        link = files.get(path, {})
-        check.require(link.get("kind") == "symlink" and
-                      link.get("linkname") == "../init.d/isc-dhcp-relay" and
-                      (link.get("uid"), link.get("gid")) == (0, 0),
-                      "ISC relay service link differs: " + path)
+    """Check the service configuration and verify that ISC relay was removed."""
+    for path in files:
+        check.require(not (path == "usr/sbin/dhcrelay" or "isc-dhcp-relay" in path),
+                      "Unexpected ISC relay artifact: " + path)
     for source, (destination, mode) in CONFIGS.items():
         item = files.get(destination, {})
         check.require(item.get("sha256") == check.sha(ROOT / "dockers/docker-dhcp-relay" / source)
@@ -301,7 +296,7 @@ def incremental(args, directory):
     check.require(results["noop"]["sha256"] == original, "no-op changed outputs")
     for name in IMAGES:
         check.require(original[OWNER + name + ".gz"] == receipt["artifacts"][name + ".gz"]["sha256"], "incremental baseline changed")
-    source = ROOT / "dockers/docker-dhcp-relay/dhcp-relay.programs.j2"
+    source = ROOT / "dockers/docker-dhcp-relay/dhcpv4-sonic-relay.agents.j2"
     content = source.read_bytes()
     try:
         check.require(source.read_bytes() == content, "concurrent config edit")

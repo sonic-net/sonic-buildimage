@@ -49,6 +49,7 @@ exports_files(
         "corefile_uploader/core_uploader.py",
         "corefile_uploader/core_uploader.service",
         "cron.d/core_cleanup",
+        "dhcpv4-relay-native-only",
         "dhcp_dos_logger/dhcp_dos_logger.py",
         "dhcp_dos_logger/dhcp_dos_logger.service",
         "ebtables/ebtables.filter.cfg",

@@ -604,7 +604,7 @@ do_db_migration()
 {
     if [[ -x /usr/local/bin/db_migrator.py ]]; then
         # Migrate the DB to the latest schema version if needed
-        /usr/local/bin/db_migrator.py -o migrate
+        /usr/local/bin/db_migrator.py -o migrate || return 1
     fi
     set_config_db_initialized "1"
 
@@ -647,17 +647,17 @@ do_config_migration()
     if [ x"${WARM_BOOT}" == x"true" ]; then
         echo "Warm reboot detected..."
         load_cold_booted_namespaces
-        do_db_migration
+        do_db_migration || return 1
         rm -f /etc/sonic/pending_config_migration
         exit 0
     elif check_all_config_db_present; then
         echo "Use config_db.json from old system..."
-        reload_migrated_configdb
-        do_db_migration
+        reload_migrated_configdb || return 1
+        do_db_migration || return 1
     elif [ -r ${MINGRAPH_FILE} ]; then
         echo "Use minigraph.xml from old system..."
         reload_minigraph
-        do_db_migration
+        do_db_migration || return 1
     else
         echo "Didn't found neither config_db.json nor minigraph.xml ..."
     fi
@@ -718,7 +718,7 @@ boot_config()
 
     check_system_warm_boot
     if [ -e /etc/sonic/pending_config_migration ] || [ -e  ${CONFIG_SETUP_POST_MIGRATION_FLAG} ]; then
-        do_config_migration
+        do_config_migration || return 1
     fi
 
     # During warm boot the existing configuration must be preserved.
@@ -796,7 +796,7 @@ fi
 
 # Process switch bootup event
 if [ "$CMD" = "boot" ]; then
-    boot_config
+    boot_config || exit 1
 fi
 
 # Process factory default configuration creation request
