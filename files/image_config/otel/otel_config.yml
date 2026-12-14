@@ -22,6 +22,8 @@ service:
   telemetry:
     logs:
       level: "info"
+    metrics:
+      level: none
 
   pipelines:
     metrics:
