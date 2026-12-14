@@ -135,12 +135,33 @@ all A/B/C and comparison matrices; it does not import or relabel the earlier VS
 artifacts. Record that result's original source and run separately.
 `vsOnly: true` takes precedence over `skipVs`. The default remains all eight legs.
 
+If some fresh A jobs have already completed, `reuseFreshA` can map their cache
+namespaces to the original build IDs. Only those A jobs are skipped; B/C consume
+the original immutable slave locks, and comparison downloads the original A
+trees directly. Both artifacts must exist. Set `buildSourceVersion` to that
+original full source SHA so new A/B/C jobs use the same package source while
+the comparison tools come from the new run. All transferred-artifact, source,
+platform, architecture and generated-input checks still apply; nothing is
+republished or relabeled. For example:
+
+```yaml
+vsOnly: false
+skipVs: true
+buildSourceVersion: <original-full-source-sha>
+reuseFreshA:
+  broadcom: <completed-build-id>
+  mellanox: <completed-build-id>
+```
+
 A, B, and C run in separate, sequential stages with a 24-hour budget per build
 and clean workspaces. This avoids spending one shared job timeout on three
 image builds, without increasing concurrent demand on the shared agent pools.
 Package concurrency retains the build system's CPU/memory-based default; inner
 Make concurrency is limited to four. A four-CPU worker therefore builds one
 package at a time rather than risking memory exhaustion with parallel packages.
+Initialization receives the selected platform and architecture as well:
+otherwise `make init` defaults to amd64 and leaves an extra amd64 mirror input
+that changes native ARM slave tags even after subsequent ARM configuration.
 
 Completed jobs transfer only comparison inputs (debs/udebs, wheels, Docker
 archives, and installers), preserving their target-relative paths. Compilation

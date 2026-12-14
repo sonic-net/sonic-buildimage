@@ -88,6 +88,12 @@ import os
 from pathlib import Path
 import sys
 args = sys.argv[1:]
+if "init" in args:
+    arch = next((arg.split("=", 1)[1] for arg in args
+                 if arg.startswith("PLATFORM_ARCH=")), "amd64")
+    slave = Path("sonic-slave-trixie")
+    slave.mkdir(exist_ok=True)
+    (slave / ("sources.list." + arch)).write_text("initialized mirror")
 with open(os.environ["TRACE"], "a") as trace:
     trace.write(json.dumps({
         "args": args,
@@ -262,6 +268,20 @@ else:
         self.assertIn("privileged cache diagnostic: findmnt", diagnostics)
         self.assertFalse((self.root / "make.jsonl").exists())
 
+    def test_native_arm_initialization_does_not_render_amd64_slave_inputs(self):
+        for arch in ("armhf", "arm64"):
+            with self.subTest(arch=arch):
+                script = script_named("Prepare build").replace("$(arch)", arch)
+                script = script.replace("$(buildPlatform)", "marvell-prestera")
+                result = self.run_script(script)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                directory = self.root / "sonic-slave-trixie"
+                self.assertEqual(
+                    {path.name for path in directory.glob("sources.list.*")},
+                    {"sources.list." + arch},
+                )
+                (directory / ("sources.list." + arch)).unlink()
+
     def test_builds_match_prepared_slave_publisher_mirror_profile(self):
         publisher = yaml.safe_load(
             (ROOT / ".azure-pipelines/template-variables.yml").read_text()
@@ -370,6 +390,38 @@ else:
                     self.assertEqual(
                         parameters[name], "${{ parameters." + name + " }}",
                     )
+                self.assertEqual(
+                    parameters["sourceVersion"],
+                    "${{ parameters.buildSourceVersion }}",
+                )
+                self.assertEqual(
+                    parameters["reuseFreshA"], "${{ parameters.reuseFreshA }}",
+                )
+
+    def test_reused_fresh_a_drives_both_slave_lock_and_comparison_downloads(self):
+        downloads = next(
+            step["${{ if ne(parameters.tree, 'A') }}"] for step in STEPS
+            if "${{ if ne(parameters.tree, 'A') }}" in step
+        )
+        self.assertIn("eq(variables['freshABuildId'], '0')", downloads[0]["condition"])
+        self.assertIn("ne(variables['freshABuildId'], '0')", downloads[1]["condition"])
+        lock = downloads[1]["inputs"]
+        self.assertEqual(lock["pipelineId"], "$(freshABuildId)")
+        self.assertEqual(lock["artifactName"], "cache-equivalence-slaves-$(cacheNs)")
+        self.assertTrue(lock["allowFailedBuilds"])
+        a = next(
+            step["${{ if eq(parameters.reuseABuildId, 0) }}"] for step in COMPARE
+            if "${{ if eq(parameters.reuseABuildId, 0) }}" in step
+        )
+        self.assertIn("eq('${{ parameters.freshABuildId }}', '0')", a[0]["condition"])
+        self.assertIn("ne('${{ parameters.freshABuildId }}', '0')", a[1]["condition"])
+        self.assertEqual(a[1]["inputs"]["pipelineId"], "${{ parameters.freshABuildId }}")
+        self.assertEqual(
+            a[1]["inputs"]["artifactName"], "cache-equivalence-treeA-$(cacheNs)",
+        )
+        verification = script_named("Verify transferred", COMPARE)
+        self.assertIn("--source \"$EXPECTED_SOURCE\"", verification)
+        self.assertIn("--platform \"$(buildPlatform)\" --arch \"$(arch)\"", verification)
 
     def test_build_stages_have_independent_budgets_and_sequential_pool_demand(self):
         stages = {stage["stage"]: stage for stage in NORMAL_STAGES}

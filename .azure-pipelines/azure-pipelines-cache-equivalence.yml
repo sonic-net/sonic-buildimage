@@ -11,6 +11,14 @@ parameters:
   displayName: Skip VS in the full matrix (validate VS separately)
   type: boolean
   default: false
+- name: buildSourceVersion
+  displayName: Immutable package source (defaults to this run's source)
+  type: string
+  default: $(Build.SourceVersion)
+- name: reuseFreshA
+  displayName: Completed fresh-A build IDs keyed by cache namespace
+  type: object
+  default: {}
 - name: reuseBuildId
   displayName: Recover VS using matching fresh B and cached C from this build (0 disables)
   type: number
@@ -65,6 +73,9 @@ stages:
         clean: all
       steps:
       - template: cache-equivalence-checkout.yml
+        parameters:
+          sourceVersion: ${{ parameters.buildSourceVersion }}
+          fetchSource: ${{ ne(parameters.buildSourceVersion, '$(Build.SourceVersion)') }}
       - script: |
           set -euo pipefail
           audit="$(Build.ArtifactStagingDirectory)/audit"
@@ -90,15 +101,20 @@ stages:
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
         skipVs: ${{ parameters.skipVs }}
+        sourceVersion: ${{ parameters.buildSourceVersion }}
+        reuseFreshA: ${{ parameters.reuseFreshA }}
         tree: A
 
   - stage: BuildB
     dependsOn: BuildA
+    condition: and(not(canceled()), in(dependencies.BuildA.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'))
     jobs:
     - template: cache-equivalence-jobs.yml
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
         skipVs: ${{ parameters.skipVs }}
+        sourceVersion: ${{ parameters.buildSourceVersion }}
+        reuseFreshA: ${{ parameters.reuseFreshA }}
         tree: B
 
   - stage: BuildC
@@ -108,15 +124,20 @@ stages:
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
         skipVs: ${{ parameters.skipVs }}
+        sourceVersion: ${{ parameters.buildSourceVersion }}
+        reuseFreshA: ${{ parameters.reuseFreshA }}
         tree: C
 
   - stage: Compare
     dependsOn: [BuildA, BuildB, BuildC]
+    condition: and(not(canceled()), in(dependencies.BuildA.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.BuildB.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.BuildC.result, 'Succeeded', 'SucceededWithIssues'))
     jobs:
     - template: cache-equivalence-jobs.yml
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
         skipVs: ${{ parameters.skipVs }}
+        sourceVersion: ${{ parameters.buildSourceVersion }}
+        reuseFreshA: ${{ parameters.reuseFreshA }}
         tree: compare
 
 - ${{ if ne(parameters.reuseABuildId, 0) }}:

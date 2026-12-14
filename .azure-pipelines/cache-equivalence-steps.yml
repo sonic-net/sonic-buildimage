@@ -28,6 +28,18 @@ steps:
 - ${{ if ne(parameters.tree, 'A') }}:
   - download: current
     artifact: cache-equivalence-slaves-$(cacheNs)
+    condition: and(succeeded(), eq(variables['freshABuildId'], '0'))
+  - task: DownloadPipelineArtifact@2
+    condition: and(succeeded(), ne(variables['freshABuildId'], '0'))
+    inputs:
+      buildType: specific
+      project: $(System.TeamProject)
+      definition: $(System.DefinitionId)
+      buildVersionToDownload: specific
+      pipelineId: $(freshABuildId)
+      allowFailedBuilds: true
+      artifactName: cache-equivalence-slaves-$(cacheNs)
+      targetPath: $(Pipeline.Workspace)/cache-equivalence-slaves-$(cacheNs)
 
 - script: |
     set -euo pipefail
@@ -50,7 +62,7 @@ steps:
       echo "##vso[task.logissue type=error]Cache namespace is unavailable to the Docker daemon or is not NFS-backed: $cache_source"
       exit "$cache_status"
     fi
-    make init
+    make init PLATFORM=$(buildPlatform) PLATFORM_ARCH=$(arch)
     sudo -n modprobe overlay
   displayName: 'Prepare build environment and check cache access'
 
