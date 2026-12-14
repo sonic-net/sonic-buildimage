@@ -260,6 +260,25 @@ class ConfigurationTest(unittest.TestCase):
             build(self.spec)
         self.assertFalse(Path(self.spec["out"]).exists())
 
+    def test_vpp_platform_profile_sets_asic_type_and_modules(self):
+        self.metadata["configuration"].update({"platform": "vpp", "dash": False})
+        Path(self.spec["containers"]).write_text(json.dumps(self.metadata))
+        self.spec["context"]["sonic_asic_platform"] = "vpp"
+        with self.produce() as archive:
+            self.assertEqual(
+                archive.extractfile("etc/modules-load.d/modules.conf").read(),
+                b"psample\nmpls_router\n",
+            )
+            version = archive.extractfile("etc/sonic/sonic_version.yml").read()
+            self.assertIn(b"asic_type: vpp", version)
+            self.assertIn(b"asic_subtype: 'vpp'", version)
+
+    def test_unsupported_platform_profile_is_rejected(self):
+        self.metadata["configuration"]["platform"] = "unknown"
+        Path(self.spec["containers"]).write_text(json.dumps(self.metadata))
+        with self.assertRaisesRegex(ValueError, "AMD64 Trixie FIPS profile"):
+            build(self.spec)
+
     def test_shutdown_contract_orders_dependencies_and_rejects_cycles(self):
         manifests = [{"service": {"name": name, "fast-shutdown": {"after": after, "before": []}}}
                      for name, after in [("database", []), ("swss", ["database"]), ("bgp", ["swss", "absent"])]]
