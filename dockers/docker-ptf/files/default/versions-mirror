@@ -1,7 +1,7 @@
-debian==20261206T000900Z
-debian-security==20261206T000906Z
-download.docker.com_linux_debian_dists_bookworm==2026-11-27T13:44:43Z
-packages.trafficmanager.net_snapshot_debian-security_20261206T000906Z_dists_bookworm-security==2026-12-05T15:23:52Z
-packages.trafficmanager.net_snapshot_debian_20261206T000900Z_dists_bookworm==2026-07-11T10:16:37Z
-packages.trafficmanager.net_snapshot_debian_20261206T000900Z_dists_bookworm-backports==2026-12-05T20:13:34Z
-packages.trafficmanager.net_snapshot_debian_20261206T000900Z_dists_bookworm-updates==2026-12-05T20:13:34Z
+debian==20261213T000840Z
+debian-security==20261213T000748Z
+download.docker.com_linux_debian_dists_bookworm==2026-12-10T21:07:28Z
+packages.trafficmanager.net_snapshot_debian-security_20261213T000748Z_dists_bookworm-security==2026-12-12T15:52:39Z
+packages.trafficmanager.net_snapshot_debian_20261213T000840Z_dists_bookworm==2026-07-11T10:16:37Z
+packages.trafficmanager.net_snapshot_debian_20261213T000840Z_dists_bookworm-backports==2026-12-12T20:24:55Z
+packages.trafficmanager.net_snapshot_debian_20261213T000840Z_dists_bookworm-updates==2026-12-12T20:24:56Z
