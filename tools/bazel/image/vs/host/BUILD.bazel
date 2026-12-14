@@ -148,6 +148,7 @@ _FILES = [
     ("//files/image_config:chrony/check_ntp_status.sh", "usr/local/bin/check_ntp_status.sh", "0755"),
     ("//files/image_config:chrony/override.conf", "usr/lib/systemd/system/chrony.service.d/override.conf", "0644"),
     ("//files/image_config:systemd/set-epoch.service", "usr/lib/systemd/system/set-epoch.service", "0644"),
+    ("//files/image_config:systemd/set-epoch-shutdown.service", "usr/lib/systemd/system/set-epoch-shutdown.service", "0644"),
     ("//files/image_config:systemd/set-epoch.timer", "usr/lib/systemd/system/set-epoch.timer", "0644"),
     ("//files/image_config:systemd/set-epoch.sh", "usr/local/sbin/set-epoch.sh", "0755"),
     ("//files/build_templates:dns.j2", "usr/share/sonic/templates/dns.j2", "0644"),
