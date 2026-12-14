@@ -1,0 +1,5 @@
+# The registered source version must match the buildimage kernel gitlink.
+module(name = "sonic-kernel-cache-consumer")
+
+bazel_dep(name = "sonic-linux-kernel", version = "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f", repo_name = "sonic_linux_kernel")
+bazel_dep(name = "sonic-build-infra", version = "0.0.46-be56281eb6c0a868f663ca0167e12c95d014e108", repo_name = "sonic_build_infra")

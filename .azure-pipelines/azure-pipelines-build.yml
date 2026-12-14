@@ -182,13 +182,6 @@ jobs:
             make $BUILD_OPTIONS target/sonic-alpinevs.img.gz
             make $BUILD_OPTIONS target/docker-sonic-alpinevs.gz
           else
-            if [ $(dbg_image) == yes ]; then
-              make  $BUILD_OPTIONS INSTALL_DEBUG_TOOLS=y target/sonic-$(GROUP_NAME).bin
-              mv target/sonic-$(GROUP_NAME).bin target/sonic-$(GROUP_NAME)-dbg.bin
-            fi
-            if [ $(swi_image) == yes ]; then
-              make $BUILD_OPTIONS ENABLE_IMAGE_SIGNATURE=y target/sonic-aboot-$(GROUP_NAME).swi
-            fi
             if [ $(docker_syncd_rpc_image) == yes ]; then
               # workaround for issue in rules/sairedis.dep, git ls-files will list un-exist files for cache
               make $BUILD_OPTIONS ENABLE_SYNCD_RPC=y target/docker-syncd-$(platform_rpc)-rpc.gz
@@ -205,6 +198,31 @@ jobs:
             if [ $(syncd_rpc_image) == yes ]; then
               make $BUILD_OPTIONS ENABLE_SYNCD_RPC=y target/sonic-$(GROUP_NAME).bin
               mv target/sonic-$(GROUP_NAME).bin target/sonic-$(GROUP_NAME)-rpc.bin
+              pushd ./src/sonic-sairedis/SAI
+              git stash
+              popd
+            fi
+            if [ $(docker_syncd_rpc_image) == yes ] || [ $(syncd_rpc_image) == yes ]; then
+              # Non-RPC images are built next in this same workspace. Their cache
+              # keys select non-RPC syncd and base syncd/gbsyncd containers, but
+              # LOAD_FROM_CACHE skips extraction when same-named outputs already
+              # exist. Remove the RPC-pass same-named outputs while preserving
+              # *-rpc.deb / *-rpc.gz / *-rpc.bin artifacts.
+              rm -f target/debs/*/syncd_*.deb target/debs/*/syncd-dbgsym_*.deb target/docker-gbsyncd-*.gz
+              rm -rf target/versions/dockers/docker-gbsyncd-*
+              for f in target/docker-syncd-*.gz; do
+                case "$f" in *-rpc.gz) ;; *) rm -f "$f" ;; esac
+              done
+              for d in target/versions/dockers/docker-syncd-*; do
+                case "$d" in *-rpc) ;; *) rm -rf "$d" ;; esac
+              done
+            fi
+            if [ $(dbg_image) == yes ]; then
+              make  $BUILD_OPTIONS INSTALL_DEBUG_TOOLS=y target/sonic-$(GROUP_NAME).bin
+              mv target/sonic-$(GROUP_NAME).bin target/sonic-$(GROUP_NAME)-dbg.bin
+            fi
+            if [ $(swi_image) == yes ]; then
+              make $BUILD_OPTIONS ENABLE_IMAGE_SIGNATURE=y target/sonic-aboot-$(GROUP_NAME).swi
             fi
             if [ $(session_monitor) == yes ]; then
               make $BUILD_OPTIONS ENABLE_SESSION_MONITOR=y target/sonic-$(GROUP_NAME).bin
