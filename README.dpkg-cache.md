@@ -153,6 +153,13 @@ reuseFreshA:
   mellanox: <completed-build-id>
 ```
 
+To produce missing A trees while retained A jobs are still running elsewhere,
+set `freshAOnly: true` and exclude those retained namespaces with `reuseFreshA`.
+This deliberately skips B/C and comparison: it is not equivalence evidence.
+Once all A trees and locks are available, run normally with the completed A
+build IDs in `reuseFreshA`. When using the Runs REST API, JSON-encode the
+`reuseFreshA` object as a string inside `templateParameters`.
+
 A, B, and C run in separate, sequential stages with a 24-hour budget per build
 and clean workspaces. This avoids spending one shared job timeout on three
 image builds, without increasing concurrent demand on the shared agent pools.

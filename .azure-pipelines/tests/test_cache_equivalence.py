@@ -423,6 +423,20 @@ else:
         self.assertIn("--source \"$EXPECTED_SOURCE\"", verification)
         self.assertIn("--platform \"$(buildPlatform)\" --arch \"$(arch)\"", verification)
 
+    def test_a_only_producer_cannot_start_consumers_or_report_equivalence(self):
+        parameters = {p["name"]: p for p in PIPELINE["parameters"]}
+        self.assertFalse(parameters["freshAOnly"]["default"])
+        normal = next(
+            value for group in PIPELINE["stages"] for key, value in group.items()
+            if "eq(parameters.reuseBuildId, 0)" in key
+        )
+        stages = {stage["stage"]: stage for stage in normal}
+        self.assertNotIn("freshAOnly", stages["BuildA"].get("condition", ""))
+        for name in ("BuildB", "BuildC", "Compare"):
+            self.assertIn(
+                "${{ not(parameters.freshAOnly) }}", stages[name]["condition"],
+            )
+
     def test_build_stages_have_independent_budgets_and_sequential_pool_demand(self):
         stages = {stage["stage"]: stage for stage in NORMAL_STAGES}
         self.assertEqual(stages["BuildA"]["dependsOn"], [])

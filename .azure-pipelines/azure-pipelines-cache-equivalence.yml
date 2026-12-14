@@ -19,6 +19,10 @@ parameters:
   displayName: Completed fresh-A build IDs keyed by cache namespace
   type: object
   default: {}
+- name: freshAOnly
+  displayName: Stop the normal matrix after fresh A (does not validate equivalence)
+  type: boolean
+  default: false
 - name: reuseBuildId
   displayName: Recover VS using matching fresh B and cached C from this build (0 disables)
   type: number
@@ -107,7 +111,7 @@ stages:
 
   - stage: BuildB
     dependsOn: BuildA
-    condition: and(not(canceled()), in(dependencies.BuildA.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'))
+    condition: and(${{ not(parameters.freshAOnly) }}, not(canceled()), in(dependencies.BuildA.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'))
     jobs:
     - template: cache-equivalence-jobs.yml
       parameters:
@@ -119,6 +123,7 @@ stages:
 
   - stage: BuildC
     dependsOn: BuildB
+    condition: and(succeeded(), ${{ not(parameters.freshAOnly) }})
     jobs:
     - template: cache-equivalence-jobs.yml
       parameters:
@@ -130,7 +135,7 @@ stages:
 
   - stage: Compare
     dependsOn: [BuildA, BuildB, BuildC]
-    condition: and(not(canceled()), in(dependencies.BuildA.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.BuildB.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.BuildC.result, 'Succeeded', 'SucceededWithIssues'))
+    condition: and(${{ not(parameters.freshAOnly) }}, not(canceled()), in(dependencies.BuildA.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.BuildB.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.BuildC.result, 'Succeeded', 'SucceededWithIssues'))
     jobs:
     - template: cache-equivalence-jobs.yml
       parameters:
