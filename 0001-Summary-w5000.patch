@@ -1,0 +1,1055 @@
+From 0d6f84ffbfd513f6a6bc1f3741a861c6d2545e98 Mon Sep 17 00:00:00 2001
+From: jackson <jackson@micasnetworks.com>
+Date: Mon, 14 Dec 2026 17:13:10 +0800
+Subject: [PATCH] Summary:(w5000)
+
+BranchName:
+CAFID:
+BUGID:
+WorkPackageName:
+The ratio of self research code(0~1):
+---
+ .../monitor.py                                |   1 -
+ .../platform.json                             | 181 +++++++++++++++--
+ .../pmon_daemon_control.json                  |   3 -
+ .../common/lib/plat_hal/psu.py                |  24 ++-
+ .../common/script/reboot_cause.py             |   3 +
+ .../common/sonic_platform/chassis.py          |  39 +++-
+ .../common/sonic_platform/component.py        |  87 +++++++--
+ .../common/sonic_platform/fan_drawer.py       |   2 +-
+ .../common/sonic_platform/sfp.py              | 183 +++++++++++++++++-
+ .../common/sonic_platform/thermal.py          |   2 +-
+ .../common/sonic_platform/watchdog.py         |   7 +-
+ ...6_64_micas_m2_w5000_48con2sfp_r0_config.py |  28 ++-
+ ...micas_m2_w5000_48con2sfp_r0_port_config.py |   8 +
+ ...6_64_micas_m2_w5000_48con2sfp_r0_device.py |  33 +++-
+ .../modules/driver/Makefile                   |   1 +
+ .../driver/linux-6.1/wb_amd_xgbe/xgbe-i2c.c   |   2 +-
+ .../driver/linux-6.12/wb_amd_xgbe/xgbe-i2c.c  |   2 +-
+ .../linux-6.12/wb_amd_xgbe/xgbe-phy-v2.c      |   4 +-
+ .../modules/driver/mc_cpld.h                  |   1 +
+ 19 files changed, 545 insertions(+), 66 deletions(-)
+
+diff --git a/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/monitor.py b/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/monitor.py
+index 0178e8abe..ff699fe4f 100644
+--- a/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/monitor.py
++++ b/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/monitor.py
+@@ -12,7 +12,6 @@ from decimal import Decimal
+ from fru import ipmifru
+ from cust_fru import CustFru
+ 
+-
+ MAILBOX_DIR = "/sys/bus/i2c/devices/"
+ BOARD_ID_PATH = "/sys/module/platform_common/parameters/dfd_my_type"
+ BOARD_AIRFLOW_PATH = "/etc/sonic/.airflow"
+diff --git a/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/platform.json b/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/platform.json
+index 30e4dfcfb..75ef2c0c7 100644
+--- a/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/platform.json
++++ b/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/platform.json
+@@ -1,6 +1,7 @@
+ {
+     "chassis": {
+         "name": "M2-W5000-48CON2SFP",
++        "thermal_manager": false,
+         "components": [
+             {
+                 "name": "CPU_CPLD"
+@@ -18,32 +19,190 @@
+                 "name": "BIOS"
+             }
+         ],
++        "psus": [
++            {
++                "name": "PSU1",
++                "status_led": {
++                    "controllable": true,
++                    "colors": ["amber", "red", "green", "off"]
++                },
++                "fans": [
++                    {
++                        "name": "PSU1_FAN1",
++                        "speed": {
++                            "controllable": true,
++                            "minimum": 1,
++                            "maximum": 100,
++                            "delay": 0
++                        },
++                        "status_led": {
++                            "available": true,
++                            "controllable": true,
++                            "colors": ["off", "red", "amber", "green"]
++                        }
++                    }
++                ]
++            },
++            {
++                "name": "PSU2",
++                "status_led": {
++                    "controllable": true,
++                    "colors": ["amber", "red", "green", "off"]
++                },
++                "fans": [
++                    {
++                        "name": "PSU2_FAN1",
++                        "speed": {
++                            "controllable": true,
++                            "minimum": 1,
++                            "maximum": 100,
++                            "delay": 0
++                        },
++                        "status_led": {
++                            "available": true,
++                            "controllable": true,
++                            "colors": ["off", "red", "amber", "green"]
++                        }
++                    }
++                ]
++            }
++        ],
+         "fans": [
+             {
+-                "name": "Fan1",
++                "name": "Fantray1_1",
++                "speed": {
++                    "controllable": true,
++                    "minimum": 40,
++                    "maximum": 100
++                },
+                 "status_led": {
+-                    "controllable": false
++                    "controllable": false,
++                    "colors": ["off", "red", "amber", "green"]
+                 }
+             },
+             {
+-                "name": "Fan2",
++                "name": "Fantray2_1",
++                "speed": {
++                    "controllable": true,
++                    "minimum": 40,
++                    "maximum": 100
++                },
+                 "status_led": {
+-                    "controllable": false
++                    "controllable": false,
++                    "colors": ["off", "red", "amber", "green"]
+                 }
+             },
+             {
+-                "name": "Fan3",
++                "name": "Fantray3_1",
++                "speed": {
++                    "controllable": true,
++                    "minimum": 40,
++                    "maximum": 100
++                },
+                 "status_led": {
+-                    "controllable": false
++                    "controllable": false,
++                    "colors": ["off", "red", "amber", "green"]
+                 }
+             },
+             {
+-                "name": "Fan4",
++                "name": "Fantray4_1",
++                "speed": {
++                    "controllable": true,
++                    "minimum": 40,
++                    "maximum": 100
++                },
+                 "status_led": {
+-                    "controllable": false
++                    "controllable": false,
++                    "colors": ["off", "red", "amber", "green"]
+                 }
+             }
+         ],
++        "fan_drawers":[
++            {
++                "name": "Fantray1",
++                "num_fans" : 1,
++                "status_led": {
++                    "controllable": false,
++                    "colors": ["amber", "green", "off"]
++                },
++                "fans": [
++                    {
++                        "name": "Fantray1_1",
++                        "speed": {
++                            "controllable": true,
++                            "minimum": 40,
++                            "maximum": 100
++                        },
++                        "status_led": {
++                            "available": false
++                        }
++                    }
++                ]
++            },
++            {
++                "name": "Fantray2",
++                "num_fans" : 1,
++                "status_led": {
++                    "controllable": false,
++                    "colors": ["amber", "green", "off"]
++                },
++                "fans": [
++                    {
++                        "name": "Fantray2_1",
++                        "speed": {
++                            "controllable": true,
++                            "minimum": 40,
++                            "maximum": 100
++                        },
++                        "status_led": {
++                            "available": false
++                        }
++                    }
++                ]
++            },
++            {
++                "name": "Fantray3",
++                "num_fans" : 1,
++                "status_led": {
++                    "controllable": false,
++                    "colors": ["amber", "green", "off"]
++                },
++                "fans": [
++                    {
++                        "name": "Fantray3_1",
++                        "speed": {
++                            "controllable": true,
++                            "minimum": 40,
++                            "maximum": 100
++                        },
++                        "status_led": {
++                            "available": false
++                        }
++                    }
++                ]
++            },
++            {
++                "name": "Fantray4",
++                "num_fans" : 1,
++                "status_led": {
++                    "controllable": false,
++                    "colors": ["amber", "green", "off"]
++                },
++                "fans": [
++                    {
++                        "name": "Fantray4_1",
++                        "speed": {
++                            "controllable": true,
++                            "minimum": 40,
++                            "maximum": 100
++                        },
++                        "status_led": {
++                            "available": false
++                        }
++                    }
++                ]
++            }
++        ],
+         "thermals": [
+             {
+                 "name": "CPU_TEMP",
+@@ -69,13 +228,13 @@
+         ],
+         "sfps": [
+             {
+-                "name": "COPPER0"
++                "name": "Ethernet0"
+             },
+             {
+-                "name": "SFP1"
++                "name": "Ethernet1"
+             },
+             {
+-                "name": "SFP2"
++                "name": "Ethernet2"
+             }
+        	]
+     },
+diff --git a/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/pmon_daemon_control.json b/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/pmon_daemon_control.json
+index d9e1e5205..bca0e766c 100644
+--- a/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/pmon_daemon_control.json
++++ b/device/micas/x86_64-micas_m2-w5000-48con2sfp-r0/pmon_daemon_control.json
+@@ -1,7 +1,4 @@
+ {
+-    "skip_ledd": true,
+-    "skip_xcvrd": true,
+-    "skip_psud": true,
+     "skip_ycabled": false,
+     "include_sensormond": true
+ }
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/common/lib/plat_hal/psu.py b/platform/micas-vs/sonic-platform-modules-micas/common/lib/plat_hal/psu.py
+index c62da1929..b0be1ea64 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/common/lib/plat_hal/psu.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/common/lib/plat_hal/psu.py
+@@ -79,24 +79,32 @@ class psu(devicebase):
+         self.psu_display_name_conifg = conf.get("psu_display_name", None)
+         self.psu_not_present_pwm = conf.get("psu_not_present_pwm", 100)
+         self.Temperature_config = conf.get("Temperature", None)
+-        self.Temperature = sensor(self.Temperature_config, self.get_psu_model)
++        if self.Temperature_config:
++            self.Temperature = sensor(self.Temperature_config, self.get_psu_model)
+ 
+         self.FanSpeedTolerance = conf.get('psu_fan_tolerance', 30)
+         self.FanSpeed_config = conf.get("FanSpeed", None)
+-        self.FanSpeed = sensor(self.FanSpeed_config, self.get_psu_model)
++        if self.FanSpeed_config:
++            self.FanSpeed = sensor(self.FanSpeed_config, self.get_psu_model)
+ 
+         self.__InputsVoltage_config = conf.get("InputsVoltage", None)
+-        self.generate_psu_input_vol(self.__InputsVoltage_config)
++        if self.__InputsVoltage_config:
++            self.generate_psu_input_vol(self.__InputsVoltage_config)
+         self.__InputsCurrent_config = conf.get("InputsCurrent", None)
+-        self.InputsCurrent = sensor(self.__InputsCurrent_config, self.get_psu_model)
++        if self.__InputsCurrent_config:
++            self.InputsCurrent = sensor(self.__InputsCurrent_config, self.get_psu_model)
+         self.__InputsPower_config = conf.get("InputsPower", None)
+-        self.InputsPower = sensor(self.__InputsPower_config, self.get_psu_model)
++        if self.__InputsPower_config:
++            self.InputsPower = sensor(self.__InputsPower_config, self.get_psu_model)
+         self.__OutputsVoltage_config = conf.get("OutputsVoltage", None)
+-        self.OutputsVoltage = sensor(self.__OutputsVoltage_config, self.get_psu_model)
++        if self.__OutputsVoltage_config:
++            self.OutputsVoltage = sensor(self.__OutputsVoltage_config, self.get_psu_model)
+         self.__OutputsCurrent_config = conf.get("OutputsCurrent", None)
+-        self.OutputsCurrent = sensor(self.__OutputsCurrent_config, self.get_psu_model)
++        if self.__OutputsCurrent_config:
++            self.OutputsCurrent = sensor(self.__OutputsCurrent_config, self.get_psu_model)
+         self.__OutputsPower_config = conf.get("OutputsPower", None)
+-        self.OutputsPower = sensor(self.__OutputsPower_config, self.get_psu_model)
++        if self.__OutputsPower_config:
++            self.OutputsPower = sensor(self.__OutputsPower_config, self.get_psu_model)
+ 
+         self.__InputStatus_config = conf.get("InputsStatus", None)
+         self.__OutputStatus_config = conf.get("OutputsStatus", None)
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/common/script/reboot_cause.py b/platform/micas-vs/sonic-platform-modules-micas/common/script/reboot_cause.py
+index 0020dd32b..94a8b53bf 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/common/script/reboot_cause.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/common/script/reboot_cause.py
+@@ -55,10 +55,13 @@ class RebootCause():
+     def monitor_point_check(self, item):
+         try:
+             gettype = item.get('gettype', None)
++            mask = item.get('mask', None)
+             okval = item.get('okval', None)
+             compare_mode = item.get('compare_mode', "equal")
+             ret, value = get_value(item)
+             if ret is True:
++                if mask:
++                    value &= mask
+                 if compare_mode == "equal":
+                     if isinstance(okval, list):
+                         if value in okval:
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/chassis.py b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/chassis.py
+index d10f7b3d5..788fc15ab 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/chassis.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/chassis.py
+@@ -24,7 +24,7 @@ try:
+     # from sonic_platform.fan import Fan
+     from sonic_platform.fan_drawer import FanDrawer
+     from sonic_platform.thermal import Thermal
+-    # from sonic_platform.watchdog import Watchdog
++    from sonic_platform.watchdog import Watchdog
+     from sonic_platform.component import Component
+     from sonic_platform.eeprom import Eeprom
+     from sonic_platform.dcdc import Dcdc, VoltageSensor, CurrentSensor
+@@ -87,7 +87,7 @@ class Chassis(ChassisBase):
+             print("EEPROM INIT ERROR %s" % str(err))
+ 
+         # Initialize watchdog
+-        # self._watchdog = Watchdog()
++        self._watchdog = None
+         fantray_num = self.int_case.get_fan_total_number()
+         for index in range(fantray_num):
+             fandrawer = FanDrawer(self.int_case, index + 1)
+@@ -128,6 +128,34 @@ class Chassis(ChassisBase):
+                 self._current_sensor_list.append(currobj)
+                 curr_index += 1
+ 
++    def get_num_sfps(self):
++        """
++        Retrieves the number of sfps available on this chassis
++
++        Returns:
++            An integer, the number of sfps available on this chassis
++        """
++        return self.port_num
++    
++    def get_sfp(self, index):
++        """
++        Retrieves sfp represented by (1-based) index <index>
++        Args:
++            index: An integer, the index (1-based) of the sfp to retrieve.
++            The index should be the sequence of a physical port in a chassis,
++            starting from 1.
++            For example, 1 for Ethernet0, 2 for Ethernet4 and so on.
++        Returns:
++            An object dervied from SfpBase representing the specified sfp
++        """
++        try:
++            # The index will start from 1
++            sfp = self._sfp_list[index-1]
++        except IndexError:
++            sys.stderr.write("SFP index {} out of range (1-{})\n".format(
++                             index, len(self._sfp_list)))
++        return sfp
++
+     def get_name(self):
+         """
+         Retrieves the name of the chassis
+@@ -573,3 +601,10 @@ class Chassis(ChassisBase):
+                 ret_dict[name] = status
+         self.voltage_status_dict = current_voltage_status_dict
+         return ret_dict
++    
++    def get_watchdog(self):
++        if self._watchdog is None:
++            from sonic_platform.watchdog import Watchdog
++            self._watchdog = Watchdog()
++
++        return self._watchdog
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/component.py b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/component.py
+index 6e775c304..4cdcc4e3b 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/component.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/component.py
+@@ -58,7 +58,56 @@ class Component(ComponentBase):
+             A string containing the name of the component
+         """
+         self.cpld_dict_update()
+-        return self.cpld_dict["Name"]
++        return self.cpld_dict["Name"] 
++    
++    def get_model(self):
++        """
++        Retrieves the part number of the component
++        Returns:
++            string: Part number of component
++        """
++        return 'None'
++
++    def get_serial(self):
++        """
++        Retrieves the serial number of the component
++        Returns:
++            string: Serial number of component
++        """
++        return 'None'
++
++    def get_presence(self):
++        """
++        Retrieves the presence of the component
++        Returns:
++            bool: True if  present, False if not
++        """
++        return True
++
++    def get_status(self):
++        """
++        Retrieves the operational status of the component
++        Returns:
++            bool: True if component is operating properly, False if not
++        """
++        return True
++
++    def get_position_in_parent(self):
++        """
++        Retrieves 1-based relative physical position in parent device.
++        Returns:
++            integer: The 1-based relative physical position in parent
++            device or -1 if cannot determine the position
++        """
++        return -1
++
++    def is_replaceable(self):
++        """
++        Indicate whether component is replaceable.
++        Returns:
++            bool: True if it is replaceable.
++        """
++        return False
+ 
+     def get_description(self):
+         """
+@@ -94,7 +143,7 @@ class Component(ComponentBase):
+         Returns:
+             A string containing the available firmware version of the component
+         """
+-        raise NotImplementedError
++        return 'None'
+ 
+     def get_firmware_update_notification(self, image_path):
+         """
+@@ -152,23 +201,25 @@ class Component(ComponentBase):
+         Raises:
+             RuntimeError: update failed
+         """
+-        if not os.path.isfile(image_path):
+-            raise RuntimeError("ERROR: %s not found" % image_path)
+ 
+-        if self.get_warm_upgrade_flag() == 1:  # use warm upgrade
+-            cmdstr = "upgrade.py warm %s %d" % (image_path, self.get_slot())
+-        else:
+-            cmdstr = "upgrade.py cold %s %d" % (image_path, self.get_slot())
+-        status, output = subprocess.getstatusoutput(cmdstr)
+-        if status == 0:
+-            if self.get_warm_upgrade_flag() != 1:  # not support warm upgrade, need to cold reboot
+-                print("INFO: %s firmware install succeeded" % self.get_name())
+-                print("INFO: please cold reboot to make the %s firmware up-to-date" % self.get_name())
+-            else:
+-                print("INFO: %s firmware update succeeded" % self.get_name())
+-                print("INFO: %s firmware version up-to-date" % self.get_name())
+-            return None
+-        raise RuntimeError(output)
++        return self.install_firmware(image_path)
++        # if not os.path.isfile(image_path):
++        #     raise RuntimeError("ERROR: %s not found" % image_path)
++
++        # if self.get_warm_upgrade_flag() == 1:  # use warm upgrade
++        #     cmdstr = "upgrade.py warm %s %d" % (image_path, self.get_slot())
++        # else:
++        #     cmdstr = "upgrade.py cold %s %d" % (image_path, self.get_slot())
++        # status, output = subprocess.getstatusoutput(cmdstr)
++        # if status == 0:
++        #     if self.get_warm_upgrade_flag() != 1:  # not support warm upgrade, need to cold reboot
++        #         print("INFO: %s firmware install succeeded" % self.get_name())
++        #         print("INFO: please cold reboot to make the %s firmware up-to-date" % self.get_name())
++        #     else:
++        #         print("INFO: %s firmware update succeeded" % self.get_name())
++        #         print("INFO: %s firmware version up-to-date" % self.get_name())
++        #     return None
++        # raise RuntimeError(output)
+ 
+     def auto_update_firmware(self, image_path, boot_type):
+         """
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/fan_drawer.py b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/fan_drawer.py
+index 4864f435c..f251a435f 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/fan_drawer.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/fan_drawer.py
+@@ -109,7 +109,7 @@ class FanDrawer(FanDrawerBase):
+         Returns:
+             integer: The 1-based relative physical position in parent device or -1 if cannot determine the position
+         """
+-        return -1
++        return (self.fantray_index)
+ 
+     def is_replaceable(self):
+         """
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/sfp.py b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/sfp.py
+index 70cb92eb5..c2153f599 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/sfp.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/sfp.py
+@@ -95,6 +95,8 @@ class Sfp(SfpOptoeBase):
+             self._sfp_api = SfpV2(index)
+         elif vers == 3:
+             self._sfp_api = SfpV3CPO(index)
++        elif vers == 4:
++            self._sfp_api = SfpV4UART(index)
+         else:
+             self._sfplog(LOG_ERROR_LEVEL, "Get SfpVer Error!")
+ 
+@@ -179,7 +181,7 @@ class Sfp(SfpOptoeBase):
+ 
+         if self.sfp_type == 'SFP':
+             self._sfplog(LOG_ERROR_LEVEL, 'SFP does not support reset')
+-            return False
++            pass
+ 
+         self._sfplog(LOG_DEBUG_LEVEL, 'resetting...')
+         ret = self._sfp_api.set_reset(True)
+@@ -254,13 +256,16 @@ class Sfp(SfpOptoeBase):
+     def tx_disable_channel(self, channel, disable):
+         if self.get_presence() is False:
+             return False
++        
++        # If `channel` is 0, return `True` immediately, but perform no action.
++        if channel == 0:
++            return True
+ 
+         if self.sfp_type is None:
+             self.refresh_xcvr_api()
+ 
+         if self.sfp_type == 'SFP':
+-            self._sfplog(LOG_WARNING_LEVEL, 'SFP does not support tx disable channel')
+-            return False
++            return self._sfp_api.set_tx_disable(disable)
+ 
+         return SfpOptoeBase.tx_disable_channel(self, channel, disable)
+ 
+@@ -310,6 +315,20 @@ class Sfp(SfpOptoeBase):
+ 
+             except BaseException:
+                 print(traceback.format_exc())
++    
++    def get_error_description(self):
++        return 'Not supported'
++    
++    def get_name(self):
++        return self._sfp_api.get_name()
++
++    def is_replaceable(self):
++        """
++        Indicate whether this device is replaceable.
++        Returns:
++            bool: True if it is replaceable.
++        """
++        return True
+ 
+ 
+ class SfpCust():
+@@ -943,4 +962,160 @@ class SfpV3CPO(SfpCust):
+             return True
+         except Exception as e:
+             self._sfplog(LOG_ERROR_LEVEL, "file unlock err, msg:%s" % (str(e)))
+-            return False
+\ No newline at end of file
++            return False
++
++class SfpV4UART(SfpCust):
++    def _init_config(self, index):
++        super()._init_config(index)
++        sfp_config = baseutil.get_config().get("sfps", None)
++        # init eeprom path
++        eeprom_path_config = sfp_config.get("eeprom_path", None)
++        eeprom_path_key = sfp_config.get("eeprom_path_key")[self._port_id - 1]
++        self.eeprom_path = None if eeprom_path_config is None else eeprom_path_config % (
++            eeprom_path_key, eeprom_path_key)
++        self._sfplog(LOG_DEBUG_LEVEL, "Done init eeprom path: %s" % self.eeprom_path)
++
++        # init presence path
++        self.presence_path = sfp_config.get("presence_path", None)
++        self.presence_val_is_present = sfp_config.get("presence_val_is_present", 0)
++        self._sfplog(LOG_DEBUG_LEVEL, "Done init port %d presence path: %s" % (self._port_id, self.presence_path))
++
++        # init tx_disable path
++        tx_dis_config = sfp_config.get("tx_dis_path", None)
++        tx_dis_key = sfp_config.get("tx_dis_key")[self._port_id - 1]
++        self.tx_dis_path = None if tx_dis_config is None else tx_dis_config % (tx_dis_key)
++        self.txdisable_val_is_on = sfp_config.get("txdisable_val_is_on", 0)
++        self.txdisable_val_is_off = sfp_config.get("txdisable_val_is_off", 0) 
++        self._sfplog(LOG_DEBUG_LEVEL, "Done init cpld tx_disable path")
++
++    def get_presence(self):
++        if self.presence_path is None:
++            self._sfplog(LOG_ERROR_LEVEL, "presence_path is None!")
++            return False
++        try:
++            with open(self.presence_path, "rb") as data:
++                sysfs_data = data.read(1)
++                if sysfs_data != "":
++                    result = int(sysfs_data, 16)
++            
++            port_bit_map = {
++            2: 0,
++            3: 1
++            }
++            portid = self._port_id 
++            if portid not in port_bit_map:
++                    return False
++            bit_idx = port_bit_map[portid]
++            mask = 1 << bit_idx
++            
++            return ((result & mask) == 0)
++        except BaseException:
++            self._sfplog(LOG_ERROR_LEVEL, traceback.format_exc())
++            return False
++        
++    def set_reset(self, reset):
++        return True
++
++    def set_tx_disable(self, tx_disable):
++        if self.tx_dis_path is None:
++            self._sfplog(LOG_ERROR_LEVEL, "tx_dis_path is None!")
++            return False
++
++        try:
++            if tx_disable:
++                write_val = self.txdisable_val_is_on
++            else:
++                write_val = self.txdisable_val_is_off
++
++            with open(self.tx_dis_path, "wb") as f:
++                f.write(f"{write_val:x}".encode())
++            return True
++
++        except SystemExit:
++            self._sfplog(LOG_WARNING_LEVEL, "SystemExit")
++            return False
++        except BaseException:
++            self._sfplog(LOG_ERROR_LEVEL, traceback.format_exc())
++            return False
++        return True
++    
++    def get_tx_disable(self):
++        if self.tx_dis_path is None:
++            self._sfplog(LOG_ERROR_LEVEL, "tx_dis_path is None!")
++            return False
++        try:
++            tx_disable_list = []
++            with open(self.tx_dis_path, "rb") as data:
++                sysfs_data = data.read(2)
++                if sysfs_data != "":
++                    result = int(sysfs_data, 16)
++            if self.txdisable_val_is_on == result:
++                tx_disable_list.append(True)
++            else:
++                tx_disable_list.append(False)
++        except SystemExit:
++            self._sfplog(LOG_WARNING_LEVEL, "SystemExit")
++            return None
++        except BaseException:
++            self._sfplog(LOG_ERROR_LEVEL, traceback.format_exc())
++            return None
++        
++        return tx_disable_list
++    
++    def get_tx_disable_channel(self):
++        tx_disable_list = []
++        tx_disable_list = self.get_tx_disable()
++        if tx_disable_list is None:
++            return 0
++
++        tx_disabled = 0
++        for i in range(len(tx_disable_list)):
++            if tx_disable_list[i]:
++                tx_disabled |= 1 << i
++
++        return tx_disabled
++        
++    def read_eeprom(self, offset, num_bytes):
++        try:
++            for i in range(self.eeprom_retry_times):
++                ret, info = platform_sfp_read(self._port_id, offset, num_bytes)
++                if (ret is False
++                        or info is None):
++                    time.sleep(self.eeprom_retry_break_sec)
++                    continue
++                eeprom_raw = []
++                for i in range(0, num_bytes):
++                    eeprom_raw.append(0)
++                for n in range(0, len(info)):
++                    eeprom_raw[n] = info[n]
++                # temporary solution for a sonic202111 bug
++                if len(eeprom_raw) < num_bytes:
++                    eeprom_raw = eeprom_raw[::-1].zfill(num_bytes)[::-1]
++                return bytearray(eeprom_raw)
++        except BaseException:
++            self._sfplog(LOG_ERROR_LEVEL, traceback.format_exc())
++        return None
++    
++    def get_name(self):
++        return "Ethernet{}".format(self._port_id - 1)
++    
++    def get_transceiver_info(self, class_optoeBase, class_sfp):
++        # temporary solution for a sonic202111 bug
++        transceiver_info = class_optoeBase.get_transceiver_info(class_sfp)
++        try:
++            if transceiver_info == None:
++                return None
++            if transceiver_info['cable_type'] == None:
++                transceiver_info['cable_type'] = 'N/A'
++            # if transceiver_info["vendor_rev"] is not None:
++            #     transceiver_info["hardware_rev"] = transceiver_info["vendor_rev"]
++            if transceiver_info.get("dom_capability") == None:
++                transceiver_info["dom_capability"] = ""
++            app_ad = transceiver_info.get("application_advertisement")
++            if isinstance(app_ad, str) and app_ad.strip().upper() == "N/A":
++                transceiver_info["application_advertisement"] = ""
++        except BaseException:
++            self._sfplog(LOG_ERROR_LEVEL, traceback.format_exc())
++            return None
++        return transceiver_info
++    
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/thermal.py b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/thermal.py
+index c88f7cda8..c3d62a16f 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/thermal.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/thermal.py
+@@ -108,7 +108,7 @@ class Thermal(ThermalBase):
+         Returns:
+             integer: The 1-based relative physical position in parent device or -1 if cannot determine the position
+         """
+-        return -1
++        return self.index
+ 
+     def is_replaceable(self):
+         """
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/watchdog.py b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/watchdog.py
+index 1326d1671..8f3279c67 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/watchdog.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/common/sonic_platform/watchdog.py
+@@ -55,7 +55,7 @@ WDIOS_DISABLECARD = 0x0001
+ WDIOS_ENABLECARD = 0x0002
+ 
+ WDT_COMMON_ERROR = -1
+-WDT_IDENTITY = "CPLD Watchdog"
++WDT_IDENTITY = ["CPLD Watchdog", "iTCO_wdt", "SP5100 TCO timer"]
+ WDT_SYSFS_PATH = "/sys/class/watchdog/"
+ 
+ DEFAULT_TIMEOUT = 180
+@@ -80,9 +80,8 @@ class Watchdog(WatchdogBase):
+         """
+         Checks watchdog identity
+         """
+-        identity = self._read_file(
+-            "{}/{}/identity".format(WDT_SYSFS_PATH, dev))
+-        return identity == WDT_IDENTITY
++        identity = self._read_file("{}/{}/identity".format(WDT_SYSFS_PATH, dev))
++        return identity in WDT_IDENTITY
+ 
+     def _get_wdt(self):
+         """
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/config/x86_64_micas_m2_w5000_48con2sfp_r0_config.py b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/config/x86_64_micas_m2_w5000_48con2sfp_r0_config.py
+index c077e2a6e..91a48fa19 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/config/x86_64_micas_m2_w5000_48con2sfp_r0_config.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/config/x86_64_micas_m2_w5000_48con2sfp_r0_config.py
+@@ -7,7 +7,7 @@ STARTMODULE = {
+     "hal_ledctrl": 0,
+     "avscontrol": 0,
+     "dev_monitor": 1,
+-    "reboot_cause": 0,
++    "reboot_cause": 1,
+     "pmon_syslog": 0,
+     "sff_temp_polling": 0,
+     "generate_airflow": 0,
+@@ -275,7 +275,7 @@ DRIVERLISTS = [
+         {"name":"platform_common dfd_my_type=0x4141", "delay": 0},
+         {"name":"fpga_i2c_ocores", "delay":0},
+         {"name":"fpga_pcie_uart", "delay":0},
+-        {"name":"fpga_uart_ocores", "delay":0},
++        {"name":"fpga_uart_ocores", "delay":0, "removable":0},
+         {"name": "wb_i2c_mux_pca9641", "delay": 0},
+         {"name":"wb_i2c_mux_pca954x", "delay": 0},
+         {"name":"wb_i2c_mux_pca954x_device", "delay": 0},
+@@ -320,6 +320,10 @@ DEVICE = [
+         {"name": "ina3221", "bus": 10, "loc": 0x41},
+ ]
+ 
++OPTOE = [
++    {"name": "optoe2", "startbus": 17, "endbus": 18},
++]
++
+ INIT_PARAM = [
+     {"loc": "5-0030/sfp_txdis0", "value": "0xde"},
+     {"loc": "5-0030/sfp_txdis1", "value": "0xde"},
+@@ -335,28 +339,36 @@ REBOOT_CAUSE_PARA = {
+     "reboot_cause_list": [
+         {
+             "name": "cold_reboot",
+-            "monitor_point": {"gettype":"devfile", "path":"/dev/cpld1", "offset":0x38, "read_len":1, "okval":0x01},
++            "monitor_point": {"gettype":"devfile", "path":"/dev/cpld1", "offset":0x38, "read_len":1, "mask":0xf, "okval":0x01},
+             "record": [
+                 {"record_type": "file", "mode": "cover", "log": "Power Loss, ", "path": "/etc/sonic/.reboot/.previous-reboot-cause.txt"},
+                 {"record_type": "file", "mode": "add", "log": "Power Loss, ", "path": "/etc/sonic/.reboot/.history-reboot-cause.txt"}
+             ]
+         },
+         {
+-            "name": "wdt_reboot",
+-            "monitor_point": {"gettype":"devfile", "path":"/dev/cpld1", "offset":0x38, "read_len":1, "okval":0x06},
++            "name": "BIOS reset",
++            "monitor_point": {"gettype":"devfile", "path":"/dev/cpld1", "offset":0x38, "read_len":1, "mask":0xf, "okval": 0x07},
+             "record": [
+-                {"record_type": "file", "mode": "cover", "log": "Watchdog, ", "path": "/etc/sonic/.reboot/.previous-reboot-cause.txt"},
+-                {"record_type": "file", "mode": "add", "log": "Watchdog, ", "path": "/etc/sonic/.reboot/.history-reboot-cause.txt"}
++                {"record_type": "file", "mode": "cover", "log": "BIOS reset, ", "path": "/etc/sonic/.reboot/.previous-reboot-cause.txt"},
++                {"record_type": "file", "mode": "add", "log": "BIOS reset, ", "path": "/etc/sonic/.reboot/.history-reboot-cause.txt"}
+             ],
+         },
+         {
+             "name": "cpu_reboot",
+-            "monitor_point": {"gettype":"devfile", "path":"/dev/cpld1", "offset":0x38, "read_len":1, "okval":[0x03, 0x04, 0x05]},
++            "monitor_point": {"gettype":"devfile", "path":"/dev/cpld1", "offset":0x38, "read_len":1, "mask":0xf, "okval":[0x04, 0x05]},
+             "record": [
+                 {"record_type":"file", "mode":"cover", "log":"CPU reboot, ", "path": "/etc/sonic/.reboot/.previous-reboot-cause.txt"},
+                 {"record_type": "file", "mode": "add", "log": "CPU reboot, ", "path": "/etc/sonic/.reboot/.history-reboot-cause.txt"}
+             ],
+         },
++        {
++            "name": "wdt_reboot",
++            "monitor_point": {"gettype":"sysfs", "loc":"/sys/class/watchdog/watchdog0/bootstatus", "okval":0x32},
++            "record": [
++                {"record_type": "file", "mode": "cover", "log": "Watchdog, ", "path": "/etc/sonic/.reboot/.previous-reboot-cause.txt"},
++                {"record_type": "file", "mode": "add", "log": "Watchdog, ", "path": "/etc/sonic/.reboot/.history-reboot-cause.txt"}
++            ],
++        },
+         {
+             "name": "otp_switch_reboot",
+             "monitor_point": {"gettype": "file_exist", "judge_file": "/etc/.otp_switch_reboot_flag", "okval": True},
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/config/x86_64_micas_m2_w5000_48con2sfp_r0_port_config.py b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/config/x86_64_micas_m2_w5000_48con2sfp_r0_port_config.py
+index 5cd56d79b..9cd8ec3c7 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/config/x86_64_micas_m2_w5000_48con2sfp_r0_port_config.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/config/x86_64_micas_m2_w5000_48con2sfp_r0_port_config.py
+@@ -1,2 +1,10 @@
++#!/usr/bin/python3
++#
++
+ PLATFORM_INTF_OPTOE = {
++    "port_num": 3,
++    "port_bus_map": {
++        2: 17,
++        3: 18,
++    }
+ }
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/hal-config/x86_64_micas_m2_w5000_48con2sfp_r0_device.py b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/hal-config/x86_64_micas_m2_w5000_48con2sfp_r0_device.py
+index 0613f416d..67d239ef0 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/hal-config/x86_64_micas_m2_w5000_48con2sfp_r0_device.py
++++ b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/hal-config/x86_64_micas_m2_w5000_48con2sfp_r0_device.py
+@@ -13,7 +13,6 @@ class threshold:
+     FAN_SPEED_MAX = 20000
+     FAN_SPEED_MIN = 2000
+ 
+-
+ class Description:
+     CPLD = "Used for managing IO modules, SFP+ modules and system LEDs"
+     BIOS = "Performs initialization of hardware components during booting"
+@@ -28,6 +27,16 @@ devices = {
+             "airflow": "intake"
+         },
+     ],
++    "psus": [
++        {
++            "name": "PSU1",
++            "present": {"way": "config", "value": 1, "mask": 0x01, "okval": 1},
++        },
++        {
++            "name": "PSU2",
++            "present": {"way": "config", "value": 1, "mask": 0x01, "okval": 1},
++        },
++    ],
+     "temps": [
+         {
+             "name": "CPU_TEMP",
+@@ -94,6 +103,7 @@ devices = {
+             "present": {"way": "config", "value": 1, "mask": 0x01, "okval": 1},
+             "SpeedMin": threshold.FAN_SPEED_MIN,
+             "SpeedMax": threshold.FAN_SPEED_MAX,
++            "PowerMax": 6.6,
+             "Rotor": {
+                 "Rotor1_config": {
+                     "name": "Rotor1",
+@@ -117,6 +127,7 @@ devices = {
+             "present": {"way": "config", "value": 1, "mask": 0x01, "okval": 1},
+             "SpeedMin": threshold.FAN_SPEED_MIN,
+             "SpeedMax": threshold.FAN_SPEED_MAX,
++            "PowerMax": 6.6,
+             "Rotor": {
+                 "Rotor1_config": {
+                     "name": "Rotor1",
+@@ -140,6 +151,7 @@ devices = {
+             "present": {"way": "config", "value": 1, "mask": 0x01, "okval": 1},
+             "SpeedMin": threshold.FAN_SPEED_MIN,
+             "SpeedMax": threshold.FAN_SPEED_MAX,
++            "PowerMax": 6.6,
+             "Rotor": {
+                 "Rotor1_config": {
+                     "name": "Rotor1",
+@@ -163,6 +175,7 @@ devices = {
+             "present": {"way": "config", "value": 1, "mask": 0x01, "okval": 1},
+             "SpeedMin": threshold.FAN_SPEED_MIN,
+             "SpeedMax": threshold.FAN_SPEED_MAX,
++            "PowerMax": 6.6,
+             "Rotor": {
+                 "Rotor1_config": {
+                     "name": "Rotor1",
+@@ -521,5 +534,23 @@ devices = {
+         }
+     ],
+     "sfps": {
++        "ver": '4.0',
++        "port_index_start": 0,
++        "port_num": 3,
++        "log_level": 2,
++        "eeprom_retry_times": 5,
++        "eeprom_retry_break_sec": 0.2,
++        "presence_path": "/sys/bus/i2c/devices/i2c-5/5-0030/sfp_presence",
++        "presence_val_is_present": 0,
++        "eeprom_path": "/sys/bus/i2c/devices/i2c-%d/%d-0050/eeprom",
++        "eeprom_path_key": [17] + [17,18],
++        "optoe_driver_path": "/sys/bus/i2c/devices/i2c-%d/%d-0050/dev_class",
++        "optoe_driver_key": [17] + [17,18],
++        "tx_dis_path": "/sys/bus/i2c/devices/i2c-5/5-0030/sfp_txdis%d",
++        "tx_dis_key": [0] + [0,1],
++        "txdisable_val_is_on": 223,
++        "txdisable_val_is_off": 222,
++        "rx_los_path": "/sys/bus/i2c/devices/i2c-5/5-0030/sfp_rxlos",
++        "tx_fault_path": "/sys/bus/i2c/devices/i2c-5/5-0030/sfp_fault",
+     }
+ }
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/Makefile b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/Makefile
+index dbbee14d6..6a16623f6 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/Makefile
++++ b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/Makefile
+@@ -18,6 +18,7 @@ obj-m += wb_pcie_dev_device.o
+ obj-m += wb_firmware_upgrade_device.o
+ obj-m += wb_i2c_dev_device.o
+ 
++# 版本比较：小于 6.11 用旧目录，否则用新目录
+ ifeq ($(shell test $(NEW_VER) -lt $(THRESHOLD_VER); echo $$?),0)
+ 	obj-y += linux-6.1/wb_amd_xgbe/
+ else
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.1/wb_amd_xgbe/xgbe-i2c.c b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.1/wb_amd_xgbe/xgbe-i2c.c
+index a320fbfd2..5fc8f5dfa 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.1/wb_amd_xgbe/xgbe-i2c.c
++++ b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.1/wb_amd_xgbe/xgbe-i2c.c
+@@ -384,7 +384,7 @@ static int xgbe_i2c_xfer(struct xgbe_prv_data *pdata, struct xgbe_i2c_op *op)
+ 
+         /* Construct generic I2C message */
+         msg.addr = op->target;          /* I2C device address */
+-        msg.flags = (op->cmd == XGBE_I2C_CMD_READ) ? I2C_M_RD : 0;
++        msg.flags = (op->cmd == XGBE_I2C_CMD_READ) ? I2C_M_RD : 0; // 读/写标志
+         msg.len = op->len;              /* Data length */
+         msg.buf = op->buf;              /* Data buffer */
+ 
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.12/wb_amd_xgbe/xgbe-i2c.c b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.12/wb_amd_xgbe/xgbe-i2c.c
+index a3aca594c..78f3ca203 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.12/wb_amd_xgbe/xgbe-i2c.c
++++ b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.12/wb_amd_xgbe/xgbe-i2c.c
+@@ -384,7 +384,7 @@ static int xgbe_i2c_xfer(struct xgbe_prv_data *pdata, struct xgbe_i2c_op *op)
+ 
+         /* Construct generic I2C message */
+         msg.addr = op->target;          /* I2C device address */
+-        msg.flags = (op->cmd == XGBE_I2C_CMD_READ) ? I2C_M_RD : 0;
++        msg.flags = (op->cmd == XGBE_I2C_CMD_READ) ? I2C_M_RD : 0; // 读/写标志
+         msg.len = op->len;              /* Data length */
+         msg.buf = op->buf;              /* Data buffer */
+ 
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.12/wb_amd_xgbe/xgbe-phy-v2.c b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.12/wb_amd_xgbe/xgbe-phy-v2.c
+index 7cd663622..a249b0483 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.12/wb_amd_xgbe/xgbe-phy-v2.c
++++ b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/linux-6.12/wb_amd_xgbe/xgbe-phy-v2.c
+@@ -2345,7 +2345,7 @@ static void xgbe_phy_x_mode(struct xgbe_prv_data *pdata)
+ 
+ 	/* 1G/X */
+ 	xgbe_phy_perform_ratechange(pdata, XGBE_MB_CMD_SET_1G, XGBE_MB_SUBCMD_1G_KX);
+-
++	pdata->en_rx_adap = 0;
+ 	phy_data->cur_mode = XGBE_MODE_X;
+ 
+ 	netif_dbg(pdata, link, pdata->netdev, "1GbE X mode set\n");
+@@ -2359,7 +2359,7 @@ static void xgbe_phy_sgmii_1000_mode(struct xgbe_prv_data *pdata)
+ 
+ 	/* 1G/SGMII */
+ 	xgbe_phy_perform_ratechange(pdata, XGBE_MB_CMD_SET_1G, XGBE_MB_SUBCMD_1G_SGMII);
+-
++	pdata->en_rx_adap = 0;
+ 	phy_data->cur_mode = XGBE_MODE_SGMII_1000;
+ 
+ 	netif_dbg(pdata, link, pdata->netdev, "1GbE SGMII mode set\n");
+diff --git a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/mc_cpld.h b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/mc_cpld.h
+index 5c90666ae..45f935e11 100644
+--- a/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/mc_cpld.h
++++ b/platform/micas-vs/sonic-platform-modules-micas/m2-w5000-48con2sfp/modules/driver/mc_cpld.h
+@@ -3,6 +3,7 @@
+ 
+ #include <linux/i2c.h>
+ 
++// 对外导出的读取SFP状态函数
+ extern int port_cpld_read_sfp_status(u8 reg, u8 *value);
+ extern int port_cpld_ctl_sfp_led(u8 reg, u8 value);
+ 
+-- 
+2.49.0.windows.1
+

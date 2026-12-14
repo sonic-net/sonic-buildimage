@@ -1,0 +1,149 @@
+{
+    "chassis": {
+        "name": "M2-W5001-48CON2SFP",
+        "thermal_manager": false,
+        "components": [
+            {"name": "CPU_BOARD_CPLD"},
+            {"name": "CPU_MODULE_CPLD"},
+            {"name": "PORT_BOARD_CPLD"},
+            {"name": "FPGA"},
+            {"name": "BIOS"},
+            {"name": "BMC"}
+        ],
+        "psus": [
+            {
+                "name": "PSU 1",
+                "status_led": {
+                    "controllable": false,
+                    "colors": ["green", "amber", "red", "off"]
+                },
+                "temperature": false,
+                "fans": [
+                    {"name": "PSU1_FAN1"}
+                ]
+            },
+            {
+                "name": "PSU 2",
+                "status_led": {
+                    "controllable": false,
+                    "colors": ["green", "amber", "red", "off"]
+                },
+                "temperature": false,
+                "fans": [
+                    {"name": "PSU2_FAN1"}
+                ]
+            }
+        ],
+        "fans": [
+            {
+                "name": "Fantray1_1",
+                "speed": {
+                    "controllable": false,
+                    "minimum": 10,
+                    "maximum": 100
+                },
+                "status_led": {
+                    "controllable": false,
+                    "colors": ["off", "amber", "green"]
+                }
+            },
+            {
+                "name": "Fantray2_1",
+                "speed": {
+                    "controllable": false,
+                    "minimum": 10,
+                    "maximum": 100
+                },
+                "status_led": {
+                    "controllable": false,
+                    "colors": ["off", "amber", "green"]
+                }
+            }
+        ],
+        "fan_drawers": [
+            {
+                "name": "Fantray1",
+                "num_fans": 1,
+                "status_led": {
+                    "controllable": false,
+                    "colors": ["amber", "green", "off"]
+                },
+                "max_consumed_power": false,
+                "fans": [
+                    {
+                        "name": "Fantray1_1",
+                        "speed": {
+                            "controllable": false,
+                            "minimum": 10,
+                            "maximum": 100
+                        },
+                        "status_led": {"available": false}
+                    }
+                ]
+            },
+            {
+                "name": "Fantray2",
+                "num_fans": 1,
+                "status_led": {
+                    "controllable": false,
+                    "colors": ["amber", "green", "off"]
+                },
+                "max_consumed_power": false,
+                "fans": [
+                    {
+                        "name": "Fantray2_1",
+                        "speed": {
+                            "controllable": false,
+                            "minimum": 10,
+                            "maximum": 100
+                        },
+                        "status_led": {"available": false}
+                    }
+                ]
+            }
+        ],
+        "thermal_temperature": {
+            "minimum": 0,
+            "maximum": 100
+        },
+        "thermals": [
+            {
+                "name": "INLET_TEMP",
+                "controllable": false,
+                "low-threshold": false,
+                "high-threshold": true,
+                "low-crit-threshold": false,
+                "high-crit-threshold": false,
+                "minimum-recorded": true,
+                "maximum-recorded": true
+            },
+            {
+                "name": "OUTLET_TEMP",
+                "controllable": false,
+                "low-threshold": false,
+                "high-threshold": true,
+                "low-crit-threshold": false,
+                "high-crit-threshold": false,
+                "minimum-recorded": true,
+                "maximum-recorded": true
+            },
+            {
+                "name": "CPU_TEMP",
+                "controllable": false,
+                "low-threshold": false,
+                "high-threshold": true,
+                "low-crit-threshold": false,
+                "high-crit-threshold": false,
+                "minimum-recorded": true,
+                "maximum-recorded": true
+            }
+        ],
+        "sfps": [
+            {"name": "Ethernet0"},
+            {"name": "Ethernet1"},
+            {"name": "Ethernet2"},
+            {"name": "Ethernet3"}
+        ]
+    },
+    "interfaces": {}
+}

@@ -918,9 +918,29 @@ static void get_flash_base_and_ce_ctrl(int current_bmc, int cs, uint32_t *flash_
     return;
 }
 
+static void init_fmc_register(void) {
+    write_bmc_reg(WRITE_ADDR_FILTER_REGISTER, WRITE_ADDR_FILTER_ENABLE);
+    write_bmc_reg(FMC_BASE_ADDR, BASE_SET);
+    write_bmc_reg(WRITE_ADDR_FILTER_REGISTER, WRITE_ADDR_FILTER_DISABLE);
+    write_bmc_reg(CE_CONTROL_REGISTER, CE_CONTROL_SET);
+}
+
+static void enable_flash_write_before_id(unsigned int ce_base, unsigned int addr)
+{
+    write_bmc_reg(COMMAND_CONTROL_REGISTER, DISABLE_ADDR_DATA_LINE);
+    write_bmc_reg(ce_base, WRITE_ENABLE);
+    write_bmc_reg(addr, DECODE_DATA);
+    write_bmc_reg(COMMAND_CONTROL_REGISTER, ENABLE_ADDR_DATA_LINE);
+}
+
+/* read flash ID */
 static int get_flash_id(uint32_t flash_base_addr, uint32_t ce_ctrl_addr)
 {
     uint32_t origin_flash_id, flash_id;
+
+    enable_flash_write_before_id(ce_ctrl_addr, flash_base_addr);
+    usleep(FLASH_WEL_SLEEP_TIME); /* wait previous command finished, just incase */
+    init_fmc_register();
 
     write_bmc_reg(ce_ctrl_addr, USER_MODE_PULL_CE_DOWN);
     send_cmd(flash_base_addr, READID);

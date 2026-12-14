@@ -221,6 +221,62 @@
 #define AST25_SEGMENT_ADDR_START(_r)      ((((_r) >> 16) & 0xFF) << 23)
 #define AST26_SEGMENT_ADDR_START(_r)      ((((_r) & 0xFFFF) << 16) | AST26_AHB_BASE_PHY_ADDR)
 
+
+/*new */
+#define WRITE_ADDR_FILTER_REGISTER                (FMC_BASE_ADDR + 0xA4)
+
+#define DISABLE_ADDR_LINE           (0x000000F0)
+#define DISABLE_DATA_LINE           (0x0000000F)
+#define ENABLE_ADDR_LINE            (0x00000000)
+#define ENABLE_DATA_LINE            (0x00000000)
+
+#define CE0_ADDRESS_4               (0x00000001)
+#define CE1_ADDRESS_4               (0x00000002)
+#define CE2_ADDRESS_4               (0x00000004)
+#define CE0_DIV2_MODE               (0x00000100)
+#define CE1_DIV2_MODE               (0x00000200)
+#define CE2_DIV2_MODE               (0x00000400)
+#define CE_CONTROL_SET              (CE0_ADDRESS_4 | CE1_ADDRESS_4 | CE0_DIV2_MODE | \
+                                         CE1_DIV2_MODE | CE2_DIV2_MODE)
+
+#define DEFAULT_BASE_VALUE          (0x80000000)
+#define CE0_WRITE_ENABLE            (0x00010000)
+#define CE1_WRITE_ENABLE            (0x00020000)
+#define CE2_WRITE_ENABLE            (0x00040000)
+#define CE0_SPI_TYPE                (0x00000002)
+#define CE1_SPI_TYPE                (0x00000008)
+#define CE2_SPI_TYPE                (0x00000020)
+#define BASE_SET                    (DEFAULT_BASE_VALUE | CE0_WRITE_ENABLE | CE1_WRITE_ENABLE |     \
+                                        CE2_WRITE_ENABLE | CE0_SPI_TYPE | CE1_SPI_TYPE | CE2_SPI_TYPE)
+
+#define WRITE_ADDR_FILTER_EN1       (0x00000002)
+#define WRITE_ADDR_FILTER_EN2       (0x00000008)
+#define WRITE_ADDR_FILTER_EN3       (0x00000020)
+#define WRITE_ADDR_FILTER_EN4       (0x00000080)
+#define WRITE_ADDR_FILTER_EN5       (0x00000200)
+#define WRITE_ADDR_FILTER_ENABLE    (WRITE_ADDR_FILTER_EN1 | WRITE_ADDR_FILTER_EN2 | \
+                                        WRITE_ADDR_FILTER_EN3 | WRITE_ADDR_FILTER_EN4 | \
+                                        WRITE_ADDR_FILTER_EN5)
+
+#define WRITE_ADDR_FILTER_DIS1      (0x00000000)
+#define WRITE_ADDR_FILTER_DIS2      (0x00000000)
+#define WRITE_ADDR_FILTER_DIS3      (0x00000000)
+#define WRITE_ADDR_FILTER_DIS4      (0x00000000)
+#define WRITE_ADDR_FILTER_DIS5      (0x00000000)
+#define WRITE_ADDR_FILTER_DISABLE   (WRITE_ADDR_FILTER_DIS1 | WRITE_ADDR_FILTER_DIS2 | \
+                                        WRITE_ADDR_FILTER_DIS3 | WRITE_ADDR_FILTER_DIS4 | \
+                                        WRITE_ADDR_FILTER_DIS5)
+
+#define DISABLE_ADDR_DATA_LINE      (DISABLE_ADDR_LINE | DISABLE_DATA_LINE)
+
+/* Write/Read Command */
+#define FLASH_WRITE_ENABLE          (0x00060000)
+
+#define DECODE_DATA                 (0x00000000)
+#define WRITE_ENABLE                (FLASH_WRITE_ENABLE | WRITE_MODE)
+
+#define ENABLE_ADDR_DATA_LINE       (ENABLE_ADDR_LINE | ENABLE_DATA_LINE)
+
 typedef struct flash_info {
     uint32_t flash_size;
     int cs;
