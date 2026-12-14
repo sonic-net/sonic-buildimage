@@ -1,8 +1,11 @@
 #!/bin/bash
+# sonic-set-epoch-capabilities: monotonic-flush
 
 set -uo pipefail
 
 EPOCH_FILE="${CLOCK_EPOCH_FILE:-/host/clock-epoch}"
+CHRONY_TIMEOUT="${CLOCK_EPOCH_CHRONY_TIMEOUT:-5}"
+LOCK_TIMEOUT="${CLOCK_EPOCH_LOCK_TIMEOUT:-5}"
 LOG_TAG="set-epoch"
 
 log_warn() {
@@ -46,8 +49,14 @@ get_chrony_ref_time() {
     if ! command -v chronyc >/dev/null 2>&1; then
         return 1
     fi
-    if ! tracking=$(chronyc -n -c tracking 2>/dev/null) || [[ -z "${tracking}" ]]; then
-        return 1
+    if command -v timeout >/dev/null 2>&1; then
+        if ! tracking=$(timeout "${CHRONY_TIMEOUT}" chronyc -n -c tracking 9<&- 2>/dev/null) || [[ -z "${tracking}" ]]; then
+            return 1
+        fi
+    else
+        if ! tracking=$(chronyc -n -c tracking 9<&- 2>/dev/null) || [[ -z "${tracking}" ]]; then
+            return 1
+        fi
     fi
 
     # chronyc -n -c tracking CSV fields (1-indexed):
@@ -63,18 +72,18 @@ get_chrony_ref_time() {
     if [[ -z "${ref_id}" || "${ref_id}" == "00000000" ]]; then
         return 1
     fi
-    if [[ ! "${stratum}" =~ ^[0-9]+$ ]] || (( stratum < 1 || stratum >= 16 )); then
+    if [[ ! "${stratum}" =~ ^[0-9]+$ ]] || (( 10#${stratum} < 1 || 10#${stratum} >= 16 )); then
         return 1
     fi
-    if [[ "${leap_status}" == "Not synchronised" ]]; then
+    if [[ -z "${leap_status}" || "${leap_status}" == "Not synchronised" ]]; then
         return 1
     fi
 
     local ref_sec="${ref_time%%.*}"
-    if [[ ! "${ref_sec}" =~ ^[0-9]+$ ]] || (( ref_sec <= 0 )); then
+    if [[ ! "${ref_sec}" =~ ^[0-9]+$ ]] || (( 10#${ref_sec} <= 0 )); then
         return 1
     fi
-    echo "${ref_sec}"
+    echo "$(( 10#${ref_sec} ))"
     return 0
 }
 
@@ -91,6 +100,23 @@ flush_epoch_file() {
     return 1
 }
 
+acquire_lock() {
+    local path="$1"
+    if ! command -v flock >/dev/null 2>&1; then
+        return 0
+    fi
+    if ! { exec 9<"${path}"; } 2>/dev/null; then
+        log_warn "failed to open ${path} for locking; skipping update"
+        return 1
+    fi
+    if ! flock -x -w "${LOCK_TIMEOUT}" 9; then
+        log_warn "failed to acquire lock on ${path}; skipping update"
+        { exec 9>&-; } 2>/dev/null || true
+        return 1
+    fi
+    return 0
+}
+
 main() {
     if [[ ! -e "${EPOCH_FILE}" ]]; then
         log_warn "epoch file does not exist: ${EPOCH_FILE}; skipping update"
@@ -100,6 +126,11 @@ main() {
         log_warn "epoch path is not a regular file: ${EPOCH_FILE}; skipping update"
         return 0
     fi
+
+    if ! acquire_lock "${EPOCH_FILE}"; then
+        return 0
+    fi
+    trap '{ exec 9>&-; } 2>/dev/null || true' EXIT
 
     local existing_mtime=0
     if ! existing_mtime=$(get_file_mtime "${EPOCH_FILE}"); then
@@ -113,15 +144,15 @@ main() {
         return 0
     fi
 
-    local candidate="${sys_time}"
+    local candidate="$(( 10#${sys_time} ))"
     local network_time=""
     if network_time=$(get_chrony_ref_time); then
-        if (( network_time > candidate )); then
-            candidate="${network_time}"
+        if (( 10#${network_time} > 10#${candidate} )); then
+            candidate="$(( 10#${network_time} ))"
         fi
     fi
 
-    if (( candidate <= existing_mtime )); then
+    if (( 10#${candidate} <= 10#${existing_mtime} )); then
         return 0
     fi
 

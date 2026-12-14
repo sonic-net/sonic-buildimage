@@ -20,8 +20,9 @@ def _write_exe(path, body):
 
 
 def _make_sandbox(tmp_path, *, date_ts=1750000000, chrony_out=None, chrony_rc=0,
-                  touch_fail=False, sync_fail_path=False, sync_fail_all=False,
-                  include_chronyc=True):
+                  chrony_sleep=0, touch_fail=False, sync_fail_path=False,
+                  sync_fail_all=False, include_chronyc=True, include_flock=True,
+                  include_timeout=True):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
     call_log = tmp_path / "calls.log"
@@ -55,10 +56,66 @@ print(dt.strftime("%Y%m%d%H%M.%S"))
 
     if include_chronyc:
         body = f'echo "chronyc $*" >> "{call_log}"\n'
+        if chrony_sleep > 0:
+            body += f"sleep {chrony_sleep}\n"
         if chrony_out is not None:
             body += f"printf '%s\\n' '{chrony_out}'\n"
         body += f"exit {chrony_rc}\n"
         _write_exe(bin_dir / "chronyc", body)
+
+    if include_timeout:
+        _write_exe(
+            bin_dir / "timeout",
+            f"""
+echo "timeout $*" >> "{call_log}"
+exec "{sys.executable}" -c '
+import subprocess, sys
+secs = float(sys.argv[1])
+cmd = sys.argv[2:]
+try:
+    p = subprocess.run(cmd, timeout=secs)
+    sys.exit(p.returncode)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+' "$@"
+""",
+        )
+
+    if include_flock:
+        _write_exe(
+            bin_dir / "flock",
+            f"""
+echo "flock $*" >> "{call_log}"
+exec "{sys.executable}" -c '
+import fcntl, os, sys, time
+args = sys.argv[1:]
+wait_sec = 0.0
+fd = None
+i = 0
+while i < len(args):
+    a = args[i]
+    if a in ("-x", "--exclusive"):
+        i += 1
+    elif a in ("-w", "--wait", "--timeout"):
+        wait_sec = float(args[i + 1])
+        i += 2
+    else:
+        fd = int(a)
+        i += 1
+if fd is None:
+    sys.exit(2)
+deadline = time.monotonic() + wait_sec
+while True:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        sys.exit(0)
+    except BlockingIOError:
+        if time.monotonic() >= deadline:
+            sys.exit(1)
+        time.sleep(0.02)
+' "$@"
+""",
+        )
 
     if touch_fail:
         _write_exe(
@@ -93,9 +150,11 @@ exec /usr/bin/touch "$@"
     return env, call_log, warn_log
 
 
-def _run_set_epoch(epoch_path, env):
+def _run_set_epoch(epoch_path, env, extra_env=None):
     run_env = dict(env)
     run_env["CLOCK_EPOCH_FILE"] = str(epoch_path)
+    if extra_env:
+        run_env.update(extra_env)
     return subprocess.run(
         ["bash", str(SET_EPOCH_SH)],
         env=run_env,
@@ -154,6 +213,7 @@ def test_valid_chrony_older_ref_time_uses_current_system_clock(tmp_path):
     ("00000000,,0,0.000000,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Not synchronised", 0),
     ("C0A80101,192.168.1.1,16,1760000000.000000,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Normal", 0),
     ("C0A80101,192.168.1.1,2,1760000000.000000,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Not synchronised", 0),
+    ("C0A80101,192.168.1.1,2,1760000000.000000", 0),
     ("506 Cannot talk to daemon", 1),
     ("garbage,not,a,number", 0),
     ("", 0),
@@ -198,6 +258,18 @@ def test_absent_epoch_file_warns_and_exits_zero(tmp_path):
     assert not call_log.exists()
 
 
+def test_non_regular_epoch_path_warns_and_exits_zero(tmp_path):
+    directory = tmp_path / "clock-epoch-dir"
+    directory.mkdir()
+    env, call_log, warn_log = _make_sandbox(tmp_path, date_ts=1750000000, include_chronyc=False)
+    res = _run_set_epoch(directory, env)
+
+    assert res.returncode == 0
+    assert "not a regular file" in res.stderr
+    assert warn_log.exists() and "not a regular file" in warn_log.read_text()
+    assert not call_log.exists()
+
+
 def test_write_failure_on_readonly_path_warns_and_exits_zero(tmp_path):
     epoch = tmp_path / "clock-epoch"
     epoch.write_text("")
@@ -233,6 +305,90 @@ def test_flush_fallback_and_flush_failure_nonfatal(tmp_path):
     assert res2.returncode == 0
     assert "failed to flush" in res2.stderr
     assert warn_log2.exists() and "failed to flush" in warn_log2.read_text()
+
+
+def test_stalled_chronyc_times_out_and_falls_back_to_system_clock(tmp_path):
+    epoch = tmp_path / "clock-epoch"
+    epoch.write_text("")
+    os.utime(epoch, (1700000000, 1700000000))
+
+    tracking = "C0A80101,192.168.1.1,2,1750009999.000000,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Normal"
+    env, call_log, _ = _make_sandbox(
+        tmp_path,
+        date_ts=1750000777,
+        chrony_out=tracking,
+        chrony_sleep=5,
+    )
+    res = _run_set_epoch(epoch, env, extra_env={"CLOCK_EPOCH_CHRONY_TIMEOUT": "1"})
+
+    assert res.returncode == 0
+    assert int(epoch.stat().st_mtime) == 1750000777
+    calls = call_log.read_text()
+    assert "timeout 1 chronyc -n -c tracking" in calls
+    assert f"sync -- {epoch}" in calls
+
+
+def test_lock_contention_skips_nonfatally(tmp_path):
+    import fcntl
+
+    epoch = tmp_path / "clock-epoch"
+    epoch.write_text("")
+    os.utime(epoch, (1700000000, 1700000000))
+
+    env, call_log, warn_log = _make_sandbox(tmp_path, date_ts=1750000500, include_chronyc=False)
+    with open(epoch, "rb") as fh:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            res = _run_set_epoch(epoch, env, extra_env={"CLOCK_EPOCH_LOCK_TIMEOUT": "1"})
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+    assert res.returncode == 0
+    assert "failed to acquire lock" in res.stderr
+    assert warn_log.exists() and "failed to acquire lock" in warn_log.read_text()
+    assert int(epoch.stat().st_mtime) == 1700000000
+    assert "touch " not in call_log.read_text()
+
+
+def test_concurrent_writers_never_move_epoch_backward(tmp_path):
+    epoch = tmp_path / "clock-epoch"
+    epoch.write_text("")
+    os.utime(epoch, (1700000000, 1700000000))
+
+    # Writer 1 (newer) holds lock while chronyc takes 0.5s; writer 2 (older) starts
+    # concurrently and waits on flock, then re-reads mtime and must not overwrite.
+    env_new, _, _ = _make_sandbox(
+        tmp_path / "new",
+        date_ts=1760000000,
+        chrony_out="C0A80101,192.168.1.1,2,1760000000.0,0,0,0,0,0,0,0,0,0,Normal",
+        chrony_sleep=0.5,
+    )
+    env_old, _, _ = _make_sandbox(
+        tmp_path / "old",
+        date_ts=1750000000,
+        include_chronyc=False,
+    )
+
+    p_new = subprocess.Popen(
+        ["bash", str(SET_EPOCH_SH)],
+        env={**env_new, "CLOCK_EPOCH_FILE": str(epoch), "CLOCK_EPOCH_LOCK_TIMEOUT": "5"},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    p_old = subprocess.Popen(
+        ["bash", str(SET_EPOCH_SH)],
+        env={**env_old, "CLOCK_EPOCH_FILE": str(epoch), "CLOCK_EPOCH_LOCK_TIMEOUT": "5"},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    out_new, err_new = p_new.communicate(timeout=10)
+    out_old, err_old = p_old.communicate(timeout=10)
+
+    assert p_new.returncode == 0, err_new
+    assert p_old.returncode == 0, err_old
+    assert int(epoch.stat().st_mtime) == 1760000000
 
 
 def test_systemd_units_and_image_wiring():
