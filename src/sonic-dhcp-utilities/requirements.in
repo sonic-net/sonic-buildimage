@@ -1,7 +1,7 @@
 # Build/test imports only; the wheel retains setup.py's unbounded requirements.
 # Reuse the versions already selected by SONiC's config-engine tests.
 jinja2==3.1.6
-pytest==8.4.2
+pytest==9.0.3
 psutil
 freezegun
 # Keep the test runtime compatible with the already selected image closure.
