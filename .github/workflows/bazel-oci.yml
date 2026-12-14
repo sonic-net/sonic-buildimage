@@ -507,6 +507,17 @@ jobs:
           sha256sum artifacts/config-engine/docker-init.sh > artifacts/config-engine/sha256.txt
           git diff --exit-code
 
+      - name: Check the VS host Python runtime metadata and lock
+        if: matrix.architecture == 'amd64'
+        run: |
+          mkdir -p artifacts/config-engine/vs-runtime
+          "$BAZEL" test //tools/bazel/image/vs/python:runtime_lock_test \
+            --nocache_test_results --test_output=all \
+            2>&1 | tee artifacts/config-engine/vs-runtime/test.log
+          cp bazel-bin/tools/bazel/image/vs/python/plan.plan.json artifacts/config-engine/vs-runtime/
+          cp bazel-testlogs/tools/bazel/image/vs/python/runtime_lock_test/test.xml artifacts/config-engine/vs-runtime/
+          git diff --exit-code
+
       - name: Exercise the alternate source installation TAR rules
         env:
           VS_PACKAGE: ${{ steps.wheel_inputs.outputs.package }}
@@ -683,6 +694,7 @@ jobs:
             artifacts/owners/native-closure.json
             artifacts/config-engine/*.whl
             artifacts/config-engine/wheels-sha256.txt
+            artifacts/config-engine/vs-runtime/
           retention-days: 7
           if-no-files-found: error
 

@@ -856,10 +856,12 @@ start() {
         -v /var/log/mellanox:/var/log/mellanox:rw \
         -v /var/log/sdk_dbg/$DEV:/var/log/sdk_dbg:rw \
         -v mlnx_sdk_socket$DEV:/var/run/sx_sdk \
-        -v /tmp/nv-syncd-shared/$DEV:/tmp \
+        --tmpfs /tmp \
+        -v /run/nv-syncd-shared/$DEV:/run/nv-syncd-shared \
         -v /var/log/sai_failure_dump:/var/log/sai_failure_dump:rw \
         -v /usr/bin/asic_detect:/usr/bin/asic_detect:rw \
         -e SX_API_SOCKET_FILE=/var/run/sx_sdk/sx_api.sock \
+        -e SDK_READY_FILE=/run/nv-syncd-shared/sdk_ready \
         -v /sys/module/sx_netdev:/sys/module/sx_netdev:rw \
         -v /sys/module/sx_core:/sys/module/sx_core:rw \
         $(if [ -n "$PREDEFINED_DEV_PCI_BUS" ]; then echo "-e PREDEFINED_DEV_PCI_BUS=$PREDEFINED_DEV_PCI_BUS"; fi) \
@@ -869,7 +871,8 @@ start() {
         -v /sys/module/sx_core:/sys/module/sx_core:rw \
         -v /var/run/hw-management:/var/run/hw-management:rw \
         -v /etc/hw-management-sensors:/etc/hw-management-sensors:ro \
-        -v /tmp/nv-syncd-shared/:/tmp \
+        --tmpfs /tmp \
+        -v /run/nv-syncd-shared:/run/nv-syncd-shared \
         $SMARTSWITCH_MNT \
 {%- else %}
 {%- if mount_default_tmpfs|default("n") == "y" %}
