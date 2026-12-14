@@ -30,6 +30,11 @@ module sonic-system-radius {
     description
         "Remote Authentication Dial-In User Service (RADIUS) YANG module for SONiC OS.";
 
+    revision 2026-12-15 {
+        description
+            "Drop the per-leaf Vlan4095 check; VLAN.name refuses Vlan4095.";
+    }
+
     revision 2026-11-19 {
         description
             "RADIUS_SERVER src_intf names a VLAN by leafref to VLAN, so a server cannot name a
@@ -187,9 +192,6 @@ module sonic-system-radius {
                 }
 
                 leaf src_intf {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     type union {
                         type leafref {
                             path "/port:sonic-port/port:PORT/port:PORT_LIST/port:name";
