@@ -69,13 +69,30 @@ print(dt.strftime("%Y%m%d%H%M.%S"))
             f"""
 echo "timeout $*" >> "{call_log}"
 exec "{sys.executable}" -c '
-import subprocess, sys
-secs = float(sys.argv[1])
-cmd = sys.argv[2:]
+import os, signal, subprocess, sys
+args = sys.argv[1:]
+sig = signal.SIGTERM
+i = 0
+while i < len(args) and args[i].startswith("-"):
+    if args[i] in ("-s", "--signal"):
+        sig_name = args[i + 1].upper()
+        if not sig_name.startswith("SIG"):
+            sig_name = "SIG" + sig_name
+        sig = getattr(signal, sig_name)
+        i += 2
+    else:
+        i += 1
+secs = float(args[i])
+cmd = args[i + 1:]
+p = subprocess.Popen(cmd, start_new_session=True)
 try:
-    p = subprocess.run(cmd, timeout=secs)
-    sys.exit(p.returncode)
+    sys.exit(p.wait(timeout=secs))
 except subprocess.TimeoutExpired:
+    try:
+        os.killpg(p.pid, sig)
+    except ProcessLookupError:
+        pass
+    p.wait()
     sys.exit(124)
 ' "$@"
 """,
@@ -246,6 +263,24 @@ def test_newer_existing_epoch_is_not_moved_backward(tmp_path):
     assert not call_log.exists() or "touch " not in call_log.read_text()
 
 
+def test_symlink_to_newer_target_is_not_moved_backward(tmp_path):
+    target = tmp_path / "clock-epoch-target"
+    target.write_text("")
+    os.utime(target, (1800000000, 1800000000))
+
+    link = tmp_path / "clock-epoch-link"
+    link.symlink_to(target)
+    os.utime(link, (1700000000, 1700000000), follow_symlinks=False)
+
+    env, call_log, _ = _make_sandbox(tmp_path, date_ts=1750000000, include_chronyc=False)
+    res = _run_set_epoch(link, env)
+
+    assert res.returncode == 0
+    assert res.stderr == ""
+    assert int(target.stat().st_mtime) == 1800000000
+    assert not call_log.exists() or "touch " not in call_log.read_text()
+
+
 def test_absent_epoch_file_warns_and_exits_zero(tmp_path):
     missing = tmp_path / "nonexistent-dir" / "clock-epoch"
     env, call_log, warn_log = _make_sandbox(tmp_path, date_ts=1750000000, include_chronyc=False)
@@ -289,22 +324,25 @@ def test_flush_fallback_and_flush_failure_nonfatal(tmp_path):
     epoch.write_text("")
     os.utime(epoch, (1700000000, 1700000000))
 
-    # Fallback from `sync -- <file>` to plain `sync` succeeds quietly.
+    # Fallback from `sync -- <file>` to plain `sync` logs the original file-sync
+    # error even when global sync succeeds, and still exits 0.
     env, call_log, warn_log = _make_sandbox(tmp_path, date_ts=1750000100, sync_fail_path=True, include_chronyc=False)
     res = _run_set_epoch(epoch, env)
     assert res.returncode == 0
-    assert res.stderr == ""
+    assert "failed to flush" in res.stderr
+    assert "falling back to global sync" in res.stderr
     calls = call_log.read_text().splitlines()
     assert f"sync -- {epoch}" in calls
     assert "sync " in calls
-    assert not warn_log.exists()
+    assert warn_log.exists() and "failed to flush" in warn_log.read_text()
 
-    # Complete flush failure logs warning but exits 0 so shutdown is never blocked.
+    # Complete flush failure logs both file-sync and fallback errors, exits 0.
     env2, _, warn_log2 = _make_sandbox(tmp_path / "sub", date_ts=1750000200, sync_fail_all=True, include_chronyc=False)
     res2 = _run_set_epoch(epoch, env2)
     assert res2.returncode == 0
     assert "failed to flush" in res2.stderr
-    assert warn_log2.exists() and "failed to flush" in warn_log2.read_text()
+    assert "fallback global sync failed" in res2.stderr
+    assert warn_log2.exists() and "fallback global sync failed" in warn_log2.read_text()
 
 
 def test_stalled_chronyc_times_out_and_falls_back_to_system_clock(tmp_path):
@@ -324,7 +362,7 @@ def test_stalled_chronyc_times_out_and_falls_back_to_system_clock(tmp_path):
     assert res.returncode == 0
     assert int(epoch.stat().st_mtime) == 1750000777
     calls = call_log.read_text()
-    assert "timeout 1 chronyc -n -c tracking" in calls
+    assert "timeout -s KILL 1 chronyc -n -c tracking" in calls
     assert f"sync -- {epoch}" in calls
 
 

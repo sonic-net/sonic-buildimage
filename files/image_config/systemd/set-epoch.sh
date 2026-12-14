@@ -19,11 +19,11 @@ log_warn() {
 get_file_mtime() {
     local path="$1"
     local mtime=""
-    if mtime=$(stat -c %Y -- "${path}" 2>/dev/null) && [[ "${mtime}" =~ ^[0-9]+$ ]]; then
+    if mtime=$(stat -L -c %Y -- "${path}" 2>/dev/null) && [[ "${mtime}" =~ ^[0-9]+$ ]]; then
         echo "${mtime}"
         return 0
     fi
-    if mtime=$(stat -f %m -- "${path}" 2>/dev/null) && [[ "${mtime}" =~ ^[0-9]+$ ]]; then
+    if mtime=$(stat -L -f %m -- "${path}" 2>/dev/null) && [[ "${mtime}" =~ ^[0-9]+$ ]]; then
         echo "${mtime}"
         return 0
     fi
@@ -50,7 +50,7 @@ get_chrony_ref_time() {
         return 1
     fi
     if command -v timeout >/dev/null 2>&1; then
-        if ! tracking=$(timeout "${CHRONY_TIMEOUT}" chronyc -n -c tracking 9<&- 2>/dev/null) || [[ -z "${tracking}" ]]; then
+        if ! tracking=$(timeout -s KILL "${CHRONY_TIMEOUT}" chronyc -n -c tracking 9<&- 2>/dev/null) || [[ -z "${tracking}" ]]; then
             return 1
         fi
     else
@@ -93,10 +93,12 @@ flush_epoch_file() {
     if err=$(sync -- "${path}" 2>&1); then
         return 0
     fi
-    if err=$(sync 2>&1); then
+    log_warn "failed to flush ${path}: ${err}; falling back to global sync"
+    local fallback_err=""
+    if fallback_err=$(sync 2>&1); then
         return 0
     fi
-    log_warn "failed to flush ${path}: ${err}"
+    log_warn "fallback global sync failed for ${path}: ${fallback_err}"
     return 1
 }
 
