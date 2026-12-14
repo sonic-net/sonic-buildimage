@@ -162,14 +162,26 @@ def _shutdown_order(manifests, kind):
     return " ".join(result)
 
 
+PLATFORM_MODULES = {
+    "vs": "psample\nact_sample\n",
+    "vpp": "psample\nmpls_router\n",
+}
+
+
 def build(spec):
     metadata = json.loads(Path(spec["containers"]).read_text())
     if metadata.get("schema") != 1:
-        raise ValueError("unsupported VS product metadata schema")
+        raise ValueError("unsupported product metadata schema")
     configuration = metadata["configuration"]
-    if (configuration["platform"], configuration["architecture"], configuration["distribution"],
-            configuration["fips"], configuration["dash"]) != ("vs", "amd64", "trixie", True, True):
-        raise ValueError("host configuration requires the declared VS AMD64 Trixie FIPS DASH profile")
+    platform = configuration["platform"]
+    if (platform not in PLATFORM_MODULES or
+            (configuration["architecture"], configuration["distribution"],
+             configuration["fips"]) != ("amd64", "trixie", True) or
+            (platform == "vs" and not configuration["dash"])):
+        raise ValueError(
+            "host configuration requires a declared AMD64 Trixie FIPS profile "
+            "(vs with dash, or vpp)"
+        )
     selected = {repo: entry for repo, entry in metadata["containers"].items() if entry["installed"]}
     context = dict(spec["context"])
     if spec.get("build_identity"):
@@ -192,7 +204,7 @@ def build(spec):
     kernel = json.loads(Path(spec["kernel_metadata"]).read_text())
     if kernel.get("schema") != 1 or kernel.get("architecture") != "amd64":
         raise ValueError("host kernel metadata must describe the selected AMD64 producer")
-    context.update(build_version=version, kernel_version=kernel["kernel_release"], asic_type="vs", asic_subtype="vs")
+    context.update(build_version=version, kernel_version=kernel["kernel_release"], asic_type=platform, asic_subtype=platform)
     services = []
     templates = {name: Path(path).read_text() for name, path in spec["templates"].items()}
     # These build templates generate shell scripts, systemd units and configuration files.
@@ -384,7 +396,7 @@ def build(spec):
             _enable(out, unit, text, "/usr/lib/systemd/system/" + unit)
     out.file("etc/sonic/generated_services.conf", "\n".join(dict.fromkeys(spec["generated_services"] + services)) + "\n")
     out.file("etc/fips/fips_enable", "0\n")
-    out.file("etc/modules-load.d/modules.conf", "psample\nact_sample\n")
+    out.file("etc/modules-load.d/modules.conf", PLATFORM_MODULES[platform])
     out.file("etc/initramfs-tools/conf.d/driver-policy", "MODULES=most\n")
     out.file("etc/tmpfiles.d/tmpfs-monit.conf", "d\t/dev/shm/monit/ 0755 root root\n")
     out.file("etc/tmpfiles.d/tmpfs-logrotate.conf", "d\t/dev/shm/logrotate/ 0755 root root\n")
