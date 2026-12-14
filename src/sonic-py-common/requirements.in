@@ -1,0 +1,19 @@
+# Runtime dependencies for the complete Python 3 package.
+natsort==8.4.0
+PyYAML==6.0.4
+# The Make-pinned SWSSSDK test library requires Redis Python >=4.5.4.
+redis==4.5.4
+grpcio==1.71.0
+protobuf==5.29.6
+
+# Generate the gNOI modules with the same version used by the Make image.
+grpcio-tools==1.71.0
+
+# Source and installed-wheel tests use this same reviewed dependency set.
+ijson==3.5.1
+pytest==8.4.2
+mock==3.0.5
+setuptools==80.9.0
+wheel==0.45.1
+pytest-runner==6.0.1
+installer==0.7.0
