@@ -1,6 +1,7 @@
 import copy
 import re
-from unittest.mock import MagicMock, NonCallableMagicMock, patch
+from contextlib import nullcontext
+from unittest.mock import MagicMock, NonCallableMagicMock, call, patch
 
 import pytest
 
@@ -30,6 +31,34 @@ def test_contructor():
     daemon.stop()
     daemon.config_db.pubsub.punsubscribe.assert_called_once()
     assert(daemon.config_db.sub_thread.is_alive() == False)
+
+@pytest.mark.parametrize('cached_vni,data,vni_command,applied_vni', [
+    (None, {'vni': '1000'}, 'vni 1000', '1000'),
+    ('1000', {'vni': '1001'}, 'vni 1001', '1001'),
+    ('1000', {'vni': '0'}, 'no vni 1000', None),
+    ('1000', None, 'no vni 1000', None),
+], ids=['add', 'replace', 'clear', 'delete'])
+@pytest.mark.parametrize('apply_succeeds', [True, False], ids=['accepted', 'rejected'])
+@patch.dict('sys.modules', **mockmapping)
+def test_vrf_vni_uses_mgmtd(cached_vni, data, vni_command, applied_vni, apply_succeeds):
+    from frrcfgd import frrcfgd
+
+    daemon = frrcfgd.BGPConfigDaemon()
+    daemon.vrf_vni_map = {} if cached_vni is None else {'Vrf1': cached_vni}
+
+    client = frrcfgd.BgpdClientMgr.__new__(frrcfgd.BgpdClientMgr)
+    client.lock = nullcontext()
+    send_command = MagicMock(side_effect=lambda command, _: (command != vni_command or apply_succeeds, ''))
+    client._BgpdClientMgr__proc_command = send_command
+
+    with patch.object(frrcfgd, 'bgpd_client', client):
+        daemon.vrf_handler('VRF', 'Vrf1', data)
+
+    assert send_command.call_args_list == [
+        call(command, ['mgmtd']) for command in ('configure terminal', 'vrf Vrf1', vni_command, 'end')
+    ]
+    expected_vni = applied_vni if apply_succeeds else cached_vni
+    assert daemon.vrf_vni_map == ({} if expected_vni is None else {'Vrf1': expected_vni})
 
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
