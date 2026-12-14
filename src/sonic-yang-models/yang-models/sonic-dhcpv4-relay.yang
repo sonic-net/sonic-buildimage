@@ -36,6 +36,11 @@ module sonic-dhcpv4-relay {
     contact "SONiC";
     description "DHCPv4 Relay yang Module for SONiC OS";
 
+    revision 2026-12-15 {
+        description
+            "Drop the per-leaf Vlan4095 check; VLAN.name refuses Vlan4095.";
+    }
+
     revision 2026-11-19 {
         description
             "name and source_interface name a VLAN by leafref to VLAN, so a relay cannot name a
@@ -55,9 +60,6 @@ module sonic-dhcpv4-relay {
                 key "name";
 
                 leaf name {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     description "The VLAN the relay serves; it must exist in VLAN.";
                     type leafref {
                         path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
@@ -85,9 +87,6 @@ module sonic-dhcpv4-relay {
                 }
 
                 leaf source_interface {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     description
                         "The port, port channel, VLAN or loopback whose address is the source IP
                          address of the relayed packet; it must exist in its table.";

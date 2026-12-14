@@ -1058,30 +1058,5 @@
                 ]
             }
         }
-    },
-    "DHCP_SERVER_IPV4_VLAN_4095": {
-        "sonic-dhcp-server-ipv4:sonic-dhcp-server-ipv4": {
-            "sonic-dhcp-server-ipv4:DHCP_SERVER_IPV4": {
-                "DHCP_SERVER_IPV4_LIST": [
-                    {
-                        "name": "Vlan4095",
-                        "gateway": "192.168.0.1",
-                        "lease_time": 3600,
-                        "mode": "PORT",
-                        "netmask": "255.255.255.0",
-                        "state": "enabled"
-                    }
-                ]
-            }
-        },
-        "sonic-vlan:sonic-vlan": {
-            "sonic-vlan:VLAN": {
-                "VLAN_LIST": [
-                    {
-                        "name": "Vlan4095"
-                    }
-                ]
-            }
-        }
     }
 }

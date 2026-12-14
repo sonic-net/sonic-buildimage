@@ -39,6 +39,11 @@ module sonic-route-map {
     description
         "SONIC Route map YANG";
 
+    revision 2026-12-15 {
+        description
+            "Drop the per-leaf Vlan4095 check; VLAN.name refuses Vlan4095.";
+    }
+
     revision 2026-11-19 {
         description
             "match_interface and match_neighbor name a VLAN by leafref to VLAN, so a route map
@@ -161,9 +166,6 @@ module sonic-route-map {
                 }
 
                 leaf match_interface{
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     type route-map-intf;
                     description "Match based on interface";
                 }
@@ -209,9 +211,6 @@ module sonic-route-map {
                 }
 
                 leaf-list match_neighbor {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     type union {
                         type inet:ip-address;
                         type leafref {
