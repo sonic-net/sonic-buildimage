@@ -66,7 +66,7 @@ on_pkgs_in_parallel {
 		my ($file) = @_;
 		my $ff = qx_cmd('readelf', '-p', '.modinfo', $file);
 		return $1 if $ff =~ m/\bvermagic=([^ ]+) /;
-		error("no vermagic in .modinfo section of '%s', so cannot tell which kernel it was built for", $file);
+		error("no vermagic in .modinfo section of '$file', so cannot tell which kernel it was built for");
 	};
 
 	foreach my $package (@_) {
@@ -95,7 +95,7 @@ on_pkgs_in_parallel {
 
 			return if not -f _;
 			if ($fn =~ m/\.ko\.(?:gz|xz|zst)$/) {
-				warning("compressed kernel module '%s' not inspected; no kernel dependency recorded for it", $fn);
+				warning("compressed kernel module '$fn' not inspected; no kernel dependency recorded for it");
 				return;
 			}
 			return if $fn !~ m/\.ko$/;
@@ -124,9 +124,9 @@ on_pkgs_in_parallel {
 			my $output = do { local $/; <$fd> };
 			if (not close($fd)) {
 				local $, = ", ";
-				error("no installed package provides '%s' (needed by %s);"
-					. " the kernel image for %s must be installed in the build environment",
-					$vmlinuz, join(", ", keys %{ $vermagic_strings{$kver} }), $kver)
+				error(sprintf("no installed package provides '%s' (needed by %s);"
+						. " the kernel image for %s must be installed in the build environment",
+						$vmlinuz, join(", ", keys %{ $vermagic_strings{$kver} }), $kver))
 			}
 			# Match the owner line only; diversion lines or several owners are not a single package.
 			error("cannot find the single package owning $vmlinuz in dpkg -S output: $output")
@@ -138,7 +138,7 @@ on_pkgs_in_parallel {
 		$substvars->filter(remove => sub { $_[0] =~ m/^\Q$varnameprefix\E:/ });
 		if (@packages) {
 			my $obj = deps_parse(join ', ', @packages);
-			error(g_('invalid dependency got generated: %s'), join(', ', @packages)) unless defined $obj;
+			error(sprintf('invalid dependency got generated: %s', join(', ', @packages))) unless defined $obj;
 			$obj->sort();
 			$substvars->set("$varnameprefix:Depends", "$obj" );
 		}
