@@ -65,7 +65,9 @@ class CacheEquivalenceTests(unittest.TestCase):
         self.cache.mkdir(parents=True)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        matrix = JOBS[0]["strategy"]["matrix"]["vs"]
+        matrix = JOBS[0]["strategy"]["matrix"][
+            "${{ if or(parameters.vsOnly, not(parameters.skipVs)) }}"
+        ]["vs"]
         self.env = dict(
             os.environ,
             PATH=f"{self.bin}:{os.environ['PATH']}",
@@ -357,6 +359,17 @@ else:
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("variable=reportReady]true", result.stdout)
         self.assertNotIn("variable=baselineReady", result.stdout)
+
+    def test_vs_exclusion_is_consistent_across_builds_and_comparison(self):
+        for stage in NORMAL_STAGES:
+            if stage["stage"] == "Audit":
+                continue
+            with self.subTest(stage=stage["stage"]):
+                parameters = stage["jobs"][0]["parameters"]
+                for name in ("vsOnly", "skipVs"):
+                    self.assertEqual(
+                        parameters[name], "${{ parameters." + name + " }}",
+                    )
 
     def test_build_stages_have_independent_budgets_and_sequential_pool_demand(self):
         stages = {stage["stage"]: stage for stage in NORMAL_STAGES}

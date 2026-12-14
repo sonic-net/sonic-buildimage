@@ -2,6 +2,9 @@ parameters:
 - name: vsOnly
   type: boolean
   default: false
+- name: skipVs
+  type: boolean
+  default: false
 - name: tree
   type: string
   values: [A, B, C, compare]
@@ -18,11 +21,12 @@ jobs:
     strategy:
       maxParallel: 3
       matrix:
-        vs:
-          buildPlatform: vs
-          arch: amd64
-          cacheNs: vs
-          buildTarget: target/sonic-vs.img.gz
+        ${{ if or(parameters.vsOnly, not(parameters.skipVs)) }}:
+          vs:
+            buildPlatform: vs
+            arch: amd64
+            cacheNs: vs
+            buildTarget: target/sonic-vs.img.gz
         ${{ if not(parameters.vsOnly) }}:
           broadcom:
             buildPlatform: broadcom

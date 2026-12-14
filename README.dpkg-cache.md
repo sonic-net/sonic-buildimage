@@ -129,6 +129,12 @@ using an A/B non-determinism baseline. Its default weekly run covers all eight
 platform legs. For an initial manual validation, select `vsOnly: true`; this
 runs the VS A/B/C jobs, comparison, and independent whole-tree audit.
 
+To keep a separately validated VS result and validate only the other seven
+platform legs, use `vsOnly: false` and `skipVs: true`. This excludes VS from
+all A/B/C and comparison matrices; it does not import or relabel the earlier VS
+artifacts. Record that result's original source and run separately.
+`vsOnly: true` takes precedence over `skipVs`. The default remains all eight legs.
+
 A, B, and C run in separate, sequential stages with a 24-hour budget per build
 and clean workspaces. This avoids spending one shared job timeout on three
 image builds, without increasing concurrent demand on the shared agent pools.

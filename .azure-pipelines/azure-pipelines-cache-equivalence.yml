@@ -7,6 +7,10 @@ parameters:
   displayName: Validate only VS before running the full matrix
   type: boolean
   default: false
+- name: skipVs
+  displayName: Skip VS in the full matrix (validate VS separately)
+  type: boolean
+  default: false
 - name: reuseBuildId
   displayName: Recover VS using matching fresh B and cached C from this build (0 disables)
   type: number
@@ -85,6 +89,7 @@ stages:
     - template: cache-equivalence-jobs.yml
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
+        skipVs: ${{ parameters.skipVs }}
         tree: A
 
   - stage: BuildB
@@ -93,6 +98,7 @@ stages:
     - template: cache-equivalence-jobs.yml
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
+        skipVs: ${{ parameters.skipVs }}
         tree: B
 
   - stage: BuildC
@@ -101,6 +107,7 @@ stages:
     - template: cache-equivalence-jobs.yml
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
+        skipVs: ${{ parameters.skipVs }}
         tree: C
 
   - stage: Compare
@@ -109,6 +116,7 @@ stages:
     - template: cache-equivalence-jobs.yml
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
+        skipVs: ${{ parameters.skipVs }}
         tree: compare
 
 - ${{ if ne(parameters.reuseABuildId, 0) }}:
