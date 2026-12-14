@@ -51,17 +51,114 @@
       "matchStrings": ["ifeq \\(\\$\\(BLDENV\\), trixie\\)[\\s\\S]*?FIPS_GOLANG_VERSION = (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "go",
       "datasourceTemplate": "golang-version"
+    },
+    {
+      "description": "Python packages a Dockerfile template pins on a pip3, python3 -m pip or uv pip install command, such as pip3 install redis==5.0.1. The version freeze records what each build installed, but an explicit == overrides it, so such a pin moves only when it is edited here; the freeze job records the new version afterwards. The first expression takes one install command, through its line continuations, up to the next &&, ; or |, so a Jinja comparison, an apt pkg=version or a python3 -c expression is never read. The second takes each name==version in it; extras are dropped and the name is normalized as PyPI does. pip2 commands are left alone: no current release supports Python 2",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)Dockerfile[^/]*$/"],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "(?:pip3|python3 -m pip|uv pip) install(?:[^\\n&;|\\\\]|\\\\[\\s\\S])*",
+        "[\\s\"'](?<depName>[A-Za-z0-9][A-Za-z0-9._-]*)(?:\\[[^\\]\\s]*\\])?==(?<currentValue>\\d[^\\s\"'\\\\;&|,]*)"
+      ],
+      "depNameTemplate": "{{{replace '[-_.]+' '-' (lowercase depName)}}}",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "description": "Python packages docker-ptf installs through the install_offending_packages macro, pinned in its offending_packages list. grpcio-tools there moves with grpcio on a pip3 install line, which the rule above reads",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)Dockerfile[^/]*$/"],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "\\{% set offending_packages = \\[[^\\]]*\\]",
+        "\"(?<depName>[A-Za-z0-9][A-Za-z0-9._-]*)==(?<currentValue>\\d[^\"]*)\""
+      ],
+      "depNameTemplate": "{{{replace '[-_.]+' '-' (lowercase depName)}}}",
+      "datasourceTemplate": "pypi"
     }
   ],
   "packageRules": [
     {
-      "description": "Renovate merges the updates the preset labels automerge: security updates below a major version, except patched modules. It merges on a later run, once every check on the head commit has passed, not only the required ones, and the renovate-approve app has approved the pull request. Reviewers are still assigned, so one that fails reaches them.",
+      "description": "Renovate merges the updates the preset labels automerge: security updates below a major version, except patched modules. Renovate ignores check results (ignoreTests) and tries to merge on each run once the renovate-approve app has approved the pull request; GitHub rejects the merge until the branch's required checks pass, so optional checks such as ms_conflict no longer hold it. Reviewers are still assigned. They are rebased only on a conflict, not each time master moves as the preset does: CI here runs 10 to 13 hours and master moves every few hours, so each rebase cancelled the run, and master does not require a branch to be up to date to merge.",
       "matchJsonata": ["isVulnerabilityAlert = true and $not('patched-module' in addLabels)"],
       "matchUpdateTypes": ["patch", "minor"],
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false,
-      "assignAutomerge": true
+      "assignAutomerge": true,
+      "ignoreTests": true,
+      "rebaseWhen": "conflicted"
+    },
+    {
+      "description": "Major updates of Docker and containerd land in one pull request. docker-ce 29 requires containerd.io 2.1.5 or later, so either major alone fails every image build",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["docker-ce", "containerd.io"],
+      "groupName": "docker engine"
+    },
+    {
+      "description": "A Dockerfile template's pip pins are proposed only in releases that support the Python of the image they install into: trixie's 3.13 unless a rule below says otherwise. docker-ptf takes 3.13 too: it starts from trixie except for armhf and arm64 builds under QEMU, which start from bullseye, and its grpcio pin already needs Python 3.10. With constraintsFiltering strict, Renovate drops a PyPI release whose Requires-Python excludes that version. A release that declares no Requires-Python is kept. When a security fix needs a newer Python than the image has, as for setuptools, pip and pillow on bullseye, the pin gets no update at all and is left for a person",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "constraints": { "python": "3.13" },
+      "constraintsFiltering": "strict"
+    },
+    {
+      "description": "Python 3.11: the bookworm images and the containers built on them, docker-sonic-vs and Cisco's syncd rpc container. Bookworm is still built on master; it is on the 202611 removal list (sonic-net/SONiC#2465), and this rule goes with it",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "matchFileNames": ["**/*bookworm*/Dockerfile*", "platform/vs/docker-sonic-vs/Dockerfile.j2", "platform/cisco/docker-syncd-cisco-rpc/Dockerfile.j2"],
+      "constraints": { "python": "3.11" }
+    },
+    {
+      "description": "Python 3.9: the bullseye images, still built on master and on the same removal list as bookworm",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "matchFileNames": ["**/*bullseye*/Dockerfile*"],
+      "constraints": { "python": "3.9" }
+    },
+    {
+      "description": "Python 3.12: docker-sonic-mgmt starts from Ubuntu 24.04, and its uv venv uses the system Python",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "matchFileNames": ["dockers/docker-sonic-mgmt/Dockerfile.j2"],
+      "constraints": { "python": "3.12" }
+    },
+    {
+      "description": "One pull request per Dockerfile template, so each builds and tests the container it changes and a failure points at one image. Patch and minor updates share it; major updates share a second one per template (separateMajorMinor), so a template's majors are reviewed and built together. Security updates still go to the preset's security groups",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "groupName": "pip pins in {{{replace '/' ' / ' packageFileDir}}}",
+      "separateMinorPatch": false
+    },
+    {
+      "description": "docker-platform-monitor installs grpcio and grpcio-tools at the version the trixie build container has, and grpcio-tools bounds protobuf there, so the three move in one pull request across both templates",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "matchFileNames": ["sonic-slave-trixie/Dockerfile.j2", "dockers/docker-platform-monitor/Dockerfile.j2"],
+      "matchDepNames": ["grpcio", "grpcio-tools", "protobuf"],
+      "groupName": "grpcio in sonic-slave-trixie and docker-platform-monitor"
+    },
+    {
+      "description": "grpcio-tools requires the grpcio of its own release and bounds protobuf, so a new grpcio often needs a protobuf major. They are not split into a minor and a major pull request, each of which would fail alone",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "matchDepNames": ["grpcio", "grpcio-tools", "protobuf"],
+      "separateMajorMinor": false
+    },
+    {
+      "description": "The clang bindings call the libclang that Debian installs, so they stay on the major each template pins: 19 for trixie's libclang 19, 14 for bookworm's libclang 14 and for docker-syncd-bluefield",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "matchDepNames": ["clang"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "The preset updates hand-pinned versions on release branches. These pins are not: a newer Python package changes the image rather than fixing it, so release branches take security updates to them only. The release branches are named in the JSONata rather than in matchBaseBranches, which the config validator rejects in a file that does not set baseBranchPatterns itself; the preset sets them",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "matchJsonata": ["$contains(baseBranch, /^(20261[12]|20(2[7-9]|[3-9][0-9])(0[1-9]|1[0-2]))$/) and $not(isVulnerabilityAlert = true)"],
+      "enabled": false
     }
   ]
 }
