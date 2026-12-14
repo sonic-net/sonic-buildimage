@@ -38,8 +38,6 @@
     },
     "MCLAG_UNIQUE_IP_VLAN_4095_TEST": {
         "desc": "MCLAG unique ip on Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
+        "eStrKey": "Pattern"
     }
 }
