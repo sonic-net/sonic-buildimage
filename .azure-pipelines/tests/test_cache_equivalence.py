@@ -65,9 +65,10 @@ class CacheEquivalenceTests(unittest.TestCase):
         self.cache.mkdir(parents=True)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        matrix = JOBS[0]["strategy"]["matrix"][
-            "${{ if or(parameters.vsOnly, not(parameters.skipVs)) }}"
-        ]["vs"]
+        matrix = next(
+            block["vs"] for block in JOBS[0]["strategy"]["matrix"].values()
+            if "vs" in block
+        )
         self.env = dict(
             os.environ,
             PATH=f"{self.bin}:{os.environ['PATH']}",
@@ -436,6 +437,8 @@ else:
             self.assertIn(
                 "${{ not(parameters.freshAOnly) }}", stages[name]["condition"],
             )
+        for job in JOBS:
+            self.assertNotIn("variables['freshABuildId']", job["condition"])
 
     def test_build_stages_have_independent_budgets_and_sequential_pool_demand(self):
         stages = {stage["stage"]: stage for stage in NORMAL_STAGES}
