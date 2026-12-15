@@ -96,8 +96,9 @@
       "enabled": false
     },
     {
-      "description": "Bazel's VS image does not read the host Python lock yet",
-      "matchFileNames": ["files/host-python/**"],
+      "description": "Host Python pins copied from another file move with it: grpcio and grpcio-tools with sonic-py-common's gNOI generator, the others with the wheel whose setup.py pins them",
+      "matchFileNames": ["files/host-python/requirements.in"],
+      "matchPackageNames": ["grpcio", "grpcio-tools", "bitarray", "pycairo", "www-authenticate", "jsonschema"],
       "enabled": false
     },
     {
