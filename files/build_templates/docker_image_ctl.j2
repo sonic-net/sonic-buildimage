@@ -150,11 +150,11 @@ function preStartAction()
         systemctl stop watchdog-control.service
     fi
 {%- elif docker_container_name in ["snmp", "gnmi"] %}
-    # gnmi.service runs as the admin user; decode-syseeprom needs root.
+    # The gNMI launcher runs as admin. The EEPROM and Redis writer secret need root.
     local serial
     if serial=$(sudo -n decode-syseeprom -s 2>/dev/null) && [ -n "$serial" ] && [[ "$serial" != None && "$serial" != Failed* ]]; then
-        $SONIC_DB_CLI --authenticate -s STATE_DB HSET 'DEVICE_METADATA|localhost' chassis_serial_number "$serial"
-    elif [ "$($SONIC_DB_CLI --authenticate -s STATE_DB HSETNX 'DEVICE_METADATA|localhost' chassis_serial_number "N/A")" = "1" ]; then
+        {% if docker_container_name == "gnmi" %}sudo -n {% endif %}$SONIC_DB_CLI --authenticate -s STATE_DB HSET 'DEVICE_METADATA|localhost' chassis_serial_number "$serial"
+    elif [ "$({% if docker_container_name == "gnmi" %}sudo -n {% endif %}$SONIC_DB_CLI --authenticate -s STATE_DB HSETNX 'DEVICE_METADATA|localhost' chassis_serial_number "N/A")" = "1" ]; then
         echo "Cannot fetch system eeprom information. Set chassis serial number to N/A."
     else
         echo "Cannot fetch system eeprom information. Keeping existing chassis serial number."
@@ -335,8 +335,17 @@ function postStartAction()
         # database will try to access to all other instance database-config.json. If other instance
         # database-config.json files are not ready yet, it will generate the sonic-db-cli core files.
 	waitForAllInstanceDatabaseConfigJsonFilesReady
-        until [[ ($(docker exec -i database$DEV pgrep -x -c supervisord) -gt 0) && ($($SONIC_DB_CLI -s PING | grep -c PONG) -gt 0) &&
-                 ($(docker exec -i database$DEV sonic-db-cli -s PING | grep -c PONG) -gt 0) ]]; do
+        local -a host_db_ping_options=(-s) db_ping_options=(-s)
+        # A DPU device can publish TCP-only remote databases to both views.
+        if [[ "$IS_DPU_DEVICE" == "true" ]]; then
+            host_db_ping_options=()
+            db_ping_options=()
+        elif [[ "$DATABASE_TYPE" == "dpudb" ]]; then
+            # On a SmartSwitch host, only the DPU container probe uses TCP.
+            db_ping_options=()
+        fi
+        until [[ ($(docker exec -i database$DEV pgrep -x -c supervisord) -gt 0) && ($($SONIC_DB_CLI "${host_db_ping_options[@]}" PING | grep -c PONG) -gt 0) &&
+                 ($(docker exec -i database$DEV sonic-db-cli "${db_ping_options[@]}" PING | grep -c PONG) -gt 0) ]]; do
           sleep 1;
         done
 

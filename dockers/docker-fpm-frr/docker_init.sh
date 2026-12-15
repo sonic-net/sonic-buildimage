@@ -6,7 +6,7 @@ mkdir -p /etc/supervisor/conf.d
 get_restart_enable()
 {
     local value
-    if ! value=$(sonic-db-cli STATE_DB hget "$1" enable); then
+    if ! value=$(sonic-db-cli -s STATE_DB hget "$1" enable); then
         logger -p error "Failed to read '$1' from STATE_DB, assuming it is not enabled"
     fi
     echo "$value"
