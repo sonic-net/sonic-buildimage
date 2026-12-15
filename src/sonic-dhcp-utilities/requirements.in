@@ -6,7 +6,7 @@ psutil
 freezegun
 # Keep the test runtime compatible with the already selected image closure.
 python-dateutil==2.9.0.post0
-markupsafe==3.0.3
+markupsafe==3.0.4
 six==1.17.0
 
 # Preserve the existing setup.cfg coverage gate.

@@ -44,7 +44,7 @@ permissions:
 
 jobs:
   native:
-    name: Native Sysmgr packages (amd64)
+    name: "[OPTIONAL] Native Sysmgr packages (amd64)"
     if: inputs.vs_artifact_id != '' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: [self-hosted, linux, bazel-x64]
     timeout-minutes: 45
