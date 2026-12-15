@@ -1,5 +1,5 @@
 CC = g++
-CFLAGS_COMMON = -ansi -fPIC -std=c++11 -Wall -Wcast-align -Wcast-qual \
+CXXFLAGS_COMMON = -ansi -fPIC -std=c++11 -Wall -Wcast-align -Wcast-qual \
     -Wconversion -Wdisabled-optimization -Werror -Wextra -Wfloat-equal \
     -Wformat=2 -Wformat-nonliteral -Wformat-security -Wformat-y2k \
     -Wimport -Winit-self -Winline -Winvalid-pch -Wlong-long \
@@ -11,7 +11,7 @@ CFLAGS_COMMON = -ansi -fPIC -std=c++11 -Wall -Wcast-align -Wcast-qual \
     -Wunused -Wvariadic-macros -Wwrite-strings -Wno-switch-default \
     -Wconversion -Wlong-long
 
-CFLAGS += -g -std=c++11
+CXXFLAGS += -g -std=c++11
 LIBS += -lpthread -lutil
 
 DSSERVE = dsserve
@@ -22,10 +22,10 @@ BCMCMD = bcmcmd
 all: $(DSSERVE) $(BCMCMD)
 
 $(DSSERVE): dsserve.cpp dsserve.h
-	$(CC) -o $@ $< $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(LIBS)
+	$(CC) -o $@ $< $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $(LIBS)
 
 $(BCMCMD): bcmcmd.cpp dsserve.h
-	$(CC) -o $@ $< $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) $(CFLAGS_COMMON) $(LDFLAGS) $(LIBS)
+	$(CC) -o $@ $< $(CPPFLAGS) $(CXXFLAGS) $(CXXFLAGS_COMMON) $(LDFLAGS) $(LIBS)
 
 install:
 	install -d $(DESTDIR)/usr/bin
