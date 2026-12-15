@@ -68,5 +68,14 @@
         "eStr": [
             "Vlan4095 is reserved"
         ]
+    },
+    "DHCPv4_RELAY_WITH_DEFAULT_SERVER_VRF": {
+        "desc": "Use the default routing table without creating a VRF row."
+    },
+    "DHCPv4_RELAY_WITH_UNKNOWN_SERVER_VRF": {
+        "desc": "Reject a named server VRF that does not exist.",
+        "eStr": [
+            "Invalid union value"
+        ]
     }
 }

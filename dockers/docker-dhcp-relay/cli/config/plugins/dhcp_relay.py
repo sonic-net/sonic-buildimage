@@ -542,8 +542,21 @@ def dhcp_relay_ipv4_helper():
 @clicommon.pass_db
 def add_dhcp_relay_ipv4_helper(db, vid, dhcp_relay_helpers, source_interface, link_selection, vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count, relay_type):
     get_target_relay_type(IPV4, relay_type)
-    add_dhcpv4_relay.callback(",".join(dhcp_relay_helpers), "Vlan" + str(vid), source_interface, link_selection,
-                              vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
+    vlan_name = "Vlan" + str(vid)
+    existing = db.cfgdb.get_entry(DHCPV4_RELAY_TABLE, vlan_name)
+    added = set()
+    for server in dhcp_relay_helpers:
+        if server in added:
+            click.get_current_context().fail("Find duplicate DHCP relay ip {} in add list".format(server))
+        if server in existing.get("dhcpv4_servers", []):
+            click.get_current_context().fail("{} is already a DHCP relay for {}".format(server, vlan_name))
+        added.add(server)
+    if existing:
+        update_dhcpv4_relay.callback(vlan_name, ",".join(dhcp_relay_helpers), source_interface, link_selection,
+                                    vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
+    else:
+        add_dhcpv4_relay.callback(",".join(dhcp_relay_helpers), vlan_name, source_interface, link_selection,
+                                 vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
 
 @dhcp_relay_ipv4_helper.command("update")
 @click.argument("vid", metavar="<vid>", required=True, type=int)

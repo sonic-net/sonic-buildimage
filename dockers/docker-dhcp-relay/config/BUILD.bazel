@@ -13,6 +13,7 @@ exports_files([
 
 _FILES = {
     "docker_init.sh": "usr/bin/docker_init.sh",
+    "start_dhcp4relay.sh": "usr/bin/start_dhcp4relay.sh",
     "start.sh": "usr/bin/start.sh",
     "docker-dhcp-relay.supervisord.conf.j2": "usr/share/sonic/templates/docker-dhcp-relay.supervisord.conf.j2",
     "wait_for_intf.sh.j2": "usr/share/sonic/templates/wait_for_intf.sh.j2",

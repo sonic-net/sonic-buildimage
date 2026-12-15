@@ -181,7 +181,7 @@ reload_migrated_configdb()
     # the validation, which -f skips when no file name is given, and leave the
     # errors in the log.
     echo "Reloading existing config db without YANG validation..."
-    config reload -y -n -f || return 1
+    SONIC_DHCP_RELAY_BOOT_MIGRATION=1 config reload -y -n -f || return 1
     logger -t config-setup -p user.warning \
         "Loaded the config db migrated from the previous image without YANG validation," \
         "because 'config reload' failed on it. Fix the errors logged before this message."
@@ -625,6 +625,42 @@ do_db_migration()
     fi
 }
 
+# Convert relay configuration independently in every local database. A relay
+# failure must not make config-setup fail for management, routing and swss.
+do_dhcp_relay_migration()
+{
+    [[ -f /usr/share/sonic/dhcpv4-relay-native-only ]] || return 0
+    local namespace boot_id
+    local -a namespaces=("") db_args=() migrator_args=()
+    if [[ $NUM_ASIC -gt 1 ]]; then
+        local index
+        for ((index=0; index<NUM_ASIC; index++)); do
+            namespaces+=("asic$index")
+        done
+    fi
+    boot_id=$(cat /proc/sys/kernel/random/boot_id) || return 0
+    for namespace in "${namespaces[@]}"; do
+        db_args=()
+        migrator_args=()
+        if [[ -n "$namespace" ]]; then
+            db_args=(-n "$namespace")
+            migrator_args=(-n "$namespace")
+        fi
+        sonic-db-cli "${db_args[@]}" STATE_DB HMSET "DHCP_RELAY_MIGRATION|STATE" \
+            state pending boot_id "$boot_id" error ""
+        if ! /usr/local/bin/db_migrator.py "${migrator_args[@]}" -o migrate_dhcp_relay; then
+            sonic-db-cli "${db_args[@]}" STATE_DB HMSET "DHCP_RELAY_MIGRATION|STATE" \
+                state failed
+            if [[ -z "$(sonic-db-cli "${db_args[@]}" STATE_DB HGET "DHCP_RELAY_MIGRATION|STATE" error)" ]]; then
+                sonic-db-cli "${db_args[@]}" STATE_DB HSET "DHCP_RELAY_MIGRATION|STATE" error \
+                    "DHCP relay migrator could not run; inspect config-setup logs"
+            fi
+            logger -t config-setup -p user.err "DHCP relay migration failed in ${namespace:-host}"
+        fi
+    done
+    return 0
+}
+
 # Perform configuration migration from backup copy.
 #  - This step is performed when a new image is installed and SONiC switch boots into it
 do_config_migration()
@@ -649,7 +685,7 @@ do_config_migration()
         load_cold_booted_namespaces
         do_db_migration || return 1
         rm -f /etc/sonic/pending_config_migration
-        exit 0
+        return 0
     elif check_all_config_db_present; then
         echo "Use config_db.json from old system..."
         reload_migrated_configdb || return 1
@@ -797,6 +833,7 @@ fi
 # Process switch bootup event
 if [ "$CMD" = "boot" ]; then
     boot_config || exit 1
+    do_dhcp_relay_migration
 fi
 
 # Process factory default configuration creation request

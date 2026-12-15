@@ -98,6 +98,8 @@ def write_config(client, data):
 def write_interface_state(client, data):
     """Mirror readiness for the probe's already configured private interfaces."""
     client.flushdb()
+    client.hset("DHCP_RELAY_MIGRATION|STATE", mapping={
+        "state": "ready", "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip()})
     for table in ("INTERFACE", "VLAN_INTERFACE", "PORTCHANNEL_INTERFACE"):
         for key in data.get(table, {}):
             if "|" in key:

@@ -1623,6 +1623,14 @@ filegroup(
 py_test(
     name = "dhcp_relay_boot_test",
     srcs = ["dhcp_relay_boot_test.py"],
-    args = ["$(rootpath //files/image_config:config-setup/config-setup)"],
-    data = ["//files/image_config:config-setup/config-setup"],
+    args = [
+        "$(rootpath //files/image_config:config-setup/config-setup)",
+        "$(rootpath //dockers/docker-dhcp-relay:start_dhcp4relay.sh)",
+        "$(rootpath //files/build_templates:docker_image_ctl.j2)",
+    ],
+    data = [
+        "//files/image_config:config-setup/config-setup",
+        "//dockers/docker-dhcp-relay:start_dhcp4relay.sh",
+        "//files/build_templates:docker_image_ctl.j2",
+    ],
 )

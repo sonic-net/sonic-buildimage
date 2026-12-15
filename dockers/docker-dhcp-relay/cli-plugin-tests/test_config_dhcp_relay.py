@@ -132,6 +132,19 @@ class TestConfigDhcpRelay(object):
         assert "192.0.2.10" in db.cfgdb.get_entry(table, "Vlan1000")[field]
         assert run_command.call_count == restarts
 
+    def test_compatibility_helper_add_appends_and_preserves_options(self, mock_cfgdb):
+        db = Db()
+        db.cfgdb = mock_cfgdb
+        db.cfgdb.set_entry("DHCPV4_RELAY", "Vlan1000", {
+            "dhcpv4_servers": ["192.0.2.1"], "max_hop_count": "7", "agent_relay_mode": "replace"})
+        runner = CliRunner()
+        for address in ("192.0.2.2", "192.0.2.3"):
+            result = runner.invoke(dhcp_relay.dhcp_relay, ["ipv4", "helper", "add", "1000", address], obj=db)
+            assert result.exit_code == 0, result.output
+        assert db.cfgdb.get_entry("DHCPV4_RELAY", "Vlan1000") == {
+            "dhcpv4_servers": ["192.0.2.1", "192.0.2.2", "192.0.2.3"],
+            "max_hop_count": "7", "agent_relay_mode": "replace"}
+
     def test_config_dhcp_relay_add_del_with_nonexist_vlanid_ipv4(self, mock_cfgdb, op):
         runner = CliRunner()
         db = Db()
@@ -203,7 +216,7 @@ class TestConfigDhcpRelay(object):
             print(result.output)
             assert result.exit_code != 0
             if version == "ipv4_dhcp":
-                assert "DHCPv4 relay entry for Vlan1000 already exists. Use 'update' instead." in result.output
+                assert "{} is already a DHCP relay for Vlan1000".format(exist_ip) in result.output
             else:
                 assert "{} is already a DHCP relay for Vlan1000".format(exist_ip) in result.output
             assert mock_run_command.call_count == 0
@@ -417,10 +430,7 @@ class TestConfigDhcpRelay(object):
             print(result.exit_code)
             print(result.output)
             assert result.exit_code != 0
-            if version == "ipv4_dhcp" and op == "add":
-                assert "Error: DHCPv4 relay entry for Vlan1000 already exists. Use 'update' instead." in result.output
-            else:
-                assert "Error: Find duplicate DHCP relay ip {} in {} list".format(test_ip, op) in result.output
+            assert "Error: Find duplicate DHCP relay ip {} in {} list".format(test_ip, op) in result.output
             assert mock_run_command.call_count == 0
 
     def test_config_add_dhcp_relay_ipv6_with_non_entry(self, mock_cfgdb):

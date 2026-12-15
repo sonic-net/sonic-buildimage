@@ -79,7 +79,8 @@ class TestCfgGen(object):
             'hwsku': 'Force10-S6000',
             'platform': 'x86_64-kvm_x86_64-r0',
             'type': 'LeafRouter',
-            'yang_config_validation': 'disable'
+            'yang_config_validation': 'disable',
+            'has_sonic_dhcpv4_relay': 'True'
         })
 
 
@@ -203,15 +204,14 @@ class TestCfgGen(object):
             "Vlan100": {
                 "admin_status": "up",
                 "description": "server_vlan",
-                "dhcp_servers": [
-                    "192.169.1.1",
-                    "198.169.1.1",
-                    "199.169.1.2"
-                ],
                 "mtu": "9100",
                 "vlanid": "100"
             }
         })
+
+    def test_native_relay_table(self):
+        output = json.loads(self.run_script_with_yang_arg(["--var-json", "DHCPV4_RELAY"]))
+        assert output["Vlan100"]["dhcpv4_servers"] == ["192.169.1.1", "198.169.1.1", "199.169.1.2"]
 
     def test_vlan_interface(self):
         arg = ["--var-json", "VLAN_INTERFACE"]

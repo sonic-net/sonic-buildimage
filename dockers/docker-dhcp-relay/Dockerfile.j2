@@ -39,7 +39,7 @@ RUN pip3 install psutil
 RUN apt-get remove -y build-essential     \
                 python3-dev
 
-COPY ["docker_init.sh", "start.sh", "/usr/bin/"]
+COPY ["docker_init.sh", "start.sh", "start_dhcp4relay.sh", "/usr/bin/"]
 COPY ["files/wait_for_dependent_startup.sh", "/usr/bin/"]
 COPY ["docker-dhcp-relay.supervisord.conf.j2", "wait_for_intf.sh.j2", "/usr/share/sonic/templates/"]
 COPY ["dhcpv4-sonic-relay.agents.j2", "dhcpv6-relay.agents.j2", "dhcp-relay.monitors.j2", "/usr/share/sonic/templates/"]

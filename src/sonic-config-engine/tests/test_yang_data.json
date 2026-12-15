@@ -154,7 +154,8 @@
                 "hwsku": "Force10-S6000",
                 "type": "LeafRouter",
                 "platform": "x86_64-kvm_x86_64-r0",
-                "yang_config_validation": "disable"
+                "yang_config_validation": "disable",
+                "has_sonic_dhcpv4_relay": "True"
             }
         }
     },
@@ -304,11 +305,6 @@
                 {
                     "admin_status": "up",
                     "description": "server_vlan",
-                    "dhcp_servers": [
-                        "192.169.1.1",
-                        "198.169.1.1",
-                        "199.169.1.2"
-                    ],
                     "mtu": "9100",
                     "name": "Vlan100",
                     "vlanid": 100
@@ -393,6 +389,20 @@
                     "isolateStatus": "False",
                     "lanes": "0",
                     "forceUnisolateStatus": "0"
+                }
+            ]
+        }
+    },
+    "sonic-dhcpv4-relay:sonic-dhcpv4-relay": {
+        "sonic-dhcpv4-relay:DHCPV4_RELAY": {
+            "DHCPV4_RELAY_LIST": [
+                {
+                    "name": "Vlan100",
+                    "dhcpv4_servers": [
+                        "192.169.1.1",
+                        "198.169.1.1",
+                        "199.169.1.2"
+                    ]
                 }
             ]
         }
