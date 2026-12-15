@@ -399,7 +399,7 @@ class SourceWorkflowTest(unittest.TestCase):
         self.assertNotIn("source", workflow_jobs)
         self.assertNotIn("syncd-contracts", workflow_jobs)
         checks = workflow_jobs["checks"]
-        self.assertIn("name: OCI regression checks (AMD64)", checks)
+        self.assertIn('name: "[OPTIONAL] OCI regression checks (AMD64)"', checks)
         self.assertIn("runs-on: [self-hosted, Linux, X64, ubuntu-x64]", checks)
         self.assertRegex(workflow_jobs["vs_container"], r"(?m)^    needs: (?:checks|\[checks\])$")
         for name, step in steps(checks).items():
