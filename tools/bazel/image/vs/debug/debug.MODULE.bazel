@@ -1,0 +1,57 @@
+# These runtime modules keep their prepared upstream sources in private
+# repositories. Expose the source sets used by the VS debugger.
+single_version_override(
+    module_name = "audisp-tacplus",
+    patches = ["//tools/bazel/image/vs/debug:audisp-tacplus-debug-sources.patch"],
+    patch_strip = 1,
+)
+
+single_version_override(
+    module_name = "libnss-tacplus",
+    patches = ["//tools/bazel/image/vs/debug:libnss-tacplus-debug-sources.patch"],
+    patch_strip = 1,
+)
+
+single_version_override(
+    module_name = "pam-tacplus",
+    patches = ["//tools/bazel/image/vs/debug:pam-tacplus-debug-sources.patch"],
+    patch_strip = 1,
+)
+
+single_version_override(
+    module_name = "sonic-fips",
+    patches = ["//tools/bazel/image/vs/debug:sonic-fips-debug-sources.patch"],
+    patch_strip = 1,
+)
+
+# Sairedis builds against the registered version of its nested SAI gitlink.
+bazel_dep(name = "sai", version = "1.19.2.sonic.1", repo_name = "sai_source")
+
+# Keep source paths from the Make debug installer, including submodule roots
+# that contain their own Bazel package boundaries.
+vs_debug_checkouts = use_repo_rule("//tools/bazel/image/vs/debug:sources.bzl", "checkout_sources")
+vs_debug_checkouts(
+    name = "vs_debug_checkouts",
+    checkout_dirs = [
+        "src/iccpd",
+        "src/libraries/sonic-fib",
+        "src/libteam",
+        "src/sonic-eventd",
+        "src/sonic-frr/dplane_fpm_sonic",
+        "src/sonic-sysmgr",
+    ],
+    modules = {
+        "@bash_tacplus//:MODULE.bazel": "src/tacacs/bash_tacplus",
+        "@hsflowd//:MODULE.bazel": "src/sflow/hsflowd/host-sflow",
+        "@libpsample//:MODULE.bazel": "src/sflow/psample/libpsample",
+        "@libteam//:MODULE.bazel": "src/libteam/libteam-1.31",
+        "@sflowtool//:MODULE.bazel": "src/sflow/sflowtool/sflowtool",
+        "@sai_source//:MODULE.bazel": "src/sonic-sairedis/SAI",
+        "@sonic_dash_api//:MODULE.bazel": "src/sonic-dash-api",
+        "@sonic_pins//:MODULE.bazel": "src/sonic-p4rt/sonic-pins",
+        "@sonic_sairedis//:MODULE.bazel": "src/sonic-sairedis",
+        "@sonic_swss//:MODULE.bazel": "src/sonic-swss",
+        "@sonic_swss_common//:MODULE.bazel": "src/sonic-swss-common",
+        "@sonic_wpa_supplicant//:MODULE.bazel": "src/wpasupplicant/sonic-wpa-supplicant",
+    },
+)

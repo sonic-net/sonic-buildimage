@@ -3,7 +3,7 @@ azure-common==1.1.28
 azure-nspkg==3.0.2
 azure-storage==0.36.0
 bcrypt==4.2.0
-bitarray==2.8.1
+bitarray==2.8.5
 blessed==1.21.0
 blkinfo==0.2.0
 build==1.6.1

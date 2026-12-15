@@ -54,9 +54,10 @@ base because Make installs `libssl-dev` here. Debian's separately packaged legac
 OpenSSL provider remains an imported APT dependency.
 
 `docker-config-engine-trixie` adds Common's C++ library, database CLI and Python
-binding; libnl; libyang and its Python binding; eventd; the Rust supervisor
-listener; the config-engine, py-common, YANG management, containercfgd and Python
-supervisor wheels; and the source-owned YANG models. The models package retains
+binding, libnl, libyang and its Python binding, eventd, the Rust supervisor
+listener, and the Rust container configuration daemon used by syslog rate limiting.
+It also installs the config-engine, py-common, YANG management and Python supervisor
+wheels, along with the source-owned YANG models. The models package retains
 its Python distribution metadata and both Python and CVL model directories, so
 pip in Make-built child containers can satisfy config-engine's model dependency.
 Eventd's separate rsyslog

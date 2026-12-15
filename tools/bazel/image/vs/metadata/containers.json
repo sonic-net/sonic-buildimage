@@ -347,6 +347,65 @@
       "default_feature_owner": "",
       "default_feature_state_enabled": "y"
     },
+    "docker-dhcp-server": {
+      "manifest": {
+        "version": "1.0.0",
+        "package": {
+          "version": "1.0.0",
+          "depends": [],
+          "name": "dhcp-server"
+        },
+        "service": {
+          "name": "dhcp_server",
+          "requires": [
+            "config-setup"
+          ],
+          "after": [
+            "swss",
+            "syncd"
+          ],
+          "before": [],
+          "dependent-of": [],
+          "asic-service": false,
+          "host-service": true,
+          "warm-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "fast-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "syslog": {
+            "support-rate-limit": false
+          },
+          "post-start-action": "",
+          "pre-shutdown-action": ""
+        },
+        "container": {
+          "privileged": false,
+          "volumes": [
+            "/etc/localtime:/etc/localtime:ro",
+            "/etc/sonic:/etc/sonic:ro"
+          ],
+          "tmpfs": [
+            "/tmp/",
+            "/var/tmp/"
+          ]
+        },
+        "cli": {
+          "config": "/cli/config/plugins/dhcp_server.py",
+          "show": "/cli/show/plugins/show_dhcp_server.py",
+          "clear": "/cli/clear/plugins/clear_dhcp_server.py"
+        }
+      },
+      "run_options": "",
+      "local_package": true,
+      "installed": false,
+      "default_feature_owner": "",
+      "default_feature_state_enabled": "y",
+      "optional": true
+    },
     "docker-eventd": {
       "manifest": {
         "version": "1.0.0",
@@ -577,6 +636,98 @@
       "run_options": "-t --pid=host -v /lib/systemd/system:/lib/systemd/system:rw -v /etc/sonic:/etc/sonic:ro -v /var/run/gnmi:/var/run/gnmi:ro -v /etc/localtime:/etc/localtime:ro",
       "local_package": false,
       "installed": true,
+      "default_feature_owner": "",
+      "default_feature_state_enabled": ""
+    },
+    "docker-hft": {
+      "manifest": {
+        "version": "1.0.0",
+        "package": {
+          "version": "1.0.0",
+          "depends": [],
+          "name": "hft"
+        },
+        "service": {
+          "name": "hft",
+          "requires": [],
+          "after": [],
+          "before": [],
+          "dependent-of": [],
+          "post-start-action": "",
+          "pre-shutdown-action": "",
+          "asic-service": true,
+          "host-service": false,
+          "warm-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "fast-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "syslog": {
+            "support-rate-limit": true
+          }
+        },
+        "container": {
+          "privileged": false,
+          "volumes": [],
+          "tmpfs": []
+        },
+        "cli": {
+          "config": "",
+          "show": "",
+          "clear": ""
+        }
+      },
+      "run_options": "-t --cap-add=NET_ADMIN -v /etc/sonic:/etc/sonic:ro -v /etc/localtime:/etc/localtime:ro",
+      "local_package": false,
+      "installed": true,
+      "default_feature_owner": "",
+      "default_feature_state_enabled": ""
+    },
+    "docker-iccpd": {
+      "manifest": {
+        "version": "1.0.0",
+        "package": {
+          "version": "1.0.0",
+          "depends": [],
+          "name": ""
+        },
+        "service": {
+          "name": "iccpd",
+          "requires": [],
+          "after": [],
+          "before": [],
+          "dependent-of": [],
+          "asic-service": false,
+          "host-service": true,
+          "warm-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "fast-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "syslog": {
+            "support-rate-limit": true
+          }
+        },
+        "container": {
+          "privileged": false,
+          "volumes": [],
+          "tmpfs": []
+        },
+        "cli": {
+          "config": "",
+          "show": "",
+          "clear": ""
+        }
+      },
+      "run_options": "-t --cap-add=NET_ADMIN -v /etc/sonic:/etc/sonic:ro -v /etc/localtime:/etc/localtime:ro",
+      "local_package": false,
+      "installed": false,
       "default_feature_owner": "",
       "default_feature_state_enabled": ""
     },
@@ -916,6 +1067,51 @@
       "run_options": "-t --privileged --pid=host -v /lib/systemd/system:/lib/systemd/system:rw -v /etc/sonic:/etc/sonic:ro -v /etc/localtime:/etc/localtime:ro",
       "local_package": false,
       "installed": true,
+      "default_feature_owner": "",
+      "default_feature_state_enabled": ""
+    },
+    "docker-restapi-watchdog": {
+      "manifest": {
+        "version": "1.0.0",
+        "package": {
+          "version": "1.0.0",
+          "depends": [],
+          "name": "restapi_watchdog"
+        },
+        "service": {
+          "name": "restapi_watchdog",
+          "requires": [],
+          "after": [],
+          "before": [],
+          "dependent-of": [],
+          "asic-service": false,
+          "host-service": false,
+          "warm-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "fast-shutdown": {
+            "after": [],
+            "before": []
+          },
+          "syslog": {
+            "support-rate-limit": true
+          }
+        },
+        "container": {
+          "privileged": false,
+          "volumes": [],
+          "tmpfs": []
+        },
+        "cli": {
+          "config": "",
+          "show": "",
+          "clear": ""
+        }
+      },
+      "run_options": "-t -v /etc/localtime:/etc/localtime:ro -v /etc/sonic/credentials:/etc/sonic/credentials:ro",
+      "local_package": false,
+      "installed": false,
       "default_feature_owner": "",
       "default_feature_state_enabled": ""
     },
@@ -1477,6 +1673,67 @@
       "local_package": false,
       "installed": true,
       "default_feature_owner": "",
+      "default_feature_state_enabled": ""
+    },
+    "docker-sonic-redfish": {
+      "manifest": {
+        "version": "1.0.0",
+        "package": {
+          "version": "1.0.0",
+          "depends": [],
+          "name": "redfish"
+        },
+        "service": {
+          "name": "redfish",
+          "requires": [
+            "database"
+          ],
+          "after": [
+            "database"
+          ],
+          "before": [],
+          "dependent-of": [
+            "sonic.target"
+          ],
+          "asic-service": false,
+          "host-service": true,
+          "warm-shutdown": {
+            "before": [],
+            "after": []
+          },
+          "fast-shutdown": {
+            "before": [],
+            "after": []
+          },
+          "delayed": false,
+          "check_up_status": false,
+          "start-timeout": 0
+        },
+        "container": {
+          "privileged": false,
+          "volumes": [
+            "/etc/sonic:/etc/sonic:ro",
+            "/host/machine.conf:/host/machine.conf:ro",
+            "/var/lib/bmcweb:/var/lib/bmcweb:rw",
+            "/var/run/redis:/var/run/redis:rw",
+            "/var/run/dbus:/var/run/dbus:rw"
+          ],
+          "tmpfs": [],
+          "mount-points": [],
+          "environment": []
+        },
+        "cli": {
+          "auto-restart": "enabled",
+          "high-mem-alert": "disabled",
+          "set-owner": "local",
+          "fallback": false,
+          "state": "disabled"
+        }
+      },
+      "run_options": "-t -v /etc/sonic:/etc/sonic:ro -v /host/machine.conf:/host/machine.conf:ro -v /var/lib/bmcweb:/var/lib/bmcweb:rw -v /var/run/redis:/var/run/redis:rw -v /var/run/dbus:/var/run/dbus:rw",
+      "local_package": true,
+      "installed": true,
+      "default_feature_owner": "local",
       "default_feature_state_enabled": ""
     }
   }

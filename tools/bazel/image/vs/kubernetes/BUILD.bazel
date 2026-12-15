@@ -1,0 +1,42 @@
+"""Optional third-party Kubernetes binaries and original SONiC master service."""
+
+load("@tar.bzl", "tar")
+load(":deps.bzl", "MASTER_DEBS")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "apt.lock.json",
+    "requests.json",
+])
+
+# The pinned upstream DEBs all contain data.tar.xz and control.tar.xz.
+# Keep the bytes of each original TAR for host assembly and dpkg conffiles.
+[
+    genrule(
+        name = name + "_" + member,
+        srcs = [source],
+        outs = [name + "." + member + ".tar.xz"],
+        cmd = "$(BSDTAR_BIN) -xOf $< " + member + ".tar.xz > $@",
+        toolchains = ["@bsd_tar_toolchains//:resolved_toolchain"],
+    )
+    for name, source in MASTER_DEBS.items()
+    for member in [
+        "data",
+        "control",
+    ]
+]
+
+tar(
+    name = "configuration",
+    srcs = [
+        "//files/image_config:kubernetes/kubernetes_master_entrance.service",
+        "//files/image_config:kubernetes/kubernetes_master_entrance.sh",
+    ],
+    mtree = [
+        "usr/lib/systemd/system/kubernetes_master_entrance.service uid=0 gid=0 mode=0644 time=0 type=file content=$(location //files/image_config:kubernetes/kubernetes_master_entrance.service)",
+        "usr/bin/kubernetes_master_entrance.sh uid=0 gid=0 mode=0755 time=0 type=file content=$(location //files/image_config:kubernetes/kubernetes_master_entrance.sh)",
+        "etc/systemd/system/multi-user.target.wants/kubernetes_master_entrance.service uid=0 gid=0 mode=0777 time=0 type=link link=/usr/lib/systemd/system/kubernetes_master_entrance.service",
+        "etc/systemd/system/multi-user.target.wants/kubelet.service uid=0 gid=0 mode=0777 time=0 type=link link=/usr/lib/systemd/system/kubelet.service",
+    ],
+)

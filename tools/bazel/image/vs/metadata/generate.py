@@ -10,7 +10,7 @@ from tools.bazel.oci.manifest_labels import component_labels
 
 def render(spec, image, version, debug=False):
     if spec.get("schema") != 1:
-        raise ValueError("unsupported VS metadata schema")
+        raise ValueError("unsupported product metadata schema")
     if not version or any(c in version for c in "\r\n\0$"):
         raise ValueError("image version must be nonempty and contain no shell substitutions")
     manifest = copy.deepcopy(spec["containers"][image]["manifest"])
