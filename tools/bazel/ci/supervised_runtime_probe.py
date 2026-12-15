@@ -34,8 +34,12 @@ def main(image):
         assert os.access("/usr/bin/systemd_stub.py", os.X_OK)
         assert Path("/etc/supervisor/critical_processes").is_file()
         assert "restapi-sidecar#%syslogtag%" in Path("/etc/rsyslog.conf").read_text()
-    elif image in ("docker-gnmi-watchdog", "docker-bmp-watchdog"):
-        name, port = ("gnmi_watchdog", 51000) if image == "docker-gnmi-watchdog" else ("bmp_watchdog", 50060)
+    elif image in ("docker-gnmi-watchdog", "docker-bmp-watchdog", "docker-restapi-watchdog"):
+        name, port = {
+            "docker-gnmi-watchdog": ("gnmi_watchdog", 51000),
+            "docker-bmp-watchdog": ("bmp_watchdog", 50060),
+            "docker-restapi-watchdog": ("restapi_watchdog", 50100),
+        }[image]
         executable = "/usr/bin/" + name
         with subprocess.Popen([executable], stdout=sys.stderr, stderr=sys.stderr) as server:
             try:
@@ -62,6 +66,9 @@ def main(image):
                     assert shutil.which("gnmi_get"), "missing gNMI probe client"
                     xpaths = json.loads(Path("/cmd_list.json").read_bytes())["xpaths"]
                     assert xpaths and all(isinstance(path, str) and path for path in xpaths), xpaths
+                elif name == "restapi_watchdog":
+                    # Without a CONFIG_DB certificate record the watchdog skips the HTTPS check.
+                    assert response.status == 200 and result == {"restapi_status": "OK"}, (response.status, result)
                 else:
                     # This container has neither a Docker socket nor a BMP listener.
                     assert response.status == 500, result

@@ -1,0 +1,18 @@
+load("//tools/bazel/image/vs:kvm.bzl", "vs_installer_media", "vs_kvm_disk")
+
+# The standard VPP KVM build installs its VPP ONIE image using this same
+# single-ASIC recovery ISO. The platform and its runtime packages come from Make.
+vs_installer_media(
+    name = "installer_media",
+    installer = "//:target/sonic-vpp.bin",
+)
+
+vs_kvm_disk(
+    name = "sonic-vpp.img.gz",
+    media = ":installer_media",
+    recovery = "@vpp_onie_recovery//file",
+    platform = "x86_64-kvm_x86_64-r0",
+    asics = 1,
+    asic_type = "vpp",
+    target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+)

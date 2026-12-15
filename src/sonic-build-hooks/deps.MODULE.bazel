@@ -1,0 +1,8 @@
+# The default TRUSTED_GPG_URLS in rules/config supplies this APT key.
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+http_file(
+    name = "vs_microsoft_apt_key",
+    downloaded_file_path = "microsoft.asc",
+    sha256 = "2fa9c05d591a1582a9aba276272478c262e95ad00acf60eaee1644d93941e3c6",
+    urls = ["https://packages.microsoft.com/keys/microsoft.asc"],
+)

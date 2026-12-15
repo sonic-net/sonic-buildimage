@@ -1,1 +1,9 @@
-exports_files(["docker-orchagent.mk"])
+exports_files(["config", "docker-orchagent.mk"])
+
+# Native image parity tests compare the host commands against the Make owners.
+filegroup(
+    name = "container_image_rules",
+    testonly = True,
+    srcs = glob(["docker-*.mk"]),
+    visibility = ["//tools/bazel/image/vs:__pkg__"],
+)
