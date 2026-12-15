@@ -1,7 +1,7 @@
 # ElasticTest resolves both image groups from this Azure build ID.
 stages:
 - stage: SelectVSProducer
-  displayName: Check the fork's opt-in for this PR merge
+  displayName: Check the upstream approval tag for this PR merge
   dependsOn: []
   condition: >-
     and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'),
@@ -22,7 +22,7 @@ stages:
         repository=$(python3 tools/bazel/ci/select_vs_disk_producer.py \
           --pull-request "$SYSTEM_PULLREQUEST_PULLREQUESTNUMBER" --revision "$BUILD_SOURCEVERSION" --wait-seconds 180)
         case "$repository" in
-          none|securely1g/sonic-buildimage) ;;
+          none|sonic-net/sonic-buildimage) ;;
           *) exit 1 ;;
         esac
         echo "##vso[task.setvariable variable=repository;isOutput=true]$repository"
@@ -36,7 +36,7 @@ stages:
     and(not(canceled()),
         or(and(eq(dependencies.SelectVSProducer.result, 'Skipped'), ne(variables['explicitVsProducer'], 'none')),
            and(eq(dependencies.SelectVSProducer.result, 'Succeeded'),
-               eq(dependencies.SelectVSProducer.outputs['select.route.repository'], 'securely1g/sonic-buildimage'))))
+               eq(dependencies.SelectVSProducer.outputs['select.route.repository'], 'sonic-net/sonic-buildimage'))))
   variables:
     diskProducerRepository: $[ coalesce(stageDependencies.SelectVSProducer.select.outputs['route.repository'], variables['explicitVsProducer']) ]
   jobs:
@@ -52,7 +52,8 @@ stages:
     - bash: |
         set -euo pipefail
         pr_args=()
-        if [[ "$BUILD_REASON" == PullRequest && "$BUILD_REPOSITORY_NAME" == "$PRODUCER_REPOSITORY" ]]; then
+        # Fork PRs use a maintainer's tagged upstream dispatch, never a PR-run receipt.
+        if [[ "$BUILD_REASON" == PullRequest && "${SYSTEM_PULLREQUEST_ISFORK:-}" == False ]]; then
           pr_args+=(--pull-request "${SYSTEM_PULLREQUEST_PULLREQUESTNUMBER:?}")
         fi
         python3 tools/bazel/ci/import_vs_disk.py "${pr_args[@]}" \
@@ -92,7 +93,8 @@ stages:
     - bash: |
         set -euo pipefail
         pr_args=()
-        if [[ "$BUILD_REASON" == PullRequest && "$BUILD_REPOSITORY_NAME" == "$PRODUCER_REPOSITORY" ]]; then
+        # Fork PRs use a maintainer's tagged upstream dispatch, never a PR-run receipt.
+        if [[ "$BUILD_REASON" == PullRequest && "${SYSTEM_PULLREQUEST_ISFORK:-}" == False ]]; then
           pr_args+=(--pull-request "${SYSTEM_PULLREQUEST_PULLREQUESTNUMBER:?}")
         fi
         python3 tools/bazel/ci/import_vs_disk.py "${pr_args[@]}" \

@@ -1,4 +1,4 @@
-"""Exercise Azure's routing decision against the PR, merge and fork tag that authorize it."""
+"""Exercise Azure's routing decision against the PR, merge and upstream tag that authorize it."""
 
 import io
 from pathlib import Path
@@ -15,15 +15,15 @@ BASE, HEAD, MERGE = "a" * 40, "b" * 40, "c" * 40
 PR = selector.UPSTREAM + "/pulls/123"
 REF = selector.UPSTREAM + "/git/ref/pull/123/merge"
 COMMIT = selector.UPSTREAM + "/git/commits/" + MERGE
-TAG = selector.FORK + "/git/ref/tags/bazel-t0-" + MERGE
+TAG = selector.UPSTREAM + "/git/ref/tags/bazel-t0-" + MERGE
 
 
 class SelectVsDiskProducerTest(unittest.TestCase):
     def setUp(self):
         self.responses = {
-            PR: {"number": 123, "state": "open",
+            PR: {"number": 123, "state": "open", "body": selector.WAIT_MARKER,
                  "base": {"repo": {"id": 53432472, "full_name": selector.UPSTREAM}, "ref": "master"},
-                 "head": {"repo": {"id": 1159180294, "full_name": selector.FORK}, "sha": HEAD}},
+                 "head": {"repo": {"id": 1159180294, "full_name": "example/sonic-buildimage", "fork": True}, "sha": HEAD}},
             REF: {"ref": "refs/pull/123/merge", "object": {"type": "commit", "sha": MERGE}},
             COMMIT: {"sha": MERGE, "parents": [{"sha": BASE}, {"sha": HEAD}]},
             TAG: {"ref": "refs/tags/bazel-t0-" + MERGE, "object": {"type": "commit", "sha": MERGE}},
@@ -44,17 +44,17 @@ class SelectVsDiskProducerTest(unittest.TestCase):
                 patch.object(selector.time, "sleep", side_effect=self.sleep):
             return selector.select_producer(123, MERGE, seconds)
 
-    def test_only_the_fork_tag_for_the_exact_upstream_merge_selects_the_producer(self):
-        self.assertEqual(self.select(), selector.FORK)
-        self.assertEqual(self.reads, [PR, REF, COMMIT, TAG, PR, REF])
+    def test_only_the_upstream_tag_for_the_exact_upstream_merge_selects_the_producer(self):
+        self.assertEqual(self.select(), selector.UPSTREAM)
+        self.assertEqual(self.reads, [PR, TAG, COMMIT, PR, REF])
 
-    def test_foreign_pr_branch_or_repository_never_polls_the_fork(self):
+    def test_ineligible_pr_never_polls_the_tag(self):
         for target, key, value in (
                 (self.responses[PR], "number", 124), (self.responses[PR], "state", "closed"),
                 (self.responses[PR]["base"], "ref", "release"),
                 (self.responses[PR]["base"]["repo"], "id", 7),
-                (self.responses[PR]["head"]["repo"], "id", 8),
-                (self.responses[PR]["head"]["repo"], "full_name", "foreign/sonic-buildimage"),
+                (self.responses[PR]["head"]["repo"], "id", 53432472),
+                (self.responses[PR]["head"]["repo"], "fork", False),
                 (self.responses[PR]["head"], "repo", None), (self.responses[PR]["head"], "sha", "abc")):
             with self.subTest(key=key, value=value), patch.dict(target, {key: value}):
                 self.reads.clear()
@@ -79,11 +79,18 @@ class SelectVsDiskProducerTest(unittest.TestCase):
             with self.subTest(commit=response), patch.dict(self.responses, {COMMIT: response}):
                 self.assertEqual(self.select(), "none")
 
+    def test_unmarked_pr_does_not_wait_and_a_fork_tag_has_no_authority(self):
+        with patch.dict(self.responses[PR], body=None), patch.dict(self.responses, {
+                TAG: selector.MISSING, TAG.replace("sonic-net/", "example/"): self.responses[TAG]}):
+            self.assertEqual(self.select(180), "none")
+            self.assertEqual(self.now, 0)
+            self.assertEqual(self.reads, [PR, TAG])
+
     def test_tag_can_appear_during_the_short_wait_and_a_missing_tag_falls_back(self):
         def publish_after_poll(path, deadline):
             return selector.MISSING if path == TAG and self.now == 0 else self.read(path, deadline)
 
-        self.assertEqual(self.select(25, publish_after_poll), selector.FORK)
+        self.assertEqual(self.select(25, publish_after_poll), selector.UPSTREAM)
         self.assertEqual(self.now, 10)
         with patch.dict(self.responses, {TAG: selector.MISSING}):
             self.assertEqual(self.select(11), "none")

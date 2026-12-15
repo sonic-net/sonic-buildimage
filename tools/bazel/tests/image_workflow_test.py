@@ -37,7 +37,7 @@ class VerificationWorkflowTest(unittest.TestCase):
         self.assertEqual(publisher["permissions"], {"actions": "read", "contents": "write"})
         for check in ("github.event_name == 'workflow_dispatch' && inputs.t0_disk",
                       "github.ref == format('refs/tags/bazel-t0-{0}', github.sha)",
-                      "github.event_name == 'pull_request' && github.repository == 'securely1g/sonic-buildimage'",
+                      "github.event_name == 'pull_request' && github.repository == 'sonic-net/sonic-buildimage'",
                       "github.event.pull_request.head.repo.full_name == github.repository",
                       "vars.BAZEL_VS_T0_PR_BRANCH != ''",
                       "github.event.pull_request.head.ref == vars.BAZEL_VS_T0_PR_BRANCH"):
@@ -78,7 +78,7 @@ class VerificationWorkflowTest(unittest.TestCase):
         revision, base, head = "a" * 40, "b" * 40, "c" * 40
         dispatch_tag = "bazel-t0-" + revision
         pr_tag = "bazel-t0-pr-42-" + revision
-        repo = "securely1g/sonic-buildimage"
+        repo = "sonic-net/sonic-buildimage"
         names = [p.filename for group in import_vs_disk.PRODUCTS.values() for p in group]
         ids = {name: i for i, name in enumerate(names, start=47)}
         # One artifact is exactly on the split threshold in the miniature multipart case.
@@ -175,7 +175,7 @@ class VerificationWorkflowTest(unittest.TestCase):
                 pr_release.write_text(json.dumps(dict(draft, **overrides)))
                 self.assertNotEqual(publish(**pr).returncode, 0)
 
-            # The upstream dispatch can publish the very same merge SHA even with the fork PR release public.
+            # The upstream dispatch can publish the very same merge SHA even with the same-repository PR release public.
             set_artifact_head(revision, run_id=17)
             # Keep the split/verify/upload loop intact and reduce only the byte limits for the fixture.
             script = step["run"].replace("2**31", str(len(data[large]))).replace("--bytes=1G", "--bytes=11")

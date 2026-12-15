@@ -453,6 +453,23 @@ VPP compares its preloaded FRR image ID with the Docker configuration digest
 from the archive Make lists in `target/sonic-vpp.bin.dockers`. The workflow
 publishes each compressed disk after its guest passes these checks.
 
+### Run the Azure topology tests on an upstream PR merge
+
+For an external PR, the upstream repository owns both the build and the
+publication. After reviewing the PR, including its workflows, a maintainer
+verifies that `refs/pull/<number>/merge` has the expected base and head. They
+create the lightweight tag `bazel-t0-<merge-sha>` on that exact commit in
+`sonic-net/sonic-buildimage` and dispatch `bazel-oci.yml` on that tag with
+`skip_vs=false` and `t0_disk=true`. A new revision requires its own tag.
+
+Azure checks for the upstream tag when selecting a producer. Include
+`<!-- bazel-vs-images -->` in the PR description to let Azure wait up to
+three minutes for the tag during a push. The marker alone grants no access.
+Without a matching tag, the regular Azure builds run. With a match, Azure
+waits for the successful upstream workflow and verifies its receipt and six
+artifact hashes before the existing topology jobs use that Azure build ID.
+A failed producer or bad checksum stops the import and the tests.
+
 Native VS CI enables `SONIC_VS_RFS_HANDOFF=1` for a job-local handoff of a
 freshly built stage-one rootfs. The wrapper creates private staging for each
 invocation and cleans it after Make succeeds or fails. After stage-one

@@ -71,10 +71,10 @@ class AzureVsDiskTest(unittest.TestCase):
         opt_in = next(key for key in producer if "parameters.BAZEL_VS_T0" in key)
         self.assertEqual(producer[opt_in]["value"], "${{ variables['Build.Repository.Name'] }}")
         for reason, repo, enabled, is_fork, expected in (
-            ("Manual", fork, True, "", True), ("Manual", upstream, True, "", True),
+            ("Manual", fork, True, "", False), ("Manual", upstream, True, "", True),
             ("Manual", fork, False, "", False), ("IndividualCI", fork, True, "", False),
             ("PullRequest", upstream, True, "True", False), ("PullRequest", upstream, True, "", False),
-            ("PullRequest", fork, True, "False", True), ("PullRequest", fork, False, "False", False),
+            ("PullRequest", fork, True, "False", False), ("PullRequest", upstream, True, "False", True), ("PullRequest", fork, False, "False", False),
             ("Manual", "other/sonic-buildimage", True, "", False),
         ):
             with self.subTest(reason=reason, repository=repo, opt_in=enabled, fork=is_fork):
@@ -87,7 +87,7 @@ class AzureVsDiskTest(unittest.TestCase):
         self.assertIs(stages["VulnScan"]["condition"], False)
 
     def test_only_one_producer_runs_after_selection(self):
-        """Only a verified fork tag or an explicit manual selection can enable import."""
+        """Only a verified upstream tag or an explicit manual selection can enable import."""
         pipeline = yaml.safe_load((ROOT / "azure-pipelines.yml").read_text())
         template = yaml.safe_load((ROOT / ".azure-pipelines/bazel-vs-t0.yml").read_text())
         select, imported = template["stages"]
@@ -101,10 +101,10 @@ class AzureVsDiskTest(unittest.TestCase):
         self.assertIn('--revision "$BUILD_SOURCEVERSION"', step["bash"])
         fork, upstream = "securely1g/sonic-buildimage", "sonic-net/sonic-buildimage"
         for result, selected, manual, make, use in (
-            ("Succeeded", fork, "none", False, True), ("Succeeded", "none", "none", True, False),
+            ("Succeeded", upstream, "none", False, True), ("Succeeded", fork, "none", False, False), ("Succeeded", "none", "none", True, False),
             ("Succeeded", "", "none", False, False), ("Failed", "", "none", False, False),
             ("Canceled", "", "none", False, False), ("Skipped", "", "none", True, False),
-            ("Skipped", "", upstream, False, True), ("Skipped", "", fork, False, True),
+            ("Skipped", "", upstream, False, True),
         ):
             context = {"dependencies.SelectVSProducer.result": result,
                        f"dependencies.SelectVSProducer.outputs['{output}']": selected,
@@ -127,6 +127,8 @@ class AzureVsDiskTest(unittest.TestCase):
         self.assertEqual(job["dependsOn"], wait_job["job"])
         wait_step = wait_job["steps"][-1]
         self.assertIn("--wait-only", wait_step["bash"])
+        for step in (wait_step, job["steps"][2]):
+            self.assertIn('"${SYSTEM_PULLREQUEST_ISFORK:-}" == False', step["bash"])
         wait_minutes = int(wait_step["bash"].split("--wait-minutes ")[1].split()[0])
         self.assertGreater(wait_minutes, 900)
         self.assertLess(wait_minutes, wait_job["timeoutInMinutes"])

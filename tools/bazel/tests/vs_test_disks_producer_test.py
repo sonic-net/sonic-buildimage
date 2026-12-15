@@ -148,22 +148,25 @@ class VsTestDisksProducerTest(unittest.TestCase):
         self.assertEqual(select["env"]["T0_PR_BRANCH"], "${{ vars.BAZEL_VS_T0_PR_BRANCH }}")
         self.assertEqual(select["env"]["PR_SOURCE_REPOSITORY"], "${{ github.event.pull_request.head.repo.full_name }}")
         self.assertEqual(select["env"]["DISPATCH_T0"], "${{ inputs.t0_disk }}")
-        repository = "example/sonic-buildimage"
+        repository = "sonic-net/sonic-buildimage"
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "env"
-            for event, source, head, configured, dispatch, expected in [
-                ("pull_request", repository, "pilot", "pilot", "", 1),
-                ("pull_request", "fork/sonic-buildimage", "pilot", "pilot", "", 0),
-                ("pull_request", repository, "Pilot", "pilot", "", 0),
-                ("pull_request", repository, "pilot", "", "", 0),
-                ("push", repository, "pilot", "pilot", "", 0),
-                ("workflow_dispatch", "", "", "", "true", 1),
-                ("workflow_dispatch", "", "", "", "false", 0),
+            fork = "example/sonic-buildimage"
+            for event, repo, source, head, configured, dispatch, expected in [
+                ("pull_request", repository, repository, "pilot", "pilot", "", 1),
+                ("pull_request", repository, fork, "pilot", "pilot", "", 0),
+                ("pull_request", fork, fork, "pilot", "pilot", "", 0),
+                ("pull_request", repository, repository, "Pilot", "pilot", "", 0),
+                ("pull_request", repository, repository, "pilot", "", "", 0),
+                ("push", repository, repository, "pilot", "pilot", "", 0),
+                ("workflow_dispatch", repository, "", "", "", "true", 1),
+                ("workflow_dispatch", repository, "", "", "", "false", 0),
+                ("workflow_dispatch", fork, "", "", "", "true", 0),
             ]:
                 with self.subTest(event=event, source=source, head=head, configured=configured, dispatch=dispatch):
                     output.unlink(missing_ok=True)
                     subprocess.run(["bash", "-eu", "-c", select["run"]], check=True, env={
-                        "GITHUB_ENV": str(output), "GITHUB_EVENT_NAME": event, "GITHUB_REPOSITORY": repository,
+                        "GITHUB_ENV": str(output), "GITHUB_EVENT_NAME": event, "GITHUB_REPOSITORY": repo,
                         "PR_SOURCE_REPOSITORY": source, "GITHUB_HEAD_REF": head, "T0_PR_BRANCH": configured,
                         "DISPATCH_T0": dispatch,
                     })

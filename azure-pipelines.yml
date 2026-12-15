@@ -59,7 +59,7 @@ variables:
   value: y
 - name: explicitVsProducer
   # Only a trusted manual or same-repository run can select its own producer.
-  ${{ if and(parameters.BAZEL_VS_T0, in(variables['Build.Repository.Name'], 'sonic-net/sonic-buildimage', 'securely1g/sonic-buildimage'), or(eq(variables['Build.Reason'], 'Manual'), and(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['System.PullRequest.IsFork'], 'False')))) }}:
+  ${{ if and(parameters.BAZEL_VS_T0, eq(variables['Build.Repository.Name'], 'sonic-net/sonic-buildimage'), or(eq(variables['Build.Reason'], 'Manual'), and(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['System.PullRequest.IsFork'], 'False')))) }}:
     value: ${{ variables['Build.Repository.Name'] }}
   ${{ else }}:
     value: none
