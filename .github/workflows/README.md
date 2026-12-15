@@ -1,4 +1,13 @@
 #  Github actions README
+
+## Bazel CI job labels
+
+All jobs in the `bazel-*.yml` workflows use the `[OPTIONAL]` display-name
+prefix. This is a label only; it does not change job execution, failure
+handling, or branch-protection requirements.
+
+## Auto-cherry-pick workflow
+
 This is an introduction about auto-cherry-pick workflow.
 take 202205 branch for example:
 1. pr_cherrypick_prestep:
