@@ -136,6 +136,10 @@ def tracked_locks():
     return sorted(f for f in files if LOCK_NAME.search(f))
 
 
+# A hash continuation in uv's output. uv copies a pinned package's hashes from the existing output file.
+HASH = re.compile(r" \\\n[ \t]+--hash=\S+")
+
+
 def regenerate(args, uv):
     """Run the header command; retry once, since it fetches from PyPI and GitHub."""
     # A developer's UV_* settings (e.g. UV_CUSTOM_COMPILE_COMMAND) would change the output.
@@ -210,11 +214,14 @@ def main(argv=None):
                       f"of them and list the package without a version in the others.")
             failures += 1
             continue
+        result = None
         try:
+            # Without its hashes, the lock gives uv only versions, so a wrong hash cannot pass.
+            path.write_text(HASH.sub("", before))
             result = regenerate(args, options.uv)
             after = path.read_text()
         finally:
-            if not options.write:
+            if not options.write or result is None or result.returncode:
                 path.write_text(before)
         if result.returncode:
             print(f"FAIL {lock}: uv pip compile failed:\n{result.stderr.rstrip()}")
