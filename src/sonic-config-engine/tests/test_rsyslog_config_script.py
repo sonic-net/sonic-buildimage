@@ -201,6 +201,12 @@ class TestRsyslogConfigScript(TestCase):
         self.assertIsNone(self.read(self.fragment))
         self.assertEqual(self.systemctl_calls(), ['restart rsyslog'])
 
+    def test_unchanged_loopback_config_restarts(self):
+        self.run_script(features='')
+        self.run_script(features='')
+        self.assertIsNone(self.read(self.fragment))
+        self.assertEqual(self.systemctl_calls(), ['restart rsyslog'])
+
     def test_stale_fragment_removed_with_unchanged_loopback_config(self):
         self.run_script(features='')
         os.makedirs(os.path.dirname(self.fragment))
