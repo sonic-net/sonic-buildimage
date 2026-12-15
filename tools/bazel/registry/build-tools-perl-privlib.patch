@@ -1,0 +1,14 @@
+--- a/tools/build_tools/prepare_runtime.py
++++ b/tools/build_tools/prepare_runtime.py
+@@ -246,6 +246,11 @@
+     my $root = __FILE__;
+     $root =~ s{/share/sonic-build-tools/Sonic/BuildTools.pm$}{};
+     $^X = "$root/bin/perl";
++    # Core modules also find Perl's own files through its built-in install
++    # path: diagnostics.pm reads privlibexp/pod/perldiag.pod. Name the declared
++    # runtime's copy, as @INC does above, not the build host's.
++    require Config;
++    (tied %Config::Config)->{privlibexp} = $root . $Config::Config{privlibexp};
+ }
+ 1;
+ """)
