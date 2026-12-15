@@ -2352,7 +2352,7 @@ cc_library(
     textual_hdrs = [],
     deps = [
         ":generated_headers",
-        "@sonic-buildimage//src/libraries/sonic-fib:nexthopgroup",
+        "@sonic-fib//:nexthopgroup",
         "@libyang//:libyang",
         "@sonic-buildimage//src/sonic-frr:json_c",
         "@sonic-buildimage//src/sonic-frr:pcre2",
