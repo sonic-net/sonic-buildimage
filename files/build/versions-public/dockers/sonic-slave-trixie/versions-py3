@@ -47,8 +47,8 @@ fsspec==2026.9.0
 gbp==0.9.38
 gcovr==7.2
 gpg==1.24.2
-grpcio==1.71.0
-grpcio-tools==1.71.0
+grpcio==1.85.4
+grpcio-tools==1.85.4
 html5lib-modern==1.2
 hyperlink==21.0.0
 idna==3.10
@@ -112,7 +112,7 @@ pluggy==1.5.0
 ply==3.11
 pooch==1.8.2
 prefixed==0.7.0
-protobuf==5.29.6
+protobuf==7.36.2
 psutil==7.0.0
 psutils==3.3.8
 ptyprocess==0.7.0

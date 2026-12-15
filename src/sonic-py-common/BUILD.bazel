@@ -1,5 +1,4 @@
 load("@config_engine_pip//:requirements.bzl", "requirement")
-load("@gnoi_generator_pip//:requirements.bzl", generator_requirement = "requirement")
 load("@rules_python//python:packaging.bzl", "py_wheel")
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_library.bzl", "py_library")
@@ -43,7 +42,7 @@ py_library(
     data = glob(["proto/**/*.proto"]),
     imports = ["."],
     deps = [
-        generator_requirement("grpcio-tools"),
+        requirement("grpcio-tools"),
         requirement("packaging"),
     ],
 )
@@ -114,8 +113,8 @@ _SOURCE_REQUIRES = [
     "natsort",
     "pyyaml",
     "redis-dump-load",
-    "grpcio>=1.71.0",
-    "protobuf>=5.29.6,<8",
+    "grpcio>=1.85.4",
+    "protobuf>=7.35.1,<8",
 ]
 
 _SOURCE_SUMMARY = "Common Python libraries for SONiC"

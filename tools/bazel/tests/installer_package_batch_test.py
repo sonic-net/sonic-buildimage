@@ -80,7 +80,7 @@ elif args[0] == "chroot" and args[2] == "pip3":
                          [["efitools", "mokutil"], ["python3-dev", "j2cli"]])
         self.assertEqual(self.installs(calls, "pip3"), [
             ["redis==3.5.3", "redis_dump_load.whl"],
-            ["psutil", "blkinfo", "ipaddr", "grpcio==1.71.0", "grpcio-tools==1.71.0",
+            ["psutil", "blkinfo", "ipaddr", "grpcio==1.85.4", "grpcio-tools==1.85.4",
              "smbus2", "python-ipmi", "telnetlib3", "sonic_py_common.whl"],
         ])
         self.assertEqual(list(self.filesystem.iterdir()), [])
@@ -101,7 +101,7 @@ elif args[0] == "chroot" and args[2] == "pip3":
                                  [["efitools"], ["mokutil"], ["python3-dev"], ["j2cli"]])
                 self.assertEqual(self.installs(calls, "pip3"), [
                     ["redis==3.5.3"], ["redis_dump_load.whl"], ["psutil"], ["blkinfo"],
-                    ["ipaddr"], ["grpcio==1.71.0"], ["grpcio-tools==1.71.0"], ["smbus2"],
+                    ["ipaddr"], ["grpcio==1.85.4"], ["grpcio-tools==1.85.4"], ["smbus2"],
                     ["python-ipmi"], ["telnetlib3"], ["sonic_py_common.whl"],
                 ])
 
@@ -110,7 +110,7 @@ elif args[0] == "chroot" and args[2] == "pip3":
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.installs(calls, "pip3"), [
             ["redis==3.5.3"],
-            ["psutil", "blkinfo", "ipaddr", "grpcio==1.71.0", "grpcio-tools==1.71.0",
+            ["psutil", "blkinfo", "ipaddr", "grpcio==1.85.4", "grpcio-tools==1.85.4",
              "smbus2", "python-ipmi", "telnetlib3"],
         ])
         self.assertFalse(any(args[0] in ("cp", "rm") for args in calls))

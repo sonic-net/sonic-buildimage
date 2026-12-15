@@ -3,7 +3,6 @@ load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@config_engine_pip//:requirements.bzl", "requirement")
-load("@gnoi_generator_pip//:requirements.bzl", generator_requirement = "requirement")
 load("@rules_gzip//gzip/compress:defs.bzl", "gzip_compress")
 load("@rules_oci//oci:defs.bzl", "oci_image")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
@@ -597,7 +596,7 @@ py_test(
         "//src/sonic-py-common:sonic_py_common",
         "@legacy_swsssdk//:swsssdk",
         requirement("grpcio"),
-        generator_requirement("grpcio-tools"),
+        requirement("grpcio-tools"),
         requirement("ijson"),
         requirement("mock"),
         requirement("packaging"),
@@ -638,7 +637,7 @@ py_test(
         ":wheel_test_helpers",
         "//src/sonic-config-engine:sonic_config_engine",
         "//src/sonic-py-common:sonic_py_common",
-        generator_requirement("grpcio-tools"),
+        requirement("grpcio-tools"),
     ],
 )
 
@@ -1595,7 +1594,7 @@ py_test(
         "//src/sonic-config-engine:sonic_config_engine",
         "//src/sonic-containercfgd:containercfgd",
         "//src/sonic-py-common:sonic_py_common",
-        generator_requirement("grpcio-tools"),
+        requirement("grpcio-tools"),
         requirement("jinja2"),
     ],
 )

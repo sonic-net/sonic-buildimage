@@ -20,8 +20,8 @@ docker==7.1.0
 docker-image-py==0.2.0
 enlighten==1.11.2
 filelock==4.3.2
-grpcio==1.71.0
-grpcio-tools==1.71.0
+grpcio==1.85.4
+grpcio-tools==1.85.4
 idna==3.20
 ijson==3.4.0
 inflect==7.3.1
@@ -55,7 +55,7 @@ pip==25.1.1
 ply==3.11
 prefixed==0.7.0
 prettyprinter==0.18.0
-protobuf==5.29.6
+protobuf==7.36.2
 psutil==7.2.2
 ptyprocess==0.7.0
 pyang==2.7.1

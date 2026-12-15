@@ -150,7 +150,7 @@
       "groupName": "grpcio in sonic-slave-trixie"
     },
     {
-      "description": "docker-platform-monitor installs grpcio and grpcio-tools at the config-engine image's grpcio, whose lock takes grpcio and protobuf from sonic-py-common's requirements.in. The Dockerfile pins and the lock move in one pull request, after the pip pins group above, which would also take the pins",
+      "description": "docker-platform-monitor installs grpcio and grpcio-tools at the config-engine image's grpcio, whose lock takes grpcio, protobuf and the gNOI generator grpcio-tools from sonic-py-common's requirements.in. The Dockerfile pins and the lock move in one pull request, after the pip pins group above, which would also take the pins",
       "matchDatasources": ["pypi"],
       "matchFileNames": ["dockers/docker-platform-monitor/Dockerfile.j2", "src/sonic-py-common/requirements.in"],
       "matchDepNames": ["grpcio", "grpcio-tools", "protobuf"],

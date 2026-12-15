@@ -251,7 +251,7 @@ fi
 # Install Python module for psutil
 if [[ $batch_packages == y ]]; then
     install_pip_package_batch "{{sonic_py_common_py3_wheel_path}}" \
-        psutil blkinfo ipaddr "grpcio==1.71.0" "grpcio-tools==1.71.0" smbus2 python-ipmi telnetlib3
+        psutil blkinfo ipaddr "grpcio==1.85.4" "grpcio-tools==1.85.4" smbus2 python-ipmi telnetlib3
 else
     sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install psutil
 
@@ -263,8 +263,8 @@ else
 
     # Install Python module for grpcio and grpcio-tools
     if [[ $CONFIGURED_ARCH == amd64 || $CONFIGURED_ARCH == arm64 || $CONFIGURED_ARCH == armhf ]]; then
-        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "grpcio==1.71.0"
-        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "grpcio-tools==1.71.0"
+        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "grpcio==1.85.4"
+        sudo https_proxy=$https_proxy LANG=C chroot $FILESYSTEM_ROOT pip3 install "grpcio-tools==1.85.4"
     fi
 
     # Install Python module for smbus2

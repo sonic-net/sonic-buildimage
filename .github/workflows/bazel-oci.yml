@@ -827,7 +827,7 @@ jobs:
       - name: Test kernel CAS transport with the Trixie build slave's gRPC versions
         run: |
           client="$RUNNER_TEMP/kernel-transport"
-          python3 -m pip install --target "$client" --only-binary=:all: grpcio==1.71.0 grpcio-tools==1.71.0 protobuf==5.29.6
+          python3 -m pip install --target "$client" --only-binary=:all: grpcio==1.85.4 grpcio-tools==1.85.4 protobuf==7.36.2
           PYTHONPATH="$client" python3 -B tools/bazel/tests/kernel_cache_transport_test.py
 
       - name: Prepare pinned source submodules

@@ -1220,8 +1220,8 @@
       "version": "2.8.0"
     }
   },
-  "plan_sha256": "fe2abc77c12a5cbbefc34d4b5810b9aa3a838026bbbe552bdd0ba7e64acc5312",
-  "requirements_sha256": "37fc455fbdda66447aed508a148ad9f10d43806e9adda6161554cc0a091043f0",
+  "plan_sha256": "1625f260c194b60cb63ae068176b2418157baa54b971a8182190e43f0dd6fe1c",
+  "requirements_sha256": "d83af1cef8b101d769b9e6b002e8b9e16a35c576ea8f80e0a09ebe2b2dd958a0",
   "schema_version": 1,
   "uv_version": "0.11.0"
 }
