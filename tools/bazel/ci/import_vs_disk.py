@@ -25,7 +25,7 @@ RELEASE_PART_BYTES = 2**30
 WORKFLOW = ".github/workflows/bazel-oci.yml"
 PR_RUN_TITLE = "VS test images for PR {0} merge {1}"
 LEGACY_RUN_TITLE = "VS T0 PR {0} merge {1}"
-JOB = "VS installer in SONiC slave (AMD64)"
+JOB = "[OPTIONAL] VS installer in SONiC slave (AMD64)"
 PUBLISH_JOB = "Publish the verified T0 disk for Azure"
 SUITE_PUBLISH_JOB = "Publish the verified VS test images for Azure"
 VPP_JOB = "Build the VPP installer and boot its test disk (AMD64)"
@@ -376,7 +376,7 @@ def import_disk(repository, revision, output, *, run_id=None, wait_minutes=0, pu
     require(re.fullmatch(r"[A-Za-z0-9-]+/sonic-buildimage", repository), "Invalid producer repository")
     require(re.fullmatch(r"[0-9a-f]{40}", revision), "Expected a full Azure checkout revision")
     full_suite = group is not None or output is None
-    # A fork PR and an upstream dispatch can test the same merge SHA. Each
+    # A same-repository PR and a tagged dispatch can test the same merge SHA. Each
     # publishes its own receipt. Legacy standalone disks keep the original tag.
     tag = f"bazel-t0-{revision}"
     if full_suite and pull_request is not None:

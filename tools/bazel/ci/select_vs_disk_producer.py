@@ -1,4 +1,4 @@
-"""Select the fork's test images when its bridge tagged the Azure PR merge."""
+"""Use upstream test images only for a maintainer-tagged Azure PR merge."""
 
 import argparse
 from contextlib import redirect_stdout
@@ -13,7 +13,7 @@ from import_vs_disk import github_json
 
 
 UPSTREAM = "sonic-net/sonic-buildimage"
-FORK = "securely1g/sonic-buildimage"
+WAIT_MARKER = "<!-- bazel-vs-images -->"
 MAX_WAIT_SECONDS = 180
 SHA = re.compile(r"[0-9a-f]{40}")
 MISSING = object()
@@ -32,15 +32,18 @@ def read_github(path, deadline):
 
 
 def fork_head(pr, number):
-    """Identify both repositories by their GitHub IDs before trusting the PR head."""
+    """Require an open fork PR targeting the upstream master branch."""
     if not isinstance(pr, dict) or pr.get("number") != number or pr.get("state") != "open":
         return None
     base, head = pr.get("base"), pr.get("head")
     if not isinstance(base, dict) or not isinstance(head, dict) or base.get("ref") != "master":
         return None
-    for repo, repo_id, name in ((base.get("repo"), 53432472, UPSTREAM), (head.get("repo"), 1159180294, FORK)):
-        if not isinstance(repo, dict) or repo.get("id") != repo_id or repo.get("full_name") != name:
-            return None
+    repo = base.get("repo")
+    if not isinstance(repo, dict) or repo.get("id") != 53432472 or repo.get("full_name") != UPSTREAM:
+        return None
+    source = head.get("repo")
+    if not isinstance(source, dict) or not source.get("fork") or source.get("id") == repo["id"]:
+        return None
     sha = head.get("sha")
     return sha if isinstance(sha, str) and SHA.fullmatch(sha) else None
 
@@ -61,8 +64,23 @@ def select_producer(number, revision, wait_seconds=0):
     pr_path = f"{UPSTREAM}/pulls/{number}"
     merge_ref = f"pull/{number}/merge"
     merge_path = f"{UPSTREAM}/git/ref/{merge_ref}"
-    head = fork_head(read_github(pr_path, deadline), number)
-    if not head or not commit_ref(read_github(merge_path, deadline), merge_ref, revision):
+    pr = read_github(pr_path, deadline)
+    head = fork_head(pr, number)
+    if not head:
+        return "none"
+
+    # Only upstream maintainers can tag a reviewed merge. An author can ask
+    # Azure to wait briefly for the tag, but cannot authorize a build.
+    tag_ref = f"tags/bazel-t0-{revision}"
+    tag_path = f"{UPSTREAM}/git/ref/{tag_ref}"
+    tag = read_github(tag_path, deadline)
+    while tag is MISSING and WAIT_MARKER in (pr.get("body") or ""):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return "none"
+        time.sleep(min(10, remaining))
+        tag = read_github(tag_path, deadline)
+    if not commit_ref(tag, tag_ref, revision):
         return "none"
 
     commit = read_github(f"{UPSTREAM}/git/commits/{revision}", deadline)
@@ -75,23 +93,10 @@ def select_producer(number, revision, wait_seconds=0):
     if not isinstance(base, str) or not SHA.fullmatch(base) or parents[1].get("sha") != head:
         return "none"
 
-    # The bridge creates this lightweight tag only after validating the same
-    # PR and merge. Only an otherwise eligible PR can wait for it to appear.
-    tag_ref = f"tags/bazel-t0-{revision}"
-    tag_path = f"{FORK}/git/ref/{tag_ref}"
-    tag = read_github(tag_path, deadline)
-    while tag is MISSING:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            return "none"
-        time.sleep(min(10, remaining))
-        tag = read_github(tag_path, deadline)
-    if not commit_ref(tag, tag_ref, revision):
-        return "none"
     if (fork_head(read_github(pr_path, deadline), number) != head or
             not commit_ref(read_github(merge_path, deadline), merge_ref, revision)):
         return "none"
-    return FORK
+    return UPSTREAM
 
 
 if __name__ == "__main__":

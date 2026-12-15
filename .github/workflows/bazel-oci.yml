@@ -1,7 +1,7 @@
 name: Bazel OCI
 # Actions lists PR runs by head SHA. Record the exact tested merge for Azure before a receipt exists.
 run-name: >-
-  ${{ github.event_name == 'pull_request' && github.repository == 'securely1g/sonic-buildimage' &&
+  ${{ github.event_name == 'pull_request' && github.repository == 'sonic-net/sonic-buildimage' &&
       github.event.pull_request.head.repo.full_name == github.repository && vars.BAZEL_VS_T0_PR_BRANCH != '' &&
       github.event.pull_request.head.ref == vars.BAZEL_VS_T0_PR_BRANCH &&
       format('VS test images for PR {0} merge {1}', github.event.pull_request.number, github.sha) ||
@@ -843,9 +843,10 @@ jobs:
         run: |
           selected=0
           # Git refs are case-sensitive. Match the opted-in source branch exactly.
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DISPATCH_T0" == true ]] ||
-             [[ "$GITHUB_EVENT_NAME" == pull_request && "$PR_SOURCE_REPOSITORY" == "$GITHUB_REPOSITORY" &&
-                -n "$T0_PR_BRANCH" && "$GITHUB_HEAD_REF" == "$T0_PR_BRANCH" ]]; then
+          if [[ "$GITHUB_REPOSITORY" == sonic-net/sonic-buildimage ]] &&
+             { [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DISPATCH_T0" == true ]] ||
+               [[ "$GITHUB_EVENT_NAME" == pull_request && "$PR_SOURCE_REPOSITORY" == "$GITHUB_REPOSITORY" &&
+                  -n "$T0_PR_BRANCH" && "$GITHUB_HEAD_REF" == "$T0_PR_BRANCH" ]]; }; then
             selected=1
           fi
           echo "SONIC_VS_T0_DISK=$selected" >> "$GITHUB_ENV"
@@ -2193,9 +2194,9 @@ jobs:
     if: >-
       needs.checks.outputs.azure_test_images == '1' &&
       ((github.event_name == 'workflow_dispatch' && !inputs.skip_vs && !inputs.enable_debug_layer &&
-        (github.repository == 'securely1g/sonic-buildimage' || github.repository == 'sonic-net/sonic-buildimage') &&
+        github.repository == 'sonic-net/sonic-buildimage' &&
         github.ref == format('refs/tags/bazel-t0-{0}', github.sha)) ||
-       (github.event_name == 'pull_request' && github.repository == 'securely1g/sonic-buildimage' &&
+       (github.event_name == 'pull_request' && github.repository == 'sonic-net/sonic-buildimage' &&
         github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, bazel-x64, vs]
     timeout-minutes: 900
@@ -2493,9 +2494,9 @@ jobs:
       !cancelled() && needs.vs_container.result == 'success' && needs.vpp_test_disk.result == 'success' &&
       needs.archive_acceptance.result == 'success' &&
       ((github.event_name == 'workflow_dispatch' && inputs.t0_disk && !inputs.enable_debug_layer &&
-        (github.repository == 'securely1g/sonic-buildimage' || github.repository == 'sonic-net/sonic-buildimage') &&
+        github.repository == 'sonic-net/sonic-buildimage' &&
         github.ref == format('refs/tags/bazel-t0-{0}', github.sha)) ||
-       (github.event_name == 'pull_request' && github.repository == 'securely1g/sonic-buildimage' &&
+       (github.event_name == 'pull_request' && github.repository == 'sonic-net/sonic-buildimage' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         vars.BAZEL_VS_T0_PR_BRANCH != '' && github.event.pull_request.head.ref == vars.BAZEL_VS_T0_PR_BRANCH))
     runs-on: ubuntu-24.04
