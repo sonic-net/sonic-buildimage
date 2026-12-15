@@ -5,18 +5,17 @@ Subject: [PATCH] [build] use relative path when building cargo dependency
  swss-common.
 
 ---
- Cargo.toml | 4 ++--
- 1 file changed, 2 insertions(+), 2 deletions(-)
+ Cargo.toml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/Cargo.toml b/Cargo.toml
-index a2db894e..7484110a 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -64,7 +64,7 @@ itertools = "0.13"
- uuid = { version = "1.15", features = ["v4"] }
+@@ -86,7 +86,7 @@
  
  # SONiC specific dependencies
--swss-common = { git = "https://github.com/sonic-net/sonic-swss-common.git", branch = "master" }
+ # TODO(sonic-net/SONiC#2714 R3): the commit of the sonic-swss-common release; must match MODULE.bazel.
+-swss-common = { git = "https://github.com/sonic-net/sonic-swss-common.git", rev = "4030922f776e6c431525fc81c656fb14531f3198" }
 +swss-common = { path = "../sonic-swss-common/crates/swss-common" }
  
  # Development dependencies
