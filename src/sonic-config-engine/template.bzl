@@ -25,6 +25,6 @@ def sonic_cfggen_template(name, template, out, additional_data = {}, srcs = [], 
             "PLATFORM": "sonic-bazel-build",
             "NAMESPACE_ID": "",
         },
-        tool = Label("//src/sonic-config-engine:sonic_cfggen"),
+        tool = Label("//src/sonic-config-engine:sonic_cfggen_tool"),
         **kwargs
     )
