@@ -34,12 +34,16 @@
 #     3. ram2disk_replay.py commit   deletes raw copies whose archive rsync
 #        has now written.
 #
-#   Replay state is boot-local in R2D_STATE_DIR (tmpfs)
+# Replay state and lock are boot-local in /run/ram2disk (root:0700).
 #   Every mode runs under R2D_LOCK, which the logrotate wrapper also holds.
 #
 #   Cleanup:
 #     - Oldest legacy_*/session_* directories, then oldest current_session files
 # =============================================================================
+# Do not use errexit: rsync exit 24 is handled explicitly.
+set -uo pipefail
+umask 077
+
 MODE="${1:-sync}"    # sync | pre-shutdown
 : "${SRC_RAM_DIR:=/var/log}"
 : "${DST_DISK_DIR:=/var/log.disk}"
@@ -47,10 +51,10 @@ MODE="${1:-sync}"    # sync | pre-shutdown
 : "${BOOT_ID_FILE:=${DST_DISK_DIR}/.boot_id}"
 : "${KERNEL_BOOT_ID:=/proc/sys/kernel/random/boot_id}"
 # Rotation lock, shared with the logrotate wrapper: rotation never overlaps a sync.
-: "${R2D_LOCK:=/dev/shm/logrotate/synchronization.lock}"
+: "${R2D_STATE_DIR:=/run/ram2disk}"
+: "${R2D_LOCK:=${R2D_STATE_DIR}/synchronization.lock}"
 : "${R2D_LOCK_WAIT:=120}"          # seconds to wait for the lock
 # Replay state (rotate-ops) is boot-local.
-: "${R2D_STATE_DIR:=/dev/shm/ram2disk}"
 : "${R2D_REPLAY:=$(dirname "$(readlink -f "$0")")/ram2disk_replay.py}"
 # Disk cleanup kicks in once disk usage of the DST_DISK_DIR filesystem exceeds this
 # percentage
@@ -81,25 +85,6 @@ r2d_unlock() {
    unset R2D_LOCK_FD
 }
 
-# =============================================================================
-# is_new_boot
-#
-# Compares current boot_id with stored one. Returns 0 (true) if new boot.
-# =============================================================================
-is_new_boot() {
-   local current_boot_id stored_boot_id
-   current_boot_id=$(cat "$KERNEL_BOOT_ID" 2>/dev/null)
-   if [ ! -f "$BOOT_ID_FILE" ]; then
-       return 0
-   fi
-   stored_boot_id=$(cat "$BOOT_ID_FILE" 2>/dev/null)
-   [ "$current_boot_id" != "$stored_boot_id" ]
-}
-save_boot_id() {
-   cat "$KERNEL_BOOT_ID" > "$BOOT_ID_FILE"
-}
-
-# =============================================================================
 # archive_current_session
 #
 # Renames current_session/ to session_<timestamp>/
@@ -110,12 +95,16 @@ save_boot_id() {
 archive_current_session() {
    [ -d "$CURRENT_MIRROR_DIR" ] || return 0
    # Use .boot_id mtime as session start timestamp
-   local timestamp
+   local timestamp=''
    if [ -f "$BOOT_ID_FILE" ]; then
-       timestamp=$(stat -c '%Y' "$BOOT_ID_FILE" \
-                   | xargs -I{} date -d @{} '+%Y%m%d_%H%M%S' 2>/dev/null)
+       if ! timestamp=$(date -r "$BOOT_ID_FILE" '+%Y%m%d_%H%M%S'); then
+           log_err "Cannot read timestamp from $BOOT_ID_FILE; using current time"
+           timestamp=''
+       fi
    fi
-   [ -z "$timestamp" ] && timestamp=$(date '+%Y%m%d_%H%M%S')
+   if [ -z "$timestamp" ]; then
+       timestamp=$(date '+%Y%m%d_%H%M%S') || return
+   fi
    local session_dir="${DST_DISK_DIR}/session_${timestamp}"
    mv "$CURRENT_MIRROR_DIR" "$session_dir" || return
    log_info "Archived previous session → $(basename "$session_dir")"
@@ -131,15 +120,23 @@ archive_current_session() {
 # =============================================================================
 archive_legacy_files() {
    local -a stray=()
-   local entry
-   while IFS= read -r -d '' entry; do
-       stray+=("$entry")
-   done < <(find "$DST_DISK_DIR" -mindepth 1 -maxdepth 1 \
-                ! -name current_session ! -name 'session_*' ! -name 'legacy_*' \
-                ! -name lost+found ! -name "$(basename "$BOOT_ID_FILE")" -print0)
+   local scan_fd scan_pid read_rc
+   exec {scan_fd}< <(find "$DST_DISK_DIR" -mindepth 1 -maxdepth 1 \
+                         ! -name current_session ! -name 'session_*' ! -name 'legacy_*' \
+                         ! -name lost+found ! -name "$(basename "$BOOT_ID_FILE")" -print0) || return
+   scan_pid=$!
+   mapfile -d '' -t stray <&"$scan_fd"
+   read_rc=$?
+   exec {scan_fd}<&-
+   if ! wait "$scan_pid" || [ "$read_rc" -ne 0 ]; then
+       log_err "Cannot scan $DST_DISK_DIR for legacy logs"
+       return 1
+   fi
    [ "${#stray[@]}" -gt 0 ] || return 0
-   local legacy_dir="${DST_DISK_DIR}/legacy_$(date '+%Y%m%d_%H%M%S')"
-   mkdir -p "$legacy_dir" && mv -- "${stray[@]}" "$legacy_dir/"
+   local timestamp legacy_dir
+   timestamp=$(date '+%Y%m%d_%H%M%S') || return
+   legacy_dir="${DST_DISK_DIR}/legacy_${timestamp}"
+   mkdir -p "$legacy_dir" && mv -- "${stray[@]}" "$legacy_dir/" || return
    log_info "Moved ${#stray[@]} legacy top-level entries → $(basename "$legacy_dir")"
 }
 
@@ -213,50 +210,71 @@ sync_current_session() {
 # directory, then falls back to removing the oldest individual file from
 # current_session/ (preserved history is oldest, so it goes first).
 # =============================================================================
+disk_use_pct() {
+    local use_pct
+    if ! use_pct=$(df -P "$DST_DISK_DIR" | awk 'NR==2 {gsub("%","",$5); print $5}') ||
+       ! [[ "$use_pct" =~ ^[0-9]+$ ]]; then
+        log_err "Cleanup: cannot determine disk usage for $DST_DISK_DIR"
+        return 1
+    fi
+    printf '%s\n' "$use_pct"
+}
+
 cleanup_disk() {
-   local use_pct
-   use_pct=$(df -P "$DST_DISK_DIR" 2>/dev/null | awk 'NR==2 {gsub("%","",$5); print $5}')
-   [[ "$use_pct" =~ ^[0-9]+$ ]] || return
-   while [ "$use_pct" -gt "$DISK_USED_MAX_PCT" ]; do
-       # First: remove oldest legacy/session directory (entire previous boot)
-       local oldest_session
-       oldest_session=$(find "$DST_DISK_DIR" -maxdepth 1 -type d \( -name 'legacy_*' -o -name 'session_*' \) \
-                        -printf '%f\t%p\n' | sort -t '_' -k2,2 -k3,3 | head -n 1 | cut -f2-)
-       if [ -n "$oldest_session" ]; then
-           log_info "Cleanup: removing $(basename "$oldest_session")"
-           if ! rm -rf "$oldest_session"; then
-               log_err "Cleanup: failed to remove $(basename "$oldest_session")"
-               break
-           fi
-           use_pct=$(df -P "$DST_DISK_DIR" | awk 'NR==2 {gsub("%","",$5); print $5}')
-           continue
-       fi
-       # Fallback: remove the oldest file from current_session/
-       local oldest_archive
-       oldest_archive=$(find "$CURRENT_MIRROR_DIR" -type f -printf '%T@\t%p\n' \
-                        | sort -n | head -n 1 | cut -f 2-)
-       if [ -z "$oldest_archive" ]; then
-           log_info "No files to delete — disk may fill up"
-           break
-       fi
-       log_info "Cleanup: deleting $oldest_archive"
-       if ! rm -f "$oldest_archive"; then
-           log_err "Cleanup: failed to remove $(basename "$oldest_archive")"
-           break
-       fi
-       use_pct=$(df -P "$DST_DISK_DIR" | awk 'NR==2 {gsub("%","",$5); print $5}')
-   done
+    local use_pct oldest_session oldest_archive
+    while :; do
+        use_pct=$(disk_use_pct) || return
+        [ "$use_pct" -gt "$DISK_USED_MAX_PCT" ] || break
+        # First: remove oldest legacy/session directory (entire previous boot)
+        if ! oldest_session=$(find "$DST_DISK_DIR" -maxdepth 1 -type d \( -name 'legacy_*' -o -name 'session_*' \) \
+                              -printf '%f\t%p\n' | sort -t '_' -k2,2 -k3,3 | sed -n '1p' | cut -f2-); then
+            log_err "Cleanup: cannot scan $DST_DISK_DIR for old sessions"
+            return 1
+        fi
+        if [ -n "$oldest_session" ]; then
+            log_info "Cleanup: removing $(basename "$oldest_session")"
+            if ! rm -rf "$oldest_session"; then
+                log_err "Cleanup: failed to remove $(basename "$oldest_session")"
+                break
+            fi
+            continue
+        fi
+        # Fallback: remove the oldest file from current_session/
+        if ! oldest_archive=$(find "$CURRENT_MIRROR_DIR" -type f -printf '%T@\t%p\n' \
+                              | sort -n | sed -n '1p' | cut -f 2-); then
+            log_err "Cleanup: cannot scan $CURRENT_MIRROR_DIR for old logs"
+            return 1
+        fi
+        if [ -z "$oldest_archive" ]; then
+            log_info "No files to delete — disk may fill up"
+            break
+        fi
+        log_info "Cleanup: deleting $oldest_archive"
+        if ! rm -f "$oldest_archive"; then
+            log_err "Cleanup: failed to remove $(basename "$oldest_archive")"
+            break
+        fi
+    done
 }
 
 # =============================================================================
 # initialize_current_boot_session — Initialize this boot before periodic or shutdown sync
 # =============================================================================
 initialize_current_boot_session() {
-   if is_new_boot; then
+   local current_boot_id stored_boot_id=''
+   if ! current_boot_id=$(cat "$KERNEL_BOOT_ID") || [ -z "$current_boot_id" ]; then
+       log_err "Cannot read the current boot ID from $KERNEL_BOOT_ID"
+       return 1
+   fi
+   if [ -e "$BOOT_ID_FILE" ] && ! stored_boot_id=$(cat "$BOOT_ID_FILE"); then
+       log_err "Cannot read the stored boot ID from $BOOT_ID_FILE"
+       return 1
+   fi
+   if [ "$current_boot_id" != "$stored_boot_id" ]; then
        archive_current_session || return
        archive_legacy_files || return
        ensure_current_dir || return
-       save_boot_id || return
+       printf '%s\n' "$current_boot_id" > "$BOOT_ID_FILE" || return
    fi
    ensure_current_dir
 }
@@ -303,6 +321,14 @@ case "$MODE" in
        echo "Usage: $0 {sync|pre-shutdown}"
        exit 1 ;;
 esac
+if ! mkdir -p -m 700 -- "$R2D_STATE_DIR" ||
+   [ -L "$R2D_STATE_DIR" ] ||
+   [ "$(stat -c '%u:%a' -- "$R2D_STATE_DIR")" != 0:700 ] ||
+   [ "${R2D_LOCK%/*}" != "${R2D_STATE_DIR%/}" ] ||
+   [ -L "$R2D_LOCK" ]; then
+   log_err "Unsafe runtime directory or lock: $R2D_STATE_DIR (requires root:0700)"
+   exit 1
+fi
 # checking if DST_DISK_DIR is present or mounted
 if ! mountpoint -q "$DST_DISK_DIR" 2>/dev/null; then
    log_err "$DST_DISK_DIR is not mounted, skipping"

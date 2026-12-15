@@ -258,7 +258,7 @@ if $logs_inram; then
     if [ -f ${rootmnt}/host/disk-img/var-log.ext4 ]; then
         fsck.ext4 -v -p ${rootmnt}/host/disk-img/var-log.ext4 2>&1 | gzip -c >> /tmp/fsck.log.gz
         mkdir -p ${rootmnt}/var/log.disk
-        mount -t ext4 -o loop,rw ${rootmnt}/host/disk-img/var-log.ext4 ${rootmnt}/var/log.disk
+        mount -t ext4 -o loop,rw,noatime ${rootmnt}/host/disk-img/var-log.ext4 ${rootmnt}/var/log.disk
     fi
 {% else %}
     if [ -f ${rootmnt}/host/disk-img/var-log.ext4 ]; then

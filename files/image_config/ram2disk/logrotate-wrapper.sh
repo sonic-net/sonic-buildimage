@@ -14,14 +14,23 @@
 #
 set -u
 set -o pipefail
+umask 077
 : "${ORIG_LOGROTATE:=/usr/sbin/logrotate.real}"
-: "${R2D_LOCK:=/dev/shm/logrotate/synchronization.lock}"
+: "${R2D_STATE_DIR:=/run/ram2disk}"
+: "${R2D_LOCK:=${R2D_STATE_DIR}/synchronization.lock}"
 : "${R2D_LOCK_WAIT:=120}"
 : "${SRC_RAM_DIR:=/var/log}"
 : "${DST_DISK_DIR:=/var/log.disk}"
-: "${R2D_STATE_DIR:=/dev/shm/ram2disk}"
 : "${R2D_REPLAY:=/usr/local/bin/ram2disk_replay.py}"
 [ -x "$ORIG_LOGROTATE" ] || { echo "logrotate : $ORIG_LOGROTATE not found" >&2; exit 127; }
+if ! mkdir -p -m 700 -- "$R2D_STATE_DIR" ||
+   [ -L "$R2D_STATE_DIR" ] ||
+   [ "$(stat -c '%u:%a' -- "$R2D_STATE_DIR")" != 0:700 ] ||
+   [ "${R2D_LOCK%/*}" != "${R2D_STATE_DIR%/}" ] ||
+   [ -L "$R2D_LOCK" ]; then
+   echo "logrotate: unsafe runtime directory or lock: $R2D_STATE_DIR (requires root:0700)" >&2
+   exit 1
+fi
 # Bash defers these traps until a foreground child finishes, keeping the lock
 # while original logrotate runs.
 SIGNAL_RC=0

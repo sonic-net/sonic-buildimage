@@ -3,7 +3,8 @@
   ram2disk_replay.py record-rotations SOURCE STATE_DIR -- LOGROTATE [ARGS...]
   ram2disk_replay.py {replay|commit} SOURCE MIRROR STATE_DIR
 """
-import errno, fcntl, os, re, select, signal, sys, time
+
+import errno, fcntl, os, re, select, signal, stat, sys, time
 READ_CHUNK = 64 * 1024
 PIPE_BYTES = 1024 * 1024         # logrotate's messages are read in batches of up to this
 BATCH_WAIT = 0.01                # seconds between batches (~10k messages fit in the pipe)
@@ -38,6 +39,11 @@ def split_compression_ext(name):
 
 class Paths:
    def __init__(self, source, state_dir, mirror=None):
+       os.makedirs(state_dir, mode=0o700, exist_ok=True)
+       st = os.lstat(state_dir)
+       if not stat.S_ISDIR(st.st_mode) or st.st_uid != 0 or stat.S_IMODE(st.st_mode) != 0o700:
+           raise OSError(errno.EPERM, 'runtime directory must be root-owned with mode 0700',
+                         os.fsdecode(state_dir))
        self.source, self.state_dir, self.mirror = source.rstrip(b'/'), state_dir, mirror
        in_state = lambda name: os.path.join(state_dir, name)
        self.ops = in_state(b'rotate-ops')
@@ -102,7 +108,7 @@ class OpsFile:
        try:
            os.makedirs(paths.state_dir, exist_ok=True)
            existed = os.path.exists(paths.ops)
-           self.fd = os.open(paths.ops, os.O_RDWR | os.O_CREAT, 0o644)
+           self.fd = os.open(paths.ops, os.O_RDWR | os.O_CREAT, 0o600)
            size = os.fstat(self.fd).st_size
            if size < HEADER_LEN:
                if existed:
@@ -611,6 +617,7 @@ def commit(paths):
    drop_archived_copies(paths)
 
 def main(argv):
+   os.umask(0o077)
    try:
        if len(argv) >= 6 and argv[1] == 'record-rotations' and argv[4] == '--':
            return record_rotations(Paths(os.fsencode(argv[2]), os.fsencode(argv[3])), argv[5:])
