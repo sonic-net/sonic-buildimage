@@ -344,18 +344,22 @@ define LOAD_FROM_CACHE
 	# Load the cache if cache is enabled and cache file is present in the cache
 	# Update the cache_loaded variable
 	$(if $(and $(CACHE_FILE_SELECT),$(call CHECK_RCACHE_ENABLED,$(1))),
-		$(if $($(1)_CACHE_FORCE_RESTORE),
-			# Switchable container archives must replace the other builder's output.
-			# Stage this single-output restore so an invalid cache preserves the old
-			# archive and leaves its newer method stamp to trigger another attempt.
+		$(if $(or $($(1)_CACHE_FORCE_RESTORE),$(LOAD_DRV_DEB)),
+			# Do not leave extracted targets behind when a corrupt cache fails.
+			# Publish companions first and the main target last so retries rebuild.
 			(
 				cache_restore_dir=$$(mktemp -d "$($(1)_DST_PATH)/.cache-restore.XXXXXX")
 				trap '$($(1)_CACHE_USER) rm -rf "$$cache_restore_dir"' EXIT
-				$($(1)_CACHE_USER) tar -C "$$cache_restore_dir" -mxzvf $(CACHE_FILE_SELECT) $(2) $($(1)_DST_PATH)/$(1).cached.log 1>> $($(1)_DST_PATH)/$(1).log
-				$($(1)_CACHE_USER) mv -f "$$cache_restore_dir/$($(1)_DST_PATH)/$(1).cached.log" "$($(1)_DST_PATH)/$(1).cached.log"
-				$($(1)_CACHE_USER) mv -f "$$cache_restore_dir/$(2)" "$(2)"
-			),
-			$(if $(LOAD_DRV_DEB), $($(1)_CACHE_USER) tar -C $($(1)_BASE_PATH) -mxzvf $(CACHE_FILE_SELECT) 1>> $($(1)_DST_PATH)/$(1).log ,echo ));
+				$($(1)_CACHE_USER) tar -C "$$cache_restore_dir" -mxzvf $(CACHE_FILE_SELECT) \
+					$(2) $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) \
+					1>> $($(1)_DST_PATH)/$(1).log
+				for cache_file in $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) $(2); do
+					test -e "$$cache_restore_dir/$$cache_file" || test -L "$$cache_restore_dir/$$cache_file"
+				done
+				for cache_file in $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) $(2); do
+					$($(1)_CACHE_USER) mv -f "$$cache_restore_dir/$$cache_file" "$($(1)_BASE_PATH)/$$cache_file"
+				done
+			),echo );
 		echo "File $(CACHE_FILE_SELECT) is loaded from cache into $($(1)_BASE_PATH)" >> $($(1)_DST_PATH)/$(1).log
 		$(eval $(1)_CACHE_LOADED := Yes)
 		$(if $(call CHECK_WCACHE_ENABLED,$(1)), $(shell touch $(CACHE_FILE_SELECT)))
@@ -395,9 +399,15 @@ define SAVE_INTO_CACHE
 		$(eval $(1)_CACHE_DIR := $(SONIC_DPKG_LOCAL_CACHE_DIR))
 	 )
 	cp $($(1)_DST_PATH)/$(1).log $($(1)_DST_PATH)/$(1).cached.log
-	$($(1)_CACHE_USER) tar -C $($(1)_BASE_PATH) -mczvf $($(1)_CACHE_DIR)/$(MOD_CACHE_FILE) $(2) $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log)  \
-		1>>$($(1)_DST_PATH)/$(1).log
-	sudo chmod 777 $($(1)_CACHE_DIR)/$(MOD_CACHE_FILE)
+	# Readers do not take the writer lock, so publish only a complete archive.
+	(
+		cache_save_file=$$(mktemp "$($(1)_CACHE_DIR)/.$(MOD_CACHE_FILE).tmp.XXXXXX")
+		trap '$($(1)_CACHE_USER) rm -f "$$cache_save_file"' EXIT
+		$($(1)_CACHE_USER) tar -C $($(1)_BASE_PATH) -mczvf "$$cache_save_file" $(2) $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) \
+			1>>$($(1)_DST_PATH)/$(1).log
+		sudo chmod 777 "$$cache_save_file"
+		$($(1)_CACHE_USER) mv -f "$$cache_save_file" "$($(1)_CACHE_DIR)/$(MOD_CACHE_FILE)"
+	)
 	rm -f $($(1)_DST_PATH)/$(1).cached.log
 	
 	echo "File $($(1)_CACHE_DIR)/$(MOD_CACHE_FILE) saved in cache " >> $($(1)_DST_PATH)/$(1).log
