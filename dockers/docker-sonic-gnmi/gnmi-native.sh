@@ -136,6 +136,21 @@ if [ -n "$SAVE_ON_SET" ]; then
     TELEMETRY_ARGS+=" --with-save-on-set=$SAVE_ON_SET"
 fi
 
+# Stream multiplexing is off unless GNMI|gnmi enable_stream_multiplexing is set.
+# Without it a new Subscribe from a client address replaces the previous one,
+# and every client on the unix socket shares one address.
+STREAM_MULTIPLEXING=$(extract_field "$GNMI" '.enable_stream_multiplexing // empty')
+case "$STREAM_MULTIPLEXING" in
+    true|false)
+        TELEMETRY_ARGS+=" --enable_stream_multiplexing=$STREAM_MULTIPLEXING"
+        ;;
+    "")
+        ;;
+    *)
+        echo "Ignoring invalid enable_stream_multiplexing value '$STREAM_MULTIPLEXING'; expected 'true' or 'false'" >&2
+        ;;
+esac
+
 # Enable ZMQ for SmartSwitch
 LOCALHOST_SUBTYPE=`sonic-db-cli CONFIG_DB hget "DEVICE_METADATA|localhost" "subtype"`
 if [[ x"${LOCALHOST_SUBTYPE}" == x"SmartSwitch" ]]; then

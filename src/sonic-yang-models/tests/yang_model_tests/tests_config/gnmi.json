@@ -72,6 +72,26 @@
             }
         }
     },
+    "GNMI_TABLE_WITH_VALID_STREAM_MULTIPLEXING": {
+        "sonic-gnmi:sonic-gnmi": {
+            "sonic-gnmi:GNMI": {
+                "gnmi": {
+                    "port": "50052",
+                    "enable_stream_multiplexing": "true"
+                }
+            }
+        }
+    },
+    "GNMI_TABLE_WITH_INCORRECT_STREAM_MULTIPLEXING": {
+        "sonic-gnmi:sonic-gnmi": {
+            "sonic-gnmi:GNMI": {
+                "gnmi": {
+                    "port": "50052",
+                    "enable_stream_multiplexing": "wrong"
+                }
+            }
+        }
+    },
     "GNMI_TABLE_WITH_INCORRECT_VRF": {
         "sonic-gnmi:sonic-gnmi": {
             "sonic-gnmi:GNMI": {

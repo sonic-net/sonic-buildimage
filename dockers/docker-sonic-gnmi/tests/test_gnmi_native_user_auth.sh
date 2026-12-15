@@ -195,6 +195,35 @@ for save_on_set in true false; do
         "${output}" "--with-save-on-set=${save_on_set}"
 done
 
+output="$(run_launcher)"
+assert_not_contains "missing enable_stream_multiplexing is not passed" \
+    "${output}" "--enable_stream_multiplexing"
+
+for multiplexing in true false; do
+    config="$(jq -cn --arg multiplexing "${multiplexing}" '{
+        certs: {
+            server_crt: "/server.crt",
+            server_key: "/server.key",
+            ca_crt: "/ca.crt"
+        },
+        gnmi: {port: "50052", client_auth: "false", enable_stream_multiplexing: $multiplexing}
+    }')"
+    output="$(run_launcher_config "${config}" | tail -n 1)"
+    assert_contains_once "enable_stream_multiplexing ${multiplexing} is forwarded" \
+        "${output}" "--enable_stream_multiplexing=${multiplexing}"
+done
+
+for multiplexing in '' 'yes' 'true --insecure'; do
+    config="$(jq -cn --arg multiplexing "${multiplexing}" '{
+        gnmi: {port: "50052", user_auth: "password", enable_stream_multiplexing: $multiplexing}
+    }')"
+    output="$(run_launcher_config "${config}")"
+    assert_not_contains "enable_stream_multiplexing '${multiplexing}' is not passed" \
+        "$(tail -n 1 <<< "${output}")" "--enable_stream_multiplexing"
+    assert_not_contains "enable_stream_multiplexing '${multiplexing}' adds no other flag" \
+        "$(tail -n 1 <<< "${output}")" "--insecure"
+done
+
 for gnmi in '{user_auth: "password"}' '{save_on_set: "true"}' \
     '{port: "", user_auth: "password"}' '{port: null, user_auth: "password"}'; do
     config="$(jq -cn "{gnmi: ${gnmi}}")"
