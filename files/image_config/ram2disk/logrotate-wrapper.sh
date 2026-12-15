@@ -1,81 +1,78 @@
 #!/bin/bash
-# /usr/sbin/logrotate-wrapper.sh - counting wrapper around the real logrotate binary.
+# /usr/sbin/logrotate-wrapper.sh - serialize logrotate with ram2disk and record
+# its rotations for ram2disk's replay.
 #
 # Installed via dpkg-divert so it transparently replaces the stock binary:
 #   dpkg-divert --divert /usr/sbin/logrotate.real --rename --add /usr/sbin/logrotate
 #   cp logrotate-wrapper.sh /usr/sbin/logrotate && chmod 755 /usr/sbin/logrotate
 #
-
+# While ram2disk is active (/var/log on tmpfs, DST_DISK_DIR mounted) logrotate
+# runs under ram2disk_replay.py, which reads its --log output and appends what
+# was renamed, compressed or removed to R2D_STATE_DIR/rotate-ops. The next
+# ram2disk sync repeats that on the disk mirror. logrotate's own stdout, stderr
+# and exit status are unchanged.
+#
 set -u
 set -o pipefail
-
-ORIG_LOGROTATE=/usr/sbin/logrotate.real
-COUNTER_FUNCS=/usr/local/bin/logrotate-counter-functions.sh
-
+: "${ORIG_LOGROTATE:=/usr/sbin/logrotate.real}"
+: "${R2D_LOCK:=/dev/shm/logrotate/synchronization.lock}"
+: "${R2D_LOCK_WAIT:=120}"
+: "${SRC_RAM_DIR:=/var/log}"
+: "${DST_DISK_DIR:=/var/log.disk}"
+: "${R2D_STATE_DIR:=/dev/shm/ram2disk}"
+: "${R2D_REPLAY:=/usr/local/bin/ram2disk_replay.py}"
 [ -x "$ORIG_LOGROTATE" ] || { echo "logrotate : $ORIG_LOGROTATE not found" >&2; exit 127; }
-
-# In debug/dry-run mode logrotate PRINTS "rotating log ..." without actually
-# rotating, so we must never count it -- just pass straight through.
-debug=0
-verbose=0
-for a in "$@"; do
-    case "$a" in
-        -d|--debug)   debug=1 ;;
-        -v|--verbose) verbose=1 ;;
-    esac
-done
-
-if [ "$debug" -eq 1 ]; then
-    exec "$ORIG_LOGROTATE" "$@"
-fi
-
-# Force verbose so we can detect which files actually rotated. logrotate writes
-# verbose diagnostics to stderr; stdout is left untouched for the caller.
-args=("$@")
-[ "$verbose" -eq 1 ] || args=(-v "${args[@]}")
-
-TMP_STATUS_FILE=$(mktemp)
-if [ -z "$TMP_STATUS_FILE" ]; then
-    echo "logrotate: cannot create rotation status file" >&2
-    exit 1
-fi
-trap 'rm -f "$TMP_STATUS_FILE"' EXIT
 # Bash defers these traps until a foreground child finishes, keeping the lock
 # while original logrotate runs.
 SIGNAL_RC=0
 trap 'SIGNAL_RC=143' TERM
 trap 'SIGNAL_RC=130' INT
-
-if ! . "$COUNTER_FUNCS"; then
-    echo "logrotate: cannot load $COUNTER_FUNCS" >&2
-    exit 1
-fi
-if ! lrc_operation_lock; then
-    echo "logrotate: cannot acquire rotation/sync lock" >&2
-    exit 1
+if ! { mkdir -p -- "$(dirname -- "$R2D_LOCK")" &&
+      exec {R2D_LOCK_FD}>>"$R2D_LOCK" &&
+      flock -w "$R2D_LOCK_WAIT" "$R2D_LOCK_FD"; }; then
+   echo "logrotate: cannot acquire rotation/sync lock" >&2
+   exit 1
 fi
 [ "$SIGNAL_RC" -eq 0 ] || exit "$SIGNAL_RC"
-
-"$ORIG_LOGROTATE" "${args[@]}" {LRC_LOCK_FD}>&- 2>"$TMP_STATUS_FILE"
-RC=$?
-
-# Re-emit stderr to the caller when they asked for -v (preserve requested
-# output) or when logrotate failed (never hide real errors). Otherwise stay
-# quiet, matching plain non-verbose logrotate behaviour.
-if [ "$verbose" -eq 1 ] || [ "$RC" -ne 0 ]; then
-    cat "$TMP_STATUS_FILE" >&2
+# Record only real runs while ram2disk syncs: -d/--debug changes nothing, and
+# a caller's own -l/--log would replace the one the recorder reads.
+record=1
+for arg in "$@"; do
+   case "$arg" in
+       --debug) record=0 ;;
+       --log|--log=*) record=unrecorded ;;
+       --*) ;;
+       -*d*) record=0 ;;
+       -*l*) record=unrecorded ;;
+   esac
+done
+active=0
+if [ "$(stat -f -c %T -- "$SRC_RAM_DIR" 2>/dev/null)" = tmpfs ] &&
+  mountpoint -q "$DST_DISK_DIR" 2>/dev/null; then
+   active=1
 fi
-
-# Record completed rotations before releasing the lock, even after a signal.
-mapfile -t ROTATED < <(sed -n 's/^rotating log \(.*\), log->rotateCount.*/\1/p' "$TMP_STATUS_FILE")
-if [ "${#ROTATED[@]}" -gt 0 ]; then
-    if ! lrc_file_increment "${ROTATED[@]}"; then
-        echo "logrotate: cannot record rotation counters" >&2
-        [ "$RC" -ne 0 ] || RC=1
-    fi
+if [ "$active" -eq 1 ] && [ "$record" = unrecorded ]; then
+   mkdir -p -- "$R2D_STATE_DIR" && : >> "$R2D_STATE_DIR/rotate-ops.incomplete"
 fi
-
-{LRC_LOCK_FD}>&-
-
+if [ "$active" -eq 1 ] && [ "$record" = 1 ] &&
+  [ -r "$R2D_REPLAY" ] && command -v python3 >/dev/null; then
+   # Only the wrapper owns the lock, not logrotate or its hook processes.
+   python3 "$R2D_REPLAY" record-rotations "$SRC_RAM_DIR" "$R2D_STATE_DIR" -- \
+       "$ORIG_LOGROTATE" "$@" {R2D_LOCK_FD}>&-
+   RC=$?
+   # 125: the recorder could not start logrotate; run it unrecorded.
+   if [ "$RC" -eq 125 ]; then
+       mkdir -p -- "$R2D_STATE_DIR" && : >> "$R2D_STATE_DIR/rotate-ops.incomplete"
+       "$ORIG_LOGROTATE" "$@" {R2D_LOCK_FD}>&-
+       RC=$?
+   fi
+else
+   if [ "$active" -eq 1 ] && [ "$record" = 1 ]; then
+       echo "logrotate: recorder unavailable; rotations will not be recorded" >&2
+       mkdir -p -- "$R2D_STATE_DIR" && : >> "$R2D_STATE_DIR/rotate-ops.incomplete"
+   fi
+   "$ORIG_LOGROTATE" "$@" {R2D_LOCK_FD}>&-
+   RC=$?
+fi
 [ "$SIGNAL_RC" -eq 0 ] || RC="$SIGNAL_RC"
 exit "$RC"
