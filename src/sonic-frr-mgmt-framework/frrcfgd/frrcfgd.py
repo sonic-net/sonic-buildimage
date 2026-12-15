@@ -1858,7 +1858,7 @@ class BGPConfigDaemon:
                          (['dad-max-moves',
                             'dad-time'],                                 '{no:no-prefix}dup-addr-detection max-moves {} time {}'),
                          ('dad-freeze',                                   '{no:no-prefix}dup-addr-detection freeze {}'),
-                         ('route-distinguisher',                         '{no:no-prefix}rd {}'),
+                         ('use_es_l3nhg',                                '{no:no-prefix}use-es-l3nhg', ['true', 'false', True]),
                          ('import-rts',                                  '{no:no-prefix}route-target import {}', hdl_import_list),
                          ('export-rts',                                  '{no:no-prefix}route-target export {}', hdl_export_list),
                          ('import_vrf',                                 '{no:no-prefix}import vrf {}'),
@@ -2978,8 +2978,10 @@ class BGPConfigDaemon:
                 cmd_prefix = ['configure terminal',
                               'router bgp {} vrf {}'.format(local_asn, vrf),
                               'address-family {} {}'.format(af, ip_type)]
-                if not key_map.run_command(self, table, data, cmd_prefix):
+                rd_ok = af != 'l2vpn' or self.__set_evpn_rd(table, data, cmd_prefix)
+                if not key_map.run_command(self, table, data, cmd_prefix) or not rd_ok:
                     syslog.syslog(syslog.LOG_ERR, 'failed running BGP global AF config command')
+                    self.tmp_cache_key = ''
                     continue
                 self.tmp_cache_key = ''
             elif table == 'BGP_GLOBALS_LISTEN_PREFIX':
@@ -3267,7 +3269,7 @@ class BGPConfigDaemon:
                        '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
                        '-c', 'address-family {} {}'.format(af, ip_type),
                        '-c', '{}route-target {} {}'.format(nostr, data['route-target-type'].data, rt)]
-                cache_tbl_key = 'BGP_GLOBALS_EVPN_RT&&{}|L2VPN_EVPN|{}'.format(vrf, rt)
+                cache_tbl_key = 'BGP_GLOBALS_EVPN_RT&&{}|{}|{}'.format(vrf, af_type, rt)
                 if not del_table and cache_tbl_key in self.table_data_cache.keys():
                     new_rttype = data['route-target-type'].data
                     cache_tbl_data = self.table_data_cache[cache_tbl_key]
@@ -3294,7 +3296,7 @@ class BGPConfigDaemon:
                        '-c', 'address-family {} {}'.format(af, ip_type),
                        '-c', 'vni {}'.format(vni),
                        '-c', '{}route-target {} {}'.format(nostr, data['route-target-type'].data, rt)]
-                cache_tbl_key = 'BGP_GLOBALS_EVPN_VNI_RT&&{}|L2VPN_EVPN|{}|{}'.format(vrf, vni, rt)
+                cache_tbl_key = 'BGP_GLOBALS_EVPN_VNI_RT&&{}|{}|{}|{}'.format(vrf, af_type, vni, rt)
                 if not del_table and cache_tbl_key in self.table_data_cache.keys():
                     new_rttype = data['route-target-type'].data
                     cache_tbl_data = self.table_data_cache[cache_tbl_key]
@@ -4057,6 +4059,35 @@ class BGPConfigDaemon:
                     syslog.syslog(syslog.LOG_ERR, 'failed running ip igmp interface config command')
                     continue
 
+
+    def __set_evpn_rd(self, table, data, cmd_prefix):
+        # evpn_rd and route-distinguisher both map to FRR 'rd', and under l2vpn evpn a
+        # 'no rd <value>' that doesn't match the configured RD is rejected, so apply the
+        # effective RD once.
+        fields = ('evpn_rd', 'route-distinguisher')
+        if not any(f in data and data[f].op != CachedDataWithOp.OP_NONE for f in fields):
+            return True
+        cached = self.table_data_cache.get(self.tmp_cache_key, {})
+        old_rd = cached.get('evpn_rd', cached.get('route-distinguisher'))
+        new_rd = next((data[f].data for f in fields
+                       if f in data and data[f].op != CachedDataWithOp.OP_DELETE), None)
+        command = None
+        if new_rd is not None and new_rd != old_rd:
+            command = 'rd {}'.format(new_rd)
+        elif new_rd is None and old_rd is not None:
+            command = 'no rd {}'.format(old_rd)
+        success = True
+        if command is not None:
+            cmd = ['vtysh']
+            for pfx in cmd_prefix + [command]:
+                cmd += ['-c', pfx]
+            success = self.__run_command(table, cmd)
+            if not success:
+                syslog.syslog(syslog.LOG_ERR, 'failed running EVPN rd command: {}'.format(command))
+        for f in fields:
+            if f in data:
+                data[f].status = CachedDataWithOp.STAT_SUCC if success else CachedDataWithOp.STAT_FAIL
+        return success
 
     def __add_op_to_data(self, table_key, data, comb_attr_list):
         cached_data = self.table_data_cache.setdefault(table_key, {})
