@@ -12,7 +12,9 @@ update: set sources.json to files/build/versions-public/default/versions-mirror,
 check:  fail when sources.json differs from versions-mirror, the debian_trixie
         digest differs from versions-docker, or a Make image pins a package the
         lock carries at another version. Packages SONiC builds itself (a version
-        with "+fips" or "sonic") and OWN_BUILDS are exempt.
+        with "+fips" or "sonic") and OWN_BUILDS are exempt. It warns, without
+        failing, when the slave's TOOLCHAIN records differ from sonic-build-infra's
+        lock, which Bazel compiles against.
 """
 
 import argparse
@@ -48,6 +50,9 @@ OWN_BUILDS = {
     "libibverbs-dev": "NVIDIA BlueField SDK rdma-core",
     "libibverbs1": "NVIDIA BlueField SDK rdma-core",
 }
+SLAVE = "dockers/sonic-slave-trixie"
+# Build-only packages: Make compiles against the slave's, Bazel against sonic-build-infra's lock.
+TOOLCHAIN = ("binutils", "gcc-14", "libc6-dev", "libssl-dev", "libstdc++-14-dev", "linux-libc-dev", "zlib1g-dev")
 
 
 def read_json(path):
@@ -242,6 +247,17 @@ def make_pins():
     return result
 
 
+def lock_versions(path):
+    """{(family, arch, name): {versions}} of an APT lock."""
+    locked = {}
+    for record in read_json(path)["packages"].values():
+        family = record["suite"].split("-")[0]
+        archs = ("amd64", "arm64", "armhf") if record["architecture"] == "all" else (record["architecture"],)
+        for arch in archs:
+            locked.setdefault((family, arch, record["name"]), set()).add(record["version"])
+    return locked
+
+
 def check(args):
     failures = []
     stamps = mirror()
@@ -253,14 +269,10 @@ def check(args):
     base = BASE_PULL.search(MODULE.read_text())
     if not base or base[2] != make_base():
         failures.append(f"debian_trixie {base and base[2]} is not versions-docker's debian:trixie {make_base()}")
-    locked = {}
-    for record in read_json(HERE / "apt.lock.json")["packages"].values():
-        family = record["suite"].split("-")[0]
-        archs = ("amd64", "arm64", "armhf") if record["architecture"] == "all" else (record["architecture"],)
-        for arch in archs:
-            locked.setdefault((family, arch, record["name"]), set()).add(record["version"])
+    locked = lock_versions(HERE / "apt.lock.json")
     exempt = rebuilds = 0
-    for (image, family, arch), pins in make_pins().items():
+    pins_by_image = make_pins()
+    for (image, family, arch), pins in pins_by_image.items():
         for name, (version, dist_wide) in sorted(pins.items()):
             bazel = locked.get((family, arch, name))
             if not bazel or version in bazel:
@@ -275,6 +287,15 @@ def check(args):
                 continue
             failures.append(f"{image} {family}/{arch} {name}: Make {version}, Bazel {', '.join(sorted(bazel))}")
     if args.lock_py:
+        toolchain = lock_versions(args.lock_py.parent / "apt.lock.json")
+        for arch in ("amd64", "arm64", "armhf"):
+            for name in TOOLCHAIN:
+                version, _ = pins_by_image.get((SLAVE, "trixie", arch), {}).get(name, (None, None))
+                infra = toolchain.get(("trixie", arch, name))
+                if version and infra and version not in infra:
+                    prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") else "WARN "
+                    print(f"{prefix}toolchain {arch} {name}: slave {version}, sonic-build-infra lock "
+                          f"{', '.join(sorted(infra))}")
         subprocess.run([sys.executable, str(args.lock_py), "check", "--sources", str(HERE / "sources.json"),
                         "--requests", str(HERE / "requests.json"), "--lock", str(HERE / "apt.lock.json")], check=True)
     for failure in failures:
