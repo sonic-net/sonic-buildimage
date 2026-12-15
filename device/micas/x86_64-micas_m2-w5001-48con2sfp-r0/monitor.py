@@ -32,6 +32,8 @@ def get_rest_sensor_value(name, key="Value"):
     now = time.time()
     if _rest_sensor_cache is None or (now - _rest_sensor_cache_time) >= REST_SENSOR_CACHE_GAP:
         try:
+            # BMC sensor REST runs on the local management network and only supports HTTP.
+            # nosemgrep: python.lang.security.audit.insecure-transport.requests.request-with-http.request-with-http
             response = requests.get(REST_SENSOR_URL, timeout=5)
             payload = response.json()
             if str(payload.get("message", "")).lower() == "ok" or \
