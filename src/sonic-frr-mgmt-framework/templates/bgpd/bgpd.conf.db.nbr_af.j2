@@ -1,12 +1,25 @@
 {# ------------------------------------------------------------ #}
 {# this is called with the "vrf" and "address-family matched    #}
 {# ------------------------------------------------------------ #}
+{# default-originate and capability orf are not installed on the vpn nodes.
+   Each has a hidden copy at `router bgp`, so vtysh -b would accept the line
+   there and leave the address-family. #}
+{% if af in ['ipv4_vpn', 'ipv6_vpn'] %}
+{% set vpn_af_ns = namespace(val={}) %}
+{% for f, v in n_af_val.items() if f not in ['send_default_route', 'default_rmap', 'cap_orf'] %}
+{% set _ = vpn_af_ns.val.update({f: v}) %}
+{% endfor %}
+{% set n_af_val = vpn_af_ns.val %}
+{% endif %}
 {% if 'admin_status' in n_af_val %}
 {% if n_af_val['admin_status'] in ['true', 'up'] %}
   neighbor {{nbr_name}} activate
 {% else %}
   no neighbor {{nbr_name}} activate
 {% endif %}
+{% endif %}
+{% if af in ['ipv4_vpn', 'ipv6_vpn'] and n_af_val.get('encapsulation_srv6') == 'true' %}
+  neighbor {{nbr_name}} encapsulation-srv6
 {% endif %}
 {% if 'tx_add_paths' in n_af_val %}
 {% if n_af_val['tx_add_paths'] == 'tx_all_paths' %}

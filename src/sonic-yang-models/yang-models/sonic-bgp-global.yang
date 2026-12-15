@@ -23,6 +23,10 @@ module sonic-bgp-global {
         prefix svxlan;
     }
 
+    import sonic-srv6 {
+        prefix srv6;
+    }
+
     organization
         "SONiC";
 
@@ -31,6 +35,12 @@ module sonic-bgp-global {
 
     description
         "SONIC BGP Global YANG";
+
+    revision 2026-12-15 {
+        description
+            "Add srv6_locator and sid_vpn_per_vrf_export_explicit to BGP_GLOBALS for
+             SRv6 L3VPN export.";
+    }
 
     revision 2026-12-08 {
         description
@@ -108,6 +118,13 @@ module sonic-bgp-global {
                         range "1..4294967295";
                     }
                     description "Local autonomous system number for this BGP instance.";
+                }
+
+                leaf srv6_locator {
+                    type leafref {
+                        path "/srv6:sonic-srv6/srv6:SRV6_MY_LOCATORS/srv6:SRV6_MY_LOCATORS_LIST/srv6:locator_name";
+                    }
+                    description "SRv6 locator configured for this BGP instance.";
                 }
 
                 leaf always_compare_med {
@@ -365,6 +382,14 @@ module sonic-bgp-global {
                 leaf holdtime {
                     type uint16;
                     description "Global BGP hold time in seconds; session is reset if no keepalive is received within this period.";
+                }
+
+                leaf sid_vpn_per_vrf_export_explicit {
+                    type inet:ipv6-address;
+                    description
+                        "Explicit SRv6 SID used for routes leaked from this VRF to VPN,
+                         shared by the IPv4 and IPv6 unicast address families
+                         (FRR: sid vpn per-vrf export explicit X:X::X:X).";
                 }
             }
         }
