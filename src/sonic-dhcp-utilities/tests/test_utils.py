@@ -80,6 +80,26 @@ def test_construct_sock(mock_swsscommon_dbconnector_init):
     ])
 
 
+def test_construct_authenticated_state_db(mock_swsscommon_dbconnector_init):
+    redis_sock = "/var/run/redis/redis.sock"
+    with patch.object(swsscommon.SonicDBConfig, "getDbSock", return_value=redis_sock):
+        utils.DhcpDbConnector(redis_sock=redis_sock, authenticate=True)
+
+    assert mock_swsscommon_dbconnector_init.call_args_list == [
+        call(swsscommon.CONFIG_DB, redis_sock, 0),
+        call("STATE_DB", 0, False, "", True),
+    ]
+
+
+@pytest.mark.parametrize("redis_sock", [None, "/run/redis/other.sock"])
+def test_authenticated_state_db_requires_configured_socket(mock_swsscommon_dbconnector_init, redis_sock):
+    with patch.object(swsscommon.SonicDBConfig, "getDbSock", return_value="/run/redis/redis.sock"):
+        with pytest.raises(ValueError, match="configured local STATE_DB socket"):
+            utils.DhcpDbConnector(redis_sock=redis_sock, authenticate=True)
+
+    mock_swsscommon_dbconnector_init.assert_not_called()
+
+
 def test_get_db_table(mock_swsscommon_dbconnector_init, mock_swsscommon_table_init):
     dhcp_db_connector = utils.DhcpDbConnector()
     with patch.object(swsscommon.Table, "getKeys", return_value=["key1", "key2"]) as mock_get_keys, \
