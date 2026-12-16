@@ -193,8 +193,12 @@ class ConfigurationTest(unittest.TestCase):
 
     def test_vpp_platform_profile_sets_asic_type_and_modules(self):
         self.metadata["configuration"].update({"platform": "vpp", "dash": False})
+        swss = copy.deepcopy(self.metadata["containers"]["docker-database"])
+        swss["manifest"]["package"]["name"] = "swss"
+        swss["manifest"]["service"]["name"] = "swss"
+        self.metadata["containers"]["docker-orchagent"] = swss
         Path(self.spec["containers"]).write_text(json.dumps(self.metadata))
-        self.spec["context"]["sonic_asic_platform"] = "vpp"
+        self.spec["image_repositories"]["docker-orchagent"] = "docker-orchagent"
         with self.produce() as archive:
             self.assertEqual(
                 archive.extractfile("etc/modules-load.d/modules.conf").read(),
@@ -203,6 +207,11 @@ class ConfigurationTest(unittest.TestCase):
             version = archive.extractfile("etc/sonic/sonic_version.yml").read()
             self.assertIn(b"asic_type: vpp", version)
             self.assertIn(b"asic_subtype: 'vpp'", version)
+            swss_ctl = archive.extractfile("usr/bin/swss.sh").read()
+            self.assertIn(b"ASIC_VENDOR=vpp", swss_ctl)
+            self.assertNotIn(b"ASIC_VENDOR=vs", swss_ctl)
+            init_cfg = json.load(archive.extractfile("etc/sonic/init_cfg.json"))
+            self.assertNotIn("gbsyncd", init_cfg["FEATURE"])
 
     def test_unsupported_platform_profile_is_rejected(self):
         self.metadata["configuration"]["platform"] = "unknown"

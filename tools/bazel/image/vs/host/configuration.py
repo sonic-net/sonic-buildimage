@@ -204,7 +204,14 @@ def build(spec):
     kernel = json.loads(Path(spec["kernel_metadata"]).read_text())
     if kernel.get("schema") != 1 or kernel.get("architecture") != "amd64":
         raise ValueError("host kernel metadata must describe the selected AMD64 producer")
-    context.update(build_version=version, kernel_version=kernel["kernel_release"], asic_type=platform, asic_subtype=platform)
+    context.update(
+        build_version=version,
+        kernel_version=kernel["kernel_release"],
+        asic_type=platform,
+        asic_subtype=platform,
+        sonic_asic_platform=platform,
+        CONFIGURED_PLATFORM=platform,
+    )
     services = []
     templates = {name: Path(path).read_text() for name, path in spec["templates"].items()}
     # These build templates generate shell scripts, systemd units and configuration files.
