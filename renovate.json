@@ -175,6 +175,14 @@
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["uv"],
       "groupName": null
+    },
+    {
+      "description": "Dated Debian tags such as trixie-20261123 are ordered by date, and the codename must match, so a bookworm tag never moves to trixie. Renovate's debian versioning reads them as Debian 13 and skips every newer tag as a downgrade. Docker Hub refuses anonymous paging past its first 1000 tags, fewer than debian has, so Renovate reads the tags from the registry, which gives no release dates. Without timestamp-optional, the release-age wait would hold every update forever",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["debian"],
+      "matchCurrentValue": "/^[a-z]+-\\d{8}$/",
+      "versioning": "regex:^(?<compatibility>[a-z]+)-(?<major>\\d{8})$",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     }
   ]
 }
