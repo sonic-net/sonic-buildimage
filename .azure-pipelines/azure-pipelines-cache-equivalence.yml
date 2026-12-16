@@ -15,6 +15,10 @@ parameters:
   displayName: Immutable package source (defaults to this run's source)
   type: string
   default: $(Build.SourceVersion)
+- name: platformFilter
+  displayName: Cache namespaces to validate (empty selects the normal matrix)
+  type: object
+  default: []
 - name: reuseFreshA
   displayName: Completed fresh-A build IDs keyed by cache namespace
   type: object
@@ -81,6 +85,35 @@ stages:
           sourceVersion: ${{ parameters.buildSourceVersion }}
           fetchSource: ${{ ne(parameters.buildSourceVersion, '$(Build.SourceVersion)') }}
       - script: |
+          python3 - <<'PY'
+          import json
+          import os
+          requested = json.loads(os.environ["PLATFORM_FILTER"])
+          supported = {
+              "vs", "broadcom", "mellanox", "vpp", "alpinevs",
+              "marvell-prestera-arm64", "nvidia-bluefield",
+              "marvell-prestera-armhf",
+          }
+          if not isinstance(requested, list) or any(
+              not isinstance(name, str) or name not in supported
+              for name in requested
+          ):
+              raise SystemExit("platformFilter must list supported cache namespaces")
+          selected = set(requested) if requested else supported
+          if os.environ["VS_ONLY"].lower() == "true":
+              selected &= {"vs"}
+          elif os.environ["SKIP_VS"].lower() == "true":
+              selected -= {"vs"}
+          if not selected:
+              raise SystemExit("Platform selectors select no cache namespaces")
+          print("Selected cache namespaces:", ", ".join(sorted(selected)))
+          PY
+        env:
+          PLATFORM_FILTER: ${{ convertToJson(parameters.platformFilter) }}
+          VS_ONLY: ${{ parameters.vsOnly }}
+          SKIP_VS: ${{ parameters.skipVs }}
+        displayName: 'Validate platform selection'
+      - script: |
           set -euo pipefail
           audit="$(Build.ArtifactStagingDirectory)/audit"
           mkdir -p "$audit"
@@ -105,6 +138,7 @@ stages:
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
         skipVs: ${{ parameters.skipVs }}
+        platformFilter: ${{ parameters.platformFilter }}
         sourceVersion: ${{ parameters.buildSourceVersion }}
         reuseFreshA: ${{ parameters.reuseFreshA }}
         tree: A
@@ -117,6 +151,7 @@ stages:
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
         skipVs: ${{ parameters.skipVs }}
+        platformFilter: ${{ parameters.platformFilter }}
         sourceVersion: ${{ parameters.buildSourceVersion }}
         reuseFreshA: ${{ parameters.reuseFreshA }}
         tree: B
@@ -129,6 +164,7 @@ stages:
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
         skipVs: ${{ parameters.skipVs }}
+        platformFilter: ${{ parameters.platformFilter }}
         sourceVersion: ${{ parameters.buildSourceVersion }}
         reuseFreshA: ${{ parameters.reuseFreshA }}
         tree: C
@@ -141,6 +177,7 @@ stages:
       parameters:
         vsOnly: ${{ parameters.vsOnly }}
         skipVs: ${{ parameters.skipVs }}
+        platformFilter: ${{ parameters.platformFilter }}
         sourceVersion: ${{ parameters.buildSourceVersion }}
         reuseFreshA: ${{ parameters.reuseFreshA }}
         tree: compare

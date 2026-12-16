@@ -135,6 +135,15 @@ all A/B/C and comparison matrices; it does not import or relabel the earlier VS
 artifacts. Record that result's original source and run separately.
 `vsOnly: true` takes precedence over `skipVs`. The default remains all eight legs.
 
+For targeted recovery after a platform-specific fix, set
+`platformFilter: [mellanox, nvidia-bluefield]` (or another list of cache
+namespaces). It filters every A/B/C/comparison matrix, intersected with the
+VS selectors, without weakening provenance or comparison checks. An empty
+list preserves the normal matrix; invalid or empty effective selections fail
+the audit. Use a new immutable package source for code changes, not fresh-A
+outputs from the previous source. JSON-encode the list as a string when passing
+it in Runs REST API `templateParameters`.
+
 If some fresh A jobs have already completed, `reuseFreshA` can map their cache
 namespaces to the original build IDs. Only those A jobs are skipped; B/C consume
 the original immutable slave locks, and comparison downloads the original A

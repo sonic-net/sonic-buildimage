@@ -387,7 +387,7 @@ else:
                 continue
             with self.subTest(stage=stage["stage"]):
                 parameters = stage["jobs"][0]["parameters"]
-                for name in ("vsOnly", "skipVs"):
+                for name in ("vsOnly", "skipVs", "platformFilter"):
                     self.assertEqual(
                         parameters[name], "${{ parameters." + name + " }}",
                     )
@@ -398,6 +398,24 @@ else:
                 self.assertEqual(
                     parameters["reuseFreshA"], "${{ parameters.reuseFreshA }}",
                 )
+
+    def test_platform_filter_validates_targeted_recovery_and_default_matrix(self):
+        steps = NORMAL_STAGES[0]["jobs"][0]["steps"]
+        script = script_named("Validate platform selection", steps)
+        for requested, vs_only, skip_vs, succeeds in (
+            ([], "false", "false", True),
+            (["mellanox", "nvidia-bluefield"], "false", "true", True),
+            (["misspelled-platform"], "false", "false", False),
+            ({"mellanox": True}, "false", "false", False),
+            (["mellanox"], "true", "false", False),
+            (["vs"], "false", "true", False),
+        ):
+            with self.subTest(requested=requested, vs_only=vs_only, skip_vs=skip_vs):
+                result = self.run_script(
+                    script, PLATFORM_FILTER=json.dumps(requested),
+                    VS_ONLY=vs_only, SKIP_VS=skip_vs,
+                )
+                self.assertEqual(result.returncode == 0, succeeds, result.stderr)
 
     def test_reused_fresh_a_drives_both_slave_lock_and_comparison_downloads(self):
         downloads = next(
