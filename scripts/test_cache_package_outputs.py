@@ -1,0 +1,100 @@
+"""Exercise package-output registration through the real cache save/load macros."""
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PackageCacheOutputsTest(unittest.TestCase):
+    def test_mft_downloaded_companions_survive_cache_round_trip(self):
+        cache = (ROOT / "Makefile.cache").read_text()
+        macros = []
+        for name in (
+            "SAVE_INTO_CACHE", "LOAD_FROM_CACHE",
+            "CHECK_RCACHE_ENABLED", "CHECK_WCACHE_ENABLED",
+        ):
+            start = cache.index(f"define {name}\n")
+            end = cache.index("\nendef", start) + len("\nendef")
+            macros.append(cache[start:end])
+        for platform, arch, recipe in (
+            ("mellanox", "amd64", "mft.mk"),
+            ("nvidia-bluefield", "arm64", "recipes/mft.mk"),
+        ):
+            with self.subTest(platform=platform), \
+                    tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                for directory in ("target/debs", "cache", "local-cache", "bin"):
+                    (work / directory).mkdir(parents=True)
+                sudo = work / "bin/sudo"
+                sudo.write_text('#!/bin/sh\nexec "$@"\n')
+                sudo.chmod(0o755)
+                env = dict(os.environ, PATH=f"{work / 'bin'}:{os.environ['PATH']}")
+                harness = f"""
+.ONESHELL:
+SHELL := /bin/bash
+.SHELLFLAGS := -ec
+CONFIGURED_ARCH := {arch}
+PLATFORM_PATH := {ROOT / 'platform' / platform}
+KVERSION := fixture
+include {ROOT / 'rules/functions'}
+include $(PLATFORM_PATH)/{recipe}
+{os.linesep.join(macros)}
+SONIC_DPKG_CACHE_METHOD := rwcache
+RCACHE_OPTIONS := rwcache
+WCACHE_OPTIONS := rwcache
+SONIC_DPKG_CACHE_DIR := cache
+SONIC_DPKG_LOCAL_CACHE_DIR := local-cache
+$(MFT)_BASE_PATH := {work}
+$(MFT)_DST_PATH := target/debs
+$(MFT)_CACHE_DIR := cache
+$(MFT)_CACHE_MODE := GIT_CONTENT_SHA
+$(MFT)_DEP_MOD_SHA := fixturedep
+$(MFT)_MOD_HASH := fixturesource
+.PHONY: metadata save restore
+metadata:
+\t@printf '%s\\n' '$(MFT_VERSION)-$(MFT_REVISION)' $(MFT) $($(MFT)_DERIVED_DEBS) $($(MFT)_EXTRA_DEBS)
+save:
+\t: > target/debs/$(MFT).log
+\t$(call SAVE_INTO_CACHE,$(MFT),target/debs/$(MFT))
+restore:
+\t$(call LOAD_FROM_CACHE,$(MFT),target/debs/$(MFT))
+"""
+                makefile = work / "Makefile"
+                makefile.write_text(harness)
+
+                def make(target):
+                    return subprocess.run(
+                        ["make", "--no-print-directory", "-s", target],
+                        cwd=work, env=env, text=True, check=True,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    ).stdout
+
+                version, *registered = make("metadata").splitlines()
+                downloaded = {
+                    f"{name}_{version}_{arch}.deb"
+                    for name in ("mft-autocomplete", "mft-mlx5", "mft-nvredfish")
+                }
+                outputs = {
+                    name: name.encode() for name in set(registered) | downloaded
+                }
+                for name, payload in outputs.items():
+                    (work / "target/debs" / name).write_bytes(payload)
+                make("save")
+                for name in outputs:
+                    (work / "target/debs" / name).unlink()
+                make("restore")
+                for name, payload in outputs.items():
+                    restored = work / "target/debs" / name
+                    self.assertTrue(restored.is_file(), f"Cache omitted {name}")
+                    self.assertEqual(restored.read_bytes(), payload)
+                log = work / "target/debs" / f"{registered[0]}.log"
+                self.assertIn("[ CACHE::LOADED ]", log.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -33,6 +33,10 @@ $(MFT)_SRC_PATH = $(PLATFORM_PATH)/mft
 MFT_OEM = mft-oem_$(MFT_VERSION)-$(MFT_REVISION)_arm64.deb
 $(eval $(call add_derived_package,$(MFT),$(MFT_OEM)))
 
+# These packages are also extracted by the MFT recipe and must survive cache restores.
+$(foreach package,mft-autocomplete mft-mlx5 mft-nvredfish, \
+    $(eval $(call add_extra_package,$(MFT),$(package)_$(MFT_VERSION)-$(MFT_REVISION)_arm64.deb)))
+
 KERNEL_MFT_DKMS = kernel-mft-dkms_$(MFT_VERSION)-$(MFT_REVISION)_all.deb
 $(eval $(call add_derived_package,$(MFT),$(KERNEL_MFT_DKMS)))
 $(KERNEL_MFT_DKMS)_DEPENDS += $(LINUX_HEADERS) $(LINUX_HEADERS_COMMON)
