@@ -10,6 +10,7 @@ NAMESPACE_PREFIX="asic"
 ETC_SONIC_PATH="/etc/sonic/"
 TSA_TSB_SERVICE="startup_tsa_tsb.service"
 FLOCK_BUSY_RC=100
+SWSS_DB_READY_TTL=300
 
 . /usr/local/bin/asic_status.sh
 
@@ -466,6 +467,10 @@ start() {
             fi
         fi
     fi
+
+    # Signal that SWSS has passed the database preparation phase
+    $SONIC_DB_CLI STATE_DB SET SWSS_DB_READY 1 EX "$SWSS_DB_READY_TTL" ||
+        debug "Failed to signal SWSS database readiness to syncd"
 
     # On supervisor card, skip starting asic related services here. In wait(),
     # wait until the asic is detected by pmon and published via database.
