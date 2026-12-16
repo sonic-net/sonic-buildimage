@@ -281,6 +281,36 @@
   },
   "COMPONENT8": {
     "comp_attr": {
+      "name": "MGMT_SWITCH",
+      "type": "mgmt_switch",
+      "description": "Management switch",
+      "boot_type": "cold"
+    },
+    "attr_list": [
+      {
+        "attr_name": "version",
+        "get_cmd": "read_mgmt_switch_version.py"
+      },
+      {
+        "attr_name": "model",
+        "get_cmd": "echo 'N/A'"
+      },
+      {
+        "attr_name": "serial",
+        "get_cmd": "echo 'N/A'"
+      },
+      {
+        "attr_name": "revision",
+        "get_cmd": "echo 'N/A'"
+      },
+      {
+        "attr_name": "update",
+        "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py {{model_name}} MGMT_SWITCH {}"
+      }
+    ]
+  },
+  "COMPONENT9": {
+    "comp_attr": {
       "name": "DPM1",
       "type": "dpm",
       "description": "CPU card power management",
@@ -309,7 +339,7 @@
       }
     ]
   },
-  "COMPONENT9": {
+  "COMPONENT10": {
     "comp_attr": {
       "name": "DPM2",
       "type": "dpm",
@@ -339,7 +369,7 @@
       }
     ]
   },
-  "COMPONENT10": {
+  "COMPONENT11": {
     "comp_attr": {
       "name": "DPM3",
       "type": "dpm",
@@ -369,7 +399,7 @@
       }
     ]
   },
-  "COMPONENT11": {
+  "COMPONENT12": {
     "comp_attr": {
       "name": "DPM4",
       "type": "dpm",
@@ -399,7 +429,7 @@
       }
     ]
   },
-  "COMPONENT12": {
+  "COMPONENT13": {
     "comp_attr": {
       "name": "DCDC2",
       "type": "dcdc",
@@ -429,7 +459,7 @@
       }
     ]
   },
-  "COMPONENT13": {
+  "COMPONENT14": {
     "comp_attr": {
       "name": "DCDC3",
       "type": "dcdc",
@@ -459,7 +489,7 @@
       }
     ]
   },
-  "COMPONENT14": {
+  "COMPONENT15": {
     "comp_attr": {
       "name": "DCDC4",
       "type": "dcdc",
@@ -489,7 +519,7 @@
       }
     ]
   },
-  "COMPONENT15": {
+  "COMPONENT16": {
     "comp_attr": {
       "name": "DCDC5",
       "type": "dcdc",
@@ -519,7 +549,7 @@
       }
     ]
   },
-  "COMPONENT16": {
+  "COMPONENT17": {
     "comp_attr": {
       "name": "DCDC6",
       "type": "dcdc",
@@ -549,7 +579,7 @@
       }
     ]
   },
-  "COMPONENT17": {
+  "COMPONENT18": {
     "comp_attr": {
       "name": "DCDC7",
       "type": "dcdc",
@@ -579,7 +609,7 @@
       }
     ]
   },
-  "COMPONENT18": {
+  "COMPONENT19": {
     "comp_attr": {
       "name": "DCDC8",
       "type": "dcdc",
@@ -609,7 +639,7 @@
       }
     ]
   },
-  "COMPONENT19": {
+  "COMPONENT20": {
     "comp_attr": {
       "name": "DCDC9",
       "type": "dcdc",
@@ -639,7 +669,7 @@
       }
     ]
   },
-  "COMPONENT20": {
+  "COMPONENT21": {
     "comp_attr": {
       "name": "DCDC10",
       "type": "dcdc",
@@ -669,7 +699,7 @@
       }
     ]
   },
-  "COMPONENT21": {
+  "COMPONENT22": {
     "comp_attr": {
       "name": "PHY0",
       "type": "gearbox",
@@ -699,7 +729,7 @@
       }
     ]
   },
-  "COMPONENT22": {
+  "COMPONENT23": {
     "comp_attr": {
       "name": "PHY1",
       "type": "gearbox",
@@ -729,7 +759,7 @@
       }
     ]
   },
-  "COMPONENT23": {
+  "COMPONENT24": {
     "comp_attr": {
       "name": "PHY2",
       "type": "gearbox",
@@ -759,7 +789,7 @@
       }
     ]
   },
-  "COMPONENT24": {
+  "COMPONENT25": {
     "comp_attr": {
       "name": "PHY3",
       "type": "gearbox",
@@ -789,7 +819,7 @@
       }
     ]
   },
-  "COMPONENT25": {
+  "COMPONENT26": {
     "comp_attr": {
       "name": "PHY4",
       "type": "gearbox",
@@ -819,7 +849,7 @@
       }
     ]
   },
-  "COMPONENT26": {
+  "COMPONENT27": {
     "comp_attr": {
       "name": "PHY5",
       "type": "gearbox",
@@ -849,7 +879,7 @@
       }
     ]
   },
-  "COMPONENT27": {
+  "COMPONENT28": {
     "comp_attr": {
       "name": "PHY6",
       "type": "gearbox",
@@ -879,7 +909,7 @@
       }
     ]
   },
-  "COMPONENT28": {
+  "COMPONENT29": {
     "comp_attr": {
       "name": "PHY7",
       "type": "gearbox",
@@ -909,7 +939,7 @@
       }
     ]
   },
-  "COMPONENT29": {
+  "COMPONENT30": {
     "comp_attr": {
       "name": "PHY8",
       "type": "gearbox",
@@ -939,7 +969,7 @@
       }
     ]
   },
-  "COMPONENT30": {
+  "COMPONENT31": {
     "comp_attr": {
       "name": "PHY9",
       "type": "gearbox",
@@ -969,7 +999,7 @@
       }
     ]
   },
-  "COMPONENT31": {
+  "COMPONENT32": {
     "comp_attr": {
       "name": "PHY10",
       "type": "gearbox",
@@ -999,7 +1029,7 @@
       }
     ]
   },
-  "COMPONENT32": {
+  "COMPONENT33": {
     "comp_attr": {
       "name": "PHY11",
       "type": "gearbox",
@@ -1029,7 +1059,7 @@
       }
     ]
   },
-  "COMPONENT33": {
+  "COMPONENT34": {
     "comp_attr": {
       "name": "PHY12",
       "type": "gearbox",
@@ -1059,7 +1089,7 @@
       }
     ]
   },
-  "COMPONENT34": {
+  "COMPONENT35": {
     "comp_attr": {
       "name": "PHY13",
       "type": "gearbox",
@@ -1089,7 +1119,7 @@
       }
     ]
   },
-  "COMPONENT35": {
+  "COMPONENT36": {
     "comp_attr": {
       "name": "PHY14",
       "type": "gearbox",
@@ -1119,7 +1149,7 @@
       }
     ]
   },
-  "COMPONENT36": {
+  "COMPONENT37": {
     "comp_attr": {
       "name": "PHY15",
       "type": "gearbox",
@@ -1149,7 +1179,7 @@
       }
     ]
   },
-  "COMPONENT37": {
+  "COMPONENT38": {
     "comp_attr": {
       "name": "PSU1",
       "type": "psu",
@@ -1179,7 +1209,7 @@
       }
     ]
   },
-  "COMPONENT38": {
+  "COMPONENT39": {
     "comp_attr": {
       "name": "PSU2",
       "type": "psu",
@@ -1206,36 +1236,6 @@
       {
         "attr_name": "update",
         "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py {{model_name}} PSU2 {}"
-      }
-    ]
-  },
-  "COMPONENT39": {
-    "comp_attr": {
-      "name": "MGMT_SWITCH",
-      "type": "mgmt_switch",
-      "description": "Management switch",
-      "boot_type": "cold"
-    },
-    "attr_list": [
-      {
-        "attr_name": "version",
-        "get_cmd": "read_mgmt_switch_version.py"
-      },
-      {
-        "attr_name": "model",
-        "get_cmd": "echo 'N/A'"
-      },
-      {
-        "attr_name": "serial",
-        "get_cmd": "echo 'N/A'"
-      },
-      {
-        "attr_name": "revision",
-        "get_cmd": "echo 'N/A'"
-      },
-      {
-        "attr_name": "update",
-        "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py {{model_name}} MGMT_SWITCH {}"
       }
     ]
   },

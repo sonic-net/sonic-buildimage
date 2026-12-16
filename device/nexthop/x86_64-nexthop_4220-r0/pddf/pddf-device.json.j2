@@ -124,26 +124,6 @@
     ]
   },
   "COMPONENT7": {
-    "comp_attr": {"name": "PSU1", "type": "psu", "description": "Power Supply Unit 1", "boot_type": "none"},
-    "attr_list": [
-      {"attr_name": "version", "get_cmd": "python3 -m nexthop.psu_fw_version --bus 88 --address 0x58"},
-      {"attr_name": "model", "get_cmd": "cat /sys/bus/i2c/devices/88-0058/psu_model_name"},
-      {"attr_name": "serial", "get_cmd": "cat /sys/bus/i2c/devices/88-0058/psu_serial_num"},
-      {"attr_name": "revision", "get_cmd": "echo 'N/A'"},
-      {"attr_name": "update", "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py NH-4220-F PSU1 {}"}
-    ]
-  },
-  "COMPONENT8": {
-    "comp_attr": {"name": "PSU2", "type": "psu", "description": "Power Supply Unit 2", "boot_type": "none"},
-    "attr_list": [
-      {"attr_name": "version", "get_cmd": "python3 -m nexthop.psu_fw_version --bus 89 --address 0x58"},
-      {"attr_name": "model", "get_cmd": "cat /sys/bus/i2c/devices/89-0058/psu_model_name"},
-      {"attr_name": "serial", "get_cmd": "cat /sys/bus/i2c/devices/89-0058/psu_serial_num"},
-      {"attr_name": "revision", "get_cmd": "echo 'N/A'"},
-      {"attr_name": "update", "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py NH-4220-F PSU2 {}"}
-    ]
-  },
-  "COMPONENT9": {
     "comp_attr": {
       "name": "MGMT_SWITCH",
       "type": "mgmt_switch",
@@ -156,6 +136,26 @@
       {"attr_name": "serial", "get_cmd": "echo 'N/A'"},
       {"attr_name": "revision", "get_cmd": "echo 'N/A'"},
       {"attr_name": "update", "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py {{model_name}} MGMT_SWITCH {}"}
+    ]
+  },
+  "COMPONENT8": {
+    "comp_attr": {"name": "PSU1", "type": "psu", "description": "Power Supply Unit 1", "boot_type": "none"},
+    "attr_list": [
+      {"attr_name": "version", "get_cmd": "python3 -m nexthop.psu_fw_version --bus 88 --address 0x58"},
+      {"attr_name": "model", "get_cmd": "cat /sys/bus/i2c/devices/88-0058/psu_model_name"},
+      {"attr_name": "serial", "get_cmd": "cat /sys/bus/i2c/devices/88-0058/psu_serial_num"},
+      {"attr_name": "revision", "get_cmd": "echo 'N/A'"},
+      {"attr_name": "update", "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py NH-4220-F PSU1 {}"}
+    ]
+  },
+  "COMPONENT9": {
+    "comp_attr": {"name": "PSU2", "type": "psu", "description": "Power Supply Unit 2", "boot_type": "none"},
+    "attr_list": [
+      {"attr_name": "version", "get_cmd": "python3 -m nexthop.psu_fw_version --bus 89 --address 0x58"},
+      {"attr_name": "model", "get_cmd": "cat /sys/bus/i2c/devices/89-0058/psu_model_name"},
+      {"attr_name": "serial", "get_cmd": "cat /sys/bus/i2c/devices/89-0058/psu_serial_num"},
+      {"attr_name": "revision", "get_cmd": "echo 'N/A'"},
+      {"attr_name": "update", "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py NH-4220-F PSU2 {}"}
     ]
   },
   "SYSTEM": {

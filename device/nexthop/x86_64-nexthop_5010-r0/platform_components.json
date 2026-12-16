@@ -9,6 +9,7 @@
                 "ONIE": {},
                 "TPM": {},
                 "NVMe": {},
+                "MGMT_SWITCH": {},
                 "DPM1": {},
                 "DPM2": {},
                 "DPM3": {},
@@ -39,8 +40,7 @@
                 "PHY14": {},
                 "PHY15": {},
                 "PSU1": {},
-                "PSU2": {},
-                "MGMT_SWITCH": {}
+                "PSU2": {}
             }
         }
     }
