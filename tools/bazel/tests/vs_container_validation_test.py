@@ -167,8 +167,9 @@ class VSContainerValidationTest(unittest.TestCase):
             data = {"files": files, "config": {"rootfs": {"diff_ids": ["parent"]}}}
             (self.directory / (variant + ".oci.json.gz")).write_bytes(gzip.compress(json.dumps(data).encode()))
         write_inventory("parent", inherited)
-        (self.directory / "parent.json").write_text(json.dumps({"image": "docker-config-engine-trixie"}))
         for image in vs_standalone_probes.SUPERVISED:
+            parent = "docker-sonic-gnmi" if image == "docker-gnmi-watchdog" else "docker-config-engine-trixie"
+            (self.directory / "parent.json").write_text(json.dumps({"image": parent}))
             for variant in ("runtime", "debug"):
                 with self.subTest(image=image, variant=variant):
                     owners = {"service.files.tar": {"etc/rsyslog.conf": changed}}

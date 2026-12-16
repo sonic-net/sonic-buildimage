@@ -32,12 +32,12 @@ BOUNDARY = "\n## Bind docker path\n"
 FIELDS = """
 TARGET_MACHINE CONFIGURED_PLATFORM CONFIGURED_ARCH IMAGE_DISTRO IMAGE_TYPE kversion
 debs_path files_path installer_device_data_tar OPENSSH_VERSION_FULL SONIC_VS_BATCH_PACKAGES MULTIARCH_QEMU_ENVIRON
-CROSS_BUILD_ENVIRON INCLUDE_FIPS BUILD_REDUCE_IMAGE_SIZE build_reduce_image_size ZTP ZTP_DHCP_DISABLED
+CROSS_BUILD_ENVIRON INCLUDE_FIPS ENABLE_REDIS_WRITE_PROTECTION BUILD_REDUCE_IMAGE_SIZE build_reduce_image_size ZTP ZTP_DHCP_DISABLED
 ENABLE_FRR_SNMP_AGENT default_buffer_model enable_auto_tech_support enable_pfcwd_on_start
 include_dhcp_server include_iccpd include_kubernetes include_lldp include_macsec
 include_mgmt_framework include_mux include_nat include_p4rt include_redfish include_restapi
 include_router_advertiser include_sflow include_snmp include_system_eventd include_system_gnmi
-include_system_otel include_system_telemetry include_teamd installer_services
+include_system_otel include_teamd installer_services
 shutdown_bgp_on_start sonic_asic_platform
 """.split()
 

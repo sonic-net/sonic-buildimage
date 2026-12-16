@@ -135,10 +135,7 @@ class DockerBuildinfoTest(unittest.TestCase):
         self.assertEqual(self.prepare(image), generated, "preparation must be idempotent")
 
     def test_watchdog_builders_and_runtime_stages_have_independent_hooks(self):
-        for image in ("docker-bmp-watchdog", "docker-telemetry-watchdog"):
-            with self.subTest(image=image):
-                self.assert_hooks(image, initialized={0, 1}, final_stage=1)
-        for image in ("docker-restapi-watchdog", "docker-gnmi-watchdog"):
+        for image in ("docker-bmp-watchdog", "docker-restapi-watchdog", "docker-gnmi-watchdog"):
             with self.subTest(image=image):
                 self.assert_hooks(image, initialized={0, 1}, final_stage=1)
 
@@ -225,7 +222,6 @@ class DockerBuildinfoTest(unittest.TestCase):
     def test_opt_in_covers_builders_runtime_and_flattening_boundaries(self):
         images = {
             "docker-bmp-watchdog": {0, 1},
-            "docker-telemetry-watchdog": {0, 1},
             "docker-restapi-watchdog": {0, 1},
             "docker-gnmi-watchdog": {0, 1},
             "docker-base-trixie": {0},

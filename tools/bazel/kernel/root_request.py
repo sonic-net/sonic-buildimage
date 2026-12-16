@@ -108,6 +108,7 @@ def _tracked_inputs(workspace):
     paths = {".bazelversion", ".bazelignore", ".gitmodules", "Makefile.work", "rules/linux-kernel.mk",
              "tools/bazel/debian_mirrors.cfg", *CONSUMER_HELPERS,
              "tools/bazel/kernel/root_resolution_registry.json", "tools/bazel/kernel/cache_wire.proto",
+             "tools/bazel/kernel/registered.MODULE.bazel", "tools/bazel/kernel/registered_source.json",
              *RC_FILES, *MODULE_FILES}
     paths.update(str(path.relative_to(workspace)) for path in local_modules(workspace).values())
     required = set(paths)

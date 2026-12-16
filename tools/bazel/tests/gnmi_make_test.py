@@ -11,7 +11,7 @@ SERVICE = ROOT / "dockers/docker-sonic-gnmi"
 
 
 class GnmiMakeTest(unittest.TestCase):
-    def selection(self, **changes):
+    def selection(self, image="docker-sonic-gnmi", **changes):
         values = {
             "BLDENV": "trixie", "BUILD_WITH_BAZEL_WHEN_AVAILABLE": "y",
             "CONFIGURED_PLATFORM": "vs", "CONFIGURED_ARCH": "amd64",
@@ -21,16 +21,16 @@ class GnmiMakeTest(unittest.TestCase):
         }
         values.update(changes)
         source = "\n".join(key + " := " + value for key, value in values.items())
-        source += "\ninclude rules/docker-gnmi.mk\n"
+        source += "\ninclude rules/docker-gnmi-watchdog.mk rules/docker-gnmi.mk\n"
         source += "\n.PHONY: show\nshow:\n"
-        source += "\t@printf '%s\\n' '$(SONIC_BAZEL_DOCKER_IMAGES)' '$(SONIC_BAZEL_DBG_DOCKER_IMAGES)' '$(docker-sonic-gnmi.gz_BAZEL_ARGS)' '$(docker-sonic-gnmi-dbg.gz_BAZEL_ARGS)' '$(docker-sonic-gnmi-dbg.gz_BAZEL_DEPENDS)'\n"
+        source += f"\t@printf '%s\\n' '$(SONIC_BAZEL_DOCKER_IMAGES)' '$(SONIC_BAZEL_DBG_DOCKER_IMAGES)' '$({image}.gz_BAZEL_ARGS)' '$({image}-dbg.gz_BAZEL_ARGS)' '$({image}-dbg.gz_BAZEL_DEPENDS)'\n"
         return subprocess.check_output(["make", "--no-print-directory", "-f", "-", "show"], input=source, text=True, cwd=ROOT).splitlines()
 
     def test_native_profile_and_dialout(self):
         for flag, expected in [("", "true"), ("y", "true"), ("n", "false")]:
             runtime, debug, args, debug_args, dependencies = self.selection(ENABLE_DIALOUT=flag)
-            self.assertEqual(runtime, "docker-sonic-gnmi.gz")
-            self.assertEqual(debug, "docker-sonic-gnmi-dbg.gz")
+            self.assertEqual(set(runtime.split()), {"docker-sonic-gnmi.gz", "docker-gnmi-watchdog.gz"})
+            self.assertEqual(set(debug.split()), {"docker-sonic-gnmi-dbg.gz", "docker-gnmi-watchdog-dbg.gz"})
             self.assertEqual(args, "--@sonic_gnmi//tools/bazel:enable_dialout=" + expected)
             self.assertEqual(debug_args, args)
             self.assertEqual(set(dependencies.split()), {
@@ -39,6 +39,16 @@ class GnmiMakeTest(unittest.TestCase):
                 "target/bazel-manifests/docker-sonic-gnmi/manifest.json",
                 "target/bazel-manifests/docker-sonic-gnmi/image.env",
                 "target/bazel-manifests/docker-sonic-gnmi-dbg/manifest.json",
+            })
+            _, _, watchdog_args, watchdog_debug_args, watchdog_dependencies = self.selection(
+                "docker-gnmi-watchdog", ENABLE_DIALOUT=flag)
+            self.assertEqual((watchdog_args, watchdog_debug_args), (args, args))
+            self.assertEqual(set(watchdog_dependencies.split()), set(dependencies.split()) - {
+                "target/bazel-manifests/docker-sonic-gnmi-dbg/manifest.json",
+            } | {
+                "target/bazel-manifests/docker-gnmi-watchdog/manifest.json",
+                "target/bazel-manifests/docker-gnmi-watchdog/image.env",
+                "target/bazel-manifests/docker-gnmi-watchdog-dbg/manifest.json",
             })
 
     def test_unsupported_profiles_retain_make(self):

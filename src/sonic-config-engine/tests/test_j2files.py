@@ -4,11 +4,198 @@ import shutil
 import subprocess
 import re
 import tempfile
+import types
 
 from unittest import TestCase
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import ChoiceLoader, DictLoader, Environment, FileSystemLoader
 import tests.common_utils as utils
 from sonic_py_common.general import getstatusoutput_noshell, getstatusoutput_noshell_pipe
+
+
+class TestBufferCableLength(TestCase):
+    def render_cable_lengths(self, role, neighbor_role, templates, ports=None, **extra):
+        common_dir = os.path.join(
+            os.path.dirname(__file__), '..', '..', '..', 'files', 'build_templates'
+        )
+        defaults = "{% set default_cable = '300m' %}"
+        templates = dict(templates)
+        templates.update({
+            'buffers_defaults_t1.j2': defaults,
+            'buffers_defaults_lt2.j2': defaults,
+            'buffers_defaults_ft2.j2': defaults,
+        })
+        environment = Environment(loader=ChoiceLoader([
+            DictLoader(templates), FileSystemLoader(common_dir)
+        ]))
+        context = {
+            'PORT': {'Ethernet0': {'speed': '100000'}, 'Ethernet4': {'speed': 400000}},
+            'DEVICE_METADATA': {'localhost': {'type': role}},
+            'DEVICE_NEIGHBOR': {
+                'Ethernet0': {'name': 'neighbor'},
+                'Ethernet4': {'name': 'neighbor'},
+            },
+            'DEVICE_NEIGHBOR_METADATA': {'neighbor': {'type': neighbor_role}},
+        }
+        if ports is not None:
+            context['PORT'] = ports
+        context.update(extra)
+        rendered = environment.get_template('buffers_config.j2').render(**context)
+        return json.loads(rendered)['CABLE_LENGTH']['AZURE']
+
+    def test_leaf_lowerspine_cable_length_per_speed(self):
+        templates = {
+            'pg_profile_lookup.ini': (
+                ' # 100000 500m is not a supported profile\n'
+                '100000 300m 1248 1248 101088 0 2496\n'
+                '400000\t500m\t8636 0 1136396 0 3556 # supported\n'
+                '100000 500m\n'
+            )
+        }
+        for role, neighbor_role in [
+            ('LeafRouter', 'LowerSpineRouter'),
+            ('BackEndLeafRouter', 'BackEndLowerSpineRouter'),
+            ('leafrouter', 'lowerspinerouter'),
+        ]:
+            with self.subTest(role=role):
+                self.assertEqual(
+                    self.render_cable_lengths(role, neighbor_role, templates),
+                    {'Ethernet0': '300m', 'Ethernet4': '500m'}
+                )
+
+    def test_leaf_lowerspine_cable_length_without_lookup(self):
+        for templates in [
+            {},
+            {'pg_profile_lookup.ini': ''},
+            {'pg_profile_lookup.ini': '# No static profiles\n'},
+        ]:
+            with self.subTest(templates=templates):
+                self.assertEqual(
+                    self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
+                    {'Ethernet0': '500m', 'Ethernet4': '500m'}
+                )
+
+    def test_leaf_lowerspine_cable_length_without_speed(self):
+        self.assertEqual(
+            self.render_cable_lengths(
+                'LeafRouter', 'LowerSpineRouter',
+                {'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n'},
+                ports={'Ethernet0': {}, 'Ethernet4': {}}
+            ),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_without_fallback_profile(self):
+        self.assertEqual(
+            self.render_cable_lengths(
+                'LeafRouter', 'LowerSpineRouter',
+                {'pg_profile_lookup.ini': '100000 5m 1248 1248 101088 0\n'}
+            ),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_other_cable_lengths_unchanged(self):
+        for role, neighbor_role, expected in [
+            ('LowerSpineRouter', 'LeafRouter', '500m'),
+            ('LeafRouter', 'SpineRouter', '300m'),
+            ('LeafRouter', 'ToRRouter', '40m'),
+            ('LeafRouter', 'Asic', '5m'),
+            ('LeafRouter', 'Unknown', '300m'),
+            ('LowerSpineRouter', 'FabricSpineRouter', '5m'),
+            ('FabricSpineRouter', 'LowerSpineRouter', '5m'),
+            ('LowerSpineRouter', 'UpperSpineRouter', '30m'),
+        ]:
+            with self.subTest(role=role, neighbor_role=neighbor_role):
+                self.assertEqual(
+                    self.render_cable_lengths(role, neighbor_role, {}),
+                    {'Ethernet0': expected, 'Ethernet4': expected}
+                )
+
+    def test_leaf_lowerspine_cable_length_dynamic_mode(self):
+        templates = {'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n'}
+        self.assertEqual(
+            self.render_cable_lengths(
+                'LeafRouter', 'LowerSpineRouter', templates, dynamic_mode='true'
+            ),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_lowerspine_leaf_cable_length_keeps_500m(self):
+        templates = {'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n'}
+        self.assertEqual(
+            self.render_cable_lengths('LowerSpineRouter', 'LeafRouter', templates),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_explicit_500m_preserved(self):
+        templates = {
+            'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n',
+            'buffers_config_organization.j2': (
+                "{% set _ = buffer_config_extensions.ports2cable.update("
+                "{'lowerspinerouter_leafrouter': '500m'}) %}"
+            ),
+        }
+        self.assertEqual(
+            self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_platform_mapping_preserved(self):
+        defs = types.SimpleNamespace(
+            default_cable='300m',
+            ports2cable={
+                'lowerspinerouter_leafrouter': '500m',
+                'leafrouter_lowerspinerouter_fallback': '300m',
+            },
+        )
+        templates = {'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n'}
+        self.assertEqual(
+            self.render_cable_lengths(
+                'LeafRouter', 'LowerSpineRouter', templates, defs=defs
+            ),
+            {'Ethernet0': '500m', 'Ethernet4': '500m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_reverse_override_preserved(self):
+        templates = {
+            'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n',
+            'buffers_config_organization.j2': (
+                "{% set _ = buffer_config_extensions.ports2cable.update("
+                "{'lowerspinerouter_leafrouter': '600m'}) %}"
+            ),
+        }
+        self.assertEqual(
+            self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
+            {'Ethernet0': '600m', 'Ethernet4': '600m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_override(self):
+        templates = {
+            'pg_profile_lookup.ini': '100000 300m 1248 1248 101088 0\n',
+            'buffers_config_organization.j2': (
+                "{% set _ = buffer_config_extensions.ports2cable.update("
+                "{'leafrouter_lowerspinerouter': '40m'}) %}"
+            ),
+        }
+        self.assertEqual(
+            self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
+            {'Ethernet0': '40m', 'Ethernet4': '40m'}
+        )
+
+    def test_leaf_lowerspine_cable_length_fallback_override(self):
+        templates = {
+            'pg_profile_lookup.ini': (
+                '100000 40m 1248 1248 59696 0\n'
+                '400000 500m 8636 0 1136396 0 3556\n'
+            ),
+            'buffers_config_organization.j2': (
+                "{% set _ = buffer_config_extensions.ports2cable.update("
+                "{'leafrouter_lowerspinerouter_fallback': '40m'}) %}"
+            ),
+        }
+        self.assertEqual(
+            self.render_cable_lengths('LeafRouter', 'LowerSpineRouter', templates),
+            {'Ethernet0': '40m', 'Ethernet4': '500m'}
+        )
 
 
 class TestJ2Files(TestCase):
@@ -643,7 +830,9 @@ assert config == original, 'Rendering mutated the ConfigDB input'
         sample_data = os.path.join(self.test_dir, "dhcp-sonic-relay-enabled-sample.json")
         template_path = os.path.join(self.test_dir, '..', '..', '..', 'dockers', 'docker-dhcp-relay',
                                      'docker-dhcp-relay.supervisord.conf.j2')
-        argument = ['-m', self.t0_minigraph, '-j', sample_data, '-p', self.t0_port_config, '-t', template_path]
+        dhcpv6_relay_data = {"DHCP_RELAY": {"Vlan1000": {"dhcpv6_servers": ["fc02:2000::1", "fc02:2000::2"]}}}
+        argument = ['-m', self.t0_minigraph, '-j', sample_data, '-p', self.t0_port_config,
+                    '-a', json.dumps(dhcpv6_relay_data), '-t', template_path]
         self.run_script(argument, output_file=self.output_file)
         with open(self.output_file, 'r') as output:
             rendered = output.read()
@@ -676,7 +865,8 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             "DHCPV4_RELAY": {
                 "Vlan1000": {"dhcpv4_servers": ["192.0.0.1", "192.0.0.2"]},
                 "Vlan2000": {"dhcpv4_servers": ["192.0.0.3", "192.0.0.4"]}
-            }
+            },
+            "DHCP_RELAY": dhcpv6_relay_data["DHCP_RELAY"]
         }
         argument = ['-m', self.t0_minigraph, '-j', sample_data, '-p', self.t0_port_config,
                     '-a', json.dumps(sonic_dhcpv4_relay_data), '-t', template_path]
@@ -1530,6 +1720,8 @@ assert config == original, 'Rendering mutated the ConfigDB input'
 
         for file_name in files_to_copy:
             src_file = os.path.join(dir_path, file_name)
+            if file_name == 'pg_profile_lookup.ini' and not os.path.isfile(src_file):
+                src_file = os.path.join(os.path.dirname(dir_path), file_name)
             dst_file = os.path.join(self.test_dir, file_name)
 
             if not revert:
@@ -2180,7 +2372,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
                 '{} payload created a standalone injected directive'.format(marker)
             )
             self.assertIn(
-                'server 10.20.30.40noselect6.6.6.6\n',
+                'server 10.20.30.40noselect6.6.6.6 iburst\n',
                 output,
                 '{} payload was not collapsed onto a single server line'.format(marker)
             )
@@ -2210,7 +2402,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             'missing-resolve_as fallback payload created a standalone injected directive'
         )
         self.assertIn(
-            'server 10.20.30.40noselect6.6.6.6\n',
+            'server 10.20.30.40noselect6.6.6.6 iburst\n',
             output,
             'missing-resolve_as fallback payload was not collapsed onto a single server line'
         )
@@ -2241,7 +2433,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             'pool-branch payload created a standalone injected directive'
         )
         self.assertIn(
-            'pool pool.examplenoselect6.6.6.6\n',
+            'pool pool.examplenoselect6.6.6.6 iburst\n',
             output,
             'pool-branch payload was not collapsed onto a single pool line'
         )
@@ -2274,7 +2466,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             'unsupported association_type value was rendered as its own chrony directive'
         )
         self.assertIn(
-            'server 0.0.0.0/0\n',
+            'server 0.0.0.0/0 iburst\n',
             output,
             'unsupported association_type value was not rejected in favor of the safe server default'
         )
@@ -2307,7 +2499,7 @@ assert config == original, 'Rendering mutated the ConfigDB input'
             'key/version payload created a standalone injected directive'
         )
         self.assertIn(
-            'server 1.2.3.4 key 5noselect6.6.6.6 version 4noselect7.7.7.7\n',
+            'server 1.2.3.4 key 5noselect6.6.6.6 iburst version 4noselect7.7.7.7\n',
             output,
             'key/version payload was not collapsed onto the server line'
         )
