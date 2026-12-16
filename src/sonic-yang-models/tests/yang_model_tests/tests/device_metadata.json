@@ -324,5 +324,54 @@
     "DEVICE_METADATA_INVALID_HOSTNAME_CRLF": {
         "desc": "Verifying hostname rejects a carriage return and line feed.",
         "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_VALID_HWSKU_FORMAT": {
+        "desc": "Verifying hwsku accepts typical SKU names."
+    },
+    "DEVICE_METADATA_VALID_HWSKU_DOT_UNDERSCORE": {
+        "desc": "Verifying hwsku accepts dots and underscores."
+    },
+    "DEVICE_METADATA_VALID_PLATFORM_FORMAT": {
+        "desc": "Verifying platform accepts typical platform names."
+    },
+    "DEVICE_METADATA_INVALID_HWSKU_WHITESPACE": {
+        "desc": "Verifying hwsku rejects whitespace (shell word splitting).",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_HWSKU_LEADING_DASH": {
+        "desc": "Verifying hwsku rejects a leading dash (option injection).",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_HWSKU_DOT_DOT": {
+        "desc": "Verifying hwsku rejects '..' (path traversal).",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_HWSKU_SLASH": {
+        "desc": "Verifying hwsku rejects a path separator.",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_HWSKU_NEWLINE": {
+        "desc": "Verifying hwsku rejects a line feed.",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_WHITESPACE": {
+        "desc": "Verifying platform rejects whitespace (shell word splitting).",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_LEADING_DASH": {
+        "desc": "Verifying platform rejects a leading dash (option injection).",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_DOT_DOT": {
+        "desc": "Verifying platform rejects '..' (path traversal).",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_SLASH": {
+        "desc": "Verifying platform rejects a path separator.",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_NEWLINE": {
+        "desc": "Verifying platform rejects a line feed.",
+        "eStrKey": "Pattern"
     }
 }
