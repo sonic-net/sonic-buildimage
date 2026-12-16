@@ -25,7 +25,7 @@ netaddr==0.8.0
 pathspec==1.1.1
 pddf-platform==1.0
 prettyprinter==0.18.0
-pycairo==1.26.1
+pycairo==1.29.2
 pytest-mock==3.17.0
 pytest-xdist==3.8.0
 python_arptable==0.0.2

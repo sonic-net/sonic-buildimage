@@ -26,7 +26,7 @@ class ConfiguredHostTest(unittest.TestCase):
         self.debs = "target/debs/trixie"
         self.package = self.debs + "/sonic-device-data_1.0_all.deb"
         self.wheel = "target/python-wheels/trixie/example-1.0-py3-none-any.whl"
-        self.cfg = {"debs_path": self.debs, "TARGET_MACHINE": "vs"}
+        self.cfg = {"debs_path": self.debs, "TARGET_MACHINE": "vs", "ENABLE_REDIS_WRITE_PROTECTION": "n"}
         for name in host.SOURCES:
             if name in (host.DRIVER, host.COMMON, host.DRIVER.with_suffix(".bzl")):
                 dest = self.repo / name
@@ -39,11 +39,16 @@ class ConfiguredHostTest(unittest.TestCase):
         self.put(host.PRODUCER, """#!/bin/bash
 set -eu
 test -z "${PASSWORD:-}${SONIC_IMAGE_VERSION:-}"
+case "${ENABLE_REDIS_WRITE_PROTECTION:-}" in
+    y|n) ;;
+    *) echo "ENABLE_REDIS_WRITE_PROTECTION must be y or n" >&2; exit 1 ;;
+esac
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
-mkdir -p "$root/etc/sonic"
+mkdir -p "$root/etc/sonic" "$root/usr/share/sonic/redis-auth"
 echo vs-configured-host-v1 > "$root/etc/sonic/.vs-configured-host-v1"
 echo vs-host-base-v1 > "$root/etc/sonic/.vs-host-base-v1"
+echo "$ENABLE_REDIS_WRITE_PROTECTION" > "$root/usr/share/sonic/redis-auth/build-enabled"
 cp target/debs/trixie/sonic-device-data_1.0_all.deb "$root/package"
 mksquashfs "$root" "$2" -noappend -processors 1 >/dev/null
 """)
@@ -142,7 +147,7 @@ mksquashfs "$root" "$2" -noappend -processors 1 >/dev/null
         with self.assertRaises(FileNotFoundError):
             identity()
 
-    def test_cache_is_keyed_on_package_bytes(self):
+    def cache_test_binary(self):
         try:
             binary = host.bazel_binary()
             if not shutil.which("mksquashfs") or not shutil.which("unsquashfs"):
@@ -151,6 +156,10 @@ mksquashfs "$root" "$2" -noappend -processors 1 >/dev/null
             if os.getenv("SONIC_REQUIRE_CONFIGURED_HOST_TEST") == "1":
                 raise
             self.skipTest(str(error))
+        return binary
+
+    def test_cache_is_keyed_on_package_bytes(self):
+        binary = self.cache_test_binary()
 
         def build():
             return host.cached_build(self.repo, self.cache, binary, self.key(), [self.package, self.wheel])
@@ -171,6 +180,27 @@ mksquashfs "$root" "$2" -noappend -processors 1 >/dev/null
         self.assertNotEqual(changed["outputs"], warm["outputs"])
         restored = subprocess.check_output(["unsquashfs", "-processors", "1", "-cat", self.repo / host.IMAGE, "package"])
         self.assertEqual(restored, b"version-two")
+
+    def test_cache_preserves_redis_write_protection_mode(self):
+        binary = self.cache_test_binary()
+        prerequisites = [self.package, self.wheel]
+        env = dict(self.cfg, RFS_SPLIT_FIRST_STAGE="n", RFS_SPLIT_LAST_STAGE="y", DOCKER_LOAD_ON_BOOT="y")
+        marker = "usr/share/sonic/redis-auth/build-enabled"
+        keys = {}
+
+        for mode in ("y", "n", "y", "n"):
+            with patch.object(host, "stage_options"):
+                cfg = host.options(self.repo, dict(env, ENABLE_REDIS_WRITE_PROTECTION=mode))
+            inputs = host.identity(self.repo, cfg, self.builder, prerequisites)
+            result = host.cached_build(self.repo, self.cache, binary, inputs, prerequisites)
+            self.assertEqual(result["cache_hit"], mode in keys, mode)
+            key = result["identity_sha256"]
+            self.assertEqual(key, keys.setdefault(mode, key), mode)
+            restored = subprocess.check_output(["unsquashfs", "-processors", "1", "-cat",
+                                                self.repo / host.IMAGE, marker])
+            self.assertEqual(restored, (mode + "\n").encode())
+            (self.repo / host.IMAGE).unlink()
+        self.assertNotEqual(keys["y"], keys["n"])
 
 
 if __name__ == "__main__":
