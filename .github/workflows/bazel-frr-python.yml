@@ -21,7 +21,7 @@ jobs:
     if: >-
       inputs.vs_artifact_id != '' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
-    name: FRR Python packages (${{ matrix.architecture == 'amd64' && 'AMD64' || 'ARM64' }})
+    name: "[OPTIONAL] FRR Python packages (${{ matrix.architecture == 'amd64' && 'AMD64' || 'ARM64' }})"
     runs-on: [self-hosted, linux, "${{ matrix.architecture == 'amd64' && 'bazel-x64' || 'bazel-arm64' }}"]
     timeout-minutes: 90
     strategy:

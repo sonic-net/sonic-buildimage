@@ -8,7 +8,7 @@
     "INCLUDES" : [
         {
             "include" : "../../redis/sonic-db/database_config.json"
-        },
+        }{% if namespace_cnt > 1 or dpu_cnt > 0 %},{% endif %}
 
 {% if namespace_cnt > 1 %}
 {% for ns in range(namespace_cnt) %}
