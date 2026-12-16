@@ -182,6 +182,7 @@
       "matchPackageNames": ["debian"],
       "matchCurrentValue": "/^[a-z]+-\\d{8}$/",
       "versioning": "regex:^(?<compatibility>[a-z]+)-(?<major>\\d{8})$",
+      "minimumReleaseAge": "7 days",
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     }
   ]
