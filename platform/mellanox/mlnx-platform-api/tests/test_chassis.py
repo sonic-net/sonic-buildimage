@@ -17,6 +17,7 @@
 #
 
 import itertools
+import json
 import os
 import random
 import sys
@@ -95,6 +96,46 @@ class TestChassis:
         chassis._psu_list = []
         assert chassis.get_num_psus() == 3
 
+    @mock.patch('sonic_platform.chassis.utils.ensure_sysfs_labels_ready', mock.MagicMock(return_value=True))
+    @mock.patch('sonic_py_common.device_info.get_path_to_platform_dir')
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.is_fan_hotswapable')
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.get_fan_drawer_sysfs_count')
+    @pytest.mark.parametrize('hotswapable, drawer_num, fans_per_drawer', [(False, 1, 4), (True, 4, 2)])
+    def test_fan_files_created_late(self, mock_sysfs_count, mock_hotswapable, mock_platform_dir, hotswapable, drawer_num,
+                                    fans_per_drawer, monkeypatch, tmp_path):
+        """Fans are faulty until hw-management creates their files, then recover"""
+        mock_hotswapable.return_value = hotswapable
+        mock_platform_dir.return_value = str(tmp_path)
+        fan_drawers = [{'polling_interval': '30'}] + [{'name': 'drawer', 'fans': [{}] * fans_per_drawer}] * drawer_num
+        (tmp_path / 'platform.json').write_text(json.dumps({'chassis': {'fan_drawers': fan_drawers}}))
+        monkeypatch.setattr('sonic_platform.fan.FAN_PATH', str(tmp_path))
+        for method in ('get_fan_drawers', 'get_fan_drawer_count', 'get_fan_count'):
+            monkeypatch.setattr(getattr(DeviceDataManager, method).__func__.__wrapped__, 'return_value', None)
+
+        chassis = Chassis()
+        mock_sysfs_count.return_value = 0
+        assert chassis.get_all_fan_drawers() == []
+
+        mock_sysfs_count.return_value = 2
+        drawers = chassis.get_all_fan_drawers()
+        fans = [fan for drawer in drawers for fan in drawer.get_all_fans()]
+        assert len(drawers) == drawer_num
+        assert [fan.get_name() for fan in fans] == [f'fan{i + 1}' for i in range(drawer_num * fans_per_drawer)]
+        for fan in fans:
+            assert fan.get_presence() != hotswapable
+            assert fan.get_speed() == 0
+            assert not fan.get_status()
+
+        for index in range(1, len(fans) + 1):
+            (tmp_path / f'fan{index}_status').write_text('1')
+            (tmp_path / f'fan{index}_speed_get').write_text('7500')
+            (tmp_path / f'fan{index}_max').write_text('25000')
+            (tmp_path / f'fan{index}_fault').write_text('0')
+        for fan in fans:
+            assert fan.get_presence()
+            assert fan.get_speed() == 30
+            assert fan.get_status()
+
     @mock.patch('sonic_platform.chassis.utils.ensure_sysfs_labels_ready', return_value=True)
     @mock.patch('sonic_platform.device_data.DeviceDataManager.get_fan_drawer_sysfs_count')
     def test_fan(self, mock_sysfs_count, mock_ensure_sysfs):
@@ -103,6 +144,7 @@ class TestChassis:
         # Test creating fixed fan
         mock_sysfs_count.return_value = 4
         with mock.patch('sonic_platform.device_data.utils.read_int_from_file', return_value=0), \
+             mock.patch.object(DeviceDataManager, 'get_fan_drawers', return_value=[{}]), \
              mock.patch.object(DeviceDataManager, 'get_fan_count', return_value=4):
             assert DeviceDataManager.get_fan_drawer_count() == 1
             chassis = Chassis()
