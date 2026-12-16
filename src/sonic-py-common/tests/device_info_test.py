@@ -235,12 +235,16 @@ class TestDeviceInfo(object):
         finally:
             device_info.hwsku_info = None
 
-    @pytest.mark.parametrize("lookup", [
-        "get_path_to_platform_dir",
-        "get_paths_to_platform_and_hwsku_dirs",
-        "get_path_to_port_config_file",
+    @pytest.mark.parametrize("lookup, kwargs, expected_cache", [
+        pytest.param("get_path_to_platform_dir", {}, None, id="platform-dir"),
+        pytest.param("get_paths_to_platform_and_hwsku_dirs", {}, "test-sku", id="platform-and-hwsku-dirs"),
+        pytest.param("get_path_to_port_config_file", {}, "test-sku", id="port-config"),
+        pytest.param(
+            "get_path_to_port_config_file", {"hwsku": "test-sku"}, None,
+            id="port-config-explicit-hwsku",
+        ),
     ])
-    def test_device_paths_read_cold_metadata_over_unix(self, lookup, tmp_path, monkeypatch):
+    def test_device_paths_read_cold_metadata_over_unix(self, lookup, kwargs, expected_cache, tmp_path, monkeypatch):
         monkeypatch.delenv("PLATFORM", raising=False)
         monkeypatch.setattr(device_info, "MACHINE_CONF_PATH", str(tmp_path / "machine.conf"))
         monkeypatch.setattr(device_info, "HOST_DEVICE_PATH", str(tmp_path))
@@ -257,15 +261,18 @@ class TestDeviceInfo(object):
             "get_path_to_port_config_file": str(port_config),
         }
         connector = mock.Mock()
+        db_hwsku = "database-sku" if "hwsku" in kwargs else "test-sku"
         connector.return_value.get_table.return_value = {
-            "localhost": {"platform": "test-platform", "hwsku": "test-sku"},
+            "localhost": {"platform": "test-platform", "hwsku": db_hwsku},
         }
         monkeypatch.setattr(device_info, "ConfigDBConnector", connector)
 
-        assert getattr(device_info, lookup)(use_tcp=False) == expected[lookup]
+        assert getattr(device_info, lookup)(use_tcp=False, **kwargs) == expected[lookup]
         assert connector.call_args_list
-        assert all(call == mock.call(use_unix_socket_path=True) for call in connector.call_args_list)
-        assert device_info.hwsku_info == (None if lookup == "get_path_to_platform_dir" else "test-sku")
+        assert all(
+            call == mock.call(use_unix_socket_path=True) for call in connector.call_args_list
+        ), connector.call_args_list
+        assert device_info.hwsku_info == expected_cache
 
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.get_sonic_version_info")
