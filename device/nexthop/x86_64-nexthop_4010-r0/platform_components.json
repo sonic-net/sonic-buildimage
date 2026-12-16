@@ -1,6 +1,6 @@
 {
     "chassis": {
-        "NH-4010": {
+        "NH-4010-F": {
             "component": {
                 "SWITCHCARD_FPGA": {},
                 "CPUCARD_FPGA": {},
@@ -8,6 +8,8 @@
                 "ONIE": {},
                 "TPM": {},
                 "NVMe": {},
+                "PSU1": {},
+                "PSU2": {},
                 "MGMT_SWITCH": {}
             }
         }

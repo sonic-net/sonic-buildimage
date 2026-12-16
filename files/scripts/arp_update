@@ -59,6 +59,16 @@ run_ipv6_multicast_ping() {
         timeout "$wait_time" ping6 -I "$ifname" -n -q -i 0 -c 1 -W 0 ff02::1 >/dev/null 2>&1
 }
 
+# Prints "<IP> <ifname>" for each neighbor on the VLAN to refresh. NOARP
+# entries (EVPN remote hosts) are left out: a reply never changes them, and
+# each request for one floods over VXLAN.
+vlan_neighbors_to_refresh() {
+    local family="$1"
+    local vlan="$2"
+
+    ip "$family" neigh show | grep -v fe80 | grep -v NOARP | grep "$vlan" | awk '{print $1, $3}'
+}
+
 flush_unsynced_neighbors() {
     local vlan="$1"
     local neighbors="$2"
@@ -69,7 +79,7 @@ flush_unsynced_neighbors() {
         if [[ -z "$neighbor_ip" || "$dev" != "dev" || -z "$ifname" ]]; then
             continue
         fi
-        if [[ -z "$(sonic-db-cli APPL_DB hget "NEIGH_TABLE:${vlan}:${neighbor_ip}" neigh)" ]]; then
+        if [[ -z "$(sonic-db-cli -s APPL_DB hget "NEIGH_TABLE:${vlan}:${neighbor_ip}" neigh)" ]]; then
             flushed=0
             ip neigh flush "$neighbor_ip"
         fi
@@ -167,19 +177,23 @@ while /bin/true; do
   for neigh in $STALE_NEIGHS; do
         ip="$( cut -d ',' -f 1 <<< "$neigh" )"
         mac="$( cut -d ',' -f 2 <<< "$neigh" )"
-        if [[ -z $(sonic-db-cli ASIC_DB keys "ASIC_STATE:SAI_OBJECT_TYPE_FDB_ENTRY*${mac}*") ]]; then
+        if [[ -z $(sonic-db-cli -s ASIC_DB keys "ASIC_STATE:SAI_OBJECT_TYPE_FDB_ENTRY*${mac}*") ]]; then
             run_with_retry_cmd "stale neighbor ping to $ip" \
                 timeout 0.2 ping -c1 -w1 "$ip" >/dev/null 2>&1
         fi
   done
 
   # Flush neighbor entries with MAC mismatch between kernel and APPL_DB
+  SUBTYPE=$(sonic-db-cli -s CONFIG_DB hget 'DEVICE_METADATA|localhost' 'subtype' | tr '[:upper:]' '[:lower:]')
   KERNEL_NEIGH=$(ip neigh show | grep -v "fe80" | grep -v "FAILED\|INCOMPLETE" | cut -d ' ' -f 1,3,5 --output-delimiter=',' | tr -d ' ')
   for neigh in $KERNEL_NEIGH; do
         ip="$( cut -d ',' -f 1 <<< "$neigh" )"
         intf="$( cut -d ',' -f 2 <<< "$neigh" )"
         kernel_mac="$( cut -d ',' -f 3 <<< "$neigh" )"
-        appl_db_mac="$(sonic-db-cli APPL_DB hget "NEIGH_TABLE:${intf}:${ip}" neigh)"
+        if [[ "$SUBTYPE" == "dualtor" && "$ip" == 169.254.* ]]; then
+            continue
+        fi
+        appl_db_mac="$(sonic-db-cli -s APPL_DB hget "NEIGH_TABLE:${intf}:${ip}" neigh)"
         if [[ $kernel_mac != $appl_db_mac ]]; then
             logger -p warning "MAC mismatch for ${ip} on ${intf} - kernel: ${kernel_mac}, APPL_DB: ${appl_db_mac}"
             ip neigh flush "$ip"
@@ -194,7 +208,6 @@ while /bin/true; do
   done
 
   VLAN=$(echo $ARP_UPDATE_VARS | jq -r '.vlan')
-  SUBTYPE=$(sonic-db-cli CONFIG_DB hget 'DEVICE_METADATA|localhost' 'subtype' | tr '[:upper:]' '[:lower:]')
   for vlan in $VLAN; do
       # generate a list of arping commands:
       #   arping -q -w 0 -c 1 -i <VLAN interface> <IP 1>;
@@ -203,7 +216,7 @@ while /bin/true; do
       while read -r ip ifname; do
           [ -z "$ip" ] && continue
           run_arping_with_retry "$ifname" "$ip"
-      done < <(ip -4 neigh show | grep "$vlan" | awk '{print $1, $3}')
+      done < <(vlan_neighbors_to_refresh -4 "$vlan")
 
       # send ipv6 multicast pings to Vlan interfaces to get/refresh link-local addrs
       run_ipv6_multicast_ping 1 "$vlan"
@@ -215,7 +228,7 @@ while /bin/true; do
       while read -r ip ifname; do
           [ -z "$ip" ] && continue
           run_ndisc6_with_retry "$ifname" "$ip"
-      done < <(ip -6 neigh show | grep -v fe80 | grep "$vlan" | awk '{print $1, $3}')
+      done < <(vlan_neighbors_to_refresh -6 "$vlan")
 
       if [[ $SUBTYPE == "dualtor" ]]; then
         # capture all current failed/incomplete IPv6 neighbors in the kernel to avoid situations where new neighbors are learned
@@ -263,10 +276,10 @@ while /bin/true; do
   sleep 120
 
   # refresh neighbor entries from APP_DB in case of mismatch with kernel
-  DBNEIGH=$(sonic-db-cli APPL_DB keys NEIGH_TABLE*)
+  DBNEIGH=$(sonic-db-cli -s APPL_DB keys NEIGH_TABLE*)
 
   # resolve neighbor entries from CONFIG_DB in case of mismatch with kernel
-  DBNEIGH="$DBNEIGH $(sonic-db-cli CONFIG_DB keys NEIGH* | sed -e 's/|/:/g')"
+  DBNEIGH="$DBNEIGH $(sonic-db-cli -s CONFIG_DB keys NEIGH* | sed -e 's/|/:/g')"
 
   # Define kernel neighbors based on device type
   if [[ "$SUBTYPE" != "dualtor" ]]; then

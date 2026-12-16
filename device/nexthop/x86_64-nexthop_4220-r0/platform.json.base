@@ -840,6 +840,12 @@
                 "name": "NVMe"
             },
             {
+                "name": "PSU1"
+            },
+            {
+                "name": "PSU2"
+            },
+            {
                 "name": "MGMT_SWITCH"
             }
         ],

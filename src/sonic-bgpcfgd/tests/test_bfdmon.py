@@ -1,19 +1,32 @@
 import pytest
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 from swsscommon import swsscommon
 import syslog
 import bfdmon.bfdmon
 from bfdmon.bfdmon import BfdFrrMon
 
 @pytest.fixture
-@patch('swsscommon.swsscommon.Table')
-@patch('swsscommon.swsscommon.DBConnector', autospec=True)
-@patch('swsscommon.swsscommon.SonicV2Connector')
+@patch('bfdmon.bfdmon.swsscommon.Table')
+@patch('bfdmon.bfdmon.swsscommon.DBConnector')
+@patch('bfdmon.bfdmon.swsscommon.SonicV2Connector')
 def bfd_mon(mock_conn, mock_db, mock_tbl):
     #mock_conn.return_value.get_db_list.return_value = ['STATE_DB']
     m = BfdFrrMon()
+    mock_db.assert_called_once_with("STATE_DB", 0, False)
     return m
+
+
+@patch('bfdmon.bfdmon.device_info.get_localhost_info', return_value='dpu')
+@patch('bfdmon.bfdmon.swsscommon.Table')
+@patch('bfdmon.bfdmon.swsscommon.DBConnector')
+def test_dpu_keeps_only_remote_state_db_on_tcp(mock_db, mock_table, mock_device_info):
+    BfdFrrMon()
+
+    assert mock_db.call_args_list == [
+        call("STATE_DB", 0, False),
+        call("DPU_STATE_DB", 0, True),
+    ]
 
 def test_constructor(bfd_mon):
     assert len(bfd_mon.local_v4_peers) == 0
@@ -90,14 +103,31 @@ def test_get_bfd_sessions_nobfdd(mocked_syslog, mocked_getstatusoutput, bfd_mon)
     assert "bfdd not currently running" in mocked_syslog.call_args[0][1]
     assert result == False
 
+@patch('time.sleep')
 @patch('bfdmon.bfdmon.getstatusoutput_noshell', return_value=(1, ""))
 @patch('syslog.syslog')
-def test_get_bfd_sessions_failure2(mocked_syslog, mocked_getstatusoutput, bfd_mon):
-    # Command to get bfd peers json fails because rc is not valid
+def test_get_bfd_sessions_failure2(mocked_syslog, mocked_getstatusoutput, mocked_sleep, bfd_mon):
+    # Command to get bfd peers json keeps failing with invalid rc
     bfd_mon.bfdd_running = True
     result = bfd_mon.get_bfd_sessions()
-    assert "Failed with rc:1 when execute" in mocked_syslog.call_args[0][1]
+    assert mocked_syslog.call_count == 4
+    for i in range(3):
+        assert mocked_syslog.call_args_list[i][0][0] == syslog.LOG_WARNING
+        assert "Failed with rc:1 when execute" in mocked_syslog.call_args_list[i][0][1]
+    assert mocked_syslog.call_args_list[3][0][0] == syslog.LOG_ERR
+    assert "Maximum retry attempts reached" in mocked_syslog.call_args_list[3][0][1]
     assert result == False
+
+@patch('time.sleep')
+@patch('bfdmon.bfdmon.getstatusoutput_noshell', side_effect=[(1, ""), (0, "[]")])
+@patch('syslog.syslog')
+def test_get_bfd_sessions_transient_rc(mocked_syslog, mocked_getstatusoutput, mocked_sleep, bfd_mon):
+    # Command fails once while bfdd is starting, then succeeds on retry
+    bfd_mon.bfdd_running = True
+    result = bfd_mon.get_bfd_sessions()
+    assert mocked_syslog.call_count == 1
+    assert mocked_syslog.call_args[0][0] == syslog.LOG_WARNING
+    assert result == True
 
 @patch('bfdmon.bfdmon.getstatusoutput_noshell', return_value=(0, ""))
 @patch('syslog.syslog')

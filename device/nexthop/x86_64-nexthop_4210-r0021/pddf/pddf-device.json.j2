@@ -1,7 +1,7 @@
 {
   "PLATFORM": {
     "num_psus": 4,
-    "num_temps": 19,
+    "num_temps": 18,
     "num_asic_temps": 0,
     "num_nexthop_fpga_asic_temp_sensors": 2,
     "num_voltage_sensors": 70,
@@ -143,7 +143,13 @@
     },
     "dev_attr": {
       "event_driven_power_cycle_control_reg_offset": "0x28",
-      "watchdog_counter_reg_offset": "0x1E0"
+      "event_driven_power_cycle_control_bit": 4,
+      "watchdog_counter_reg_offset": "0x1E0",
+      "use_watchdog_msi": {
+        "msi_domain": 0,
+        "hw_irq": 0,
+        "watchdog_counter_msi_reg": "0x1D8"
+      }
     }
   },
   "MULTIFPGAPCIESYSTEM0": {
@@ -190,8 +196,6 @@
       "dev_attr": {}
     },
     "dev_attr": {
-      "pwr_cycle_reg_offset": "0x8",
-      "pwr_cycle_enable_word": "0xdeadbeef",
       "check_fpga_version_cmd": "fpga read32 {{cpu_card_fpga_bdf}} 0x0 --bits=0:7",
       "reg_width": 32
     },
@@ -204,14 +208,6 @@
       },
       "channel": [
         {
-          "chn": "10",
-          "dev": "CPLDMUX0"
-        },
-        {
-          "chn": "6",
-          "dev": "EEPROM1"
-        },
-        {
           "chn": "3",
           "dev": "DPM1"
         },
@@ -222,6 +218,14 @@
         {
           "chn": "5",
           "dev": "DPM3"
+        },
+        {
+          "chn": "6",
+          "dev": "EEPROM1"
+        },
+        {
+          "chn": "10",
+          "dev": "CPLDMUX0"
         }
       ],
       "channel_irq": [
@@ -272,13 +276,12 @@
       ]
     },
     "use_msi": {
-      "min_fpga_version": "0x1",
       "num_msi_vectors": 1,
       "msi_domains": [
         {
           "msi_vector_num": 0,
           "irq_chip_name": "bm-msi-0",
-          "irq_line_mask": "0007ff00",
+          "irq_line_mask": {% if CPUCARD_FPGA_WATCHDOG_SUPPORTED %}"0007ff02"{% else %}"0007ff00"{% endif %},
           "interrupt_enable_reg": "20",
           "interrupt_status_reg": "24"
         }
@@ -378,8 +381,6 @@
       "dev_attr": {}
     },
     "dev_attr": {
-      "pwr_cycle_reg_offset": "0x4",
-      "pwr_cycle_enable_word": "0xdeadbeef",
       "check_fpga_version_cmd": "fpga read32 {{switchcard_fpga_0_bdf}} 0x0 --bits=0:7",
       "reg_width": 32
     },
@@ -932,7 +933,6 @@
       ]
     },
     "use_msi": {
-      "min_fpga_version": "0x0",
       "num_msi_vectors": 3,
       "msi_domains": [
         {
@@ -956,11 +956,7 @@
           "interrupt_enable_reg": "180",
           "interrupt_status_reg": "184"
         }
-      ],
-      "watchdog": {
-        "msi_domain": 0,
-        "hw_irq": 0
-      }
+      ]
     },
     "spi_controllers": [
       "SWITCHCARD_SPI_CONTROLLER0"
@@ -1058,8 +1054,6 @@
       "dev_attr": {}
     },
     "dev_attr": {
-      "pwr_cycle_reg_offset": "0x0",
-      "pwr_cycle_enable_word": "0xdeadbeef",
       "check_fpga_version_cmd": "fpga read32 {{switchcard_fpga_1_bdf}} 0x0 --bits=0:7",
       "reg_width": 32
     },
@@ -1072,144 +1066,64 @@
       },
       "channel": [
         {
-          "chn": "7",
-          "dev": "CPLDMUX2"
-        },
-        {
-          "chn": "8",
-          "dev": "CPLDMUX3"
+          "chn": "0",
+          "dev": "DCDC0"
         },
         {
           "chn": "0",
           "dev": "FAN-CTRL"
         },
         {
-          "chn": "18",
-          "dev": "PORT1"
+          "chn": "4",
+          "dev": "DCDC1"
         },
         {
-          "chn": "19",
-          "dev": "PORT2"
+          "chn": "4",
+          "dev": "DCDC3"
         },
         {
-          "chn": "20",
-          "dev": "PORT3"
+          "chn": "4",
+          "dev": "DCDC4"
         },
         {
-          "chn": "21",
-          "dev": "PORT4"
+          "chn": "4",
+          "dev": "DCDC7"
         },
         {
-          "chn": "22",
-          "dev": "PORT5"
+          "chn": "4",
+          "dev": "DCDC9"
         },
         {
-          "chn": "23",
-          "dev": "PORT6"
+          "chn": "5",
+          "dev": "DCDC2"
         },
         {
-          "chn": "25",
-          "dev": "PORT7"
+          "chn": "5",
+          "dev": "DCDC5"
         },
         {
-          "chn": "24",
-          "dev": "PORT8"
+          "chn": "5",
+          "dev": "DCDC6"
         },
         {
-          "chn": "34",
-          "dev": "PORT9"
+          "chn": "5",
+          "dev": "DCDC8"
         },
         {
-          "chn": "35",
-          "dev": "PORT10"
+          "chn": "5",
+          "dev": "DCDC10"
         },
         {
-          "chn": "36",
-          "dev": "PORT11"
+          "chn": "6",
+          "dev": "TMP464"
         },
         {
-          "chn": "37",
-          "dev": "PORT12"
+          "chn": "7",
+          "dev": "CPLDMUX2"
         },
         {
-          "chn": "38",
-          "dev": "PORT13"
-        },
-        {
-          "chn": "39",
-          "dev": "PORT14"
-        },
-        {
-          "chn": "40",
-          "dev": "PORT15"
-        },
-        {
-          "chn": "41",
-          "dev": "PORT16"
-        },
-        {
-          "chn": "50",
-          "dev": "PORT17"
-        },
-        {
-          "chn": "51",
-          "dev": "PORT18"
-        },
-        {
-          "chn": "52",
-          "dev": "PORT19"
-        },
-        {
-          "chn": "53",
-          "dev": "PORT20"
-        },
-        {
-          "chn": "54",
-          "dev": "PORT21"
-        },
-        {
-          "chn": "55",
-          "dev": "PORT22"
-        },
-        {
-          "chn": "56",
-          "dev": "PORT23"
-        },
-        {
-          "chn": "57",
-          "dev": "PORT24"
-        },
-        {
-          "chn": "66",
-          "dev": "PORT25"
-        },
-        {
-          "chn": "67",
-          "dev": "PORT26"
-        },
-        {
-          "chn": "68",
-          "dev": "PORT27"
-        },
-        {
-          "chn": "69",
-          "dev": "PORT28"
-        },
-        {
-          "chn": "70",
-          "dev": "PORT29"
-        },
-        {
-          "chn": "71",
-          "dev": "PORT30"
-        },
-        {
-          "chn": "72",
-          "dev": "PORT31"
-        },
-        {
-          "chn": "73",
-          "dev": "PORT32"
+          "chn": "8",
+          "dev": "CPLDMUX3"
         },
         {
           "chn": "10",
@@ -1244,6 +1158,38 @@
           "dev": "PORT104"
         },
         {
+          "chn": "18",
+          "dev": "PORT1"
+        },
+        {
+          "chn": "19",
+          "dev": "PORT2"
+        },
+        {
+          "chn": "20",
+          "dev": "PORT3"
+        },
+        {
+          "chn": "21",
+          "dev": "PORT4"
+        },
+        {
+          "chn": "22",
+          "dev": "PORT5"
+        },
+        {
+          "chn": "23",
+          "dev": "PORT6"
+        },
+        {
+          "chn": "24",
+          "dev": "PORT8"
+        },
+        {
+          "chn": "25",
+          "dev": "PORT7"
+        },
+        {
           "chn": "26",
           "dev": "PORT105"
         },
@@ -1274,6 +1220,38 @@
         {
           "chn": "33",
           "dev": "PORT112"
+        },
+        {
+          "chn": "34",
+          "dev": "PORT9"
+        },
+        {
+          "chn": "35",
+          "dev": "PORT10"
+        },
+        {
+          "chn": "36",
+          "dev": "PORT11"
+        },
+        {
+          "chn": "37",
+          "dev": "PORT12"
+        },
+        {
+          "chn": "38",
+          "dev": "PORT13"
+        },
+        {
+          "chn": "39",
+          "dev": "PORT14"
+        },
+        {
+          "chn": "40",
+          "dev": "PORT15"
+        },
+        {
+          "chn": "41",
+          "dev": "PORT16"
         },
         {
           "chn": "42",
@@ -1308,6 +1286,38 @@
           "dev": "PORT120"
         },
         {
+          "chn": "50",
+          "dev": "PORT17"
+        },
+        {
+          "chn": "51",
+          "dev": "PORT18"
+        },
+        {
+          "chn": "52",
+          "dev": "PORT19"
+        },
+        {
+          "chn": "53",
+          "dev": "PORT20"
+        },
+        {
+          "chn": "54",
+          "dev": "PORT21"
+        },
+        {
+          "chn": "55",
+          "dev": "PORT22"
+        },
+        {
+          "chn": "56",
+          "dev": "PORT23"
+        },
+        {
+          "chn": "57",
+          "dev": "PORT24"
+        },
+        {
           "chn": "58",
           "dev": "PORT121"
         },
@@ -1340,52 +1350,36 @@
           "dev": "PORT128"
         },
         {
-          "chn": "6",
-          "dev": "TMP464"
+          "chn": "66",
+          "dev": "PORT25"
         },
         {
-          "chn": "0",
-          "dev": "DCDC0"
+          "chn": "67",
+          "dev": "PORT26"
         },
         {
-          "chn": "4",
-          "dev": "DCDC1"
+          "chn": "68",
+          "dev": "PORT27"
         },
         {
-          "chn": "5",
-          "dev": "DCDC2"
+          "chn": "69",
+          "dev": "PORT28"
         },
         {
-          "chn": "4",
-          "dev": "DCDC3"
+          "chn": "70",
+          "dev": "PORT29"
         },
         {
-          "chn": "4",
-          "dev": "DCDC4"
+          "chn": "71",
+          "dev": "PORT30"
         },
         {
-          "chn": "5",
-          "dev": "DCDC5"
+          "chn": "72",
+          "dev": "PORT31"
         },
         {
-          "chn": "5",
-          "dev": "DCDC6"
-        },
-        {
-          "chn": "4",
-          "dev": "DCDC7"
-        },
-        {
-          "chn": "5",
-          "dev": "DCDC8"
-        },
-        {
-          "chn": "4",
-          "dev": "DCDC9"
-        },
-        {
-          "chn": "5",
-          "dev": "DCDC10"
+          "chn": "73",
+          "dev": "PORT32"
         }
       ],
       "channel_irq": [
@@ -1688,7 +1682,6 @@
       ]
     },
     "use_msi": {
-      "min_fpga_version": "0x0",
       "num_msi_vectors": 3,
       "msi_domains": [
         {
@@ -1712,11 +1705,7 @@
           "interrupt_enable_reg": "180",
           "interrupt_status_reg": "184"
         }
-      ],
-      "watchdog": {
-        "msi_domain": 0,
-        "hw_irq": 0
-      }
+      ]
     }
   },
   "COMPONENT3": {
@@ -1769,7 +1758,9 @@
       "channel": [
         {
           "chan": "0",
-          "dev": [],
+          "dev": [
+            "MEZZCARD0-EEPROM"
+          ],
           "cpld_offset": "0x10",
           "cpld_sel": "0x0"
         },
@@ -1816,14 +1807,16 @@
       "channel": [
         {
           "chan": "0",
-          "dev": [],
+          "dev": [
+            "MEZZCARD1-EEPROM"
+          ],
           "cpld_offset": "0x14",
           "cpld_sel": "0x0"
         },
         {
           "chan": "1",
           "dev": [
-            "DCDC12"
+            "DCDC20"
           ],
           "cpld_offset": "0x14",
           "cpld_sel": "0x1"
@@ -1993,28 +1986,6 @@
       }
     ]
   },
-  "MGMT-SWCH-EEPROM": {
-    "dev_info": {
-      "device_type": "EEPROM",
-      "device_name": "MGMT-SWCH-EEPROM",
-      "device_parent": "MULTIFPGAPCIE0"
-    },
-    "i2c": {
-      "topo_info": {
-        "parent_bus": "0xc",
-        "dev_addr": "0x50",
-        "dev_type": "24c512"
-      },
-      "dev_attr": {
-        "access_mode": "BLOCK"
-      },
-      "attr_list": [
-        {
-          "attr_name": "eeprom"
-        }
-      ]
-    }
-  },
   "COMPONENT9": {
     "comp_attr": {
       "name": "MGMT_SWITCH",
@@ -2044,50 +2015,6 @@
         "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py {{model_name}} MGMT_SWITCH {}"
       }
     ]
-  },
-  "MEZZCARD0-EEPROM": {
-    "dev_info": {
-      "device_type": "EEPROM",
-      "device_name": "MEZZCARD0-EEPROM",
-      "device_parent": "MULTIFPGAPCIE2"
-    },
-    "i2c": {
-      "topo_info": {
-        "parent_bus": "0x64",
-        "dev_addr": "0x50",
-        "dev_type": "24c64"
-      },
-      "dev_attr": {
-        "access_mode": "BLOCK"
-      },
-      "attr_list": [
-        {
-          "attr_name": "eeprom"
-        }
-      ]
-    }
-  },
-  "MEZZCARD1-EEPROM": {
-    "dev_info": {
-      "device_type": "EEPROM",
-      "device_name": "MEZZCARD1-EEPROM",
-      "device_parent": "MULTIFPGAPCIE2"
-    },
-    "i2c": {
-      "topo_info": {
-        "parent_bus": "0x65",
-        "dev_addr": "0x50",
-        "dev_type": "24c64"
-      },
-      "dev_attr": {
-        "access_mode": "BLOCK"
-      },
-      "attr_list": [
-        {
-          "attr_name": "eeprom"
-        }
-      ]
-    }
   },
   "NEXTHOP-FPGA-ASIC-TEMP-SENSOR0": {
     "dev_info": {
@@ -2133,6 +2060,72 @@
     "i2c": {
       "topo_info": {
         "parent_bus": "0xb",
+        "dev_addr": "0x50",
+        "dev_type": "24c64"
+      },
+      "dev_attr": {
+        "access_mode": "BLOCK"
+      },
+      "attr_list": [
+        {
+          "attr_name": "eeprom"
+        }
+      ]
+    }
+  },
+  "MGMT-SWCH-EEPROM": {
+    "dev_info": {
+      "device_type": "EEPROM",
+      "device_name": "MGMT-SWCH-EEPROM",
+      "device_parent": "MULTIFPGAPCIE0"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0xc",
+        "dev_addr": "0x50",
+        "dev_type": "24c512"
+      },
+      "dev_attr": {
+        "access_mode": "BLOCK"
+      },
+      "attr_list": [
+        {
+          "attr_name": "eeprom"
+        }
+      ]
+    }
+  },
+  "MEZZCARD0-EEPROM": {
+    "dev_info": {
+      "device_type": "EEPROM",
+      "device_name": "MEZZCARD0-EEPROM",
+      "device_parent": "CPLDMUX2"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0xa7",
+        "dev_addr": "0x50",
+        "dev_type": "24c64"
+      },
+      "dev_attr": {
+        "access_mode": "BLOCK"
+      },
+      "attr_list": [
+        {
+          "attr_name": "eeprom"
+        }
+      ]
+    }
+  },
+  "MEZZCARD1-EEPROM": {
+    "dev_info": {
+      "device_type": "EEPROM",
+      "device_name": "MEZZCARD1-EEPROM",
+      "device_parent": "CPLDMUX3"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0xab",
         "dev_addr": "0x50",
         "dev_type": "24c64"
       },
@@ -2208,7 +2201,7 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xc4{% else %}0x250{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xc4"{% else %}"0x250"{% endif %},
           "attr_mask": "0x000000ff",
           "attr_len": "4"
         },
@@ -2258,7 +2251,7 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xc4{% else %}0x250{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xc4"{% else %}"0x250"{% endif %},
           "attr_mask": "0x000000ff",
           "attr_len": "4"
         },
@@ -2308,8 +2301,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xc4{% else %}0x254{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0x0000ff00{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xc4"{% else %}"0x254"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0x0000ff00"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2358,8 +2351,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xc4{% else %}0x254{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0x0000ff00{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xc4"{% else %}"0x254"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0x0000ff00"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2408,8 +2401,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xc4{% else %}0x258{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0x00ff0000{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xc4"{% else %}"0x258"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0x00ff0000"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2458,8 +2451,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xc4{% else %}0x258{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0x00ff0000{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xc4"{% else %}"0x258"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0x00ff0000"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2508,8 +2501,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xc4{% else %}0x25c{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0xff000000{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xc4"{% else %}"0x25c"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0xff000000"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2558,8 +2551,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xc4{% else %}0x25c{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0xff000000{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xc4"{% else %}"0x25c"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0xff000000"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2608,7 +2601,7 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xb0{% else %}0x240{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xb0"{% else %}"0x240"{% endif %},
           "attr_mask": "0x000000ff",
           "attr_len": "4"
         },
@@ -2658,7 +2651,7 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xb0{% else %}0x240{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xb0"{% else %}"0x240"{% endif %},
           "attr_mask": "0x000000ff",
           "attr_len": "4"
         },
@@ -2708,8 +2701,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xb0{% else %}0x244{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0x0000ff00{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xb0"{% else %}"0x244"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0x0000ff00"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2758,8 +2751,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xb0{% else %}0x244{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0x0000ff00{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xb0"{% else %}"0x244"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0x0000ff00"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2808,8 +2801,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xb0{% else %}0x248{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0x00ff0000{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xb0"{% else %}"0x248"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0x00ff0000"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2858,8 +2851,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xb0{% else %}0x248{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0x00ff0000{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xb0"{% else %}"0x248"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0x00ff0000"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2908,8 +2901,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xb0{% else %}0x24c{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0xff000000{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xb0"{% else %}"0x24c"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0xff000000"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         },
         {
@@ -2958,8 +2951,8 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA1",
-          "attr_offset": "{% if fan_duty_packed_in_one_word %}0xb0{% else %}0x24c{% endif %}",
-          "attr_mask": "{% if fan_duty_packed_in_one_word %}0xff000000{% else %}0x000000ff{% endif %}",
+          "attr_offset": {% if fan_duty_packed_in_one_word %}"0xb0"{% else %}"0x24c"{% endif %},
+          "attr_mask": {% if fan_duty_packed_in_one_word %}"0xff000000"{% else %}"0x000000ff"{% endif %},
           "attr_len": "4"
         }
       ]
@@ -3052,6 +3045,14 @@
           "attr_offset": "0x9a",
           "attr_mask": "0x0",
           "attr_cmpval": "0xff"
+        },
+        {
+          "attr_name": "psu_fw_version",
+          "attr_devaddr": "0x58",
+          "attr_devtype": "pmbus",
+          "attr_offset": "0xd9",
+          "attr_mask": "0x0",
+          "attr_cmpval": "0x00"
         },
         {
           "attr_name": "psu_p_out",
@@ -3236,7 +3237,7 @@
     "attr_list": [
       {
         "attr_name": "version",
-        "get_cmd": "echo 'N/A'"
+        "get_cmd": "python3 -m nexthop.psu_fw_version --bus 89 --address 0x58"
       },
       {
         "attr_name": "model",
@@ -3343,6 +3344,14 @@
           "attr_offset": "0x9a",
           "attr_mask": "0x0",
           "attr_cmpval": "0xff"
+        },
+        {
+          "attr_name": "psu_fw_version",
+          "attr_devaddr": "0x58",
+          "attr_devtype": "pmbus",
+          "attr_offset": "0xd9",
+          "attr_mask": "0x0",
+          "attr_cmpval": "0x00"
         },
         {
           "attr_name": "psu_p_out",
@@ -3527,7 +3536,7 @@
     "attr_list": [
       {
         "attr_name": "version",
-        "get_cmd": "echo 'N/A'"
+        "get_cmd": "python3 -m nexthop.psu_fw_version --bus 90 --address 0x58"
       },
       {
         "attr_name": "model",
@@ -3634,6 +3643,14 @@
           "attr_offset": "0x9a",
           "attr_mask": "0x0",
           "attr_cmpval": "0xff"
+        },
+        {
+          "attr_name": "psu_fw_version",
+          "attr_devaddr": "0x58",
+          "attr_devtype": "pmbus",
+          "attr_offset": "0xd9",
+          "attr_mask": "0x0",
+          "attr_cmpval": "0x00"
         },
         {
           "attr_name": "psu_p_out",
@@ -3818,7 +3835,7 @@
     "attr_list": [
       {
         "attr_name": "version",
-        "get_cmd": "echo 'N/A'"
+        "get_cmd": "python3 -m nexthop.psu_fw_version --bus 91 --address 0x58"
       },
       {
         "attr_name": "model",
@@ -3925,6 +3942,14 @@
           "attr_offset": "0x9a",
           "attr_mask": "0x0",
           "attr_cmpval": "0xff"
+        },
+        {
+          "attr_name": "psu_fw_version",
+          "attr_devaddr": "0x58",
+          "attr_devtype": "pmbus",
+          "attr_offset": "0xd9",
+          "attr_mask": "0x0",
+          "attr_cmpval": "0x00"
         },
         {
           "attr_name": "psu_p_out",
@@ -4109,7 +4134,7 @@
     "attr_list": [
       {
         "attr_name": "version",
-        "get_cmd": "echo 'N/A'"
+        "get_cmd": "python3 -m nexthop.psu_fw_version --bus 92 --address 0x58"
       },
       {
         "attr_name": "model",
@@ -4191,7 +4216,7 @@
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA0",
           "attr_offset": "0x8c",
-          "attr_mask": "0x0",
+          "attr_mask": "0x4",
           "attr_cmpval": "0x0",
           "attr_len": "1"
         },
@@ -4220,7 +4245,7 @@
           "attr_devaddr": "0x0",
           "attr_devtype": "multifpgapci",
           "attr_devname": "SWITCHCARD_FPGA0",
-          "attr_offset": "0x88",
+          "attr_offset": "0x8c",
           "attr_mask": "0x5",
           "attr_cmpval": "0x0",
           "attr_len": "1"
@@ -24970,7 +24995,7 @@
     "attr_list": [
       {
         "attr_name": "version",
-        "get_cmd": "echo 'N/A'"
+        "get_cmd": "sudo xdpe_user_data_version --bus 93 --address 0x70"
       },
       {
         "attr_name": "model",
@@ -24998,7 +25023,7 @@
       "virt_parent": "DCDC0"
     },
     "dev_attr": {
-      "display_name": "POS0V8_VDDC"
+      "display_name": "DCDC0_POS0V8_VDDC"
     },
     "i2c": {
       "attr_list": [
@@ -25033,7 +25058,7 @@
       "virt_parent": "DCDC0"
     },
     "dev_attr": {
-      "display_name": "POS0V8_VDDC"
+      "display_name": "DCDC0_POS0V8_VDDC"
     },
     "i2c": {
       "attr_list": [
@@ -25048,35 +25073,6 @@
         {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
-        }
-      ]
-    }
-  },
-  "TEMP7": {
-    "dev_info": {
-      "device_type": "TEMP_SENSOR",
-      "device_name": "DCDC0-RAIL1-CH1",
-      "device_parent": "MULTIFPGAPCIE2",
-      "virt_parent": "DCDC0",
-      "nexthop_thermal_pid_domain": "main",
-      "nexthop_thermal_setpoint_override": 95.0
-    },
-    "dev_attr": {
-      "display_name": "DCDC0"
-    },
-    "i2c": {
-      "attr_list": [
-        {
-          "attr_name": "temp1_input",
-          "drv_attr_name": "temp1_input"
-        },
-        {
-          "attr_name": "temp1_high_threshold",
-          "drv_attr_name": "temp1_max"
-        },
-        {
-          "attr_name": "temp1_high_crit_threshold",
-          "drv_attr_name": "temp1_crit"
         }
       ]
     }
@@ -25133,7 +25129,7 @@
       "virt_parent": "DCDC1"
     },
     "dev_attr": {
-      "display_name": "POS0V9_WEST"
+      "display_name": "DCDC1_POS0V9_WEST"
     },
     "i2c": {
       "attr_list": [
@@ -25168,7 +25164,7 @@
       "virt_parent": "DCDC1"
     },
     "dev_attr": {
-      "display_name": "POS0V75_WEST"
+      "display_name": "DCDC1_POS0V75_WEST"
     },
     "i2c": {
       "attr_list": [
@@ -25203,17 +25199,13 @@
       "virt_parent": "DCDC1"
     },
     "dev_attr": {
-      "display_name": "POS0V9_WEST"
+      "display_name": "DCDC1_POS0V9_WEST"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -25230,7 +25222,7 @@
       "virt_parent": "DCDC1"
     },
     "dev_attr": {
-      "display_name": "POS0V75_WEST"
+      "display_name": "DCDC1_POS0V75_WEST"
     },
     "i2c": {
       "attr_list": [
@@ -25239,17 +25231,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP8": {
+  "TEMP7": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC1-RAIL1",
@@ -25330,7 +25318,7 @@
       "virt_parent": "DCDC2"
     },
     "dev_attr": {
-      "display_name": "POS0V9_EAST"
+      "display_name": "DCDC2_POS0V9_EAST"
     },
     "i2c": {
       "attr_list": [
@@ -25365,7 +25353,7 @@
       "virt_parent": "DCDC2"
     },
     "dev_attr": {
-      "display_name": "POS0V75_EAST"
+      "display_name": "DCDC2_POS0V75_EAST"
     },
     "i2c": {
       "attr_list": [
@@ -25400,17 +25388,13 @@
       "virt_parent": "DCDC2"
     },
     "dev_attr": {
-      "display_name": "POS0V9_EAST"
+      "display_name": "DCDC2_POS0V9_EAST"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -25427,7 +25411,7 @@
       "virt_parent": "DCDC2"
     },
     "dev_attr": {
-      "display_name": "POS0V75_EAST"
+      "display_name": "DCDC2_POS0V75_EAST"
     },
     "i2c": {
       "attr_list": [
@@ -25436,17 +25420,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP9": {
+  "TEMP8": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC2-RAIL1",
@@ -25527,7 +25507,7 @@
       "virt_parent": "DCDC3"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_0"
+      "display_name": "DCDC3_POS0V8_PT_0"
     },
     "i2c": {
       "attr_list": [
@@ -25562,7 +25542,7 @@
       "virt_parent": "DCDC3"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_1"
+      "display_name": "DCDC3_POS0V8_PT_1"
     },
     "i2c": {
       "attr_list": [
@@ -25597,17 +25577,13 @@
       "virt_parent": "DCDC3"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_0"
+      "display_name": "DCDC3_POS0V8_PT_0"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -25624,7 +25600,7 @@
       "virt_parent": "DCDC3"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_1"
+      "display_name": "DCDC3_POS0V8_PT_1"
     },
     "i2c": {
       "attr_list": [
@@ -25633,17 +25609,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP10": {
+  "TEMP9": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC3-RAIL1",
@@ -25724,7 +25696,7 @@
       "virt_parent": "DCDC4"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_2"
+      "display_name": "DCDC4_POS0V8_PT_2"
     },
     "i2c": {
       "attr_list": [
@@ -25759,7 +25731,7 @@
       "virt_parent": "DCDC4"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_3"
+      "display_name": "DCDC4_POS0V8_PT_3"
     },
     "i2c": {
       "attr_list": [
@@ -25794,17 +25766,13 @@
       "virt_parent": "DCDC4"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_2"
+      "display_name": "DCDC4_POS0V8_PT_2"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -25821,7 +25789,7 @@
       "virt_parent": "DCDC4"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_3"
+      "display_name": "DCDC4_POS0V8_PT_3"
     },
     "i2c": {
       "attr_list": [
@@ -25830,17 +25798,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP11": {
+  "TEMP10": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC4-RAIL1",
@@ -25921,7 +25885,7 @@
       "virt_parent": "DCDC5"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_4"
+      "display_name": "DCDC5_POS0V8_PT_4"
     },
     "i2c": {
       "attr_list": [
@@ -25956,7 +25920,7 @@
       "virt_parent": "DCDC5"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_5"
+      "display_name": "DCDC5_POS0V8_PT_5"
     },
     "i2c": {
       "attr_list": [
@@ -25991,17 +25955,13 @@
       "virt_parent": "DCDC5"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_4"
+      "display_name": "DCDC5_POS0V8_PT_4"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -26018,7 +25978,7 @@
       "virt_parent": "DCDC5"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_5"
+      "display_name": "DCDC5_POS0V8_PT_5"
     },
     "i2c": {
       "attr_list": [
@@ -26027,17 +25987,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP12": {
+  "TEMP11": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC5-RAIL1",
@@ -26118,7 +26074,7 @@
       "virt_parent": "DCDC6"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_6"
+      "display_name": "DCDC6_POS0V8_PT_6"
     },
     "i2c": {
       "attr_list": [
@@ -26153,7 +26109,7 @@
       "virt_parent": "DCDC6"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_7"
+      "display_name": "DCDC6_POS0V8_PT_7"
     },
     "i2c": {
       "attr_list": [
@@ -26188,17 +26144,13 @@
       "virt_parent": "DCDC6"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_6"
+      "display_name": "DCDC6_POS0V8_PT_6"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -26215,7 +26167,7 @@
       "virt_parent": "DCDC6"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PT_7"
+      "display_name": "DCDC6_POS0V8_PT_7"
     },
     "i2c": {
       "attr_list": [
@@ -26224,17 +26176,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP13": {
+  "TEMP12": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC6-RAIL1",
@@ -26315,7 +26263,7 @@
       "virt_parent": "DCDC7"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PB_0"
+      "display_name": "DCDC7_POS0V8_PB_0"
     },
     "i2c": {
       "attr_list": [
@@ -26350,7 +26298,7 @@
       "virt_parent": "DCDC7"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PB_1"
+      "display_name": "DCDC7_POS0V8_PB_1"
     },
     "i2c": {
       "attr_list": [
@@ -26385,17 +26333,13 @@
       "virt_parent": "DCDC7"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PB_0"
+      "display_name": "DCDC7_POS0V8_PB_0"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -26412,7 +26356,7 @@
       "virt_parent": "DCDC7"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PB_1"
+      "display_name": "DCDC7_POS0V8_PB_1"
     },
     "i2c": {
       "attr_list": [
@@ -26421,17 +26365,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP14": {
+  "TEMP13": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC7-RAIL1",
@@ -26512,7 +26452,7 @@
       "virt_parent": "DCDC8"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PB_2"
+      "display_name": "DCDC8_POS0V8_PB_2"
     },
     "i2c": {
       "attr_list": [
@@ -26547,7 +26487,7 @@
       "virt_parent": "DCDC8"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PB_3"
+      "display_name": "DCDC8_POS0V8_PB_3"
     },
     "i2c": {
       "attr_list": [
@@ -26582,17 +26522,13 @@
       "virt_parent": "DCDC8"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PB_2"
+      "display_name": "DCDC8_POS0V8_PB_2"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -26609,7 +26545,7 @@
       "virt_parent": "DCDC8"
     },
     "dev_attr": {
-      "display_name": "POS0V8_PB_3"
+      "display_name": "DCDC8_POS0V8_PB_3"
     },
     "i2c": {
       "attr_list": [
@@ -26618,17 +26554,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP15": {
+  "TEMP14": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC8-RAIL1",
@@ -26709,7 +26641,7 @@
       "virt_parent": "DCDC9"
     },
     "dev_attr": {
-      "display_name": "POS3V3_WEST",
+      "display_name": "DCDC9_POS3V3_WEST",
       "scaling_factor": 1.2
     },
     "i2c": {
@@ -26745,7 +26677,7 @@
       "virt_parent": "DCDC9"
     },
     "dev_attr": {
-      "display_name": "POS3V3_WEST"
+      "display_name": "DCDC9_POS3V3_WEST"
     },
     "i2c": {
       "attr_list": [
@@ -26754,17 +26686,13 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
       ]
     }
   },
-  "TEMP16": {
+  "TEMP15": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC9-RAIL1",
@@ -26845,7 +26773,7 @@
       "virt_parent": "DCDC10"
     },
     "dev_attr": {
-      "display_name": "POS3V3_EAST",
+      "display_name": "DCDC10_POS3V3_EAST",
       "scaling_factor": 1.2
     },
     "i2c": {
@@ -26881,7 +26809,7 @@
       "virt_parent": "DCDC10"
     },
     "dev_attr": {
-      "display_name": "POS3V3_EAST"
+      "display_name": "DCDC10_POS3V3_EAST"
     },
     "i2c": {
       "attr_list": [
@@ -26890,17 +26818,13 @@
           "drv_attr_name": "curr3_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr3_crit"
         }
       ]
     }
   },
-  "TEMP17": {
+  "TEMP16": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC10-RAIL1",
@@ -26981,7 +26905,7 @@
       "virt_parent": "DCDC11"
     },
     "dev_attr": {
-      "display_name": "POS3V3_WEST_MEZZ0",
+      "display_name": "MEZZ0_DCDC0_POS3V3_WEST",
       "scaling_factor": 1.2
     },
     "i2c": {
@@ -27017,7 +26941,7 @@
       "virt_parent": "DCDC11"
     },
     "dev_attr": {
-      "display_name": "POS3V3_EAST_MEZZ0",
+      "display_name": "MEZZ0_DCDC0_POS3V3_EAST",
       "scaling_factor": 1.2
     },
     "i2c": {
@@ -27053,17 +26977,13 @@
       "virt_parent": "DCDC11"
     },
     "dev_attr": {
-      "display_name": "POS3V3_WEST_MEZZ0"
+      "display_name": "MEZZ0_DCDC0_POS3V3_WEST"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -27080,7 +27000,7 @@
       "virt_parent": "DCDC11"
     },
     "dev_attr": {
-      "display_name": "POS3V3_EAST_MEZZ0"
+      "display_name": "MEZZ0_DCDC0_POS3V3_EAST"
     },
     "i2c": {
       "attr_list": [
@@ -27089,17 +27009,13 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP18": {
+  "TEMP17": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
       "device_name": "DCDC11-RAIL1",
@@ -27109,7 +27025,7 @@
       "nexthop_thermal_setpoint_override": 95.0
     },
     "dev_attr": {
-      "display_name": "DCDC0_MEZZ0"
+      "display_name": "MEZZ0_DCDC0"
     },
     "i2c": {
       "attr_list": [
@@ -27128,10 +27044,10 @@
       ]
     }
   },
-  "DCDC12": {
+  "DCDC20": {
     "dev_info": {
       "device_type": "DCDC",
-      "device_name": "DCDC12",
+      "device_name": "DCDC20",
       "device_parent": "CPLDMUX3"
     },
     "i2c": {
@@ -27144,7 +27060,7 @@
   },
   "COMPONENT29": {
     "comp_attr": {
-      "name": "DCDC12",
+      "name": "DCDC20",
       "type": "dcdc",
       "description": "DCDC voltage regulator",
       "boot_type": "none"
@@ -27168,19 +27084,19 @@
       },
       {
         "attr_name": "update",
-        "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py {{model_name}} DCDC12 {}"
+        "cmd": "/var/platform/fwpackage/fwpackage/update_firmware.py {{model_name}} DCDC20 {}"
       }
     ]
   },
   "VOLTAGE69": {
     "dev_info": {
       "device_type": "VOLTAGE_SENSOR",
-      "device_name": "DCDC12-RAIL1",
+      "device_name": "DCDC20-RAIL1",
       "device_parent": "CPLDMUX3",
-      "virt_parent": "DCDC12"
+      "virt_parent": "DCDC20"
     },
     "dev_attr": {
-      "display_name": "POS3V3_WEST_MEZZ1",
+      "display_name": "MEZZ1_DCDC0_POS3V3_WEST",
       "scaling_factor": 1.2
     },
     "i2c": {
@@ -27211,12 +27127,12 @@
   "VOLTAGE70": {
     "dev_info": {
       "device_type": "VOLTAGE_SENSOR",
-      "device_name": "DCDC12-RAIL2",
+      "device_name": "DCDC20-RAIL2",
       "device_parent": "CPLDMUX3",
-      "virt_parent": "DCDC12"
+      "virt_parent": "DCDC20"
     },
     "dev_attr": {
-      "display_name": "POS3V3_EAST_MEZZ1",
+      "display_name": "MEZZ1_DCDC0_POS3V3_EAST",
       "scaling_factor": 1.2
     },
     "i2c": {
@@ -27247,22 +27163,18 @@
   "CURRENT22": {
     "dev_info": {
       "device_type": "CURRENT_SENSOR",
-      "device_name": "DCDC12-RAIL1",
+      "device_name": "DCDC20-RAIL1",
       "device_parent": "CPLDMUX3",
-      "virt_parent": "DCDC12"
+      "virt_parent": "DCDC20"
     },
     "dev_attr": {
-      "display_name": "POS3V3_WEST_MEZZ1"
+      "display_name": "MEZZ1_DCDC0_POS3V3_WEST"
     },
     "i2c": {
       "attr_list": [
         {
           "attr_name": "current1_input",
           "drv_attr_name": "curr3_input"
-        },
-        {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr3_max"
         },
         {
           "attr_name": "current1_crit_high_threshold",
@@ -27274,12 +27186,12 @@
   "CURRENT23": {
     "dev_info": {
       "device_type": "CURRENT_SENSOR",
-      "device_name": "DCDC12-RAIL2",
+      "device_name": "DCDC20-RAIL2",
       "device_parent": "CPLDMUX3",
-      "virt_parent": "DCDC12"
+      "virt_parent": "DCDC20"
     },
     "dev_attr": {
-      "display_name": "POS3V3_EAST_MEZZ1"
+      "display_name": "MEZZ1_DCDC0_POS3V3_EAST"
     },
     "i2c": {
       "attr_list": [
@@ -27288,27 +27200,23 @@
           "drv_attr_name": "curr4_input"
         },
         {
-          "attr_name": "current1_high_threshold",
-          "drv_attr_name": "curr4_max"
-        },
-        {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
         }
       ]
     }
   },
-  "TEMP19": {
+  "TEMP18": {
     "dev_info": {
       "device_type": "TEMP_SENSOR",
-      "device_name": "DCDC12-RAIL1",
+      "device_name": "DCDC20-RAIL1",
       "device_parent": "CPLDMUX3",
-      "virt_parent": "DCDC12",
+      "virt_parent": "DCDC20",
       "nexthop_thermal_pid_domain": "main",
       "nexthop_thermal_setpoint_override": 95.0
     },
     "dev_attr": {
-      "display_name": "DCDC0_MEZZ1"
+      "display_name": "MEZZ1_DCDC0"
     },
     "i2c": {
       "attr_list": [
@@ -27460,5 +27368,17 @@
       "chip_select": 0
     }
   },
-  "MGMT_LINK_CHECK": {}
+  "MGMT_LINK_CHECK": {},
+  "FPGA_REBOOT_CONF": {
+    "cpu_card_fpga_0_chassis_pwrcyc": {
+      "fpga_bdf": "{{cpu_card_fpga_bdf}}",
+      "reg_offset": "0x8",
+      "enable_word": "0xdeadbeef"
+    },
+    "switch_card_fpga_0_chassis_pwrcyc": {
+      "fpga_bdf": "{{switchcard_fpga_0_bdf}}",
+      "reg_offset": "0x4",
+      "enable_word": "0xdeadbeef"
+    }
+  }
 }
