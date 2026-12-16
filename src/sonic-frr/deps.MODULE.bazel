@@ -76,6 +76,7 @@ http_archive(
         "//src/sonic-frr:patch/0137-bgpd-zebra-lib-tools-EVPN-L3-multihoming-without-an-.patch",
         "//src/sonic-frr:patch/0138-tests-add-EVPN-L3MH-no-L2VNI-topotest.patch",
         "//src/sonic-frr:patch/0139-zebra-Support-no-advertise-for-ipv6-nd-prefix.patch",
+        "//src/sonic-frr:patch/0140-bgpd-do-not-re-inherit-maximum-prefix-sub-flags-from-peer-group.patch",
         "//src/sonic-frr:0001-bazel-xrelfo.patch",
         "//src/sonic-frr:0002-bazel-documentation.patch",
     ],
