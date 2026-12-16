@@ -74,6 +74,7 @@
   * [Scheduler](#scheduler)
   * [Port QoS Map](#port-qos-map)
   * [Queue](#queue)
+  * [Redfish](#redfish)
   * [Syslog Global Configuration](#syslog-global-configuration)
   * [Syslog Servers](#syslog-servers)
   * [Sflow](#sflow)
@@ -2674,6 +2675,41 @@ The SAG table defines the global MAC address configuration for static-anycast-ga
         "scheduler": "scheduler.0"
     }
   }
+}
+```
+
+### Redfish
+
+The REDFISH table configures the Redfish server (bmcweb) of the redfish container.
+
+REDFISH|certs holds the paths the TLS certificates are delivered to and the trusted client names. Unless server_crt, server_key and ca_crt are all set, no certificates are staged for the server.
+
+| Field            | Description                                                                                                       | Mandatory | Default |
+|------------------|-------------------------------------------------------------------------------------------------------------------|-----------|---------|
+| server_crt       | Local path of the server certificate                                                                              |           |         |
+| server_key       | Local path of the server private key                                                                              |           |         |
+| ca_crt           | Local path of the CA certificate used to verify client certificates                                               |           |         |
+| client_crt_cname | Comma separated list of trusted client certificate common names, exact or wildcard of the form `*.example.com`     |           |         |
+
+REDFISH|config
+
+| Field | Description                                          | Mandatory | Default |
+|-------|------------------------------------------------------|-----------|---------|
+| port  | TCP port the Redfish server listens on (1 to 65535)  |           | 443     |
+
+```
+{
+"REDFISH": {
+    "certs": {
+        "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+        "server_key": "/etc/sonic/credentials/redfishserver.key",
+        "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+        "client_crt_cname": "bmcweb,*.example.com"
+    },
+    "config": {
+        "port": "443"
+    }
+}
 }
 ```
 

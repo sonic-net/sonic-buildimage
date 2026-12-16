@@ -1,0 +1,87 @@
+{
+    "REDFISH_TABLE_WITH_VALID_CONFIG": {
+        "desc": "REDFISH TABLE WITH VALID CONFIG."
+    },
+    "REDFISH_TABLE_WITH_VALID_PORT_ONLY": {
+        "desc": "REDFISH TABLE WITH ONLY A PORT."
+    },
+    "REDFISH_TABLE_WITH_VALID_PORT_MIN": {
+        "desc": "REDFISH TABLE WITH LOWEST PORT."
+    },
+    "REDFISH_TABLE_WITH_VALID_PORT_MAX": {
+        "desc": "REDFISH TABLE WITH HIGHEST PORT."
+    },
+    "REDFISH_TABLE_WITH_VALID_CERTS_ONLY": {
+        "desc": "REDFISH TABLE WITH ONLY CERTS."
+    },
+    "REDFISH_TABLE_WITH_VALID_CLIENT_ONLY": {
+        "desc": "REDFISH TABLE WITH ONLY A TRUSTED CLIENT NAME."
+    },
+    "REDFISH_TABLE_WITH_VALID_PEM_PATHS": {
+        "desc": "REDFISH TABLE WITH PEM FILE PATHS."
+    },
+    "REDFISH_TABLE_WITH_VALID_WILDCARD_CLIENT": {
+        "desc": "REDFISH TABLE WITH WILDCARD CLIENT."
+    },
+    "REDFISH_TABLE_WITH_VALID_MULTIPLE_CLIENTS": {
+        "desc": "REDFISH TABLE WITH MULTIPLE CLIENTS."
+    },
+    "REDFISH_TABLE_WITH_VALID_SPACED_CLIENTS": {
+        "desc": "REDFISH TABLE WITH SPACES AFTER THE CLIENT SEPARATORS."
+    },
+    "REDFISH_TABLE_WITH_VALID_AT_SIGN_CLIENT": {
+        "desc": "REDFISH TABLE WITH AN AT SIGN IN THE CLIENT NAME."
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_PORT_ZERO": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_PORT_ZERO failure.",
+        "eStrKey": "Range"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_PORT_TOO_HIGH": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_PORT_TOO_HIGH failure.",
+        "eStrKey": "Bounds"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_PORT_STRING": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_PORT_STRING failure.",
+        "eStrKey": "InvalidValue"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_SERVER_CRT": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_SERVER_CRT failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_SERVER_KEY": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_SERVER_KEY failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_CA_CRT": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_CA_CRT failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_CLIENT": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_CLIENT failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_1": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_WILDCARD_CLIENT_1 failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_2": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_WILDCARD_CLIENT_2 failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_3": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_WILDCARD_CLIENT_3 failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_4": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_WILDCARD_CLIENT_4 failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_5": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_WILDCARD_CLIENT_5 failure.",
+        "eStrKey": "Pattern"
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_EMPTY_CLIENT_ENTRY": {
+        "desc": "REDFISH TABLE_WITH_INCORRECT_EMPTY_CLIENT_ENTRY failure.",
+        "eStrKey": "Pattern"
+    }
+}
