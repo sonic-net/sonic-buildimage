@@ -221,7 +221,10 @@ py_test(
     ],
     data = [
         "countersyncd.sh",
+        "critical_processes",
         "docker_init.sh",
+        "readiness_probe_hook",
+        "start.sh",
     ],
     legacy_create_init = False,
     main = "//tools/bazel/tests:integration/pytest_runner.py",

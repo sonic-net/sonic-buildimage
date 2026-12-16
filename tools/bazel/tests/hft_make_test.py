@@ -10,6 +10,8 @@ VARIABLES = (
     "SONIC_BAZEL_DBG_DOCKER_IMAGES",
     "SONIC_INSTALL_DOCKER_IMAGES",
     "SONIC_INSTALL_DOCKER_DBG_IMAGES",
+    "SONIC_BAZEL_SWITCHABLE_IMAGES",
+    "SONIC_BAZEL_IMAGE_ENVIRONMENTS",
     "docker-hft.gz_BAZEL_TARGET",
     "docker-hft-dbg.gz_BAZEL_TARGET",
 )
@@ -49,13 +51,19 @@ class HftMakeTest(unittest.TestCase):
                 debug,
                 runtime,
                 debug,
+                f"{runtime} {debug}",
+                "docker-hft",
                 "//dockers/docker-hft:" + runtime,
                 "//dockers/docker-hft:" + debug,
             ],
         )
 
     def test_disabled_feature(self):
-        self.assertEqual(select(INCLUDE_HFT="n")[:4], [""] * 4)
+        runtime, debug = "docker-hft.gz", "docker-hft-dbg.gz"
+        result = select(INCLUDE_HFT="n")
+        self.assertEqual(result[:4], [""] * 4)
+        self.assertEqual(result[4], f"{runtime} {debug}")
+        self.assertEqual(result[5], "")
 
     def test_legacy_profiles(self):
         for key, value in (
