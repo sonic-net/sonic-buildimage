@@ -9,5 +9,9 @@
     "PVST_VLAN_MISSING_VLAN": {
         "desc": "An STP_VLAN row naming a VLAN that does not exist is refused.",
         "eStrKey": "LeafRef"
+    },
+    "MST_GLOBAL_VALID": {
+        "desc": "Configure valid global MST settings without PVST-only leaves",
+        "eStr": []
     }
 }
