@@ -36,7 +36,7 @@ else:
     dependencies += [
         # Jinja2 v3.0.0+ dropped support for Python 2.7.
         'future',
-        'Jinja2<3.0.0',
+        'Jinja2<3.1.7',
         'pyangbind==0.6.0',
         # PyYAML 6.0 and newer dropped support for Python 2.7
         'pyyaml==5.4.1',
