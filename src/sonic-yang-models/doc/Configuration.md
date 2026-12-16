@@ -12,6 +12,7 @@
   * [BGP BBR](#bgp-bbr)
   * [ASIC SDK health event](#asic-sdk-health-event)
   * [BGP Device Global](#bgp-device-global)
+  * [BGP EVPN](#bgp-evpn)
   * [BGP Sessions](#bgp-sessions)
   * [BUFFER_PG](#buffer_pg)
   * [Buffer pool](#buffer-pool)
@@ -64,6 +65,7 @@
   * [NTP Global Configuration](#ntp-global-configuration)
   * [NTP Servers](#ntp-servers)
   * [Peer Switch](#peer-switch)
+  * [PMON Daemon](#pmon-daemon)
   * [Policer](#policer)
   * [Port](#port)
   * [Port Channel](#port-channel)
@@ -554,6 +556,62 @@ The **CONFED** object contains BGP confederation configuration for disaggregated
         "peers": "66000;63000"
     }
 }
+}
+```
+
+### BGP EVPN
+
+EVPN for BGP is configured in the `l2vpn_evpn` row of **BGP_GLOBALS_AF** and in the
+**BGP_GLOBALS_EVPN_VNI**, **BGP_GLOBALS_EVPN_RT** and **BGP_GLOBALS_EVPN_VNI_RT** tables.
+
+`l2vpn_evpn` attributes of **BGP_GLOBALS_AF** (key `vrf_name|l2vpn_evpn`):
+ * `advertise-all-vni`: enable EVPN for all local VNIs. Only one VRF can have it set to `true`.
+ * `advertise-svi-ip`, `advertise-default-gw`, `use_es_l3nhg`, `dad-enabled`: when `true`, require `advertise-all-vni` to be `true` on the same row.
+ * `use_es_l3nhg` is a global FRR setting, so it can be set on one VRF only.
+ * `dad-max-moves` and `dad-time` (set together), `dad-freeze` (`30..3600` or `permanent`): duplicate address detection; require `advertise-all-vni` and `dad-enabled` = `true`.
+ * `advertise-ipv4-unicast`, `advertise-ipv6-unicast`, `default-originate-ipv4`, `default-originate-ipv6`, `autort`, `flooding`.
+ * `evpn_rd` or `route-distinguisher`: the route distinguisher (`ASN:N` or `IP:N`); only one of the two can be set.
+ * `import-rts`, `export-rts`: route-targets.
+
+**BGP_GLOBALS_EVPN_VNI** (key `vrf_name|l2vpn_evpn|vni`) holds per-VNI settings: `advertise-default-gw`,
+`route-distinguisher`, `import-rts` and `export-rts`. The VNI must be mapped to a VLAN in
+**VXLAN_TUNNEL_MAP**, and the VRF's `l2vpn_evpn` row must have `advertise-all-vni` set to `true`.
+
+**BGP_GLOBALS_EVPN_RT** (key `vrf_name|l2vpn_evpn|rt`) and **BGP_GLOBALS_EVPN_VNI_RT**
+(key `vrf_name|l2vpn_evpn|vni|rt`) hold one route-target per row with `route-target-type`
+`import`, `export` or `both`. A route-target can be set either in these rows or in the
+`import-rts`/`export-rts` of the matching **BGP_GLOBALS_AF** or **BGP_GLOBALS_EVPN_VNI** row, not both.
+
+```json
+{
+    "BGP_GLOBALS_AF": {
+        "default|l2vpn_evpn": {
+            "advertise-all-vni": "true",
+            "advertise-svi-ip": "true",
+            "route-distinguisher": "10.0.0.1:100",
+            "import-rts": ["65001:300"],
+            "dad-enabled": "true",
+            "dad-max-moves": "5",
+            "dad-time": "180"
+        }
+    },
+    "BGP_GLOBALS_EVPN_VNI": {
+        "default|l2vpn_evpn|100": {
+            "advertise-default-gw": "true",
+            "route-distinguisher": "10.0.0.2:100",
+            "import-rts": ["65001:100"]
+        }
+    },
+    "BGP_GLOBALS_EVPN_RT": {
+        "default|l2vpn_evpn|65001:200": {
+            "route-target-type": "export"
+        }
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT": {
+        "default|l2vpn_evpn|100|65001:150": {
+            "route-target-type": "both"
+        }
+    }
 }
 ```
 
@@ -2326,6 +2384,42 @@ Below is an exmaple of the peer switch table configuration.
     }
 }
 ```
+
+### PMON Daemon
+
+The PMON_DAEMON table selects, per pmon daemon, whether the pmon container runs
+its Python or its Rust implementation. The key is the daemon's supervisord program
+name in pmon. A daemon without an entry, or an entry without a field, keeps the
+platform's choice in pmon_daemon_control.json (`use_rust_<daemon>`,
+`platform_api_<daemon>`), and without one runs the Python daemon. pmon reads the
+table when it starts.
+
+```
+{
+    "PMON_DAEMON": {
+        "psud": {
+            "implementation": "rust",
+            "platform_api": "native"
+        },
+        "thermalctld": {
+            "implementation": "python"
+        },
+        "ycabled": {
+            "implementation": "rust"
+        }
+    }
+}
+```
+
+* `implementation` - the implementation to run `{python, rust}`.
+* `platform_api` - how the Rust daemon reaches the platform API: `pyo3`, the
+  platform's Python sonic_platform package through PyO3, or `native`, a native Rust
+  implementation. Not for ycabled, which has none to choose.
+
+An entry never starts a daemon the platform does not run. The Python daemon runs
+whatever an entry says where the daemon's platform API is Python 2 or the image has
+no Rust daemon. pmon ignores daemons it cannot switch. STATE_DB PMON_DAEMON_TABLE
+records what each daemon runs and why.
 
 ### Policer
 
