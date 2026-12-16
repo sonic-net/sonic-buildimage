@@ -20,6 +20,11 @@ def _uses_writer_policy(unix_socket_path):
     entries = json.loads(contents)
     if isinstance(entries, dict):
         entries = [entries]
+    if not isinstance(entries, list) or any(
+        not isinstance(entry, dict) or not isinstance(entry.get('unix_socket'), str)
+        for entry in entries
+    ):
+        raise ValueError('Redis writer policy must list Unix sockets')
     return any(entry['unix_socket'] == unix_socket_path for entry in entries)
 
 
@@ -28,7 +33,7 @@ def sonic_db_dump_load():
     import os.path
     import re
     import sys
-    from redisdl import dump, dumps, load
+    from redisdl import dump, load
     from swsscommon.swsscommon import SonicDBConfig, SonicDBKey
     from sonic_py_common import multi_asic
 
@@ -85,24 +90,27 @@ def sonic_db_dump_load():
             output = sys.stdout
 
         kwargs = options_to_kwargs(options)
-        if kwargs.get('pretty') and kwargs.get('unix_socket_path'):
-            # redisdl.dump() drops the socket path and key filter in pretty mode.
-            output.write(dumps(**kwargs))
-        else:
-            dump(output, **kwargs)
+        dump(output, **kwargs)
 
         if options.output:
             output.close()
 
     def do_load(options, args):
+        if options.conntype == 'unix_socket' and not options.dbname:
+            parser.error('Unix restore requires --dbname')
         initialize_database_config(options)
         kwargs = options_to_kwargs(options)
         unix_socket_path = kwargs.get('unix_socket_path')
         if options.conntype == 'unix_socket' and not unix_socket_path:
-            raise ValueError('Unix restore requires --dbname with a configured Unix socket')
+            parser.error('The requested database has no configured Unix socket')
 
-        if unix_socket_path and options.password is not None and _uses_writer_policy(unix_socket_path):
-            parser.error('--password is only supported for legacy Unix restores without a writer policy')
+        if unix_socket_path and options.password is not None:
+            try:
+                uses_writer_policy = _uses_writer_policy(unix_socket_path)
+            except (OSError, ValueError, RecursionError):
+                parser.error('Cannot use --password with an invalid or unreadable Redis writer policy')
+            if uses_writer_policy:
+                parser.error('--password is only supported for legacy Unix restores without a writer policy')
 
         stream = open(args[0], 'rb') if args else sys.stdin
         try:

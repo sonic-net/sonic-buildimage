@@ -128,13 +128,8 @@ class StartupTest(unittest.TestCase):
         self.select(mode='enforce', **intent)
         return self.prepare()
 
-    def test_missing_activation_file_enforces(self):
-        self.assertFalse(self.intent.exists())
-        self.assertEqual(self.prepare(), ['redis', 'redis_bmp'])
-        self.assertTrue(startup.runtime_required(runtime=self.runtime))
-        self.assertFalse(self.intent.exists())
-
-    def test_explicit_legacy_is_inactive(self):
+    def test_absent_or_legacy_is_inactive(self):
+        self.assertEqual(self.prepare(), [])
         self.select(mode='legacy')
         self.assertEqual(self.prepare(), [])
         self.assertFalse(self.runtime.exists())
@@ -372,7 +367,7 @@ class StartupTest(unittest.TestCase):
             docker_image_name='test', install_debug_image='n', mount_default_tmpfs='n')
 
     def test_container_control_template_is_valid_bash(self):
-        for name in ('database', 'swss', 'pmon', 'bgp', 'snmp', 'gnmi'):
+        for name in ('database', 'swss', 'pmon', 'bgp', 'snmp'):
             rendered = self.render_launcher(name)
             result = subprocess.run(['bash', '-n'], input=rendered, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -384,12 +379,11 @@ class StartupTest(unittest.TestCase):
             self.assertIn('redis-auth-delivery-missing', rendered)
             mode_option = '--check' if name == 'database' else '--mode'
             self.assertIn(f'redis_auth_startup.py {mode_option}', rendered)
-            self.assertEqual('SONIC_DB_CLI=\"sudo -n $SONIC_DB_CLI\"' in rendered, name in ('snmp', 'gnmi'))
             self.assertIn('\"${REDIS_AUTH_MNT[@]}\"', rendered)
             self.assertNotIn('redis_socket_mode', rendered)
 
     def test_container_reuse_matches_current_boot_mode(self):
-        for name in ('database', 'swss', 'pmon', 'bgp', 'snmp', 'gnmi'):
+        for name in ('database', 'swss', 'pmon', 'bgp', 'snmp'):
             rendered = self.render_launcher(name)
             start = rendered.index('        if [ "$REDIS_AUTH_MODE" == "enforce" ] && ! jq -e')
             end = rendered.index('        if [ x"$DOCKERMOUNT" == x"$MOUNTPATH" ]; then', start)

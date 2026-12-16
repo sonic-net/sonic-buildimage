@@ -196,8 +196,8 @@ shared `apt_inputs` repository derives BUILD labels from the same lock. Neither
 an expanded `apt_inputs.MODULE.bazel` nor a second hand-maintained package list
 is needed.
 
-For Python changes, edit the owning `requirements.in` and regenerate the shared
-config-engine lock with the existing documented `uv pip compile` command. Keep
+For Python changes, edit the owning `requirements.in` and regenerate the locks
+with `python3 -B -m tools.bazel.ci.check_python_locks --write`. Keep
 base-specific declarations in `dockers/docker-base-trixie/requirements.in`.
 
 `MODULE.bazel` records the selected infrastructure, Distroless and FIPS versions.

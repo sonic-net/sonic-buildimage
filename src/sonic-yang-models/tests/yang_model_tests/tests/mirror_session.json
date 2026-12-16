@@ -169,6 +169,15 @@
             "Truncate size must be 64..9216"
         ]
     },
+    "MIRROR_HWSFLOW_TRUNCATE_SIZE_ACCEPTED": {
+        "desc": "Accept an HWSFLOW session with truncate_size=128."
+    },
+    "MIRROR_ERSPAN_TRUNCATE_SIZE_REJECTED": {
+        "desc": "Reject an ERSPAN session with truncate_size=128.",
+        "eStr": [
+            "Only an HWSFLOW session can configure truncate_size."
+        ]
+    },
     "MIRROR_HWSFLOW_INVALID_UDP_DST_PORT": {
         "desc": "Reject an HWSFLOW session with udp_dst_port=0.",
         "eStr": [

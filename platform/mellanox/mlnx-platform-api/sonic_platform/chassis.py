@@ -531,9 +531,7 @@ class Chassis(ChassisBase):
         return max(sdk_indices) + 1
 
     def get_sfp_ready_file(self):
-        SFP_READY_HOST_FILE = '/tmp/nv-syncd-shared/sfp_ready'
-        SFP_READY_CONTAINER_FILE = '/tmp/sfp_ready'
-        return SFP_READY_HOST_FILE if utils.is_host() else SFP_READY_CONTAINER_FILE
+        return '/run/nv-syncd-shared/sfp_ready'
 
     def wait_sfp_eeprom_ready(self):
         if DeviceDataManager.is_simx_platform():

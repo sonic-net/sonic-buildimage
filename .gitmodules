@@ -26,14 +26,14 @@
 	url = https://github.com/sonic-net/sonic-py-swsssdk.git
 [submodule "src/sonic-snmpagent"]
 	path = src/sonic-snmpagent
-	url = https://github.com/sonic-net/sonic-snmpagent
+	url = https://github.com/ashutosh-agrawal/sonic-snmpagent.git
+	branch = snmp-rfc4292-configdb-unix-socket
 [submodule "src/ptf"]
 	path = src/ptf
 	url = https://github.com/p4lang/ptf.git
 [submodule "src/sonic-utilities"]
 	path = src/sonic-utilities
-	url = https://github.com/ashutosh-agrawal/sonic-utilities.git
-	branch = redis-bazel-integration-20261203
+	url = https://github.com/sonic-net/sonic-utilities
 [submodule "platform/broadcom/sonic-platform-modules-arista"]
 	path = platform/broadcom/sonic-platform-modules-arista
 	url = https://github.com/aristanetworks/sonic
@@ -68,8 +68,7 @@
 	url = https://github.com/secdev/scapy.git
 [submodule "src/sonic-mgmt-framework"]
 	path = src/sonic-mgmt-framework
-	url = https://github.com/ashutosh-agrawal/sonic-mgmt-framework.git
-	branch = redis-bazel-integration-20261203
+	url = https://github.com/sonic-net/sonic-mgmt-framework
 [submodule "src/sonic-ztp"]
 	path = src/sonic-ztp
 	url = https://github.com/sonic-net/sonic-ztp
@@ -104,8 +103,7 @@
 	url = https://github.com/p4lang/ptf.git
 [submodule "src/dhcprelay"]
 	path = src/dhcprelay
-	url = https://github.com/ashutosh-agrawal/sonic-dhcp-relay.git
-	branch = redis-bazel-integration-20261203
+	url = https://github.com/sonic-net/sonic-dhcp-relay.git
 [submodule "src/sonic-host-services"]
 	path = src/sonic-host-services
 	url = https://github.com/ashutosh-agrawal/sonic-host-services.git
@@ -129,8 +127,7 @@
 	url = https://github.com/sonic-net/sonic-dash-api.git
 [submodule "src/sonic-dash-ha"]
 	path = src/sonic-dash-ha
-	url = https://github.com/ashutosh-agrawal/sonic-dash-ha.git
-	branch = redis-bazel-integration-20261203
+	url = https://github.com/sonic-net/sonic-dash-ha
 [submodule "src/sonic-stp"]
 	path = src/sonic-stp
 	url = https://github.com/sonic-net/sonic-stp

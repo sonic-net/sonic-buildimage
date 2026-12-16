@@ -1,4 +1,4 @@
-"""Generate ignored protobuf modules before importing package tests."""
+"""Generate ignored protobuf modules and provide shared test fixtures."""
 
 import os
 import platform
@@ -7,6 +7,7 @@ import sys
 import time
 
 import pytest
+
 
 target_architecture = os.environ.get("CONFIGURED_ARCH", platform.machine())
 is_armhf = target_architecture == "armhf" or target_architecture.startswith(
