@@ -26,7 +26,7 @@ else:
     raise ValueError("Expected Make's PDDF setting to be y or n")
 
 for daemon in ("ledd", "pcied", "psud", "syseepromd", "thermalctld", "sensormond",
-               "xcvrd", "ycabled", "chassisd", "stormond", "bmcctld"):
+               "xcvrd", "ycabled", "chassisd", "provisiond", "stormond", "bmcctld"):
     if not version("sonic-" + daemon):
         raise ValueError("Missing installed version for sonic-" + daemon)
 PY
