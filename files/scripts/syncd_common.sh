@@ -62,8 +62,17 @@ function check_fast_boot()
 
 function wait_for_database_service()
 {
+    local ping_cli="$SONIC_DB_CLI"
+
+    # A SmartSwitch DPU's aggregate PING includes a TCP-only midplane Redis instance.
+    if [[ "$SERVICE" == "syncd" && -z "$NET_NS" ]] &&
+       [[ $($SONIC_DB_CLI CONFIG_DB HGET 'DEVICE_METADATA|localhost' switch_type) == "dpu" ||
+          $($SONIC_DB_CLI CONFIG_DB HGET 'DEVICE_METADATA|localhost' type) == "SmartSwitchDPU" ]]; then
+        ping_cli="sonic-db-cli"
+    fi
+
     # Wait for redis server start before database clean
-    until [[ $($SONIC_DB_CLI PING | grep -c PONG) -gt 0 ]]; do
+    until [[ $($ping_cli PING | grep -c PONG) -gt 0 ]]; do
       sleep 1;
     done
 
