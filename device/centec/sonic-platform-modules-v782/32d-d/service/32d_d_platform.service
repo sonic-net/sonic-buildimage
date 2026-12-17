@@ -1,0 +1,13 @@
+[Unit]
+Description=Centec modules init
+After=local-fs.target
+Before=database.service
+
+[Service]
+Type=oneshot
+ExecStart=-/etc/init.d/platform-modules-v782-32d-d start
+ExecStop=-/etc/init.d/platform-modules-v782-32d-d stop
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
