@@ -82,7 +82,7 @@
 SONIC_CACHE_RECIPE_VER := 3
 # Git object hash of slave.mk when SONIC_CACHE_RECIPE_VER was last set/bumped.
 # Used by the guard below to detect unreviewed slave.mk changes.
-SONIC_CACHE_RECIPE_VER_BASELINE := 0dffe6cf55124d77da14332258fdfde8d4ef4ae6
+SONIC_CACHE_RECIPE_VER_BASELINE := 05c2c4f7fcd484fd029b3c97f05d2cd0c57eabb2
 
 # Guard: warn if slave.mk changed since SONIC_CACHE_RECIPE_VER was last reviewed.
 # This catches the case where someone modifies slave.mk build recipes without
@@ -738,9 +738,8 @@ $(eval $(call FLAGS_DEP_RULES, $(SONIC_RFS_TARGETS), $(TARGET_PATH),flags))
 #         file contents are unchanged. The .smdep names are stored relative to the submodule
 #         root, so the name-set hash stays workspace-independent.
 #
-# The target needs to be rebuilt if any of the dependent flags are changed.
 # The submodule dependency file is created with the name as '<target name>.smdep' and the SHA hash file created as '<target name>.smdep.smsha'.
-# This file is added as a dependency to the target, so that any change in the file will trigger the target recompilation.
+# Only refresh .smdep when its fingerprint changes so timestamp-only edits do not trigger rebuilds.
 # For Eg:
 #       target/debs/bookworm/linux-headers-6.1.0-22-2-common_6.1.94-1_all.deb.smdep
 #       target/debs/bookworm/linux-headers-6.1.0-22-2-common_6.1.94-1_all.deb.smdep.smsha
@@ -757,8 +756,12 @@ ALL_DEP_FILES_LIST += $(foreach pkg,$(2), $($(filter none,$($(1)_CACHE_MODE)), \
 $(addsuffix .$(3),$(addprefix $(2)/, $(1))) : $(2)/%.$(3) : \
 	$(2)/%.flags   $$$$($$$$*_SMDEP_FILES)
 	@$$(eval $$*_SMDEP_FILES_MODIFIED := $$? )
-	@$$(file >$$@,$$(patsubst $$($$*_MOD_SRC_PATH)/%,%,$$($$*_SMDEP_FILES)))
-	@( cd $$($$*_MOD_SRC_PATH) ; cat $$($$*_BASE_PATH)/$$@  |xargs git hash-object && git hash-object $$($$*_BASE_PATH)/$$@ ) >$$@.smsha
+	@$$(file >$$@.tmp,$$(patsubst $$($$*_MOD_SRC_PATH)/%,%,$$($$*_SMDEP_FILES)))
+	@( cd $$($$*_MOD_SRC_PATH) && xargs git hash-object <$$($$*_BASE_PATH)/$$@.tmp && \
+		git hash-object $$($$*_BASE_PATH)/$$@.tmp ) >$$@.smsha.tmp
+	@if [ ! -f $$@ ] || ! cmp -s $$@.smsha.tmp $$@.smsha; then \
+		mv -f $$@.tmp $$@ && mv -f $$@.smsha.tmp $$@.smsha; fi
+	@rm -f $$@.tmp $$@.smsha.tmp
 	@$$(if $$(MDEBUG), $$(info SMDEP:$$@, MOD:$$?))
 endef
 $(eval $(call SMSHA_DEP_RULES, $(SONIC_MAKE_DEBS) $(SONIC_DPKG_DEBS) $(SONIC_ONLINE_DEBS) $(SONIC_COPY_DEBS), $(DEBS_PATH),smdep))
@@ -821,7 +824,7 @@ $(addsuffix .$(3),$(addprefix $(2)/, $(1))) : $(2)/%.$(3) : \
 	@cat $$@.tmp |xargs git hash-object >$$@.sha.tmp
 	@sed -e 's|^$(BUILD_WORKDIR)/||' -e 's|^$(CURDIR)/||' $$@.tmp | git hash-object --stdin >>$$@.sha.tmp
 	@if ! cmp -s $$@.sha.tmp $$@.sha; then cp $$@.tmp $$@; cp $$@.sha.tmp $$@.sha; \
-	elif [ -n "$$(filter %.flags,$$?)" ]; then touch $$@; fi
+	elif [ -n "$$(filter %.flags %.smdep,$$?)" ]; then touch $$@; fi
 	@rm -f $$@.tmp $$@.sha.tmp
 	@$$(if $$(MDEBUG), $$(info DEP: $$@, MOD:$$?))
 endef

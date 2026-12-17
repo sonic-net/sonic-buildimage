@@ -1006,7 +1006,7 @@ $(addprefix $(DEBS_PATH)/, $(SONIC_DPKG_DEBS)) : $(DEBS_PATH)/% : .platform $$(a
 			$$(addprefix $(DEBS_PATH)/,$$($$*_AFTER)) \
 			$$(addprefix $(FILES_PATH)/,$$($$*_AFTER_FILES)) \
 			$$(addprefix $(PHONY_PATH)/,$$($$*_PHONIES)) \
-			$(call dpkg_depend,$(DEBS_PATH)/%.dep )
+			$(DEBS_PATH)/%.dep
 	$(HEADER)
 
 	# Load the target deb from DPKG cache
