@@ -6,6 +6,10 @@ def _accounts_impl(ctx):
     data = {}
     controls = {}
     inputs = [spec, ctx.file.bashrc, ctx.file.skel_profile, ctx.file.skel_bash_logout]
+    if ctx.file.build_identity:
+        inputs.append(ctx.file.build_identity)
+    elif ctx.attr.lastchg_day < 0:
+        fail("host accounts require a build identity or a password change day")
     for targets, result in [(ctx.attr.data, data), (ctx.attr.controls, controls)]:
         for target, name in targets.items():
             files = target[DefaultInfo].files.to_list()
@@ -27,6 +31,7 @@ def _accounts_impl(ctx):
         "skel_profile": ctx.file.skel_profile.path,
         "skel_bash_logout": ctx.file.skel_bash_logout.path,
         "lastchg_day": ctx.attr.lastchg_day,
+        "build_identity": ctx.file.build_identity.path if ctx.file.build_identity else None,
         "mkpasswd": ctx.executable.mkpasswd.path,
     }))
     ctx.actions.run(
@@ -50,7 +55,8 @@ host_accounts = rule(
         "password": attr.string(mandatory = True),
         "user_info": attr.string(default = "Default admin user,,,"),
         "change_default_password": attr.bool(),
-        "lastchg_day": attr.int(mandatory = True),
+        "build_identity": attr.label(allow_single_file = [".json"]),
+        "lastchg_day": attr.int(default = -1),
         "bashrc": attr.label(default = Label("//files/image_config:bash/bash.bashrc"), allow_single_file = True),
         "skel_profile": attr.label(default = Label("@sonic_bash//:skel_profile"), allow_single_file = True),
         "skel_bash_logout": attr.label(default = Label("@sonic_bash//:skel_bash_logout"), allow_single_file = True),

@@ -408,7 +408,10 @@ def main(spec_path, out_path, report_path):
         report['entries'][path] = source
 
     hasher = Hasher(spec['mkpasswd'])
-    db = Accounts(spec['lastchg_day'])
+    day = spec['lastchg_day']
+    if spec.get('build_identity'):
+        day = json.loads(Path(spec['build_identity']).read_text())['lastchg_day']
+    db = Accounts(day)
     homes = []
     for pkg, op, args in ACCOUNT_OPS:
         if not applies(pkg):

@@ -85,6 +85,13 @@ options=(
 if [[ ${SONIC_VS_DEFER_BUILDER_CLEANUP:-n} == y ]]; then
     options+=(SONIC_VS_DEFER_BUILDER_CLEANUP=y)
 fi
+if [[ ${SONIC_VS_T0_DISK:-0} == 1 ]]; then
+    if [[ ${SONIC_ENABLE_DEBUG_LAYER:-n} != n ]]; then
+        echo 'The single-ASIC T0 disk requires the runtime installer.' >&2
+        exit 2
+    fi
+    options+=(INCLUDE_DHCP_SERVER=y)
+fi
 revision=$(git rev-parse HEAD)
 mkdir -p artifacts/vs
 printf '%s\n' "$revision" > artifacts/vs/build-revision.txt

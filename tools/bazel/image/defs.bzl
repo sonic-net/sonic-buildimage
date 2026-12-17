@@ -56,7 +56,7 @@ sonic_squashfs = rule(
     },
 )
 
-def _spec_action(ctx, spec, inputs, tools, mnemonic):
+def _spec_action(ctx, spec, inputs, tools, mnemonic, expose_inputs = False):
     out = ctx.actions.declare_file(ctx.attr.out)
     spec["out"] = out.path
     request = ctx.actions.declare_file(ctx.label.name + ".inputs.json")
@@ -69,14 +69,17 @@ def _spec_action(ctx, spec, inputs, tools, mnemonic):
         outputs = [out],
         mnemonic = mnemonic,
     )
-    return [DefaultInfo(files = depset([out]))]
+    providers = [DefaultInfo(files = depset([out]))]
+    if expose_inputs:
+        providers.append(OutputGroupInfo(scan_inputs = depset([request] + inputs)))
+    return providers
 
 def _docker_store_impl(ctx):
     if ctx.attr.compression == "zstd" and not ctx.attr.zstd:
         fail("zstd compression requires zstd")
     images = []
     inputs = []
-    for target, tags in ctx.attr.images.items():
+    for target, tags in (ctx.attr.images | ctx.attr.extra_images).items():
         layout = _single(target)
         images.append([layout.path, tags])
         inputs.append(layout)
@@ -91,12 +94,13 @@ def _docker_store_impl(ctx):
     if ctx.file.version_file:
         spec["version_file"] = ctx.file.version_file.path
         inputs.append(ctx.file.version_file)
-    return _spec_action(ctx, spec, inputs, tools, "DockerOverlay2Store")
+    return _spec_action(ctx, spec, inputs, tools, "DockerOverlay2Store", expose_inputs = True)
 
 docker_overlay2_store = rule(
     implementation = _docker_store_impl,
     attrs = {
         "images": attr.label_keyed_string_dict(mandatory = True),
+        "extra_images": attr.label_keyed_string_dict(),
         "tar_split_json": attr.label(mandatory = True, executable = True, cfg = "exec"),
         "compression": attr.string(default = "gzip", values = ["none", "gzip", "zstd"]),
         "version_file": attr.label(allow_single_file = True),
@@ -111,7 +115,7 @@ docker_overlay2_store = rule(
 def _onie_impl(ctx):
     spec = _image_spec(ctx)
     inputs = []
-    for name in ["squashfs", "boot_files", "kernel_metadata", "initrd", "platform_archive", "dockerfs", "version_file", "install_sh", "sharch_body", "machine_conf", "default_platform_conf", "onie_image_conf", "arch_image_conf", "platforms_asic", "efi_sbatlevel", "platform_conf", "signing_cert", "signing_key"]:
+    for name in ["squashfs", "boot_files", "kernel_metadata", "initrd", "platform_archive", "dockerfs", "version_file", "install_sh", "sharch_body", "machine_conf", "default_platform_conf", "onie_image_conf", "arch_image_conf", "platforms_asic", "efi_sbatlevel", "platform_conf", "platform_metadata", "signing_cert", "signing_key"]:
         target = getattr(ctx.attr, name)
         if target:
             file = _single(target)
@@ -143,8 +147,8 @@ def _onie_impl(ctx):
 onie_installer = rule(
     implementation = _onie_impl,
     attrs = _IMAGE_ATTRS | {
-        name: attr.label(mandatory = name not in ["dockerfs", "version_file", "platform_conf", "arch_image_conf", "signing_cert", "signing_key"], allow_single_file = True)
-        for name in ["squashfs", "boot_files", "kernel_metadata", "initrd", "platform_archive", "dockerfs", "version_file", "install_sh", "sharch_body", "machine_conf", "default_platform_conf", "onie_image_conf", "arch_image_conf", "platforms_asic", "efi_sbatlevel", "platform_conf", "signing_cert", "signing_key"]
+        name: attr.label(mandatory = name not in ["dockerfs", "version_file", "platform_conf", "arch_image_conf", "platform_metadata", "signing_cert", "signing_key"], allow_single_file = True)
+        for name in ["squashfs", "boot_files", "kernel_metadata", "initrd", "platform_archive", "dockerfs", "version_file", "install_sh", "sharch_body", "machine_conf", "default_platform_conf", "onie_image_conf", "arch_image_conf", "platforms_asic", "efi_sbatlevel", "platform_conf", "platform_metadata", "signing_cert", "signing_key"]
     } | {
         "extra_files": attr.label_keyed_string_dict(allow_files = True),
         "extra_file_modes": attr.string_dict(),

@@ -159,9 +159,10 @@ def archive_outputs(events, labels, layout_labels=()):
     return outputs
 
 
-def build_options(shared, architecture):
+def build_options(shared, architecture, *, cache_directory=None):
     settings = os.environ
-    cache_directory = settings.get("BAZEL_CONTAINER_CACHE_DIR", settings.get("BAZEL_SWSS_CACHE_DIR"))
+    if cache_directory is None:
+        cache_directory = settings.get("BAZEL_CONTAINER_CACHE_DIR", settings.get("BAZEL_SWSS_CACHE_DIR"))
     global_args = settings.get("BAZEL_CONTAINER_ARGS", settings.get("BAZEL_SWSS_ARGS", ""))
     options = build_helpers.cache_options(cache_directory) + shlex.split(global_args)
     options.extend(f"--{key}={value}" for key, value in sorted(shared.items()))

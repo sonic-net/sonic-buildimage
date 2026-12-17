@@ -11,6 +11,8 @@ on:
       - rules/sonic-device-data.mk
       - tools/bazel/tests/device_data_install_test.py
       - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/import_vs_disk.py
+      - tools/bazel/tests/import_vs_disk_test.py
       - tools/bazel/ci/resources.py
       - tools/bazel/image/**
       - tools/bazel/build_container_batch.py
@@ -19,6 +21,9 @@ on:
       - tools/bazel/debian_mirrors.cfg
       - tools/bazel/tests/integration/container_batch.py
       - tools/bazel/tests/integration/boot_bundle_cache.py
+      - tools/bazel/tests/integration/vs_kvm_disk_test.py
+      - check_install.py
+      - install_sonic.py
       - tools/bazel/image-assembly-design.md
       - MODULE.bazel
       - .github/workflows/bazel-image-rules.yml
@@ -33,6 +38,8 @@ on:
       - rules/sonic-device-data.mk
       - tools/bazel/tests/device_data_install_test.py
       - tools/bazel/ci/device_data_benchmark.py
+      - tools/bazel/ci/import_vs_disk.py
+      - tools/bazel/tests/import_vs_disk_test.py
       - tools/bazel/ci/resources.py
       - tools/bazel/image/**
       - tools/bazel/build_container_batch.py
@@ -41,6 +48,9 @@ on:
       - tools/bazel/debian_mirrors.cfg
       - tools/bazel/tests/integration/container_batch.py
       - tools/bazel/tests/integration/boot_bundle_cache.py
+      - tools/bazel/tests/integration/vs_kvm_disk_test.py
+      - check_install.py
+      - install_sonic.py
       - MODULE.bazel
       - .github/workflows/bazel-image-rules.yml
   workflow_dispatch:
@@ -100,6 +110,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify the Azure disk import contract
+        if: matrix.architecture == 'amd64'
+        run: python3 -B tools/bazel/tests/import_vs_disk_test.py
       - name: Check out Bazel module submodules
         run: bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
       - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
@@ -129,7 +142,7 @@ jobs:
           test ! -e MODULE.bazel.lock
           disk_targets=()
           if [ '${{ matrix.architecture }}' = amd64 ]; then
-            disk_targets=(//tools/bazel/image/action_test:disk_action_test)
+            disk_targets=(//tools/bazel/image/action_test:disk_action_test //tools/bazel/tests:vs_kvm_disk_test)
           fi
           bazel test //tools/bazel/image:assembly_formats_test \
             //tools/bazel/image:boot_image_bundle_test \
@@ -251,6 +264,7 @@ jobs:
           # Release the previous command graph within the worker JVM heap budget.
           bazel shutdown
           bazel test --remote_upload_local_results=true --config=syncd-dash \
+            //tools/bazel/image/vs:container_host_files_test \
             //tools/bazel/image/vs:sonic_vs_test
       - name: Verify debug selection without producing a second installer
         run: |
@@ -264,6 +278,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-vs-installer-amd64
+          compression-level: 0
           path: |
             artifacts/native-vs/*.json
             artifacts/native-vs/*.sha256

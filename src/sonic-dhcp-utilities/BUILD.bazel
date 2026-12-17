@@ -90,7 +90,7 @@ py_binary(
     data = [
         ":setup.py",
         ":test_sources",
-        "//dockers:docker-dhcp-server/kea-dhcp4.conf.j2",
+        "//dockers/docker-dhcp-server:kea-dhcp4.conf.j2",
     ],
     legacy_create_init = False,
     main = "//tools/bazel/tests:integration/component_pytest_runner.py",
