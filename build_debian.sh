@@ -449,6 +449,7 @@ sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y in
     $bootloader_packages    \
     rsyslog                 \
     rsyslog-relp            \
+    rsyslog-openssl         \
     screen                  \
     hping3                  \
     tcptraceroute           \
@@ -620,6 +621,11 @@ sudo chroot $FILESYSTEM_ROOT sh -c 'groupadd -f ssl-certs; chown root:ssl-certs 
 sudo mkdir -p $FILESYSTEM_ROOT/etc/sonic/certz_profiles
 
 ## Config rsyslog
+## rsyslog runs as the syslog user; let it read the TLS client PEMs that
+## ssl_profile installs in /etc/sonic/ssl-certs (root:ssl-certs 0750/0640).
+## The ssl-certs group and the directory are created above.
+sudo chroot $FILESYSTEM_ROOT sh -c 'id syslog >/dev/null 2>&1 && usermod -a -G ssl-certs syslog || true'
+
 sudo augtool -r $FILESYSTEM_ROOT --autosave "
 rm /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments
 set /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments/1 -n
