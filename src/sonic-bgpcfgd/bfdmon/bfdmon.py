@@ -13,7 +13,7 @@ class BfdFrrMon:
         self.local_v4_peers = set()
         self.local_v6_peers = set()
         self.status_table = "DPU_BFD_PROBE_STATE"
-        self.db_connector = swsscommon.DBConnector("STATE_DB", 0)
+        self.db_connector = swsscommon.DBConnector("STATE_DB", 0, False)
         self.table = swsscommon.Table(self.db_connector, self.status_table)
 
         self.bfdd_running = False
@@ -36,7 +36,7 @@ class BfdFrrMon:
         """
         try:
             # Use pgrep to check if the process is running
-            rc, output = getstatusoutput_noshell(["pgrep", "-f", "bfdd"])
+            rc, output = getstatusoutput_noshell(["pgrep", "-x", "bfdd"])
             if not rc:
                 self.bfdd_running = True
                 return True
@@ -69,8 +69,12 @@ class BfdFrrMon:
             try:
                 rc, output = getstatusoutput_noshell(cmd)
                 if rc:
-                    syslog.syslog(syslog.LOG_ERR, "*ERROR* Failed with rc:{} when execute: {}".format(rc, cmd))
-                    return False
+                    # bfdd can be running before its vty socket is ready
+                    retry_attempt += 1
+                    syslog.syslog(syslog.LOG_WARNING,
+                        "*WARNING* Failed with rc:{} when execute: {} Retry attempt: {}".format(rc, cmd, retry_attempt))
+                    time.sleep(1)
+                    continue
                 if len(output) == 0:
                     syslog.syslog(syslog.LOG_WARNING, "*WARNING* output none when execute: {}".format(cmd))
                     return False

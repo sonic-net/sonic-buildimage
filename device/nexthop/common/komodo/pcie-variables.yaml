@@ -17,13 +17,13 @@
 - name: "nvme_bus"
   lookup_command: "setpci -s 00:02.4 0x19.b"
 
-- name: "amd_soc_group_1_bus"
+- name: "amd_soc_group_0_bus"
   lookup_command: "setpci -s 00:08.1 0x19.b"
 
-- name: "amd_soc_group_2_bus"
+- name: "amd_soc_group_1_bus"
   lookup_command: "setpci -s 00:08.2 0x19.b"
 
-- name: "amd_soc_group_3_bus"
+- name: "amd_soc_group_2_bus"
   lookup_command: "setpci -s 00:08.3 0x19.b"
 
 # Commands to retrieve the PCIe address for each device.
@@ -35,6 +35,11 @@
 
 - name: "switchcard_fpga_bdf"
   lookup_command: "setpci -s 00:02.2 0x19.b | xargs printf '0000:%s:00.0'"
+
+# System identification
+
+- name: "platform"
+  lookup_command: "sonic-cfggen -H -v DEVICE_METADATA.localhost.platform"
 
 # Commands to retrieve sysfs path for specific device.
 

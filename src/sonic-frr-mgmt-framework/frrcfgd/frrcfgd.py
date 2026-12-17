@@ -1,11 +1,13 @@
 #!/usr/bin/env python
 
 import copy
+import ipaddress
 import subprocess
 import time
 import syslog
 import os
-from swsscommon.swsscommon import ConfigDBConnector
+from swsscommon.swsscommon import ConfigDBConnector, isInterfaceNameValid, isVrfNameValid
+from sonic_py_common.bgp import validate_asn
 import socket
 import threading
 import queue
@@ -101,6 +103,8 @@ class BgpdClientMgr(threading.Thread):
             'BGP_GLOBALS_EVPN_VNI': ['bgpd'],
             'BGP_GLOBALS_EVPN_RT': ['bgpd'],
             'BGP_GLOBALS_EVPN_VNI_RT': ['bgpd'],
+            'EVPN_ETHERNET_SEGMENT': ['mgmtd'],
+            'EVPN_MH_GLOBAL': ['zebra'],
             'BFD_PEER': ['bfdd'],
             'BFD_PEER_SINGLE_HOP': ['bfdd'],
             'BFD_PEER_MULTI_HOP': ['bfdd'],
@@ -1856,7 +1860,7 @@ class BGPConfigDaemon:
                          (['dad-max-moves',
                             'dad-time'],                                 '{no:no-prefix}dup-addr-detection max-moves {} time {}'),
                          ('dad-freeze',                                   '{no:no-prefix}dup-addr-detection freeze {}'),
-                         ('route-distinguisher',                         '{no:no-prefix}rd {}'),
+                         ('use_es_l3nhg',                                '{no:no-prefix}use-es-l3nhg', ['true', 'false', True]),
                          ('import-rts',                                  '{no:no-prefix}route-target import {}', hdl_import_list),
                          ('export-rts',                                  '{no:no-prefix}route-target export {}', hdl_export_list),
                          ('import_vrf',                                 '{no:no-prefix}import vrf {}'),
@@ -1989,6 +1993,10 @@ class BGPConfigDaemon:
                                ('import-rts',                                  '{no:no-prefix}route-target import {}', hdl_import_list),
                                ('export-rts',                                  '{no:no-prefix}route-target export {}', hdl_export_list)]
 
+    evpn_mh_global_key_map = [('startup_delay',  '{no:no-prefix}evpn mh startup-delay {}'),
+                              ('mac_holdtime',   '{no:no-prefix}evpn mh mac-holdtime {}'),
+                              ('neigh_holdtime', '{no:no-prefix}evpn mh neigh-holdtime {}')]
+
     ospfv2_global_key_map = [('enable',                        '{no:no-prefix}'),
                              ('auto-cost-reference-bandwidth', '{no:no-prefix}auto-cost reference-bandwidth {}'),
                              ('ospf-rfc1583-compatible',       '{no:no-prefix}compatible rfc1583', ['true', 'false']),
@@ -2118,6 +2126,7 @@ class BGPConfigDaemon:
                       'BGP_GLOBALS_AF_AGGREGATE_ADDR':  af_aggregate_key_map,
                       'BGP_GLOBALS_AF_NETWORK':         af_network_key_map,
                       'BGP_GLOBALS_EVPN_VNI':           global_evpn_vni_key_map,
+                      'EVPN_MH_GLOBAL':                 evpn_mh_global_key_map,
                       'BFD_PEER_SINGLE_HOP':            bfd_peer_shop_key_map,
                       'BFD_PEER_MULTI_HOP':             bfd_peer_mhop_key_map,
                       'IP_SLA':                         ip_sla_key_map,
@@ -2139,6 +2148,178 @@ class BGPConfigDaemon:
                   'BGP_GLOBALS_AF_AGGREGATE_ADDR', 'BGP_GLOBALS_AF_NETWORK',
                   'BGP_GLOBALS_EVPN_RT', 'BGP_GLOBALS_EVPN_VNI', 'BGP_GLOBALS_EVPN_VNI_RT'}
 
+    bgp_neighbor_tables = {'BGP_NEIGHBOR', 'BGP_NEIGHBOR_AF'}
+    bgp_peer_group_tables = {'BGP_PEER_GROUP', 'BGP_PEER_GROUP_AF'}
+    bgp_table_key_parts = {
+        'BGP_GLOBALS': 1,
+        'BGP_GLOBALS_AF': 2,
+        'BGP_NEIGHBOR': 2,
+        'BGP_PEER_GROUP': 2,
+        'BGP_NEIGHBOR_AF': 3,
+        'BGP_PEER_GROUP_AF': 3,
+        'BGP_GLOBALS_LISTEN_PREFIX': 2,
+        'ROUTE_REDISTRIBUTE': 4,
+        'BGP_GLOBALS_AF_AGGREGATE_ADDR': 3,
+        'BGP_GLOBALS_AF_NETWORK': 3,
+        'BGP_GLOBALS_EVPN_RT': 3,
+        'BGP_GLOBALS_EVPN_VNI': 3,
+        'BGP_GLOBALS_EVPN_VNI_RT': 4,
+    }
+    bgp_afi_safi_positions = {
+        'BGP_GLOBALS_AF': 1,
+        'BGP_NEIGHBOR_AF': 2,
+        'BGP_PEER_GROUP_AF': 2,
+        'BGP_GLOBALS_AF_AGGREGATE_ADDR': 1,
+        'BGP_GLOBALS_AF_NETWORK': 1,
+        'BGP_GLOBALS_EVPN_RT': 1,
+        'BGP_GLOBALS_EVPN_VNI': 1,
+        'BGP_GLOBALS_EVPN_VNI_RT': 1,
+    }
+    bgp_afi_safi_values = {'ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn'}
+    bgp_identifier_fields = {
+        'BGP_NEIGHBOR': {'peer_group_name'},
+        'BGP_GLOBALS_LISTEN_PREFIX': {'peer_group'},
+    }
+    bgp_command_value_tables = {
+        'BGP_NEIGHBOR', 'BGP_PEER_GROUP',
+        'BGP_NEIGHBOR_AF', 'BGP_PEER_GROUP_AF',
+    }
+
+    @staticmethod
+    def __bgp_validation_items(data):
+        for field, value in data.items():
+            if isinstance(value, CachedDataWithOp):
+                value = value.data
+            yield field, value
+
+    @staticmethod
+    def __normalize_bgp_table_data(table, data):
+        if table != 'BGP_GLOBALS' or 'confed_peers' not in data:
+            return
+
+        peers = data['confed_peers']
+        if isinstance(peers, CachedDataWithOp):
+            if peers.data == ['']:
+                peers.data = []
+        elif peers == ['']:
+            data['confed_peers'] = []
+
+    @staticmethod
+    def __bgp_identifier_is_valid(value):
+        return (isinstance(value, str) and value and
+                all('\x21' <= char <= '\x7e' and char not in "'\""
+                    for char in value))
+
+    @staticmethod
+    def __bgp_asn_is_valid(value):
+        try:
+            validate_asn(value)
+        except ValueError:
+            return False
+        return True
+
+    def __bgp_asn_fields_are_valid(self, table, key, data):
+        data = dict(self.__bgp_validation_items(data))
+        for field in ('asn', 'local_asn', 'confed_id'):
+            if field in data and not self.__bgp_asn_is_valid(data[field]):
+                syslog.syslog(syslog.LOG_ERR, 'invalid {} for table {} key {!r}'.format(
+                    field, table, key))
+                return False
+
+        if 'confed_peers' in data:
+            peers = data['confed_peers']
+            if (not isinstance(peers, (list, tuple)) or
+                    not all(self.__bgp_asn_is_valid(peer) for peer in peers)):
+                syslog.syslog(syslog.LOG_ERR, 'invalid confed_peers for table {} key {!r}'.format(
+                    table, key))
+                return False
+
+        return True
+
+    def __bgp_identifier_fields_are_valid(self, table, key, data):
+        data = dict(self.__bgp_validation_items(data))
+        for field in self.bgp_identifier_fields.get(table, ()):
+            if field in data and not self.__bgp_identifier_is_valid(data[field]):
+                syslog.syslog(syslog.LOG_ERR, 'invalid {} for table {} key {!r}'.format(
+                    field, table, key))
+                return False
+        return True
+
+    @classmethod
+    def __bgp_command_value_is_valid(cls, value):
+        if isinstance(value, (list, tuple, set)):
+            return all(cls.__bgp_command_value_is_valid(item) for item in value)
+        if value is None:
+            return False
+        value = str(value)
+        return not any(ord(char) < 0x20 or ord(char) == 0x7f for char in value)
+
+    def __bgp_command_fields_are_valid(self, table, key, data):
+        if table not in self.bgp_command_value_tables:
+            return True
+        for field, value in self.__bgp_validation_items(data):
+            if not self.__bgp_command_value_is_valid(value):
+                syslog.syslog(syslog.LOG_ERR, 'invalid {} for table {} key {!r}'.format(
+                    field, table, key))
+                return False
+        return True
+
+    def __validate_bgp_table_input(self, table, key, data):
+        self.__normalize_bgp_table_data(table, data)
+        if self.__vrf_based_table(table):
+            key = self.__normalize_bgp_table_key(table, key)
+            if key is None:
+                return None
+        if not self.__bgp_asn_fields_are_valid(table, key, data):
+            return None
+        if not self.__bgp_identifier_fields_are_valid(table, key, data):
+            return None
+        if not self.__bgp_command_fields_are_valid(table, key, data):
+            return None
+        return key
+
+    def __normalize_bgp_table_key(self, table, key):
+        if not isinstance(key, str):
+            syslog.syslog(syslog.LOG_ERR, 'invalid key for table {}: {!r}'.format(table, key))
+            return None
+
+        key_parts = key.split('|')
+        expected_parts = self.bgp_table_key_parts.get(table)
+        if expected_parts is None or len(key_parts) != expected_parts:
+            syslog.syslog(syslog.LOG_ERR, 'invalid key for table {}: {!r}'.format(table, key))
+            return None
+
+        if not isVrfNameValid(key_parts[0]):
+            syslog.syslog(syslog.LOG_ERR, 'invalid VRF in key for table {}: {!r}'.format(table, key))
+            return None
+
+        if any(not self.__bgp_identifier_is_valid(part) for part in key_parts[1:]):
+            syslog.syslog(syslog.LOG_ERR, 'invalid component in key for table {}: {!r}'.format(table, key))
+            return None
+
+        af_position = self.bgp_afi_safi_positions.get(table)
+        if (af_position is not None and
+                key_parts[af_position] not in self.bgp_afi_safi_values):
+            syslog.syslog(syslog.LOG_ERR, 'invalid AFI/SAFI in key for table {}: {!r}'.format(table, key))
+            return None
+
+        if table == 'ROUTE_REDISTRIBUTE' and key_parts[3] not in ('ipv4', 'ipv6'):
+            syslog.syslog(syslog.LOG_ERR, 'invalid address family in key for table {}: {!r}'.format(table, key))
+            return None
+
+        if table in self.bgp_neighbor_tables or table in self.bgp_peer_group_tables:
+            peer = key_parts[1]
+            if table in self.bgp_neighbor_tables:
+                try:
+                    peer = str(ipaddress.ip_address(peer))
+                except ValueError:
+                    if not isInterfaceNameValid(peer):
+                        syslog.syslog(syslog.LOG_ERR, 'invalid neighbor in key for table {}: {!r}'.format(table, key))
+                        return None
+                key_parts[1] = peer
+
+        return '|'.join(key_parts)
+
     @staticmethod
     def __peer_is_ip(peer):
         try:
@@ -2153,6 +2334,22 @@ class BGPConfigDaemon:
             pass
         return False
 
+    def __replay_table_entry(self, table, key, data):
+        key = self.config_db.serialize_key(key)
+        key = self.__validate_bgp_table_input(table, key, data)
+        if key is None:
+            return
+
+        upd_data = {}
+        for upd_key, upd_val in data.items():
+            upd_data[upd_key] = CachedDataWithOp(upd_val, CachedDataWithOp.OP_ADD)
+        self.bgp_message.put((key, False, table, upd_data))
+        upd_data_list = []
+        self.__update_bgp(upd_data_list)
+        for table1, key1, data1 in upd_data_list:
+            table_key = ExtConfigDBConnector.get_table_key(table1, key1)
+            self.__update_cache_data(table_key, data1)
+
     def __init__(self):
         self.config_db = ExtConfigDBConnector({'STATIC_ROUTE': {'nexthop', 'ifname', 'distance', 'nexthop-vrf', 'blackhole', 'track'}})
         try:
@@ -2160,7 +2357,7 @@ class BGPConfigDaemon:
         except Exception as e:
             syslog.syslog(syslog.LOG_ERR, '[bgp cfgd] Failed connecting to config DB with exception:' + str(e))
         db_entry = self.config_db.get_entry('DEVICE_METADATA', 'localhost')
-        if 'bgp_asn' in db_entry:
+        if 'bgp_asn' in db_entry and self.__bgp_asn_is_valid(db_entry['bgp_asn']):
             self.metadata_asn = db_entry['bgp_asn']
         else:
             self.metadata_asn = None
@@ -2178,11 +2375,20 @@ class BGPConfigDaemon:
         self.bgp_confed_peers = {}
         glb_table = self.config_db.get_table('BGP_GLOBALS')
         for vrf, entry in glb_table.items():
-            if 'local_asn' in entry:
+            self.__normalize_bgp_table_data('BGP_GLOBALS', entry)
+            if not isVrfNameValid(vrf):
+                syslog.syslog(syslog.LOG_ERR, 'Ignore BGP_GLOBALS entry with invalid VRF: {!r}'.format(vrf))
+                continue
+            if 'local_asn' in entry and self.__bgp_asn_is_valid(entry['local_asn']):
                 self.bgp_asn[vrf] = entry['local_asn']
                 syslog.syslog(syslog.LOG_DEBUG, 'Init Config DB Data: VRF %s Local_ASN %s' % (vrf, self.bgp_asn[vrf]))
-            if 'confed_peers' in entry:
+            elif 'local_asn' in entry:
+                syslog.syslog(syslog.LOG_ERR, 'Ignore invalid local_asn for VRF {!r}'.format(vrf))
+            if ('confed_peers' in entry and isinstance(entry['confed_peers'], (list, tuple)) and
+                    all(self.__bgp_asn_is_valid(peer) for peer in entry['confed_peers'])):
                 self.bgp_confed_peers[vrf] = set(entry['confed_peers'])
+            elif 'confed_peers' in entry:
+                syslog.syslog(syslog.LOG_ERR, 'Ignore invalid confed_peers for VRF {!r}'.format(vrf))
         # VRF ==> grp_name ==> peer_group
         self.bgp_peer_group = {}
         # VRF ==> set of interface neighbor
@@ -2312,6 +2518,8 @@ class BGPConfigDaemon:
             ('BGP_GLOBALS_EVPN_VNI', self.bgp_table_handler_common),
             ('BGP_GLOBALS_EVPN_RT', self.bgp_table_handler_common),
             ('BGP_GLOBALS_EVPN_VNI_RT', self.bgp_table_handler_common),
+            ('EVPN_ETHERNET_SEGMENT', self.bgp_table_handler_common),
+            ('EVPN_MH_GLOBAL', self.bgp_table_handler_common),
             ('BFD_PEER', self.bfd_handler),
             ('NEIGHBOR_SET', self.bgp_table_handler_common),
             ('NEXTHOP_SET', self.bgp_table_handler_common),
@@ -2341,28 +2549,59 @@ class BGPConfigDaemon:
             ('SRV6_MY_SIDS', self.bgp_table_handler_common),
         ]
         self.bgp_message = queue.Queue(0)
+        # EVPN_ETHERNET_SEGMENT interfaces whose ES config FRR refused.
+        self.evpn_es_pending = set()
+        # Type-3 ES interfaces taking es-sys-mac from PORTCHANNEL -> the system_mac last used.
+        self.evpn_es_pc_mac = {}
         self.table_data_cache = self.config_db.get_table_data([tbl for tbl, _ in self.table_handler_list])
         syslog.syslog(syslog.LOG_DEBUG, 'Init Cached DB data')
         for key, entry in self.table_data_cache.items():
             syslog.syslog(syslog.LOG_DEBUG, '  %-20s : %s' % (key, entry))
-        if self.config_mode == "unified" and self.use_template_render_for_restore == 'false':
+        # FRR's ESs, whether rendered from the template or replayed, start from these values.
+        for ifname, es_row in self.config_db.get_table('EVPN_ETHERNET_SEGMENT').items():
+            if es_row.get('type') == 'TYPE_3_MAC_BASED' and not es_row.get('es_sys_mac'):
+                pc_entry = self.config_db.get_entry('PORTCHANNEL', ifname) or {}
+                self.evpn_es_pc_mac[ifname] = pc_entry.get('system_mac', '').lower()
+        # True only while CONFIG_DB is replayed into FRR, which may already hold that config.
+        self._replaying = self.config_mode == "unified" and self.use_template_render_for_restore == 'false'
+        if self._replaying:
             for table, _ in self.table_handler_list:
                 table_list = self.config_db.get_table(table)
                 for key, data in table_list.items():
                     syslog.syslog(syslog.LOG_DEBUG, 'config replay for table {} key {}'.format(table, key))
-                    upd_data = {}
-                    for upd_key, upd_val in data.items():
-                        upd_data[upd_key] = CachedDataWithOp(upd_val, CachedDataWithOp.OP_ADD)
-                    self.bgp_message.put((self.config_db.serialize_key(key), False, table, upd_data))
-                    upd_data_list = []
-                    self.__update_bgp(upd_data_list)
-                    for table1, key1, data1 in upd_data_list:
-                        table_key = ExtConfigDBConnector.get_table_key(table1, key1)
-                        self.__update_cache_data(table_key, data1)
+                    self.__replay_table_entry(table, key, data)
+        self._replaying = False
+
+    def __queue_evpn_es(self, ifname):
+        entry = self.config_db.get_entry('EVPN_ETHERNET_SEGMENT', ifname)
+        if not entry:
+            return
+        upd_data = {k: CachedDataWithOp(v, CachedDataWithOp.OP_ADD) for k, v in entry.items()}
+        self.bgp_message.put((ifname, False, 'EVPN_ETHERNET_SEGMENT', upd_data))
+
+    def __retry_evpn_es(self, done_ifname):
+        """An ES was removed or changed on done_ifname, so an ESI it held may be free again."""
+        for ifname in sorted(self.evpn_es_pending - {done_ifname}):
+            self.evpn_es_pending.discard(ifname)
+            self.__queue_evpn_es(ifname)
+
+    def portchannel_handler(self, table, key, data):
+        """Re-apply a Type-3 ES whose es-sys-mac comes from this PortChannel's system_mac."""
+        if key not in self.evpn_es_pc_mac:
+            return
+        if (data or {}).get('system_mac', '').lower() == self.evpn_es_pc_mac[key]:
+            return
+        self.__queue_evpn_es(key)
+        upd_data_list = []
+        self.__update_bgp(upd_data_list)
+        for table1, key1, data1 in upd_data_list:
+            self.__update_cache_data(ExtConfigDBConnector.get_table_key(table1, key1), data1)
 
     def subscribe_all(self):
         for table, hdlr in self.table_handler_list:
             self.config_db.subscribe(table, hdlr)
+        # Not in table_handler_list: only system_mac matters here, and the ES handler reads it on replay.
+        self.config_db.subscribe('PORTCHANNEL', self.portchannel_handler)
 
     @staticmethod
     def __run_command(table, command, daemons = None):
@@ -2374,8 +2613,11 @@ class BGPConfigDaemon:
             return
         if data is None or 'bgp_asn' not in data:
             self.metadata_asn = None
-        else:
+        elif self.__bgp_asn_is_valid(data['bgp_asn']):
             self.metadata_asn = data['bgp_asn']
+        else:
+            syslog.syslog(syslog.LOG_ERR, 'Ignore invalid DEVICE_METADATA bgp_asn: {!r}'.format(
+                data['bgp_asn']))
 
     def bfd_handler(self, table, key, data):
         syslog.syslog(syslog.LOG_INFO, '[bgp cfgd](bfd) value for {} changed to {}'.format(key, data))
@@ -2473,14 +2715,15 @@ class BGPConfigDaemon:
             dval.op = CachedDataWithOp.OP_DELETE
         return True
 
-    def __cleanup_nbr_cache(self, vrf, nbr):
-        nbr_key = ExtConfigDBConnector.get_table_key('BGP_NEIGHBOR',
+    def __cleanup_nbr_cache(self, vrf, nbr, is_peer_grp = False):
+        table = 'BGP_PEER_GROUP' if is_peer_grp else 'BGP_NEIGHBOR'
+        nbr_key = ExtConfigDBConnector.get_table_key(table,
                                             self.config_db.serialize_key((vrf, nbr)))
         self.table_data_cache.pop(nbr_key, None)
-        for af in ['ipv4', 'ipv6']:
-            nbr_af_key = ExtConfigDBConnector.get_table_key('BGP_NEIGHBOR_AF',
-                                                self.config_db.serialize_key((vrf, nbr, af + '_unicast')))
-            self.table_data_cache.pop(nbr_af_key, None)
+        af_key_prefix = ExtConfigDBConnector.get_table_key(table + '_AF',
+                                            self.config_db.serialize_key((vrf, nbr))) + '|'
+        for af_key in [key for key in self.table_data_cache if key.startswith(af_key_prefix)]:
+            del(self.table_data_cache[af_key])
 
     def __delete_vrf_neighbor(self, vrf, peer, data, is_peer_grp):
         if is_peer_grp:
@@ -2493,7 +2736,7 @@ class BGPConfigDaemon:
                         peer_grp.ref_nbrs.remove(peer)
             if not self.__peer_is_ip(peer) and vrf in self.bgp_intf_nbr and peer in self.bgp_intf_nbr[vrf]:
                 self.bgp_intf_nbr[vrf].remove(peer)
-        self.__cleanup_nbr_cache(vrf, peer)
+        self.__cleanup_nbr_cache(vrf, peer, is_peer_grp)
         for dkey, dval in data.items():
             # bypass cache update because cache entry was removed
             dval.status = CachedDataWithOp.STAT_SUCC
@@ -2552,9 +2795,9 @@ class BGPConfigDaemon:
     @staticmethod
     def __nbr_impl_action(data, peer, is_pg):
         if is_pg:
-            chk_attrs = ['asn']
+            chk_attrs = ['asn', 'peer_type']
         elif BGPConfigDaemon.__peer_is_ip(peer):
-            chk_attrs = ['asn', 'peer_group_name']
+            chk_attrs = ['asn', 'peer_type', 'peer_group_name']
         else:
             chk_attrs = ['peer_group_name']
         for attr in chk_attrs:
@@ -2646,6 +2889,9 @@ class BGPConfigDaemon:
             key, del_table, table, data = self.bgp_message.get()
             if table == 'STATIC_ROUTE' and len(key.split('|')) == 1:
                 key = self.DEFAULT_VRF + '|' + key
+            key = self.__validate_bgp_table_input(table, key, data)
+            if key is None:
+                continue
             key_list = key.split('|', 1)
             if table == 'BGP_NEIGHBOR' and len(key_list) == 1:
                 # bypass non-compatible neighbor table
@@ -2780,8 +3026,10 @@ class BGPConfigDaemon:
                 cmd_prefix = ['configure terminal',
                               'router bgp {} vrf {}'.format(local_asn, vrf),
                               'address-family {} {}'.format(af, ip_type)]
-                if not key_map.run_command(self, table, data, cmd_prefix):
+                rd_ok = af != 'l2vpn' or self.__set_evpn_rd(table, data, cmd_prefix)
+                if not key_map.run_command(self, table, data, cmd_prefix) or not rd_ok:
                     syslog.syslog(syslog.LOG_ERR, 'failed running BGP global AF config command')
+                    self.tmp_cache_key = ''
                     continue
                 self.tmp_cache_key = ''
             elif table == 'BGP_GLOBALS_LISTEN_PREFIX':
@@ -2851,6 +3099,9 @@ class BGPConfigDaemon:
                             self.__apply_dep_vrf_table(vrf, 'BGP_GLOBALS_LISTEN_PREFIX', match = match_pg)
                             match_nbr = lambda data: data.get('peer_group_name', None) == key
                             self.__apply_dep_vrf_table(vrf, 'BGP_NEIGHBOR', match = match_nbr)
+                            for af in ['ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn']:
+                                syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s peer_group %s af %s' % (vrf, key, af))
+                                self.__apply_dep_vrf_table(vrf, 'BGP_PEER_GROUP_AF', key, af)
                         else:
                             for af in ['ipv4_unicast', 'ipv6_unicast']:
                                 syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s neighbor %s af %s' % (vrf, key, af))
@@ -3066,7 +3317,7 @@ class BGPConfigDaemon:
                        '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
                        '-c', 'address-family {} {}'.format(af, ip_type),
                        '-c', '{}route-target {} {}'.format(nostr, data['route-target-type'].data, rt)]
-                cache_tbl_key = 'BGP_GLOBALS_EVPN_RT&&{}|L2VPN_EVPN|{}'.format(vrf, rt)
+                cache_tbl_key = 'BGP_GLOBALS_EVPN_RT&&{}|{}|{}'.format(vrf, af_type, rt)
                 if not del_table and cache_tbl_key in self.table_data_cache.keys():
                     new_rttype = data['route-target-type'].data
                     cache_tbl_data = self.table_data_cache[cache_tbl_key]
@@ -3093,7 +3344,7 @@ class BGPConfigDaemon:
                        '-c', 'address-family {} {}'.format(af, ip_type),
                        '-c', 'vni {}'.format(vni),
                        '-c', '{}route-target {} {}'.format(nostr, data['route-target-type'].data, rt)]
-                cache_tbl_key = 'BGP_GLOBALS_EVPN_VNI_RT&&{}|L2VPN_EVPN|{}|{}'.format(vrf, vni, rt)
+                cache_tbl_key = 'BGP_GLOBALS_EVPN_VNI_RT&&{}|{}|{}|{}'.format(vrf, af_type, vni, rt)
                 if not del_table and cache_tbl_key in self.table_data_cache.keys():
                     new_rttype = data['route-target-type'].data
                     cache_tbl_data = self.table_data_cache[cache_tbl_key]
@@ -3110,6 +3361,106 @@ class BGPConfigDaemon:
                     continue
                 else:
                     data['route-target-type'].status = CachedDataWithOp.STAT_SUCC
+            elif table == 'EVPN_MH_GLOBAL':
+                cmd_prefix = ['configure terminal']
+                if not key_map.run_command(self, table, data, cmd_prefix):
+                    syslog.syslog(syslog.LOG_ERR, 'failed running EVPN MH global config command')
+                    continue
+            elif table == 'EVPN_ETHERNET_SEGMENT':
+                ifname = prefix
+                intf_cmd = 'interface {}'.format(ifname)
+                entry = {} if del_table else self.config_db.get_entry('EVPN_ETHERNET_SEGMENT', ifname)
+
+                # Tear the ES down only when its identity changed; a df_pref-only update must not.
+                changed = set(f for f, dval in data.items()
+                              if isinstance(dval, CachedDataWithOp) and dval.op != CachedDataWithOp.OP_NONE)
+                identity_changed = del_table or bool(changed - {'df_pref'})
+                es_cache_key = ExtConfigDBConnector.get_table_key(table, ifname)
+                had_es = bool(self.table_data_cache.get(es_cache_key))
+
+                es_type = entry.get('type', '')
+                esi     = entry.get('esi', '')
+                es_id   = ''
+                es_sys_mac = ''
+                pc_mac  = None
+                if es_type == 'TYPE_0_OPERATOR_CONFIGURED' and esi and esi != 'AUTO':
+                    es_id = esi
+                elif es_type == 'TYPE_3_MAC_BASED':
+                    es_id = entry.get('es_id', '')
+                    if not es_id:
+                        m = re.search(r'(\d+)$', ifname)
+                        if m and 1 <= int(m.group(1)) <= 16777215:
+                            es_id = str(int(m.group(1)))
+                    es_sys_mac = entry.get('es_sys_mac', '')
+                    if not es_sys_mac:
+                        pc_entry = self.config_db.get_entry('PORTCHANNEL', ifname)
+                        if pc_entry and 'system_mac' in pc_entry:
+                            es_sys_mac = pc_entry['system_mac']
+                        pc_mac = es_sys_mac
+
+                if es_type == 'TYPE_3_MAC_BASED':
+                    es_valid = bool(es_id) and bool(es_sys_mac)
+                else:
+                    es_valid = bool(es_id)
+
+                command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd]
+                emitted = False
+                es_applied = False
+                # A replay may find the ES already live; the adds replace it in place, the clears would flap it.
+                readd = self._replaying and es_valid
+                if identity_changed:
+                    if not readd:
+                        command += ['-c', 'no evpn mh es-sys-mac',
+                                    '-c', 'no evpn mh es-df-pref',
+                                    '-c', 'no evpn mh es-id']
+                    emitted = True
+                    if es_valid:
+                        command += ['-c', 'evpn mh es-id {}'.format(es_id)]
+                        if es_sys_mac:
+                            command += ['-c', 'evpn mh es-sys-mac {}'.format(es_sys_mac)]
+                        es_applied = True
+                    elif es_type == 'TYPE_3_MAC_BASED':
+                        syslog.syslog(syslog.LOG_WARNING,
+                            'EVPN ES {}: Type-3 ES not created; es-id ({}) and es-sys-mac ({}) '
+                            'both required (set PORTCHANNEL.system_mac and es_id, or use a '
+                            'numbered interface)'.format(ifname, es_id or 'unset', es_sys_mac or 'unset'))
+
+                # DF preference applied as a delta so a df_pref-only change is non-disruptive.
+                df_pref = entry.get('df_pref', '')
+                if es_valid and (identity_changed or 'df_pref' in changed):
+                    if df_pref and str(df_pref) != '32767':
+                        command += ['-c', 'evpn mh es-df-pref {}'.format(df_pref)]
+                    elif not identity_changed or readd:
+                        command += ['-c', 'no evpn mh es-df-pref']
+                    emitted = True
+                    es_applied = True
+
+                if not emitted:
+                    continue
+                if not self.__run_command(table, command):
+                    syslog.syslog(syslog.LOG_ERR, 'failed running EVPN ethernet segment config command')
+                    if identity_changed and not del_table:
+                        # zebra refuses an ESI another interface holds. The clears ran, so drop the
+                        # cached row; the row is retried when another ES is removed or re-identified.
+                        self.evpn_es_pending.add(ifname)
+                        self.table_data_cache.pop(es_cache_key, None)
+                    continue
+                self.evpn_es_pending.discard(ifname)
+                if identity_changed:
+                    # The PortChannel system_mac this ES now uses, if it takes one.
+                    if pc_mac is None:
+                        self.evpn_es_pc_mac.pop(ifname, None)
+                    else:
+                        self.evpn_es_pc_mac[ifname] = pc_mac.lower()
+                if identity_changed and had_es:
+                    self.__retry_evpn_es(ifname)
+                # Mark applied only when the ES was programmed; a skipped Type-3 is re-evaluated
+                # when its row or its PortChannel system_mac changes.
+                if del_table or es_applied:
+                    for _, dval in data.items():
+                        if isinstance(dval, CachedDataWithOp):
+                            dval.status = CachedDataWithOp.STAT_SUCC
+
             elif table == 'ROUTE_MAP':
                 map_name = prefix
                 seq_no = key
@@ -3857,6 +4208,35 @@ class BGPConfigDaemon:
                     continue
 
 
+    def __set_evpn_rd(self, table, data, cmd_prefix):
+        # evpn_rd and route-distinguisher both map to FRR 'rd', and under l2vpn evpn a
+        # 'no rd <value>' that doesn't match the configured RD is rejected, so apply the
+        # effective RD once.
+        fields = ('evpn_rd', 'route-distinguisher')
+        if not any(f in data and data[f].op != CachedDataWithOp.OP_NONE for f in fields):
+            return True
+        cached = self.table_data_cache.get(self.tmp_cache_key, {})
+        old_rd = cached.get('evpn_rd', cached.get('route-distinguisher'))
+        new_rd = next((data[f].data for f in fields
+                       if f in data and data[f].op != CachedDataWithOp.OP_DELETE), None)
+        command = None
+        if new_rd is not None and new_rd != old_rd:
+            command = 'rd {}'.format(new_rd)
+        elif new_rd is None and old_rd is not None:
+            command = 'no rd {}'.format(old_rd)
+        success = True
+        if command is not None:
+            cmd = ['vtysh']
+            for pfx in cmd_prefix + [command]:
+                cmd += ['-c', pfx]
+            success = self.__run_command(table, cmd)
+            if not success:
+                syslog.syslog(syslog.LOG_ERR, 'failed running EVPN rd command: {}'.format(command))
+        for f in fields:
+            if f in data:
+                data[f].status = CachedDataWithOp.STAT_SUCC if success else CachedDataWithOp.STAT_FAIL
+        return success
+
     def __add_op_to_data(self, table_key, data, comb_attr_list):
         cached_data = self.table_data_cache.setdefault(table_key, {})
         for key in cached_data:
@@ -3922,6 +4302,9 @@ class BGPConfigDaemon:
         if data is None:
             data = {}
             del_table = True
+        key = self.__validate_bgp_table_input(table, key, data)
+        if key is None:
+            return
         syslog.syslog(syslog.LOG_DEBUG, 'op    : %s' % op_str)
         syslog.syslog(syslog.LOG_DEBUG, 'data  :')
         for dkey, dval in data.items():

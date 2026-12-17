@@ -7,15 +7,29 @@ try:
     import os
     import time
     import fcntl
+    import syslog
+    import sonic_platform
+    from datetime import datetime
     from sonic_sfp.sfputilbase import SfpUtilBase
 except ImportError as e:
     raise ImportError("%s - required module not found" % str(e))
+
+SYSLOG_LEVEL = syslog.LOG_WARNING
+
+def write_syslog(lvl, msg):
+    # EMERG=0, ALERT=1, CRIT=2, ERR=3, WARNING=4, NOTICE=5, INFO=6, DEBUG=7
+    if lvl <= SYSLOG_LEVEL:
+        syslog.syslog(lvl, msg)
 
 class SfpUtil(SfpUtilBase):
     """Platform-specific SfpUtil class"""
 
     I2C_MAX_ATTEMPT = 50
     LOCK_MAX_ATTEMPT = 100
+    TEMP_VALID_LOW = -50
+    TEMP_VALID_HIGH = 200
+    TEMP_INVALID = -100000
+    TEMP_ERROR = -99999
 
     BUS_START = 24
     BUS_END = 31
@@ -24,6 +38,7 @@ class SfpUtil(SfpUtilBase):
     def __init__(self):
         self.pidfile_dict = dict()
         SfpUtilBase.__init__(self)
+        syslog.openlog("CPO_TEMP_DEBUG", syslog.LOG_PID)
 
     def file_rw_lock(self, file_path):
         pidfile = self.pidfile_dict.get(file_path, None)
@@ -117,109 +132,91 @@ class SfpUtil(SfpUtilBase):
         return eeprom_raw
 
     def get_highest_temperature_cpo_oe(self):
-        hightest_temperature = -99999
+        highest_temperature = self.TEMP_INVALID
+        try:
+            platform_chassis = sonic_platform.platform.Platform().get_chassis()
+            if platform_chassis is None:
+                write_syslog(syslog.LOG_ERR, "platform_chassis is none")
+                return self.TEMP_ERROR
+            cpo_list = platform_chassis.get_all_cpos()
+        except Exception as e:
+            write_syslog(syslog.LOG_ERR, "get cpo list for oe temperature failed:{}".format(e))
+            return self.TEMP_ERROR
 
-        read_eeprom_flag = False
-        temperature_valid_flag = False
+        if not cpo_list:
+            write_syslog(syslog.LOG_ERR, "no CPO port for oe temperature")
+            return self.TEMP_ERROR
 
-        for bus in range(self.BUS_START, self.BUS_START+self.BUS_NUM):
-            offset = 14
-            page = 0
-            eeprom_path = self._get_port_eeprom_path(bus)
+        seen_oes = set()
+        read_error = False
+        for cpo in cpo_list:
             try:
-                if os.path.exists(eeprom_path) is False:
-                    break
-
-                with open(eeprom_path, mode="rb", buffering=0) as eeprom:
-                    read_eeprom_flag = True
-                    eeprom_raw = self._read_eeprom_specific_bytes(eeprom, offset, 2, page)
-                    if len(eeprom_raw) != 0:
-                        msb = int(eeprom_raw[0], 16)
-                        lsb = int(eeprom_raw[1], 16)
-
-                        result = (msb << 8) | (lsb & 0xff)
-                        # To support temperature below 
-                        if ((result & (1 << (16 - 1))) != 0):
-                            result = result - (1 << 16)
-                        result = float(result / 256.0)
-                        if -50 <= result <= 200:
-                            temperature_valid_flag = True
-                            if hightest_temperature < result:
-                                hightest_temperature = result
-            
+                oe = cpo.oe
+                oe_name = oe.get_name()
+                if oe_name in seen_oes:
+                    continue
+                seen_oes.add(oe_name)
+                api = oe.get_api()
+                if api is None:
+                    raise OSError("OE API is unavailable: {}".format(oe_name))
+                temperature = api.get_module_temperature()
+                if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
+                    raise ValueError("OE temperature is unavailable: {}".format(oe_name))
+                write_syslog(syslog.LOG_DEBUG, "OE:{},temp:{}".format(oe_name, temperature))
+                if not self.TEMP_VALID_LOW <= temperature <= self.TEMP_VALID_HIGH:
+                    write_syslog(syslog.LOG_ERR, "OE Invalid temp:{} oe:{}".format(temperature, oe_name))
+                    continue
+                highest_temperature = max(highest_temperature, temperature)
             except Exception as e:
-                pass
+                write_syslog(syslog.LOG_ERR, "get oe temp error:{}".format(e))
+                read_error = True
 
-        # all port read eeprom fail
-        if read_eeprom_flag == False:
-            hightest_temperature = -99999
-
-        # all port temperature invalid
-        elif read_eeprom_flag == True and temperature_valid_flag == False:
-            hightest_temperature = -100000
-
-        hightest_temperature = round(hightest_temperature, 2)
-
-        return hightest_temperature
+        if highest_temperature == self.TEMP_INVALID and read_error:
+            return self.TEMP_ERROR
+        return highest_temperature
 
     def get_highest_temperature_cpo_rlm(self):
-        hightest_temperature = -99999
+        highest_temperature = self.TEMP_INVALID
+        try:
+            platform_chassis = sonic_platform.platform.Platform().get_chassis()
+            if platform_chassis is None:
+                write_syslog(syslog.LOG_ERR, "platform_chassis is none")
+                return self.TEMP_ERROR
+            cpo_list = platform_chassis.get_all_cpos()
+        except Exception as e:
+            write_syslog(syslog.LOG_ERR, "get cpo list for els temperature failed:{}".format(e))
+            return self.TEMP_ERROR
 
-        read_eeprom_flag = False
-        temperature_valid_flag = False
+        if not cpo_list:
+            write_syslog(syslog.LOG_ERR, "no CPO port for els temperature")
+            return self.TEMP_ERROR
 
-        for bus in range(self.BUS_START, self.BUS_START+self.BUS_NUM):
+        seen_els = set()
+        read_error = False
+        for cpo in cpo_list:
+            try:
+                els = cpo.elsfp
+                els_name = els.get_name()
+                if els_name in seen_els:
+                    continue
+                seen_els.add(els_name)
+                if not els.get_presence():
+                    continue
+                api = els.get_api()
+                if api is None:
+                    raise OSError("ELS API is unavailable: {}".format(els_name))
+                temperature = api.get_module_temperature()
+                if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
+                    raise ValueError("ELS temperature is unavailable: {}".format(els_name))
+                write_syslog(syslog.LOG_DEBUG, "ELS:{},temp:{}".format(els_name, temperature))
+                if not self.TEMP_VALID_LOW <= temperature <= self.TEMP_VALID_HIGH:
+                    write_syslog(syslog.LOG_ERR, "ELS Invalid temp:{} els:{}".format(temperature, els_name))
+                    continue
+                highest_temperature = max(highest_temperature, temperature)
+            except Exception as e:
+                write_syslog(syslog.LOG_ERR, "get els temp error:{}".format(e))
+                read_error = True
 
-            eeprom_path = self._get_port_eeprom_path(bus)
-
-            if os.path.exists(eeprom_path) is False:
-                break
-
-            for rlm_page in [176, 180]:     # two rlm per oe
-                offset = 150
-                page = rlm_page
-                try:
-                    for i in range(0, self.LOCK_MAX_ATTEMPT):
-                        ret = self.file_rw_lock(eeprom_path)
-                        if ret is True:
-                            break
-                        time.sleep(0.001)
-            
-                    if ret is False:
-                        # FIXME
-                        continue
-
-                    with open(eeprom_path, mode="r+b", buffering=0) as eeprom:
-                        read_eeprom_flag = True
-                        eeprom_raw = self._read_eeprom_specific_bytes(eeprom, offset, 2, page)
-
-                        if len(eeprom_raw) != 0:
-                            msb = int(eeprom_raw[0], 16)
-                            lsb = int(eeprom_raw[1], 16)
-
-                            result = (msb << 8) | (lsb & 0xff)
-                            # To support temperature below 0
-                            if ((result & (1 << (16 - 1))) != 0):
-                                result = result - (1 << 16)
-                            result = float(result / 256.0)
-                            if -50 <= result <= 200:
-                                temperature_valid_flag = True
-                                if hightest_temperature < result:
-                                    hightest_temperature = result
-                    self.file_rw_unlock(eeprom_path)
-
-                except Exception as e:
-                    self.file_rw_unlock(eeprom_path)
-                    pass
-
-        # all port read eeprom fail
-        if read_eeprom_flag == False:
-            hightest_temperature = -99999
-
-        # all port temperature invalid
-        elif read_eeprom_flag == True and temperature_valid_flag == False:
-            hightest_temperature = -100000
-
-        hightest_temperature = round(hightest_temperature, 2)
-
-        return hightest_temperature
+        if highest_temperature == self.TEMP_INVALID and read_error:
+            return self.TEMP_ERROR
+        return highest_temperature
