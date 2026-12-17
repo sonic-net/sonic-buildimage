@@ -21,7 +21,8 @@ from cache_installer_manifest import (
 PREFIX = "installer/fs.zip!/dockerfs.tar.gz!/"
 
 
-def fixture(seed, changing="same", tool="correct", created="same", env="correct"):
+def fixture(seed, changing="same", tool="correct", created="same", env="correct",
+            layers=None):
     entries, references = {}, {}
 
     def put(path, data=b"", kind="0", link=""):
@@ -34,7 +35,7 @@ def fixture(seed, changing="same", tool="correct", created="same", env="correct"
 
     diffs, previous = [], []
     parent = ""
-    for index, (path, data) in enumerate((
+    for index, (path, data) in enumerate(layers if layers is not None else (
         ("changing", changing), ("usr/bin/tool", tool),
     )):
         diff = "sha256:" + hashlib.sha256(f"{seed}-diff-{index}".encode()).hexdigest()
@@ -102,6 +103,83 @@ def differences(left, right):
 
 
 class DockerManifestTests(unittest.TestCase):
+    def test_exact_unlinked_raw_copyups_are_storage_representation_only(self):
+        entries, references = fixture("a", layers=(
+            ("usr/bin/tool", "same"), ("usr/bin/tool", "same"),
+        ))
+        lower, upper = [k for k in entries if k.endswith("/diff/usr/bin/tool")]
+        without_copy = {k: v for k, v in entries.items()
+                        if k not in {upper, upper + "#content", upper + "#format"}}
+        store = DockerStore(entries, references, PREFIX)
+        self.assertEqual(store.canonicalize(),
+                         canonical(without_copy, references))
+        self.assertEqual(store.redundant_copyups, {
+            upper[len(PREFIX):]: lower[len(PREFIX):],
+        })
+
+    def test_copyup_payload_metadata_and_hardlink_changes_are_retained(self):
+        for variant in ("content", "mode", "uid", "gid", "hardlinks",
+                        "upper-hardlinks", "format", "type", "pax"):
+            with self.subTest(variant=variant):
+                entries, references = fixture("a", layers=(
+                    ("usr/bin/tool", "same"), ("usr/bin/tool", "same"),
+                ))
+                lower, upper = [k for k in entries
+                                if k.endswith("/diff/usr/bin/tool")]
+                if variant == "content":
+                    entries[upper + "#content"] = hashlib.sha256(
+                        b"stale",
+                    ).hexdigest()
+                elif variant in ("hardlinks", "upper-hardlinks"):
+                    member = lower if variant == "hardlinks" else upper
+                    entries[member + "#hardlinks"] = [member, member + "-alias"]
+                elif variant == "format":
+                    entries[upper + "#format"] = "gzip"
+                elif variant == "type":
+                    entries[upper].update(type="2", link="/elsewhere")
+                elif variant == "pax":
+                    entries[upper]["pax"] = {"SCHILY.xattr.user.test": "value"}
+                else:
+                    entries[upper][variant] = 1
+                store = DockerStore(entries, references, PREFIX)
+                self.assertFalse(store.redundant_copyups)
+                self.assertTrue(any(k.endswith("/overlay/diff/usr/bin/tool")
+                                    and "/layers/0001/" in k
+                                    for k in store.canonicalize()))
+
+    def test_copyup_lookup_respects_opaque_whiteout_and_symlink_ancestors(self):
+        for variant in ("whiteout", "opaque-marker", "opaque-xattr", "symlink"):
+            with self.subTest(variant=variant):
+                entries, references = fixture("a", layers=(
+                    ("usr/bin/tool", "same"), ("usr/bin/tool", "same"),
+                ))
+                upper = [k for k in entries
+                         if k.endswith("/diff/usr/bin/tool")][-1]
+                directory = upper.removesuffix("/tool")
+                if variant == "whiteout":
+                    entries[directory + "/.wh.tool"] = {
+                        "type": "3", "device": [0, 0],
+                    }
+                elif variant == "opaque-marker":
+                    entries[directory + "/.wh..wh..opq"] = {"type": "0"}
+                elif variant == "opaque-xattr":
+                    entries[directory] = {
+                        "type": "5",
+                        "pax": {"SCHILY.xattr.trusted.overlay.opaque": "y"},
+                    }
+                else:
+                    entries[directory] = {"type": "2", "link": "/elsewhere"}
+                self.assertFalse(DockerStore(
+                    entries, references, PREFIX,
+                ).redundant_copyups)
+
+    def test_copyup_lookup_does_not_skip_an_intervening_changed_file(self):
+        entries, references = fixture("a", layers=(
+            ("usr/bin/tool", "base"), ("usr/bin/tool", "changed"),
+            ("usr/bin/tool", "base"),
+        ))
+        self.assertFalse(DockerStore(entries, references, PREFIX).redundant_copyups)
+
     def test_corrupt_tar_gzip_checksum_is_not_accepted(self):
         payload = io.BytesIO()
         with tarfile.open(fileobj=payload, mode="w"):

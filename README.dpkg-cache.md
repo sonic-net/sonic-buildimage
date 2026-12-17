@@ -273,7 +273,12 @@ overlay references, not random storage IDs. Tar hardlink payload-member choice,
 OverlayFS work-whiteout inode names, derived layer-size accounting and Docker's
 recreated host backing-device identity are canonicalized. Payload bytes,
 permissions, owners, xattrs, hardlink groups and individual image-config fields
-remain checked. For dpkg checksum manifests, hashes of compressed documentation
+remain checked. A redundant copy-up of an unlinked, raw regular file is cosmetic
+only when its complete metadata and content match the nearest visible parent
+file. Whiteouts, opaque or non-directory ancestors, xattrs, hardlink groups and
+intervening changes prevent this normalization; the original copy-up and parent
+paths remain in reference diagnostics. For dpkg checksum manifests, hashes of
+compressed documentation
 absent from the image are derived build metadata; their paths, all present-file
 checksums and all non-documentation checksums remain checked; checksum-record
 ordering is cosmetic. In dpkg `status` and `status-old`, numeric `Installed-Size`

@@ -70,10 +70,12 @@ class DockerStore:
         self.removed_documentation_checksums = set()
         self.status_manifests = {}
         self.work_names = {}
+        self.redundant_copyups = {}
         self.prepare()
         self.prepare_checksums()
         self.prepare_status()
         self.prepare_work_names()
+        self.prepare_copyups()
 
     def read(self, path):
         if path not in self.references:
@@ -236,6 +238,59 @@ class DockerStore:
     def anchor(self, role):
         return min(self.chains[self.roles[role]["chain"]])
 
+    def copyup_parent(self, cache, target):
+        root = self.prefix + "overlay2/" + cache + "/diff/"
+        source = root + target
+        metadata = self.entries[source]
+        if (metadata.get("type") != "0" or metadata.get("pax")
+                or reference_member(source[len(self.prefix):])
+                or source + "#hardlinks" in self.entries
+                or self.entries.get(source + "#format") != "raw"
+                or not re.fullmatch(
+                    r"[0-9a-f]{64}",
+                    str(self.entries.get(source + "#content", "")),
+                )):
+            return None
+        role = min(self.caches[cache])
+        parts = target.split("/")
+        for parent in [role] + self.roles[role]["previous"]:
+            directory = (self.prefix + "overlay2/"
+                         + self.roles[parent]["cache"] + "/diff/")
+            for index, name in enumerate(parts):
+                ancestor = directory + "/".join(parts[:index])
+                ancestor = ancestor.rstrip("/")
+                info = self.entries.get(ancestor, {})
+                if (info and (info.get("type") != "5" or info.get("pax"))
+                        or ancestor + "/.wh..wh..opq" in self.entries
+                        or ancestor + "/.wh." + name in self.entries):
+                    return None
+            if parent == role:
+                continue
+            candidate = directory + target
+            if candidate not in self.entries:
+                continue
+            if (candidate + "#hardlinks" not in self.entries
+                    and all(self.entries.get(candidate + suffix)
+                            == self.entries.get(source + suffix)
+                            for suffix in ("", "#content", "#format"))):
+                return candidate
+            return None
+        return None
+
+    def prepare_copyups(self):
+        # dpkg may copy an unchanged lower file up solely because mtimes differ.
+        # Only exact, unlinked raw files with unobstructed ancestry are redundant.
+        for key, value in self.entries.items():
+            if not key.startswith(self.prefix) or not isinstance(value, dict):
+                continue
+            path = key[len(self.prefix):]
+            match = re.fullmatch(r"overlay2/([0-9a-f]{64})/diff/(.+)", path)
+            if not match or match[1] not in self.caches:
+                continue
+            parent = self.copyup_parent(match[1], match[2])
+            if parent is not None:
+                self.redundant_copyups[path] = parent[len(self.prefix):]
+
     def paths(self, path):
         path = self.work_names.get(path, path)
         patterns = (
@@ -323,6 +378,9 @@ class DockerStore:
                 continue
             path = key[len(self.prefix):]
             base, _, field = path.partition("#")
+            if (base in self.redundant_copyups
+                    and field in ("", "content", "format")):
+                continue
             for renamed, role in self.paths(path):
                 if field == "content":
                     normalized = self.json.get(base)
@@ -360,6 +418,7 @@ class DockerStore:
             "caches": {k: sorted(v) for k, v in self.caches.items()},
             "links": {k: sorted(v) for k, v in self.links.items()},
             "workNames": self.work_names,
+            "redundantCopyups": self.redundant_copyups,
             "packageChecksumManifests": sorted(self.checksum_manifests),
             "removedDocumentationChecksumManifests": sorted(
                 self.removed_documentation_checksums,
