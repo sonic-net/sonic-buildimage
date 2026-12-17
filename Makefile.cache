@@ -341,10 +341,9 @@ define LOAD_FROM_CACHE
 	# Check if any of the derived package is not built
 	$(eval LOAD_DRV_DEB := $(foreach pkg,$(addprefix $($(1)_DST_PATH)/,$(1) $($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS)),$(if $(wildcard $(pkg)),,$(pkg))))
 
-	# Load the cache if cache is enabled and cache file is present in the cache
-	# Update the cache_loaded variable
+	# An existing output may belong to a different cache key when its .dep is newer.
 	$(if $(and $(CACHE_FILE_SELECT),$(call CHECK_RCACHE_ENABLED,$(1))),
-		$(if $(or $($(1)_CACHE_FORCE_RESTORE),$(LOAD_DRV_DEB)),
+		$(if $(or $($(1)_CACHE_FORCE_RESTORE),$(LOAD_DRV_DEB),$(filter $(2).dep,$?)),
 			# Do not leave extracted targets behind when a corrupt cache fails.
 			# Publish companions first and the main target last so retries rebuild.
 			(
