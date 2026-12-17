@@ -107,6 +107,10 @@ if [ "$ENABLE_FIPS" = "y" ]; then
     EXTRA_CMDLINE_LINUX="$EXTRA_CMDLINE_LINUX sonic_fips=1"
 fi
 
+if [ "$platform" != "mellanox" ] && [ "$platform" != "nvidia-bluefield" ]; then
+    EXTRA_CMDLINE_LINUX="$EXTRA_CMDLINE_LINUX lockdown=integrity"
+fi
+
 # Escape special chars in the user provide kernel cmdline string for use in
 # sed. Special chars are: \ / &
 EXTRA_CMDLINE_LINUX=`echo $EXTRA_CMDLINE_LINUX | sed -e 's/[\/&]/\\\&/g'`
