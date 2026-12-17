@@ -607,6 +607,18 @@ sudo sed -i 's/^#ListenAddress ::/ListenAddress ::/' $FILESYSTEM_ROOT/etc/ssh/ss
 # Use libpam_systemd, since that's now needed for limiting login sessions
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install libpam-systemd
 
+## Host directory for the PEMs of gNSI Certz custom SSL profiles.
+## The ssl_profile host module installs <profile_id>/{cert,key,ca-bundle}.pem
+## here, root:ssl-certs 0750/0640. A TLS consumer is added to the ssl-certs
+## group to be able to read them.
+sudo mkdir -p $FILESYSTEM_ROOT/etc/sonic/ssl-certs
+sudo chroot $FILESYSTEM_ROOT sh -c 'groupadd -f ssl-certs; chown root:ssl-certs /etc/sonic/ssl-certs; chmod 0750 /etc/sonic/ssl-certs'
+
+## gNSI Certz keeps a copy of each custom profile's trust bundle in
+## /etc/sonic/certz_profiles/<profile_id>/ca. The gnmi container mounts the
+## directory read-write; create it so the bind mount does not depend on Docker.
+sudo mkdir -p $FILESYSTEM_ROOT/etc/sonic/certz_profiles
+
 ## Config rsyslog
 sudo augtool -r $FILESYSTEM_ROOT --autosave "
 rm /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments
