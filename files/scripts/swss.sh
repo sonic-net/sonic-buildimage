@@ -469,7 +469,7 @@ start() {
     fi
 
     # Signal that SWSS has passed the database preparation phase
-    $SONIC_DB_CLI STATE_DB SET SWSS_DB_READY 1 EX "$SWSS_DB_READY_TTL" ||
+    $SONIC_DB_CLI STATE_DB SET "DB_READY|swss" 1 EX "$SWSS_DB_READY_TTL" ||
         debug "Failed to signal SWSS database readiness to syncd"
 
     # On supervisor card, skip starting asic related services here. In wait(),
