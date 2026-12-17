@@ -455,6 +455,14 @@ from the ingress port's effective `DSCP_TO_TC_MAP`. The egress port's
 `TC_TO_QUEUE_MAP` determines the queue. Update the rule's `TC_ACTION` if that
 DSCP-to-TC mapping changes.
 
+***ACL policer action***
+
+An ACL rule can specify `"POLICER_ACTION": "policer1"` to meter matching packets
+with an existing entry in the `POLICER` table. The built-in `L3`/`L3V6` table
+types don't support it: use a custom table type that lists `POLICER_ACTION` in
+its `ACTIONS`. It requires SWSS support and SAI `SET_POLICER` capability at the
+table's stage.
+
 ### BGP BBR
 
 The **BGP_BBR** table contains device-level BBR state.

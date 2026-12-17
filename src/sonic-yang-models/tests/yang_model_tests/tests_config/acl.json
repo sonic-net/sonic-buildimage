@@ -1567,7 +1567,23 @@
                             ""
                         ],
                         "stage": "ingress",
-                        "type": "L3"
+                        "type": "POLICED_L3"
+                    }
+                ]
+            },
+            "sonic-acl:ACL_TABLE_TYPE": {
+                "ACL_TABLE_TYPE_LIST": [
+                    {
+                        "ACL_TABLE_TYPE_NAME": "POLICED_L3",
+                        "MATCHES": [
+                            "SRC_IP"
+                        ],
+                        "ACTIONS": [
+                            "POLICER_ACTION"
+                        ],
+                        "BIND_POINTS": [
+                            "PORT"
+                        ]
                     }
                 ]
             }
