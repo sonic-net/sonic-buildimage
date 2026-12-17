@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: srinj <sriniketh.j@nokia.com>
+Date: Mon, 14 Dec 2026 10:36:14 +0530
+Subject: [PATCH] vrrp: default accept-mode to disabled
+
+---
+ yang/frr-vrrpd.yang | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/yang/frr-vrrpd.yang b/yang/frr-vrrpd.yang
+index 2ff6c8f99d..cd49ddf9c6 100644
+--- a/yang/frr-vrrpd.yang
++++ b/yang/frr-vrrpd.yang
+@@ -141,7 +141,7 @@ module frr-vrrpd {
+ 
+     leaf accept-mode {
+       type boolean;
+-      default "true";
++      default "false";
+       description
+         "Configure whether packets destined for
+          virtual addresses are accepted even when the virtual
