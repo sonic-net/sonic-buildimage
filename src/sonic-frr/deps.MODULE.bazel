@@ -75,6 +75,7 @@ http_archive(
         "//src/sonic-frr:patch/0136-zebra-don-t-scan-all-interfaces-for-VNI-on-vlan-aware-bridges.patch",
         "//src/sonic-frr:patch/0137-bgpd-zebra-lib-tools-EVPN-L3-multihoming-without-an-.patch",
         "//src/sonic-frr:patch/0138-tests-add-EVPN-L3MH-no-L2VNI-topotest.patch",
+        "//src/sonic-frr:patch/0139-bgpd-Fix-crash-when-processing-VPN-leaks-without-a-default-instance.patch",
         "//src/sonic-frr:0001-bazel-xrelfo.patch",
         "//src/sonic-frr:0002-bazel-documentation.patch",
     ],
