@@ -16,8 +16,8 @@ generation action declares its source inputs and pinned generator; it does not w
 Ordinary source additions in `sonic_py_common` are picked up by the source glob.
 Keep installed package declarations aligned with `setup.py`. Declare a new
 third-party import in `BUILD.bazel` and this directory's `requirements.in`.
-Config-engine includes that file and resolves both components into one shared
-`src/sonic-config-engine/requirements_lock.txt`; both use `@config_engine_pip`
+Config-engine's lock names that file as a source and resolves both components
+into one shared `src/sonic-config-engine/requirements_lock.txt`; both use `@config_engine_pip`
 for pip dependencies. Both production and legacy SWSSSDK tests use the patched
 `@redis_dump_load` library. The test-only `@legacy_swsssdk//:swsssdk` target uses
 Make's pinned SDK source without pulling an unpatched pip copy of `redisdl`
