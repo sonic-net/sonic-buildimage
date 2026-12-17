@@ -1,0 +1,2 @@
+systemctl enable 40cd_d_platform.service
+systemctl start 40cd_d_platform.service

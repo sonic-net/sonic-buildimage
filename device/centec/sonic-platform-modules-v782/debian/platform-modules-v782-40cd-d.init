@@ -1,0 +1,220 @@
+#!/bin/bash
+# This script load/unload centec kernel modules
+
+### BEGIN INIT INFO
+# Provides:          platform-modules-v782-40cd-d
+# Required-Start:
+# Required-Stop:
+# Should-Start:
+# Should-Stop:
+# Default-Start:     S
+# Default-Stop:      0 6
+# Short-Description: Load Centec kernel modules
+### END INIT INFO
+
+function install_python_api_package()
+{
+    device="/usr/share/sonic/device"
+    platform=$(/usr/local/bin/sonic-cfggen -H -v DEVICE_METADATA.localhost.platform)
+
+    rv=$(pip3 show sonic-platform > /dev/null 2>/dev/null)
+    if [ $? -ne 0 ]; then
+        rv=$(pip3 install $device/$platform/sonic_platform-1.0-py3-none-any.whl)
+    fi
+}
+
+function load_system_eeprom_file()
+{
+    device="/usr/share/sonic/device"
+    platform=$(/usr/local/bin/sonic-cfggen -H -v DEVICE_METADATA.localhost.platform)
+    mkdir -p /mnt/onie-boot
+    mount -t ext4 -L ONIE-BOOT /mnt/onie-boot
+    dd if=/mnt/onie-boot/eeprom_file of=$device/$platform/eeprom_file bs=1 skip=1046528
+    dd if=/mnt/onie-boot/eeprom_file of=$device/$platform/eeprom_cipher bs=1 count=32
+    MACADDR=`decode-syseeprom | grep "Base MAC Address" | awk '{print $6}'`
+    ifconfig eth0 hw ether $MACADDR
+    umount /mnt/onie-boot
+    rmdir /mnt/onie-boot
+}
+
+function load_kernel_modules()
+{
+    modprobe centec_v782_40cd_d_platform
+    # i2c-1 for usb-to-i2c
+    modprobe i2c-ch341-usb
+    modprobe nst175
+    modprobe fan_mcu
+    modprobe dal
+    modprobe tun
+    modprobe tap
+    modprobe psample
+    modprobe act_sample
+}
+
+function remove_kernel_modules()
+{
+    modprobe -r act_sample
+    modprobe -r psample
+    modprobe -r tap
+    modprobe -r tun
+    modprobe -r dal
+    #modprobe -r nst175
+    modprobe -r i2c-ch341-usb
+    modprobe -r centec_v782_40cd_d_platform
+}
+
+function release_board()
+{
+    systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+    chmod a+x /usr/local/lib/python3.9/dist-packages/release.py
+    /usr/local/lib/python3.9/dist-packages/release.py
+}
+
+function create_i2c_device_nodes()
+{
+    # load pca954x driver for pca9548
+    modprobe i2c-mux-pca954x
+    modprobe optoe
+    
+    # i2c-0 for SMBus
+    # i2c-2~9 for first bridge pca9548
+    # create i2c 1,2,3, 4,5,6,7,8 for pca9548 0x70 channel 0,1,2,3,4,5,6,7
+    echo pca9548 0x70 > /sys/bus/i2c/devices/i2c-0/new_device
+    sleep 2
+    # under channel 1, create i2c 10,11,12,13,14,15,16,17 for fiber 0,1,2,3,4,5,6,7
+    echo pca9548 0x71 > /sys/bus/i2c/devices/i2c-3/new_device
+    echo pca9548 0x72 > /sys/bus/i2c/devices/i2c-3/new_device
+    echo pca9548 0x73 > /sys/bus/i2c/devices/i2c-3/new_device
+    echo pca9548 0x71 > /sys/bus/i2c/devices/i2c-4/new_device
+    echo pca9548 0x72 > /sys/bus/i2c/devices/i2c-4/new_device
+    # when i2c is idle close this channel
+    echo -2 > /sys/bus/i2c/drivers/pca954x/0-0070/idle_state
+    echo -2 > /sys/bus/i2c/drivers/pca954x/3-0071/idle_state
+    echo -2 > /sys/bus/i2c/drivers/pca954x/3-0072/idle_state
+    echo -2 > /sys/bus/i2c/drivers/pca954x/3-0073/idle_state
+    echo -2 > /sys/bus/i2c/drivers/pca954x/4-0071/idle_state
+    echo -2 > /sys/bus/i2c/drivers/pca954x/4-0072/idle_state
+
+    sleep 2
+
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-10/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-11/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-12/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-13/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-14/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-15/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-16/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-17/new_device
+    # under channel 1, create i2c 18,19,20,21,22,23,24,25 for fiber 8,9,10,11,12,13,14,15
+    
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-18/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-19/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-20/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-21/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-22/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-23/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-24/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-25/new_device
+    # under channel 1, create i2c 26,27,28,29,30,31,32,33 for fiber 16,17,18,19,20,21,22,23
+    
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-26/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-27/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-28/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-29/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-30/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-31/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-32/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-33/new_device
+    # under channel 2, create i2c 34,35,36,37,38,39,40,41 for fiber 24,25,26,27,28,29,30,31
+
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-34/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-35/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-36/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-37/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-38/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-39/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-40/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-41/new_device
+    # under channel 2, create i2c 42,43,44,45,46,47,48,49 for fiber 24,25,26,27,28,29,30,31
+    
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-42/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-43/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-44/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-45/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-46/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-47/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-48/new_device
+    echo optoe1 0x50 > /sys/bus/i2c/devices/i2c-49/new_device
+
+
+    # for rtc sd2405
+    echo sd2405 0x32 > /sys/bus/i2c/devices/i2c-0/new_device
+    # load rtc-sd2405 driver for rtc sd2405
+    modprobe rtc-sd2405
+    sleep 1
+    hwclock -s -f /dev/rtc1 > /dev/null 2>&1
+
+    # for sensor nst175
+    echo nst175 0x48 > /sys/bus/i2c/devices/i2c-7/new_device
+    echo nst175 0x49 > /sys/bus/i2c/devices/i2c-7/new_device
+    # load nst175 driver for sensor nst175
+    modprobe nst175
+
+    # for mcu ctrl fan
+    echo fan_mcu 0x2c > /sys/bus/i2c/devices/i2c-5/new_device
+    # load fan_mcu driver for fan fan_mcu
+    modprobe fan_mcu
+
+    # load gospower psu eeprom drv
+    modprobe psu_eeprom
+    echo psu_eeprom 0x50 > /sys/bus/i2c/devices/i2c-1/new_device
+    echo psu_eeprom 0x51 > /sys/bus/i2c/devices/i2c-1/new_device
+    # load gospower psu pmbus drv
+    modprobe g1136
+    echo g1136 0x58 	> /sys/bus/i2c/devices/i2c-1/new_device
+    echo g1136 0x59 	> /sys/bus/i2c/devices/i2c-1/new_device
+}
+
+function disable_ssd_write_cache()
+{
+    ssd_device=`blkid | grep SONiC-OS | awk -F [0-9] '{print $1}'`
+    hdparm -W 0 $ssd_device
+}
+
+case "$1" in
+start)
+    echo -n "Init Centec V782-40CD-D ... "
+
+    disable_ssd_write_cache
+
+    depmod -a
+    modprobe i2c-dev
+
+    release_board
+    load_kernel_modules
+    create_i2c_device_nodes
+    install_python_api_package
+    load_system_eeprom_file
+    echo "done."
+    ;;
+
+stop)
+    echo -n "Deinit Centec V782-40CD-D ... "
+
+    remove_kernel_modules
+
+    echo "done."
+    ;;
+
+force-reload|restart)
+    echo "Not supported"
+    ;;
+
+*)
+    echo "Usage: /etc/init.d/platform-modules-v782-40cd-d {start|stop}"
+    exit 1
+    ;;
+esac
+
+exit 0
+

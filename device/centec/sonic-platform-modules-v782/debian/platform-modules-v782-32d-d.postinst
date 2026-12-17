@@ -1,0 +1,2 @@
+systemctl enable 32d_d_platform.service
+systemctl start 32d_d_platform.service
