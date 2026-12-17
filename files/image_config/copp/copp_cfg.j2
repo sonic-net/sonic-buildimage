@@ -102,7 +102,17 @@
 		    "trap_action": "trap",
 		    "trap_priority": "1"
 
-	    }
+	    },
+		"queue2_group2": {
+			"cbs":"300",
+			"cir":"300",
+			"meter_type":"packets",
+			"mode":"sr_tcm",
+			"red_action":"drop",
+			"trap_action":"trap",
+			"trap_priority":"7",
+			"queue": "7"
+		}
     },
     "COPP_TRAP": {
 	    "bgp": {
@@ -153,6 +163,11 @@
 		    "trap_ids": "neighbor_miss",
 		    "trap_group": "queue1_group3",
 		    "always_enabled": "true"
-	    }
+	    },
+		"vrrp": {
+			"trap_ids": "vrrp,vrrpv6",
+			"trap_group": "queue2_group2",
+			"always_enabled": "true"
+		},
     }
 }
