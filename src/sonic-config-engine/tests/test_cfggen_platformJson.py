@@ -1,7 +1,9 @@
 import ast
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 import sys
 import ast
 import tests.common_utils as utils
@@ -42,6 +44,95 @@ class TestCfgGenPlatformJson(TestCase):
         else:
             print('    Output: ({0} lines, {1} bytes)'.format(linecount + 1, len(output)))
         return output
+
+    @mock.patch.dict(os.environ, {'CFGGEN_UNIT_TESTING': '2'})
+    def test_hwsku_override_keeps_port_and_breakout_layout_consistent(self):
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory)
+        platform = os.path.join(directory, 'platform.json')
+        hwsku = os.path.join(directory, 'custom-hwsku.json')
+        with open(platform, 'w') as stream:
+            json.dump({'interfaces': {'Ethernet0': {
+                'index': '1,1,1,1',
+                'lanes': '0,1,2,3',
+                'breakout_modes': {
+                    '1x100G': ['Eth1'],
+                    '4x25G': ['Eth1/1', 'Eth1/2', 'Eth1/3', 'Eth1/4'],
+                },
+            }}}, stream)
+        with open(hwsku, 'w') as stream:
+            json.dump({'interfaces': {
+                'Ethernet0': {'default_brkout_mode': '4x25G'},
+            }}, stream)
+        for namespace_args in ([], ['-n', 'asic0']):
+            output = self.run_script(
+                ['-k', 'test-hwsku', '-p', platform, '-S', hwsku, '--print-data'] + namespace_args)
+            data = json.loads(output)
+            self.assertEqual(set(data['PORT']), {'Ethernet0', 'Ethernet1', 'Ethernet2', 'Ethernet3'})
+            self.assertTrue(all(port['speed'] == '25000' for port in data['PORT'].values()))
+            self.assertEqual(data['BREAKOUT_CFG'], {'Ethernet0': {'brkout_mode': '4x25G'}})
+
+    def test_automatic_asic_hwsku_and_ini_fallback(self):
+        from io import StringIO
+        from runpy import run_path
+
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory)
+        platform, hwsku = 'test-platform', 'test-hwsku'
+        platform_dir = os.path.join(directory, platform)
+        cases = (
+            ('0', '2x50G', 'on', {'Ethernet0', 'Ethernet2'}),
+            ('1', '1x100G[40G]', 'off', {'Ethernet0'}),
+            ('2', None, None, {'Ethernet20'}),
+        )
+        for asic, mode, training, _ in cases:
+            asic_dir = os.path.join(platform_dir, hwsku, asic)
+            os.makedirs(asic_dir)
+            with open(os.path.join(asic_dir, 'port_config.ini'), 'w') as stream:
+                stream.write('Ethernet20 4,5,6,7 Eth20 2\n')
+            if mode:
+                with open(os.path.join(asic_dir, 'hwsku.json'), 'w') as stream:
+                    json.dump({'interfaces': {'Ethernet0': {
+                        'default_brkout_mode': mode, 'link_training': training,
+                    }}}, stream)
+        shutil.copyfile(self.platform_json, os.path.join(platform_dir, 'platform.json'))
+
+        # A shared default must not override either ASIC's local JSON.
+        shared_hwsku_dir = os.path.join(directory, 'hwsku')
+        os.makedirs(shared_hwsku_dir)
+        with open(os.path.join(shared_hwsku_dir, 'hwsku.json'), 'w') as stream:
+            json.dump({'interfaces': {'Ethernet0': {
+                'default_brkout_mode': '4x25G[10G]', 'link_training': 'off',
+            }}}, stream)
+
+        script = os.path.join(self.test_dir, '..', 'sonic-cfggen')
+        container_platform = os.path.join(directory, 'platform')
+        main = run_path(script)['main']
+        with mock.patch.multiple(
+            'sonic_py_common.device_info', HOST_DEVICE_PATH=directory,
+            CONTAINER_PLATFORM_PATH=container_platform, USR_SHARE_SONIC_PATH=directory,
+            get_platform=mock.Mock(return_value=platform),
+            get_localhost_info=mock.Mock(return_value=None),
+        ), mock.patch.multiple(
+            'portconfig', PLATFORM_ROOT_PATH=directory, SONIC_ROOT_PATH=directory,
+            PLATFORM_ROOT_PATH_DOCKER=container_platform,
+            HWSKU_ROOT_PATH=shared_hwsku_dir,
+            db_connect_configdb=mock.Mock(return_value=None),
+        ), mock.patch.dict(main.__globals__, load_namespace_config=lambda: None):
+            for asic, mode, training, expected_ports in cases:
+                args = [script, '-k', hwsku, '-n', 'asic' + asic, '--print-data']
+                with mock.patch.object(sys, 'argv', args), \
+                        mock.patch.object(sys, 'stdout', StringIO()) as output:
+                    main()
+                data = json.loads(output.getvalue())
+                self.assertEqual(set(data['PORT']), expected_ports)
+                if mode:
+                    for port in data['PORT'].values():
+                        self.assertEqual(port['link_training'], training)
+                    self.assertEqual(data['BREAKOUT_CFG'], {'Ethernet0': {'brkout_mode': mode}})
+                else:
+                    self.assertEqual(data['PORT']['Ethernet20']['lanes'], '4,5,6,7')
+                    self.assertNotIn('BREAKOUT_CFG', data)
 
     def test_dummy_run(self):
         argument = []
