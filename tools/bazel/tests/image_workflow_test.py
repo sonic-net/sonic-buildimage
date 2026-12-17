@@ -133,7 +133,8 @@ class VerificationWorkflowTest(unittest.TestCase):
 
         amd64 = jobs["package_amd64"]
         self.assertIn("vs_container", amd64["needs"])
-        for name, required in (("archive", "Container archive (ARM64)"), ("package_amd64", "Container package tests (AMD64)")):
+        for name, required in (("archive", "[OPTIONAL] Container archive (ARM64)"),
+                               ("package_amd64", "[OPTIONAL] Container package tests (AMD64)")):
             job = jobs[name]
             row, = job["strategy"]["matrix"]["include"]
             self.assertIn("${{ matrix.name }}", job["name"])  # A literal name makes Actions append every matrix value.
@@ -177,7 +178,7 @@ class VerificationWorkflowTest(unittest.TestCase):
     def test_required_archive_status_propagates_each_validation_failure(self):
         """A bad installer, an incomplete production job or any failed image row must block acceptance."""
         job = yaml.safe_load((ROOT / ".github/workflows/bazel-oci.yml").read_text())["jobs"]["archive_acceptance"]
-        self.assertEqual(job["name"], "Container archive (AMD64)")
+        self.assertEqual(job["name"], "[OPTIONAL] Container archive (AMD64)")
         self.assertEqual(set(job["needs"]), {
             "archive", "package_amd64", "kernel_packages_amd64", "frr_python_amd64",
             "vs_container", "installer_validation", "validate_container", "validate_component", "native_sysmgr_amd64", "yang_models",
