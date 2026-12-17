@@ -97,7 +97,7 @@ restore:
                 self.assertIn("[ CACHE::LOADED ]", log.read_text())
 
 
-class MellanoxOutputPermissionsTest(unittest.TestCase):
+class PlatformOutputPermissionsTest(unittest.TestCase):
     def test_issu_version_permissions_do_not_depend_on_umask(self):
         recipe = ROOT / "platform/mellanox/issu-version/Makefile"
         for mask, existing_mode in ((0o022, None), (0o002, None), (0o002, 0o664)):
@@ -122,23 +122,28 @@ class MellanoxOutputPermissionsTest(unittest.TestCase):
                 self.assertEqual(output.stat().st_mode & 0o777, 0o644)
 
     def test_syncd_rdb_cli_permissions_do_not_depend_on_source_mode(self):
-        dockerfile = ROOT / "platform/mellanox/docker-syncd-mlnx/Dockerfile.j2"
-        command = next(
-            shlex.split(line.removeprefix("RUN "))
-            for line in dockerfile.read_text().splitlines()
-            if line.startswith("RUN chmod ") and "/usr/bin/rdb-cli" in line
-        )
-        for mode in (0o644, 0o664):
-            with self.subTest(source_mode=oct(mode)), \
-                    tempfile.TemporaryDirectory() as tmp:
-                output = Path(tmp) / "rdb-cli"
-                output.write_text("fixture\n")
-                output.chmod(mode)
-                subprocess.run(
-                    command[:-1] + [str(output)], check=True,
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                )
-                self.assertEqual(output.stat().st_mode & 0o777, 0o755)
+        for relative in (
+            "platform/mellanox/docker-syncd-mlnx/Dockerfile.j2",
+            "platform/broadcom/docker-syncd-brcm/Dockerfile.j2",
+            "platform/broadcom/docker-syncd-brcm-dnx/Dockerfile.j2",
+            "platform/broadcom/docker-syncd-brcm-legacy-th/Dockerfile.j2",
+        ):
+            command = next(
+                shlex.split(line.removeprefix("RUN "))
+                for line in (ROOT / relative).read_text().splitlines()
+                if line.startswith("RUN chmod ") and "/usr/bin/rdb-cli" in line
+            )
+            for mode in (0o644, 0o664):
+                with self.subTest(dockerfile=relative, source_mode=oct(mode)), \
+                        tempfile.TemporaryDirectory() as tmp:
+                    output = Path(tmp) / "rdb-cli"
+                    output.write_text("fixture\n")
+                    output.chmod(mode)
+                    subprocess.run(
+                        command[:-1] + [str(output)], check=True,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    )
+                    self.assertEqual(output.stat().st_mode & 0o777, 0o755)
 
 
 if __name__ == "__main__":
