@@ -1707,7 +1707,7 @@ The FG_NHG_PREFIX table provides the FG_NHG_PREFIX for which FG behavior is desi
 
 ### GNMI
 
-GNMI (gRPC Network Management Interface) related configuration is defined in the **GNMI** table. The GNMI table contains server configuration including certificates, authentication settings, and service parameters. The GNMI_CLIENT_CERT table manages client certificate authentication.
+GNMI (gRPC Network Management Interface) related configuration is defined in the **GNMI** table. The GNMI table contains server configuration including certificates, authentication settings, and service parameters. The GNMI_CLIENT_CERT table manages client certificate authentication. `enable_stream_multiplexing` set to `true` lets one client address hold several Subscribe RPCs at once (for example clients on the gNMI unix socket); unset or `false`, a new Subscribe from an address replaces the previous one. It takes effect when the gnmi service restarts.
 
 ```
 {
@@ -1725,7 +1725,8 @@ GNMI (gRPC Network Management Interface) related configuration is defined in the
             "enable_crl": "true",
             "crl_expire_duration": "86400",
             "user_auth": "password",
-            "vrf": "mgmt"
+            "vrf": "mgmt",
+            "enable_stream_multiplexing": "true"
         }
     },
     "GNMI_CLIENT_CERT": {

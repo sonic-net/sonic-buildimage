@@ -20,6 +20,9 @@ module sonic-gnmi {
 
     description "GNMI YANG Module for SONiC OS";
 
+    revision 2026-12-15 {
+        description "Add enable_stream_multiplexing to allow concurrent Subscribe RPCs per client address";
+    }
     revision 2025-09-01 {
         description "Add VRF support for GNMI service";
     }
@@ -90,6 +93,11 @@ module sonic-gnmi {
                 leaf save_on_set {
                     type boolean;
                     description "Flag for enabling save on set.";
+                }
+
+                leaf enable_stream_multiplexing {
+                    type boolean;
+                    description "Flag for allowing several concurrent Subscribe RPCs from one client address, such as clients on the gNMI unix socket. When unset or false, a new Subscribe from an address replaces the previous one.";
                 }
 
                 leaf enable_crl {

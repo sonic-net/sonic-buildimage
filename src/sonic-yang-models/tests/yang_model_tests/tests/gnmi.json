@@ -15,6 +15,13 @@
         "desc": "TABLE_WITH_INCORRECT_SAVE_ON_SET failure",
         "eStrKey": "InvalidValue"
     },
+    "GNMI_TABLE_WITH_VALID_STREAM_MULTIPLEXING": {
+        "desc": "TABLE WITH VALID ENABLE_STREAM_MULTIPLEXING."
+    },
+    "GNMI_TABLE_WITH_INCORRECT_STREAM_MULTIPLEXING": {
+        "desc": "TABLE_WITH_INCORRECT_STREAM_MULTIPLEXING failure",
+        "eStrKey": "InvalidValue"
+    },
     "GNMI_TABLE_WITH_INCORRECT_VRF": {
         "desc": "TABLE_WITH_INCORRECT_VRF failure",
         "eStrKey": "InvalidValue"

@@ -1499,7 +1499,8 @@
                 "log_level": "2",
                 "port": "50052",
                 "enable_crl": "false",
-                "crl_expire_duration": "86400"
+                "crl_expire_duration": "86400",
+                "enable_stream_multiplexing": "false"
             }
         },
         "GNMI_CLIENT_CERT": {
