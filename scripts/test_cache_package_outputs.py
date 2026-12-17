@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -94,6 +95,50 @@ restore:
                     self.assertEqual(restored.read_bytes(), payload)
                 log = work / "target/debs" / f"{registered[0]}.log"
                 self.assertIn("[ CACHE::LOADED ]", log.read_text())
+
+
+class MellanoxOutputPermissionsTest(unittest.TestCase):
+    def test_issu_version_permissions_do_not_depend_on_umask(self):
+        recipe = ROOT / "platform/mellanox/issu-version/Makefile"
+        for mask, existing_mode in ((0o022, None), (0o002, None), (0o002, 0o664)):
+            with self.subTest(umask=oct(mask), existing_mode=existing_mode), \
+                    tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                sdk = work / "sx_sdk"
+                sdk.write_text("#!/bin/sh\nprintf '%s\\n' 'SDK ISSU 42'\n")
+                sdk.chmod(0o755)
+                output = work / "issu-version"
+                if existing_mode is not None:
+                    output.write_text("previous version\n")
+                    output.chmod(existing_mode)
+                env = dict(os.environ, PATH=f"{work}:{os.environ['PATH']}")
+                subprocess.run(
+                    ["make", "--no-print-directory", "-s", "-B", "-f",
+                     str(recipe), f"DEST={work}", str(output)],
+                    cwd=work, env=env, umask=mask, check=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+                self.assertEqual(output.read_text(), "ISSU 42\n")
+                self.assertEqual(output.stat().st_mode & 0o777, 0o644)
+
+    def test_syncd_rdb_cli_permissions_do_not_depend_on_source_mode(self):
+        dockerfile = ROOT / "platform/mellanox/docker-syncd-mlnx/Dockerfile.j2"
+        command = next(
+            shlex.split(line.removeprefix("RUN "))
+            for line in dockerfile.read_text().splitlines()
+            if line.startswith("RUN chmod ") and "/usr/bin/rdb-cli" in line
+        )
+        for mode in (0o644, 0o664):
+            with self.subTest(source_mode=oct(mode)), \
+                    tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "rdb-cli"
+                output.write_text("fixture\n")
+                output.chmod(mode)
+                subprocess.run(
+                    command[:-1] + [str(output)], check=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+                self.assertEqual(output.stat().st_mode & 0o777, 0o755)
 
 
 if __name__ == "__main__":
