@@ -12,6 +12,11 @@ module sonic-static-route {
   description
     "STATIC ROUTE yang Module for SONiC OS";
 
+  revision 2026-12-17 {
+    description
+      "Add bfd to STATIC_ROUTE_LIST, with the same ifname rule as STATIC_ROUTE_TEMPLATE_LIST.";
+  }
+
   revision 2026-11-25 {
     description
       "Both key shapes take the same leaves, including tag. bfd and advertise take one
@@ -195,6 +200,10 @@ module sonic-static-route {
       }
       list STATIC_ROUTE_LIST {
         key "vrf_name prefix";
+        must "not(bfd = 'true') or (ifname and ifname != '')" {
+          error-message
+            "bfd requires ifname: staticroutebfd identifies each session by its interface.";
+        }
         must "not(ifname) or ifname = '' or not(nexthop) or nexthop = ''"
            + " or string-length(nexthop) - string-length(translate(nexthop, ',', ''))"
            + "  = string-length(ifname) - string-length(translate(ifname, ',', ''))" {
@@ -292,6 +301,11 @@ module sonic-static-route {
           type static-route-tag-list;
           description
             "Route tag of each nexthop. Absent means no tag.";
+        }
+        leaf bfd {
+          type static-route-flag;
+          default "false";
+          description "Enable BFD monitoring for each nexthop.";
         }
       } /* end of list STATIC_ROUTE_LIST */
     } /* end of container STATIC_ROUTE */
