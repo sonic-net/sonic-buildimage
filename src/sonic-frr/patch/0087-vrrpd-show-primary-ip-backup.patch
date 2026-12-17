@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: srinj <sriniketh.j@nokia.com>
+Date: Wed, 2 Sep 2026 12:40:11 +0530
+Subject: [PATCH] show primary ip in backup state
+
+---
+ vrrpd/vrrp.c | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/vrrpd/vrrp.c b/vrrpd/vrrp.c
+index cda3d1a065..b35dfed9b7 100644
+--- a/vrrpd/vrrp.c
++++ b/vrrpd/vrrp.c
+@@ -1656,7 +1656,6 @@ static void vrrp_change_state_backup(struct vrrp_router *r)
+ 	r->advert_pending = false;
+ 	r->garp_pending = false;
+ 	r->ndisc_pending = false;
+-	memset(&r->src, 0x00, sizeof(r->src));
+ 
+ 	vrrp_zclient_send_interface_protodown(r->mvl_ifp, true);
+ }

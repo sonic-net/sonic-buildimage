@@ -146,6 +146,22 @@ dependent_startup_wait_for=zebra:running
 {% endif %}
 {% endif %}
 
+{% if DEVICE_METADATA is defined and DEVICE_METADATA.localhost.frr_mgmt_framework_config is defined and DEVICE_METADATA.localhost.frr_mgmt_framework_config == "true" %}
+[program:vrrpd]
+command=/usr/lib/frr/vrrpd -P 0
+priority={{ _pbase + 1}}
+stopsignal=KILL
+autostart=false
+autorestart=false
+startsecs=0
+stdout_logfile=syslog
+stderr_logfile=syslog
+{% if _dep %}
+dependent_startup=true
+dependent_startup_wait_for=zebra:running
+{% endif %}
+{% endif %}
+
 [program:fpmsyncd]
 command=fpmsyncd
 priority={{ _pbase + 2 }}
@@ -277,3 +293,4 @@ dependent_startup=true
 dependent_startup_wait_for=zebra:running
 {% endif %}
 {% endif %}
+

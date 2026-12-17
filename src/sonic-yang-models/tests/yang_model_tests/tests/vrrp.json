@@ -1,0 +1,25 @@
+{
+    "VRRP_VALID": {
+        "desc": "Valid VRRPv3 instance on a VLAN interface."
+    },
+    "VRRP_INVALID_VERSION": {
+        "desc": "VRRP version must be 2 or 3.",
+        "eStrKey": "Pattern"
+    },
+    "VRRP_PRIORITY_OUT_OF_RANGE": {
+        "desc": "VRRP priority must be 1..254.",
+        "eStrKey": "Range"
+    },
+    "VRRP_ADV_INTERVAL_OUT_OF_RANGE": {
+        "desc": "VRRP adv_interval must be 1..254.",
+        "eStrKey": "Range"
+    },
+    "VRRP_VRID_OUT_OF_RANGE": {
+        "desc": "VRRP vrid must be 1..255.",
+        "eStrKey": "Range"
+    },
+    "VRRP_TOO_MANY_VIPS": {
+        "desc": "VRRP allows at most 4 virtual IPs.",
+        "eStrKey": "MaxElements"
+    }
+}

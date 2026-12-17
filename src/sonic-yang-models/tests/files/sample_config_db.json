@@ -152,6 +152,14 @@
                 "lag_type": "LACP"
             }
         },
+        "VRRP": {
+            "Vlan111|1": {
+                "vrid": "1",
+                "version": "3",
+                "priority": "100",
+                "vip": ["10.222.10.66"]
+            }
+        },
         "PORTCHANNEL_INTERFACE": {
                 "PortChannel0003": {
                     "nat_zone": "1",
