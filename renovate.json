@@ -90,6 +90,17 @@
   ],
   "packageRules": [
     {
+      "description": "A requires.in is generated (scripts/host_python_requires.py); pip-compile still regenerates its lock",
+      "matchManagers": ["pip-compile"],
+      "matchFileNames": ["**/requires.in"],
+      "enabled": false
+    },
+    {
+      "description": "Bazel's VS image and tools/bazel/ci/vs_host_pypi.lock do not read the host Python lock yet",
+      "matchFileNames": ["files/host-python/**"],
+      "enabled": false
+    },
+    {
       "description": "Renovate merges the updates the preset labels automerge: security updates, except patched modules. Renovate ignores check results (ignoreTests) and tries to merge on each run once the renovate-approve app has approved the pull request; GitHub rejects the merge until the branch's required checks pass, so optional checks such as ms_conflict no longer hold it. Reviewers are still assigned. They are rebased only on a conflict, not each time master moves as the preset does: CI here runs 10 to 13 hours and master moves every few hours, so each rebase cancelled the run, and master does not require a branch to be up to date to merge.",
       "matchJsonata": ["isVulnerabilityAlert = true and $not('patched-module' in addLabels)"],
       "automerge": true,
@@ -141,12 +152,21 @@
       "separateMinorPatch": false
     },
     {
-      "description": "docker-platform-monitor installs grpcio and grpcio-tools at the version the trixie build container has, and grpcio-tools bounds protobuf there, so the three move in one pull request across both templates",
+      "description": "grpcio-tools bounds protobuf in the trixie build container, so the three move in one pull request there",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["pypi"],
-      "matchFileNames": ["sonic-slave-trixie/Dockerfile.j2", "dockers/docker-platform-monitor/Dockerfile.j2"],
+      "matchFileNames": ["sonic-slave-trixie/Dockerfile.j2"],
       "matchDepNames": ["grpcio", "grpcio-tools", "protobuf"],
-      "groupName": "grpcio in sonic-slave-trixie and docker-platform-monitor"
+      "groupName": "grpcio in sonic-slave-trixie"
+    },
+    {
+      "description": "docker-platform-monitor installs grpcio and grpcio-tools at the config-engine image's grpcio, whose lock takes grpcio and protobuf from sonic-py-common's requirements.in. The Dockerfile pins and the lock move in one pull request, after the pip pins group above, which would also take the pins",
+      "matchDatasources": ["pypi"],
+      "matchFileNames": ["dockers/docker-platform-monitor/Dockerfile.j2", "src/sonic-py-common/requirements.in"],
+      "matchDepNames": ["grpcio", "grpcio-tools", "protobuf"],
+      "groupName": "grpcio in the config-engine lock and docker-platform-monitor",
+      "separateMajorMinor": false,
+      "separateMinorPatch": false
     },
     {
       "description": "grpcio-tools requires the grpcio of its own release and bounds protobuf, so a new grpcio often needs a protobuf major. They are not split into a minor and a major pull request, each of which would fail alone",
