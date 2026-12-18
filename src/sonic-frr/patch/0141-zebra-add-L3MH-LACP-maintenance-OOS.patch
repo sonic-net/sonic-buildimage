@@ -1,0 +1,168 @@
+From 7c71643258c236b517869567e5a853eb2dab5dcb Mon Sep 17 00:00:00 2001
+From: SenthilRaja <senthraj@cisco.com>
+Date: Fri, 4 Dec 2026 09:45:48 -0800
+Subject: [PATCH] zebra: add node maintenance OOS for EVPN MH bonds
+
+Add "evpn mh lacp oos" to hold the access members of all local EVPN
+multihoming Ethernet Segment bonds in protocol-down. An operator can use it
+to cost out an all-active leaf for planned maintenance, together with BGP
+graceful shutdown, and clear it afterwards.
+
+The command is node-wide and is saved in the running configuration, so it
+is replayed after a restart.
+
+It uses its own Zebra protodown reason, separate from uplink tracking and
+startup delay, so clearing it does not clear an uplink failure that is still
+active.
+
+Once the bonds are down the existing ES oper-down path runs: the per-ES EAD
+route is withdrawn, the per-EVI EAD route stays advertised and the L3MH
+neighbor handoff runs for pure L3 bonds.
+
+Signed-off-by: SenthilRaja <senthraj@cisco.com>
+---
+ doc/user/bgp.rst      | 11 +++++++++++
+ zebra/interface.c     |  3 +++
+ zebra/zebra_evpn_mh.c | 13 +++++++++++++
+ zebra/zebra_evpn_mh.h |  1 +
+ zebra/zebra_router.h  |  5 ++++-
+ zebra/zebra_vty.c     | 13 +++++++++++++
+ 6 files changed, 45 insertions(+), 1 deletion(-)
+
+diff --git a/doc/user/bgp.rst b/doc/user/bgp.rst
+index 4a6e411..65f965c 100644
+--- a/doc/user/bgp.rst
++++ b/doc/user/bgp.rst
+@@ -4433,6 +4433,17 @@ following zebra command -
+ 
+ .. clicmd:: evpn mh startup-delay (0-3600)
+ 
++Node maintenance
++""""""""""""""""
++
++.. clicmd:: [no] evpn mh lacp oos
++
++Hold the access members of all local Ethernet Segment bonds in
++protocol-down for maintenance, so the node can be costed out. The
++maintenance setting is saved in the running configuration. The ``no`` form
++clears only the maintenance reason. An active uplink failure or startup
++delay can still hold the members down.
++
+ EAD-per-ES fragmentation
+ """"""""""""""""""""""""
+ The EAD-per-ES route carries the EVI route targets for all the broadcast
+diff --git a/zebra/interface.c b/zebra/interface.c
+index 0dc326d..50ebd03 100644
+--- a/zebra/interface.c
++++ b/zebra/interface.c
+@@ -2769,6 +2769,9 @@ const char *zebra_protodown_rc_str(uint32_t protodown_rc, char *pd_buf,
+ 	if (CHECK_FLAG(protodown_rc, ZEBRA_PROTODOWN_EVPN_UPLINK_DOWN))
+ 		strlcat(pd_buf, "uplinks-down,", pd_buf_len);
+ 
++	if (CHECK_FLAG(protodown_rc, ZEBRA_PROTODOWN_EVPN_MAINTENANCE))
++		strlcat(pd_buf, "maintenance,", pd_buf_len);
++
+ 	if (CHECK_FLAG(protodown_rc, ZEBRA_PROTODOWN_VRRP))
+ 		strlcat(pd_buf, "vrrp,", pd_buf_len);
+ 
+diff --git a/zebra/zebra_evpn_mh.c b/zebra/zebra_evpn_mh.c
+index cacdf81..3987747 100644
+--- a/zebra/zebra_evpn_mh.c
++++ b/zebra/zebra_evpn_mh.c
+@@ -3937,6 +3937,8 @@ void zebra_evpn_mh_json(json_object *json)
+ 			json_object_array_add(
+ 				json_array,
+ 				json_object_new_string("uplinkDown"));
++		if (CHECK_FLAG(zmh_info->protodown_rc, ZEBRA_PROTODOWN_EVPN_MAINTENANCE))
++			json_object_array_add(json_array, json_object_new_string("maintenance"));
+ 		json_object_object_add(json, "protodownReasons", json_array);
+ 	}
+ }
+@@ -4910,6 +4912,14 @@ static void zebra_evpn_mh_update_protodown(uint32_t protodown_rc, bool set)
+ 	zebra_evpn_mh_update_protodown_es_all();
+ }
+ 
++/* Called by "[no] evpn mh lacp oos". Sets or clears the maintenance OOS
++ * reason on the node and re-applies it to every local ES bond.
++ */
++void zebra_evpn_mh_lacp_oos_set(bool enabled)
++{
++	zebra_evpn_mh_update_protodown(ZEBRA_PROTODOWN_EVPN_MAINTENANCE, enabled);
++}
++
+ static inline bool zebra_evpn_mh_is_all_uplinks_down(void)
+ {
+ 	return zmh_info->uplink_cfg_cnt && !zmh_info->uplink_oper_up_cnt;
+@@ -5103,6 +5113,9 @@ void zebra_evpn_mh_config_write(struct vty *vty)
+ 		vty_out(vty, "evpn mh startup-delay %d\n",
+ 			zmh_info->startup_delay_time);
+ 
++	if (CHECK_FLAG(zmh_info->protodown_rc, ZEBRA_PROTODOWN_EVPN_MAINTENANCE))
++		vty_out(vty, "evpn mh lacp oos\n");
++
+ 	if (zmh_info->flags & ZEBRA_EVPN_MH_REDIRECT_OFF)
+ 		vty_out(vty, "evpn mh redirect-off\n");
+ }
+diff --git a/zebra/zebra_evpn_mh.h b/zebra/zebra_evpn_mh.h
+index 0b67939..e207739 100644
+--- a/zebra/zebra_evpn_mh.h
++++ b/zebra/zebra_evpn_mh.h
+@@ -500,6 +500,7 @@ extern void zebra_evpn_es_cleanup(void);
+ extern int zebra_evpn_mh_mac_holdtime_update(struct vty *vty,
+ 		uint32_t duration, bool set_default);
+ void zebra_evpn_mh_config_write(struct vty *vty);
++void zebra_evpn_mh_lacp_oos_set(bool enabled);
+ int zebra_evpn_mh_neigh_holdtime_update(struct vty *vty,
+ 		uint32_t duration, bool set_default);
+ int zebra_evpn_mh_l3_neigh_down_peering_time_update(struct vty *vty, uint32_t duration,
+diff --git a/zebra/zebra_router.h b/zebra/zebra_router.h
+index f0f9683..8159cde 100644
+--- a/zebra/zebra_router.h
++++ b/zebra/zebra_router.h
+@@ -56,8 +56,11 @@ enum protodown_reasons {
+ 	 * other switches on the Ethernet Segment
+ 	 */
+ 	ZEBRA_PROTODOWN_EVPN_UPLINK_DOWN = (1 << 2),
++	/* Set by the operator with "evpn mh lacp oos" */
++	ZEBRA_PROTODOWN_EVPN_MAINTENANCE = (1 << 5),
+ 	ZEBRA_PROTODOWN_EVPN_ALL = (ZEBRA_PROTODOWN_EVPN_UPLINK_DOWN |
+-				    ZEBRA_PROTODOWN_EVPN_STARTUP_DELAY),
++				    ZEBRA_PROTODOWN_EVPN_STARTUP_DELAY |
++				    ZEBRA_PROTODOWN_EVPN_MAINTENANCE),
+ 	ZEBRA_PROTODOWN_VRRP = (1 << 3),
+ 	/* This reason used exclusively for testing */
+ 	ZEBRA_PROTODOWN_SHARP = (1 << 4),
+diff --git a/zebra/zebra_vty.c b/zebra/zebra_vty.c
+index e92ed27..072ff4a 100644
+--- a/zebra/zebra_vty.c
++++ b/zebra/zebra_vty.c
+@@ -2852,6 +2852,18 @@ DEFPY(evpn_mh_redirect_off, evpn_mh_redirect_off_cmd,
+ 	return zebra_evpn_mh_redirect_off(vty, redirect_off);
+ }
+ 
++DEFPY(evpn_mh_lacp_oos, evpn_mh_lacp_oos_cmd,
++      "[no$no] evpn mh lacp oos",
++      NO_STR
++      "EVPN\n"
++      "Multihoming\n"
++      "Link Aggregation Control Protocol\n"
++      "Take pure L3 multihoming bonds out of service for maintenance\n")
++{
++	zebra_evpn_mh_lacp_oos_set(!no);
++	return CMD_SUCCESS;
++}
++
+ /* show vrf */
+ DEFPY (show_vrf_vni,
+        show_vrf_vni_cmd,
+@@ -4516,6 +4528,7 @@ void zebra_vty_init(void)
+ 	install_element(CONFIG_NODE, &evpn_mh_l3_neigh_down_peering_time_cmd);
+ 	install_element(CONFIG_NODE, &no_evpn_mh_l3_neigh_down_peering_time_cmd);
+ 	install_element(CONFIG_NODE, &evpn_mh_startup_delay_cmd);
++	install_element(CONFIG_NODE, &evpn_mh_lacp_oos_cmd);
+ 	install_element(CONFIG_NODE, &evpn_mh_redirect_off_cmd);
+ 
+ 	install_element(VIEW_NODE, &show_dataplane_cmd);
+-- 
+2.39.5 (Apple Git-154)
+
