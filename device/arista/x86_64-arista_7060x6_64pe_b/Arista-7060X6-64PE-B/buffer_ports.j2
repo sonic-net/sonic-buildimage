@@ -1,0 +1,6 @@
+{%- macro generate_port_lists(PORT_ALL) %}
+    {# Generic HWSKU: every port in CONFIG_DB PORT, whatever the breakout #}
+    {%- for port in PORT %}
+        {%- if PORT_ALL.append(port) %}{%- endif %}
+    {%- endfor %}
+{%- endmacro %}
