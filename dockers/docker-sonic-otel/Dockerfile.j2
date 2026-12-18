@@ -33,16 +33,16 @@ RUN apt-get install -y \
 # package, so keep the two lines adjacent; the new hash is reviewed in its PR.
 {% if CONFIGURED_ARCH == "armhf" %}
 ARG OTEL_ARCH=armv7
-ARG OTEL_TAG=v0.165.0
-ARG OTEL_SHA256=3dff58306830a91c2aa9fa1e19ef1fb336c7adbfd49f7607ddf6d7b3173720a6
+ARG OTEL_TAG=v0.167.0
+ARG OTEL_SHA256=09ba9ac93186b0a89dc8a75d38748c0c1fa23cc1005d54b90c3ed38a41f665c9
 {% elif CONFIGURED_ARCH == "arm64" %}
 ARG OTEL_ARCH=arm64
-ARG OTEL_TAG=v0.165.0
-ARG OTEL_SHA256=4dcfb6b69dfa10132c593ed5782823eec79dc408a0d68291e1c4adc5879d0948
+ARG OTEL_TAG=v0.167.0
+ARG OTEL_SHA256=f63c16957e4934a0b337775c5a11180fdd6f7e5dfc560acdc4cda3c9fbd1b88a
 {% else %}
 ARG OTEL_ARCH=amd64
-ARG OTEL_TAG=v0.165.0
-ARG OTEL_SHA256=dafb5174344dd15f339fd8208783b17122fb4cd37fa7e5461fb09d99df212b4b
+ARG OTEL_TAG=v0.167.0
+ARG OTEL_SHA256=dfa39913693473f54e3b3bc344ab3f0e823771a3e1c895965b9e4a3851c1d2c1
 {% endif %}
 RUN version="${OTEL_TAG#v}" && \
     deb="otelcol-contrib_${version}_linux_${OTEL_ARCH}.deb" && \
