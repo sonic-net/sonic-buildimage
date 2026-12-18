@@ -60,6 +60,8 @@ bazel_dep(name = "p4c", version = "1.2.4.2.sonic.8")
 single_version_override(
     module_name = "p4c",
     version = "1.2.4.2.sonic.8",
+    patches = ["//tools/bazel/registry:p4c-trixie-runtime-tool.patch"],
+    patch_strip = 1,
 )
 bazel_dep(name = "sonic-dash", version = "0.0.1-d5c003dd7774c2b43f275c0233acc73a0ea28d2f", repo_name = "sonic_dash")
 
@@ -94,7 +96,12 @@ bazel_dep(
 )
 single_version_override(
     module_name = "sonic-build-infra",
-    patches = ["//tools/bazel/registry:elf-runtime-cache-links.patch"],
+    patches = [
+        "//tools/bazel/registry:elf-runtime-cache-links.patch",
+        "//tools/bazel/registry:gcc-lto-wrapper-launcher.patch",
+        "//tools/bazel/registry:trixie-runtime-tools.patch",
+        "//tools/bazel/registry:build-tools-perl-privlib.patch",
+    ],
     patch_strip = 1,
 )
 bazel_dep(name = "grub", version = "2.12.sonic.2")
@@ -179,6 +186,10 @@ python.toolchain(
     python_version = "3.13",
 )
 python.toolchain(python_version = "3.11")
+use_repo(python, "python_3_13")
+
+# Build-time tools that need Trixie on older build hosts; see tools/bazel/platforms.
+register_toolchains("//tools/bazel/python:trixie_loader_toolchain")
 
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
 

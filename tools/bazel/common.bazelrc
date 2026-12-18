@@ -11,6 +11,11 @@ common --platforms=@sonic_build_infra//platforms:x86_64_trixie
 # Build-time cfggen has native Common/YANG dependencies too. Select the declared
 # Trixie toolchain for execution tools instead of the ambient host compiler.
 common --host_platform=@sonic_build_infra//platforms:x86_64_trixie
+# Debian bookworm and Ubuntu 22.04 x86_64 build hosts: execution tools are built
+# for the real build host. Tools that need Trixie's userland select a Trixie
+# platform themselves and run with the Trixie loader (sonic-build-infra build
+# tools, sonic-cfggen, FRR clippy).
+common:bookworm-host --host_platform=@sonic_build_infra//platforms:x86_64_bookworm
 common --@sonic_swss_common//tools/bazel:yang_modules=True
 common --noincompatible_disallow_empty_glob
 build --@rules_rust//rust/settings:experimental_use_allocator_libraries_with_mangled_symbols=True

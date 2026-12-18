@@ -1,0 +1,16 @@
+# Trixie platform for build-time tools that need Trixie's userland while they
+# run on a build host older than Trixie. See trixie_tool.bzl.
+constraint_setting(name = "runtime_loader")
+
+constraint_value(
+    name = "trixie_loader",
+    constraint_setting = ":runtime_loader",
+    visibility = ["//visibility:public"],
+)
+
+platform(
+    name = "x86_64_trixie_loader",
+    constraint_values = [":trixie_loader"],
+    parents = ["@sonic_build_infra//platforms:x86_64_trixie"],
+    visibility = ["//visibility:public"],
+)
