@@ -28,6 +28,7 @@ exports_files([
     "database_config.json.j2",
     "database_global.json.j2",
     "multi_database_config.json.j2",
+    "redis_auth_configure.py",
 ])
 
 _COMPATIBLE = [

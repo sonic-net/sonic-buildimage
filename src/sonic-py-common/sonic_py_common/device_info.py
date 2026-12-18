@@ -599,6 +599,10 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
 
     # Check for 'hwsku.json' file presence first
     hwsku_json_file = os.path.join(hwsku_path, HWSKU_JSON_FILE)
+    if asic:
+        asic_hwsku_json_file = os.path.join(hwsku_path, asic, HWSKU_JSON_FILE)
+        if os.path.isfile(asic_hwsku_json_file):
+            hwsku_json_file = asic_hwsku_json_file
 
     # if 'hwsku.json' file is available, Check for 'platform.json' file presence,
     # if 'platform.json' is available, APPEND it. Otherwise, SKIP it.
@@ -803,15 +807,21 @@ def is_chassis_config_absent():
     return False
 
 
-def is_voq_chassis():
-    switch_type = get_localhost_info('switch_type')
+def _get_chassis_metadata_field(field, localhost_metadata):
+    if localhost_metadata is None:
+        return get_localhost_info(field)
+    return localhost_metadata.get(field)
+
+
+def is_voq_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
     single_voq = is_chassis_config_absent()
 
     return bool(switch_type and (switch_type == 'voq' or switch_type == 'fabric') and not single_voq)
 
 
-def is_packet_chassis():
-    switch_type = get_localhost_info('switch_type')
+def is_packet_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
     return True if switch_type and switch_type == 'chassis-packet' else False
 
 
@@ -831,9 +841,9 @@ def is_disaggregated_chassis():
         return False
 
 
-def is_virtual_chassis():
-    switch_type = get_localhost_info('switch_type')
-    asic_type = get_platform_info().get('asic_type')
+def is_virtual_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
+    asic_type = (get_sonic_version_info() or {}).get('asic_type')
     # A single-asic "pizza box" VOQ vlab has switch_type=voq but no chassis_db
     # config (chassisdb.conf absent), so it is not a virtual chassis.
     single_asic = is_chassis_config_absent()
@@ -843,10 +853,11 @@ def is_virtual_chassis():
         return False
 
 
-def is_chassis():
-    if get_localhost_info('type') == 'SpineRouter':
+def is_chassis(localhost_metadata=None):
+    if _get_chassis_metadata_field('type', localhost_metadata) == 'SpineRouter':
         return True
-    return (is_voq_chassis() and not is_disaggregated_chassis()) or is_packet_chassis() or is_virtual_chassis()
+    return ((is_voq_chassis(localhost_metadata) and not is_disaggregated_chassis())
+            or is_packet_chassis(localhost_metadata) or is_virtual_chassis(localhost_metadata))
 
 
 def is_smartswitch():
@@ -1018,13 +1029,21 @@ def get_smartswitch_midplane_ip():
     return None
 
 
-def get_device_runtime_metadata():
-    chassis_metadata = {}
-    if is_chassis():
-        chassis_metadata = {'CHASSIS_METADATA': {'module_type' : 'supervisor' if is_supervisor() else 'linecard',
-                                                'chassis_type': 'voq' if is_voq_chassis() else 'packet'}}
+def get_device_runtime_metadata(hwsku=None, localhost_metadata=None):
+    chassis_options = {}
+    if localhost_metadata is not None:
+        chassis_options['localhost_metadata'] = localhost_metadata
+        hwsku = hwsku or localhost_metadata.get('hwsku')
 
-    port_metadata = {'ETHERNET_PORTS_PRESENT': True if get_path_to_port_config_file(hwsku=None, asic="0" if is_multi_npu() else None) else False}
+    chassis_metadata = {}
+    if is_chassis(**chassis_options):
+        chassis_metadata = {'CHASSIS_METADATA': {'module_type' : 'supervisor' if is_supervisor() else 'linecard',
+                                                'chassis_type': 'voq' if is_voq_chassis(**chassis_options) else 'packet'}}
+
+    has_ports = False
+    if hwsku or localhost_metadata is None:
+        has_ports = bool(get_path_to_port_config_file(hwsku=hwsku, asic="0" if is_multi_npu() else None))
+    port_metadata = {'ETHERNET_PORTS_PRESENT': has_ports}
     macsec_support_metadata = {'MACSEC_SUPPORTED': True if is_macsec_supported() else False}
     runtime_metadata = {}
     runtime_metadata.update(chassis_metadata)
