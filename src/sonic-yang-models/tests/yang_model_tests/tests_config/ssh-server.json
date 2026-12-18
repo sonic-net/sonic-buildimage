@@ -28,6 +28,15 @@
             }
         }
     },
+    "SSH_SERVER_VALID_PORTS_MAX": {
+        "sonic-ssh-server:sonic-ssh-server": {
+            "sonic-ssh-server:SSH_SERVER": {
+                "POLICIES":{
+                    "ports": "22,65535"
+                }
+            }
+        }
+    },
     "SSH_SERVER_PERMIT_ROOT_YES": {
         "sonic-ssh-server:sonic-ssh-server": {
             "sonic-ssh-server:SSH_SERVER": {
@@ -96,6 +105,24 @@
             "sonic-ssh-server:SSH_SERVER": {
                 "POLICIES":{
                     "ports": "22.222"
+                }
+            }
+        }
+    },
+    "SSH_SERVER_INVALID_PORTS_3": {
+        "sonic-ssh-server:sonic-ssh-server": {
+            "sonic-ssh-server:SSH_SERVER": {
+                "POLICIES":{
+                    "ports": "65536"
+                }
+            }
+        }
+    },
+    "SSH_SERVER_INVALID_PORTS_4": {
+        "sonic-ssh-server:sonic-ssh-server": {
+            "sonic-ssh-server:SSH_SERVER": {
+                "POLICIES":{
+                    "ports": "22,65536"
                 }
             }
         }
