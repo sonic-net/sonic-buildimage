@@ -11,7 +11,10 @@ IMAGENAME=$1
 collect_version_files $POST_VERSION_PATH
 
 #Save the cache file for exporting it to host.
-tar -C ${PKG_CACHE_PATH} --exclude=cache.tgz -zcvf /cache.tgz .
+#collect_docker_version_files.sh exports and removes it only when SONIC_VERSION_CACHE is set.
+if [ ! -z "${SONIC_VERSION_CACHE}" ]; then
+	tar -C ${PKG_CACHE_PATH} --exclude=cache.tgz -zcvf /cache.tgz .
+fi
 
 [ -d $BUILD_VERSION_PATH ] && [ ! -z "$(ls -A $BUILD_VERSION_PATH)" ] && cp -rf $BUILD_VERSION_PATH/* $POST_VERSION_PATH
 rm -rf $BUILD_VERSION_PATH/*
