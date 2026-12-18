@@ -5,9 +5,7 @@ import os
 import random
 import re
 import subprocess
-import yaml
 from typing import List, Optional
-from natsort import natsorted
 from sonic_py_common.general import getstatusoutput_noshell_pipe
 from swsscommon.swsscommon import ConfigDBConnector, SonicV2Connector
 
@@ -28,6 +26,14 @@ CPO_FILE = "cpo.json"
 
 BMC_BUILD_CONFIG_FILE = '/etc/sonic/bmc_config.json'
 GLOBAL_BMC_DATA_FILE = '/etc/sonic/bmc.json'
+
+# BMC OS file name, located in the hardware SKU directory
+BMC_OS_FILE = 'bmc_os.json'
+
+BMC_OS_OPENBMC = 'openbmc'
+BMC_OS_SONIC = 'sonic'
+BMC_OS_DEFAULT = BMC_OS_SONIC
+_VALID_BMC_OS_VALUES = frozenset({BMC_OS_OPENBMC, BMC_OS_SONIC})
 
 # Fabric port configuration file names
 FABRIC_MONITOR_CONFIG_FILE = "fabric_monitor_config.json"
@@ -66,11 +72,11 @@ sonic_ver_info = {}
 hw_info_dict = {}
 hwsku_info = None
 
-def get_localhost_info(field, config_db=None):
+def get_localhost_info(field, config_db=None, use_tcp=True):
     try:
         # TODO: enforce caller to provide config_db explicitly and remove its default value
         if not config_db:
-            config_db = ConfigDBConnector()
+            config_db = ConfigDBConnector(use_unix_socket_path=not use_tcp)
             config_db.connect()
 
         metadata = config_db.get_table('DEVICE_METADATA')
@@ -83,8 +89,8 @@ def get_localhost_info(field, config_db=None):
     return None
 
 
-def get_hostname():
-    return get_localhost_info('hostname')
+def get_hostname(use_tcp=True):
+    return get_localhost_info('hostname', use_tcp=use_tcp)
 
 
 def get_machine_info():
@@ -205,7 +211,11 @@ def get_platform_json_data():
     if not platform:
         return None
 
-    platform_path = get_path_to_platform_dir()
+    try:
+        platform_path = get_path_to_platform_dir()
+    except OSError:
+        return None
+
     if not platform_path:
         return None
 
@@ -224,19 +234,22 @@ def get_platform_json_data():
 
 def get_cpo_data() -> Optional[dict]:
     """
-    Retrieve the data from the cpo.json file.
+    Retrieve the data from the cpo.json file in the platform directory.
 
-    Locates the file using a two-stage lookup: a hwsku-specific file takes
-    precedence over a platform-wide file. Lane fields are normalized from
-    comma-separated strings ("41,42") into lists of ints ([41, 42]); all
-    other fields, including vendor-specific ones, are returned verbatim.
-    None is returned if the file does not exist or cannot be parsed.
+    Lane fields are normalized from comma-separated strings ("41,42") into
+    lists of ints ([41, 42]); all other fields, including vendor-specific
+    ones, are returned verbatim. None is returned if the file does not exist
+    or cannot be parsed.
     """
     if not get_platform():
         return None
 
-    cpo_file = _find_cpo_file()
-    if not cpo_file:
+    try:
+        cpo_file = os.path.join(get_path_to_platform_dir(), CPO_FILE)
+    except OSError:
+        return None
+
+    if not os.path.isfile(cpo_file):
         return None
 
     try:
@@ -248,35 +261,6 @@ def get_cpo_data() -> Optional[dict]:
 
     _normalize_cpo_data(cpo_data)
     return cpo_data
-
-
-def _find_cpo_file() -> Optional[str]:
-    """
-    Locate cpo.json, preferring the hwsku directory over the
-    platform directory.
-    Returns the path to the first cpo.json found, or None.
-    """
-    try:
-        hwsku_dir = get_path_to_hwsku_dir()
-    except (OSError, TypeError):
-        hwsku_dir = None
-
-    if hwsku_dir:
-        hwsku_file = os.path.join(hwsku_dir, CPO_FILE)
-        if os.path.isfile(hwsku_file):
-            return hwsku_file
-
-    try:
-        platform_dir = get_path_to_platform_dir()
-    except OSError:
-        platform_dir = None
-
-    if platform_dir:
-        platform_file = os.path.join(platform_dir, CPO_FILE)
-        if os.path.isfile(platform_file):
-            return platform_file
-
-    return None
 
 
 def _parse_lane_string(lane_string: str) -> List[int]:
@@ -615,6 +599,10 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
 
     # Check for 'hwsku.json' file presence first
     hwsku_json_file = os.path.join(hwsku_path, HWSKU_JSON_FILE)
+    if asic:
+        asic_hwsku_json_file = os.path.join(hwsku_path, asic, HWSKU_JSON_FILE)
+        if os.path.isfile(asic_hwsku_json_file):
+            hwsku_json_file = asic_hwsku_json_file
 
     # if 'hwsku.json' file is available, Check for 'platform.json' file presence,
     # if 'platform.json' is available, APPEND it. Otherwise, SKIP it.
@@ -646,6 +634,47 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
 
     return None
 
+def get_path_to_system_port_config_file(hwsku=None, asic=None):
+    """
+    Retrieves the path to the device's port configuration file that has system port info
+    Args:
+        hwsku: a string, it is allowed to be passed in args because when loading the
+              initial configuration on the device, the HwSKU is not yet present in ConfigDB.
+        asic: a string , asic argument should be passed on multi-ASIC devices only,
+              it should be omitted on single-ASIC platforms.
+    Returns:
+        A string containing the path the the device's system port configuration file
+    """
+
+    """
+    This platform check is performed to make sure we return a None
+    in case of unit-tests within sonic-cfggen where platform is not expected to be
+    present because tests are not run on actual Hardware/Container.
+    TODO: refactor sonic-cfggen such that we can remove this check
+    """
+
+    platform = get_platform()
+    if not platform:
+        return None
+
+    if hwsku:
+        platform_path = get_path_to_platform_dir()
+        hwsku_path = os.path.join(platform_path, hwsku)
+    else:
+        (_, hwsku_path) = get_paths_to_platform_and_hwsku_dirs()
+
+    # Check for 'port_config.ini' file presence
+    port_configs = None
+    if asic:
+       port_configs = os.path.join(hwsku_path, asic, PORT_CONFIG_FILE)
+    else:
+        port_configs = os.path.join(hwsku_path, PORT_CONFIG_FILE)
+
+    if not os.path.isfile(port_configs):
+        port_configs = None
+
+    return port_configs
+
 def get_sonic_version_info():
     if not os.path.isfile(SONIC_VERSION_YAML_PATH):
         return None
@@ -654,6 +683,7 @@ def get_sonic_version_info():
     if sonic_ver_info:
         return sonic_ver_info
 
+    import yaml  # lazy: keep yaml (~3.2MB) off the module import surface
     with open(SONIC_VERSION_YAML_PATH) as stream:
         if yaml.__version__ >= "5.1":
             sonic_ver_info = yaml.full_load(stream)
@@ -670,45 +700,57 @@ def get_sonic_version_file():
 
 
 # Get hardware information
-def get_platform_info(config_db=None):
+def get_platform_info(config_db=None, use_tcp=True):
     """
-    This function is used to get the HW info helper function
+    Get hardware information. Cache complete results for the default host lookup.
     """
     global hw_info_dict
 
-    if hw_info_dict:
+    use_host_cache = config_db is None
+    if use_host_cache and hw_info_dict:
         return hw_info_dict
 
     from .multi_asic import get_asic_presence_list
 
     version_info = get_sonic_version_info()
 
-    hw_info_dict['platform'] = get_platform()
-    hw_info_dict['hwsku'] = get_hwsku()
+    hw_info = {}
+    if use_host_cache:
+        hw_info['platform'] = get_platform(config_db=None)
+        hw_info['hwsku'] = hwsku_info
+    else:
+        hw_info['platform'] = get_platform()
+        hw_info['hwsku'] = get_hwsku()
     if version_info:
-        hw_info_dict['asic_type'] = version_info.get('asic_type')
+        hw_info['asic_type'] = version_info.get('asic_type')
     try:
-        hw_info_dict['asic_count'] = len(get_asic_presence_list())
+        hw_info['asic_count'] = len(get_asic_presence_list())
     except:
-        hw_info_dict['asic_count'] = 'N/A'
+        hw_info['asic_count'] = 'N/A'
 
     try:
         # TODO: enforce caller to provide config_db explicitly and remove its default value
-        if not config_db:
-            config_db = ConfigDBConnector()
+        if use_host_cache:
+            config_db = ConfigDBConnector(use_unix_socket_path=not use_tcp)
             config_db.connect()
 
         metadata = config_db.get_table('DEVICE_METADATA')["localhost"]
+        if use_host_cache:
+            if not hw_info['platform']:
+                hw_info['platform'] = metadata.get('platform')
+            hw_info['hwsku'] = metadata.get('hwsku') or hw_info['hwsku']
         switch_type = metadata.get('switch_type')
         if switch_type:
-            hw_info_dict['switch_type'] = switch_type
+            hw_info['switch_type'] = switch_type
+        if use_host_cache and hw_info['platform'] and hw_info['hwsku']:
+            hw_info_dict = hw_info
     except Exception:
         pass
 
-    return hw_info_dict
+    return hw_info
 
 
-def get_chassis_info():
+def get_chassis_info(use_tcp=True):
     """
     This function is used to get the Chassis serial / model / rev number
     """
@@ -717,7 +759,7 @@ def get_chassis_info():
 
     try:
         # Init statedb connection
-        db = SonicV2Connector()
+        db = SonicV2Connector(use_unix_socket_path=not use_tcp)
         db.connect(db.STATE_DB)
         table = CHASSIS_INFO_TABLE.format(1)
 
@@ -765,15 +807,21 @@ def is_chassis_config_absent():
     return False
 
 
-def is_voq_chassis():
-    switch_type = get_localhost_info('switch_type')
+def _get_chassis_metadata_field(field, localhost_metadata):
+    if localhost_metadata is None:
+        return get_localhost_info(field)
+    return localhost_metadata.get(field)
+
+
+def is_voq_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
     single_voq = is_chassis_config_absent()
 
     return bool(switch_type and (switch_type == 'voq' or switch_type == 'fabric') and not single_voq)
 
 
-def is_packet_chassis():
-    switch_type = get_localhost_info('switch_type')
+def is_packet_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
     return True if switch_type and switch_type == 'chassis-packet' else False
 
 
@@ -793,19 +841,23 @@ def is_disaggregated_chassis():
         return False
 
 
-def is_virtual_chassis():
-    switch_type = get_platform_info().get('switch_type')
-    asic_type = get_platform_info().get('asic_type')
-    if asic_type == "vs" and switch_type in ["dummy-sup", "voq", "chassis-packet"]:
+def is_virtual_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
+    asic_type = (get_sonic_version_info() or {}).get('asic_type')
+    # A single-asic "pizza box" VOQ vlab has switch_type=voq but no chassis_db
+    # config (chassisdb.conf absent), so it is not a virtual chassis.
+    single_asic = is_chassis_config_absent()
+    if asic_type == "vs" and switch_type in ["dummy-sup", "voq", "chassis-packet"]  and not single_asic:
         return True
     else:
         return False
 
 
-def is_chassis():
-    if get_localhost_info('type') == 'SpineRouter':
+def is_chassis(localhost_metadata=None):
+    if _get_chassis_metadata_field('type', localhost_metadata) == 'SpineRouter':
         return True
-    return (is_voq_chassis() and not is_disaggregated_chassis()) or is_packet_chassis() or is_virtual_chassis()
+    return ((is_voq_chassis(localhost_metadata) and not is_disaggregated_chassis())
+            or is_packet_chassis(localhost_metadata) or is_virtual_chassis(localhost_metadata))
 
 
 def is_smartswitch():
@@ -886,7 +938,7 @@ def is_macsec_supported():
     if platform_env_conf_file_path is None:
         return supported
 
-    # Else open the file check for keyword - macsec_enabled -
+    # Else open the file check for keyword - generate system port config -
     with open(platform_env_conf_file_path) as platform_env_conf_file:
         for line in platform_env_conf_file:
             tokens = line.split('=')
@@ -897,6 +949,46 @@ def is_macsec_supported():
                 break
     return int(supported)
 
+# Check if this platform needs to generate voq configs.
+def is_generate_voq():
+    platform_env_conf_file_path = get_platform_env_conf_file_path()
+
+    # platform_env.conf file not present for platform
+    if platform_env_conf_file_path is None:
+        return False
+
+    # Else open the file check for keyword - macsec_enabled -
+    with open(platform_env_conf_file_path) as platform_env_conf_file:
+        for line in platform_env_conf_file:
+            tokens = line.split('=')
+            if len(tokens) < 2:
+               continue
+            if tokens[0].lower() == 'generate_system_port_config':
+                val = tokens[1].strip()
+                if val == '1':
+                    return True
+
+    return False
+
+# Get voq cofig data - number of cores
+def get_num_asic_cores():
+    platform_env_conf_file_path = get_platform_env_conf_file_path()
+
+    num_cores = 0
+    # platform_env.conf file not present for platform
+    if platform_env_conf_file_path is None:
+        return num_cores
+
+    # Else open the file check for keyword - macsec_enabled -
+    with open(platform_env_conf_file_path) as platform_env_conf_file:
+        for line in platform_env_conf_file:
+            tokens = line.split('=')
+            if len(tokens) < 2:
+               continue
+            if tokens[0].lower() == 'num_cores':
+                num_cores = int(tokens[1].strip())
+
+    return num_cores
 # Get the chassis_db_address from the file /etc/sonic/chassisdb_address
 def get_chassis_db_address():
     chassis_db_address_file_path = "/etc/sonic/chassisdb_address"
@@ -937,13 +1029,21 @@ def get_smartswitch_midplane_ip():
     return None
 
 
-def get_device_runtime_metadata():
-    chassis_metadata = {}
-    if is_chassis():
-        chassis_metadata = {'CHASSIS_METADATA': {'module_type' : 'supervisor' if is_supervisor() else 'linecard',
-                                                'chassis_type': 'voq' if is_voq_chassis() else 'packet'}}
+def get_device_runtime_metadata(hwsku=None, localhost_metadata=None):
+    chassis_options = {}
+    if localhost_metadata is not None:
+        chassis_options['localhost_metadata'] = localhost_metadata
+        hwsku = hwsku or localhost_metadata.get('hwsku')
 
-    port_metadata = {'ETHERNET_PORTS_PRESENT': True if get_path_to_port_config_file(hwsku=None, asic="0" if is_multi_npu() else None) else False}
+    chassis_metadata = {}
+    if is_chassis(**chassis_options):
+        chassis_metadata = {'CHASSIS_METADATA': {'module_type' : 'supervisor' if is_supervisor() else 'linecard',
+                                                'chassis_type': 'voq' if is_voq_chassis(**chassis_options) else 'packet'}}
+
+    has_ports = False
+    if hwsku or localhost_metadata is None:
+        has_ports = bool(get_path_to_port_config_file(hwsku=hwsku, asic="0" if is_multi_npu() else None))
+    port_metadata = {'ETHERNET_PORTS_PRESENT': has_ports}
     macsec_support_metadata = {'MACSEC_SUPPORTED': True if is_macsec_supported() else False}
     runtime_metadata = {}
     runtime_metadata.update(chassis_metadata)
@@ -964,6 +1064,7 @@ def get_namespaces():
     In a multi NPU platform, each NPU is in a Linux Namespace.
     This method returns list of all the Namespace present on the device
     """
+    from natsort import natsorted  # lazy: keep this ~4.2MB dependency off the module import surface
     ns_list = []
     for path in glob.glob(NAMESPACE_PATH_GLOB):
         ns = os.path.basename(path)
@@ -1070,7 +1171,7 @@ def get_system_mac(namespace=None, hostname=None):
 
         (mac, err) = run_command(syseeprom_cmd)
         hw_mac_entry_outputs.append((mac, err))
-    elif (version_info['asic_type'] in ['marvell-prestera', 'nokia-vs']):
+    elif (version_info['asic_type'] in ['marvell-prestera', 'nokia-vs', 'micas-vs']):
         # Try valid mac in eeprom, else fetch it from eth0
         machine_key = "onie_machine"
         machine_vars = get_machine_info()
@@ -1169,8 +1270,8 @@ def get_system_routing_stack():
 
 
 # Check if System warm reboot or Container warm restart is enabled.
-def is_warm_restart_enabled(container_name):
-    state_db = SonicV2Connector(host='127.0.0.1')
+def is_warm_restart_enabled(container_name, use_tcp=True):
+    state_db = SonicV2Connector(use_unix_socket_path=not use_tcp, host='127.0.0.1')
     state_db.connect(state_db.STATE_DB, False)
 
     TABLE_NAME_SEPARATOR = '|'
@@ -1224,6 +1325,27 @@ def get_bmc_address():
     if not bmc_data:
         return None
     return bmc_data.get('bmc_addr')
+
+
+def get_bmc_os():
+    """
+    Return the BMC operating system used for Switch-Host communication.
+
+    Reads 'os' from bmc_os.json in the hardware SKU directory. When the file
+    is missing, unreadable or holds an invalid value, returns BMC_OS_DEFAULT (sonic).
+
+    Returns:
+        BMC_OS_OPENBMC or BMC_OS_SONIC.
+    """
+    try:
+        bmc_os_file = os.path.join(get_path_to_hwsku_dir(), BMC_OS_FILE)
+        with open(bmc_os_file, "r") as f:
+            bmc_os = json.load(f).get('os')
+        if bmc_os in _VALID_BMC_OS_VALUES:
+            return bmc_os
+    except Exception:
+        pass
+    return BMC_OS_DEFAULT
 
 
 def get_switch_host_address():
@@ -1381,11 +1503,13 @@ def get_expected_asic_list():
     asic_list = []
 
     asic_list_file = get_expected_asic_list_file_path()
+    if asic_list_file is None or not os.path.exists(asic_list_file):
+        return asic_list
 
+    import yaml  # lazy: keep yaml (~3.2MB) off the module import surface
     try:
-        if asic_list_file is not None and os.path.exists(asic_list_file):
-            with open(asic_list_file, 'r') as file:
-                asic_list = yaml.safe_load(file)
+        with open(asic_list_file) as file:
+            asic_list = yaml.safe_load(file)
 
         # Ensure it's a list
         if not isinstance(asic_list, list):

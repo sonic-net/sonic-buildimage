@@ -148,6 +148,7 @@ class Sysmonitor(ThreadTaskBase):
         self.dnsrvs_name = set()
         self.state_db = None
         self.config_db = None
+        self._last_hwsku = None
         self.config = Config()
         self.myQ = queue.Queue()
 
@@ -251,17 +252,28 @@ class Sysmonitor(ThreadTaskBase):
                 feature_table = self.config_db.get_table("FEATURE")
                 device_config = {}
                 device_config['DEVICE_METADATA'] = self.config_db.get_table('DEVICE_METADATA')
-                device_config.update(device_info.get_device_runtime_metadata())
-                for srv, fields in feature_table.items():
-                    if 'state' not in fields:
-                        success = False
-                        logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
-                        break
-                    state = self.get_render_value_for_field(fields["state"], device_config, ['enabled', 'disabled', 'always_enabled', 'always_disabled'])
-                    if state not in ["disabled", "always_disabled"]:
-                        srvext = srv + ".service"
-                        if srvext not in dir_list:
-                            dir_list.append(srvext)
+                localhost_metadata = device_config['DEVICE_METADATA'].get('localhost', {})
+                if not localhost_metadata and not self._last_hwsku:
+                    success = False
+                    logger.log_warning("DEVICE_METADATA|localhost is not ready, retrying FEATURE rendering")
+                else:
+                    # CONFIG_DB can briefly omit the HWSKU during a config reload.
+                    self._last_hwsku = localhost_metadata.get('hwsku') or self._last_hwsku
+                    device_config.update(device_info.get_device_runtime_metadata(
+                        hwsku=self._last_hwsku, localhost_metadata=localhost_metadata
+                    ))
+                    for srv, fields in feature_table.items():
+                        if 'state' not in fields:
+                            success = False
+                            logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
+                            break
+                        state = self.get_render_value_for_field(
+                            fields["state"], device_config, ['enabled', 'disabled', 'always_enabled', 'always_disabled']
+                        )
+                        if state not in ["disabled", "always_disabled"]:
+                            srvext = srv + ".service"
+                            if srvext not in dir_list:
+                                dir_list.append(srvext)
             except:
                 success = False
             if not success:
@@ -447,8 +459,18 @@ class Sysmonitor(ThreadTaskBase):
 
     #Displays the system ready status message on console
     def print_console_message(self, message):
-        with open('/dev/console', 'w') as console:
-            console.write("\n{} {}\n".format(datetime.now().strftime("%b %d %H:%M:%S.%f"), message))
+        # /dev/console is a best-effort, out-of-band notification: on some
+        # platforms (e.g. a virtual/simulated serial console) a write
+        # can transiently fail with OSError/IOError (such as EIO) even
+        # though the system status itself was already published via
+        # syslog and STATE_DB above. Do not let that surface as an ERR in
+        # the main event loop; fall back to a syslog NOTICE with the same
+        # message so it is not lost when the console write fails.
+        try:
+            with open('/dev/console', 'w') as console:
+                console.write("\n{} {}\n".format(datetime.now().strftime("%b %d %H:%M:%S.%f"), message))
+        except (OSError, IOError):
+            logger.log_notice("\n{} {}\n".format(datetime.now().strftime("%b %d %H:%M:%S.%f"), message))
 
     #Publish the system ready status message on logger,console and state db
     def publish_system_status(self, astate):
