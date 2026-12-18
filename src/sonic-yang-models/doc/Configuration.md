@@ -2684,11 +2684,15 @@ The REDFISH table configures the Redfish server (bmcweb) of the redfish containe
 
 REDFISH|certs holds the paths the TLS certificates are delivered to and the trusted client names. Unless server_crt, server_key and ca_crt are all set, no certificates are staged for the server.
 
+The certificate paths must be under `/etc/sonic/`, where certificates are delivered and which is mounted read-only into the redfish container, and must not contain a `.` or `..` segment.
+
+In client_crt_cname, an exact name may hold any character except a comma. Whitespace around an entry and empty entries are ignored. An entry that starts with `*` must be a wildcard, that is `*.` followed by a suffix. When the list is unset or empty, every common name is refused.
+
 | Field            | Description                                                                                                       | Mandatory | Default |
 |------------------|-------------------------------------------------------------------------------------------------------------------|-----------|---------|
-| server_crt       | Local path of the server certificate                                                                              |           |         |
-| server_key       | Local path of the server private key                                                                              |           |         |
-| ca_crt           | Local path of the CA certificate used to verify client certificates                                               |           |         |
+| server_crt       | Path of the server certificate, under `/etc/sonic/`                                                               |           |         |
+| server_key       | Path of the server private key, under `/etc/sonic/`                                                               |           |         |
+| ca_crt           | Path of the CA certificate used to verify client certificates, under `/etc/sonic/`                                |           |         |
 | client_crt_cname | Comma separated list of trusted client certificate common names, exact or wildcard of the form `*.example.com`     |           |         |
 
 REDFISH|config
