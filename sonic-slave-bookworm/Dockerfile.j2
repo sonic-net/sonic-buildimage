@@ -612,9 +612,6 @@ RUN pip3 install setuptools==66.1.1 setuptools-scm==8.0.4 setuptools-scm-git-arc
 
 RUN eatmydata apt-get install -y xsltproc
 
-# Install dependencies for isc-dhcp-relay build
-RUN eatmydata apt-get -y build-dep isc-dhcp
-
 # Install vim
 RUN eatmydata apt-get install -y vim
 

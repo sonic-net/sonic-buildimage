@@ -395,7 +395,7 @@ function postStartAction()
                 if [[ -x /usr/local/bin/db_migrator.py ]]; then
                     # Migrate the DB to the latest schema version if needed
                     if [ -z "$DEV" ]; then
-                        /usr/local/bin/db_migrator.py -o migrate
+                        /usr/local/bin/db_migrator.py -o migrate || return 1
                     fi
                 fi
                 # set CONFIG_DB_INITIALIZED to indicate end of config load and migration

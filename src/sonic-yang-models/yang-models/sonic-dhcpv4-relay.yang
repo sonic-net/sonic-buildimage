@@ -71,9 +71,14 @@ module sonic-dhcpv4-relay {
                 }
 
                 leaf server_vrf {
-                    description "Server VRF";
-                    type leafref {
-                        path "/vrf:sonic-vrf/vrf:VRF/vrf:VRF_LIST/vrf:name";
+                    description "Server VRF; default selects the default routing table without a VRF entry";
+                    type union {
+                        type enumeration {
+                            enum default;
+                        }
+                        type leafref {
+                            path "/vrf:sonic-vrf/vrf:VRF/vrf:VRF_LIST/vrf:name";
+                        }
                     }
                     must "(current()/../server_id_override = 'enable' and
                            current()/../link_selection = 'enable')" {

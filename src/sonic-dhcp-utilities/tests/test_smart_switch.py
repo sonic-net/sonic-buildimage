@@ -1,9 +1,8 @@
 import json
 import pytest
 from pathlib import Path
-from common_utils import MockConfigDb, dhcprelayd_refresh_dhcrelay_test, dhcprelayd_proceed_with_check_res_test
+from common_utils import MockConfigDb
 from dhcp_utilities.dhcpservd.dhcp_lease import KeaDhcp4LeaseHandler
-from dhcp_utilities.dhcprelayd.dhcprelayd import DHCP_SERVER_CHECKER, MID_PLANE_CHECKER
 from dhcp_utilities.dhcpservd.dhcp_cfggen import DhcpServCfgGenerator
 from dhcp_utilities.common.utils import DhcpDbConnector
 from unittest.mock import patch
@@ -132,22 +131,6 @@ expected_lease = {
        'lease_start': '1718052309'
     }
 }
-
-
-def test_dhcprelayd_refresh_dhcrelay(mock_swsscommon_dbconnector_init):
-    expected_checkers = set(["MidPlaneTableEventChecker"])
-    dhcprelayd_refresh_dhcrelay_test(expected_checkers, True, mock_get_config_db_table)
-
-
-@pytest.mark.parametrize("feature_enabled", [True, False])
-@pytest.mark.parametrize("feature_res", [True, False, None])
-@pytest.mark.parametrize("dhcp_server_res", [True, False, None])
-def test_dhcprelayd_proceed_with_check_res(mock_swsscommon_dbconnector_init, mock_swsscommon_table_init,
-                                           feature_enabled, feature_res, dhcp_server_res):
-    enabled_checkers = set([DHCP_SERVER_CHECKER, MID_PLANE_CHECKER])
-    expected_checkers = set([DHCP_SERVER_CHECKER, MID_PLANE_CHECKER])
-    dhcprelayd_proceed_with_check_res_test(enabled_checkers, feature_enabled, feature_res, dhcp_server_res,
-                                           None, True, expected_checkers)
 
 
 def test_dhcp_dhcp_cfggen_generate(mock_swsscommon_dbconnector_init, mock_parse_port_map_alias):

@@ -570,8 +570,8 @@ class TestConfigDhcpv4Relay(object):
 
         db.cfgdb.set_entry.reset_mock()
 
-    def test_config_dhcpv4_relay_with_legacy_relay_running(self, mock_cfgdb):
-        """Configuration is updated but has no effect while the legacy relay runs"""
+    def test_config_dhcpv4_relay_ignores_retired_selector(self, mock_cfgdb):
+        """A saved ISC selector does not disable native configuration."""
         runner = CliRunner()
         db = Db()
         db.cfgdb = mock_cfgdb
@@ -581,7 +581,7 @@ class TestConfigDhcpv4Relay(object):
             result = runner.invoke(dhcp_relay.dhcpv4_relay.commands["add"],
                                    ["--dhcpv4-servers", "3.3.3.3", "Vlan200"], obj=db)
             assert result.exit_code == 0
-            assert result.output == config_dhcpv4_relay_add_output + config_dhcpv4_relay_inactive_notice
+            assert result.output == config_dhcpv4_relay_add_output
             assert mock_cfgdb.get_entry("DHCPV4_RELAY", "Vlan200") == {"dhcpv4_servers": ["3.3.3.3"]}
             assert mock_run_command.call_count == 0
 

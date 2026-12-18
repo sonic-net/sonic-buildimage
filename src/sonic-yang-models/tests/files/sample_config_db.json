@@ -451,7 +451,6 @@
                 "hostname": "asw.dc",
                 "bgp_asn": "64850",
                 "hwsku": "Stone",
-                "buffer_model": "dynamic",
                 "cloudtype": "Public",
                 "region": "usfoo",
                 "asic_name": "Asic0",
@@ -469,7 +468,8 @@
                 "nexthop_group": "disabled",
                 "zebra_nexthop": "disabled",
                 "use_template_render_for_restore": "true",
-                "dpu_auto_recovery": "enable"
+                "dpu_auto_recovery": "enable",
+                "has_sonic_dhcpv4_relay": "True"
             }
         },
         "VLAN": {
@@ -481,9 +481,6 @@
             },
             "Vlan111": {
                 "description": "svlan",
-                "dhcp_servers": [
-                    "10.222.72.116"
-                ],
                 "dhcpv6_servers": [
                     "2a04:5555:41::11"
                 ],
@@ -493,9 +490,6 @@
             },
             "Vlan777": {
                 "description": "pvlan",
-                "dhcp_servers": [
-                    "10.222.72.116"
-                ],
                 "dhcpv6_servers": [
                     "2a04:5555:41::11"
                 ],
@@ -505,9 +499,6 @@
             },
             "Vlan12": {
                 "description": "mclag session ve",
-                "dhcp_servers": [
-                    "12.1.1.1"
-                ],
                 "vlanid": "12",
                 "mtu": "9216",
                 "admin_status": "up"
@@ -516,7 +507,6 @@
                 "description": "dhcpv4 relay",
                 "vlanid": "222"
             }
-
         },
         "DEVICE_NEIGHBOR": {
             "Ethernet112": {

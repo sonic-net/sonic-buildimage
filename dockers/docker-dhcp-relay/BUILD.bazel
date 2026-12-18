@@ -40,7 +40,6 @@ _COMPATIBLE = [
 ]
 
 _SOURCE_TARS = {
-    "isc-dhcp-relay": "@isc_dhcp//:isc-dhcp-relay.runtime",
     "sonic-dhcp4relay": "@sonic_dhcp_relay//dhcp4relay:runtime",
     "sonic-dhcp6relay": "@sonic_dhcp_relay//dhcp6relay:runtime",
     "sonic-dhcpmon": "@sonic_dhcpmon//:runtime",
@@ -98,13 +97,11 @@ installed_packages(
     base = "//dockers/docker-config-engine-trixie:docker-config-engine-trixie",
     controls = [label + ":control" for label in RUNTIME_INPUTS["dhcp_relay_runtime_debian"]["amd64"].values()],
     owner_metadata = [
-        "@isc_dhcp//:runtime_packages.json",
         "@sonic_dhcp_relay//:dhcp4_metadata",
         "@sonic_dhcp_relay//:dhcp6_metadata",
         "@sonic_dhcpmon//:monitor_metadata",
     ],
     source_modules = {
-        "isc-dhcp": "@image_source_modules//:isc-dhcp.MODULE.bazel",
         "sonic-dhcp-relay": "@image_source_modules//:sonic-dhcp-relay.MODULE.bazel",
         "sonic-dhcpmon": "@image_source_modules//:sonic-dhcpmon.MODULE.bazel",
     },

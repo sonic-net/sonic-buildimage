@@ -304,7 +304,6 @@
     "hermetic_launcher": {"0.0.8": "m"},
     "hsflowd": {"2.1.26.sonic.1": "ms"},
     "iproute2": {"6.15.0.sonic.7": "ms"},
-    "isc-dhcp": {"4.4.3.sonic.1": "ms"},
     "jq.bzl": {"0.1.0": "m"},
     "jsoncpp": {"1.9.5": "m", "1.9.6": "m"},
     "libfuse": {"3.18.3": "m"},

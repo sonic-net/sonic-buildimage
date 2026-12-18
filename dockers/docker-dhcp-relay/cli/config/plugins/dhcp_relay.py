@@ -7,7 +7,6 @@ DHCPV6_SERVERS = "dhcpv6_servers"
 IPV6 = 6
 
 VLAN_TABLE = "VLAN"
-DHCPV4_SERVERS = "dhcp_servers"
 IPV4 = 4
 DHCPV4_RELAY_TBL_SERVERS = "dhcpv4_servers"
 DHCPV4_RELAY_TABLE = "DHCPV4_RELAY"
@@ -18,7 +17,6 @@ RELAY_TYPE_SONIC = "sonic"
 
 # Table and field holding the servers of each IP version and relay type
 RELAY_SERVERS_LOCATION = {
-    (IPV4, RELAY_TYPE_LEGACY): (VLAN_TABLE, DHCPV4_SERVERS),
     (IPV4, RELAY_TYPE_SONIC): (DHCPV4_RELAY_TABLE, DHCPV4_RELAY_TBL_SERVERS),
     (IPV6, RELAY_TYPE_LEGACY): (VLAN_TABLE, DHCPV6_SERVERS),
     (IPV6, RELAY_TYPE_SONIC): (DHCP_RELAY_TABLE, DHCPV6_SERVERS),
@@ -26,22 +24,13 @@ RELAY_SERVERS_LOCATION = {
 
 # Printed when the changed configuration is not used by the running relay
 INACTIVE_RELAY_NOTICE = {
-    (IPV4, RELAY_TYPE_LEGACY): "Legacy DHCPv4 Relay feature is not enabled, config is updated but has no effect until it is enabled",
-    (IPV4, RELAY_TYPE_SONIC): "New DHCPv4 Relay feature is not enabled, config is updated but has no effect until it is enabled",
     (IPV6, RELAY_TYPE_LEGACY): "Legacy DHCPv6 Relay feature is no longer supported, config is updated but has no effect",
 }
 
 relay_type_option = click.option(
     "--relay-type", required=False, type=click.Choice([RELAY_TYPE_LEGACY, RELAY_TYPE_SONIC]),
-    help="DHCP relay configuration to change, legacy (VLAN table) or sonic (DHCPV4_RELAY/DHCP_RELAY table). "
-         "Default is the configuration used by the running DHCP relay")
+    help="Use SONiC relay configuration. The legacy VLAN table is available for IPv6 only.")
 
-
-def check_sonic_dhcpv4_relay_flag(db):
-    table = db.cfgdb.get_entry("DEVICE_METADATA", "localhost")
-    if('has_sonic_dhcpv4_relay' in table and table['has_sonic_dhcpv4_relay'] == 'True'):
-        return True
-    return False
 
 def validate_ips(ctx, ips, ip_version):
     for ip in ips:
@@ -54,25 +43,16 @@ def validate_ips(ctx, ips, ip_version):
             ctx.fail("{} is not IPv{} address".format(ip, ip_version))
 
 
-def get_running_relay_type(db, ip_version):
-    # The DHCPv6 relay always reads DHCP_RELAY; nothing reads the legacy VLAN dhcpv6_servers field
-    if ip_version == IPV6 or check_sonic_dhcpv4_relay_flag(db):
-        return RELAY_TYPE_SONIC
-    return RELAY_TYPE_LEGACY
-
-
-def get_target_relay_type(db, ip_version, relay_type):
-    return relay_type if relay_type else get_running_relay_type(db, ip_version)
+def get_target_relay_type(ip_version, relay_type):
+    if ip_version == IPV4 and relay_type == RELAY_TYPE_LEGACY:
+        raise click.BadParameter("ISC DHCPv4 relay has been removed. Use --relay-type sonic or omit --relay-type.",
+                                 param_hint="--relay-type")
+    return relay_type or RELAY_TYPE_SONIC
 
 
 def validate_dhcp_server_disabled(db):
     if is_dhcp_server_enabled(db):
         click.get_current_context().fail("Cannot change ipv4 dhcp_relay configuration when dhcp_server feature is enabled")
-
-
-def validate_no_sonic_only_options(*options):
-    if any(option is not None for option in options):
-        click.get_current_context().fail("These parameters are applicable for new DHCPv4 Relay feature")
 
 
 def is_vlan_ip_configured(db, vlan_name, ip_version):
@@ -93,6 +73,8 @@ def validate_vlan_ready_for_relay(db, vlan_name, ip_version, relay_type):
 
 
 def get_other_relay_type_hint(db, vlan_name, ip, ip_version, relay_type):
+    if ip_version == IPV4:
+        return ""
     other_relay_type = RELAY_TYPE_SONIC if relay_type == RELAY_TYPE_LEGACY else RELAY_TYPE_LEGACY
     table_name, servers_field = RELAY_SERVERS_LOCATION[(ip_version, other_relay_type)]
     if ip in db.cfgdb.get_entry(table_name, vlan_name).get(servers_field, []):
@@ -123,14 +105,14 @@ def restart_dhcp_relay_service():
     clicommon.run_command(['systemctl', 'start', 'dhcp_relay'], display_cmd=False)
 
 
-def restart_relay_or_notify(db, changes):
+def restart_relay_or_notify(changes):
     """Restart dhcp_relay for changes the running relay reads only at startup, and tell the user about
     changes the running relay does not use. changes is a list of (ip_version, relay_type)."""
     restart = False
     for ip_version, relay_type in changes:
-        if relay_type != get_running_relay_type(db, ip_version):
+        if relay_type != RELAY_TYPE_SONIC:
             click.echo(INACTIVE_RELAY_NOTICE[(ip_version, relay_type)])
-        elif ip_version == IPV6 or relay_type == RELAY_TYPE_LEGACY:
+        elif ip_version == IPV6:
             # dhcp4relay follows DHCPV4_RELAY changes, the other relays read their configuration at startup
             restart = True
     if restart:
@@ -141,7 +123,7 @@ def restart_relay_or_notify(db, changes):
 
 
 def add_dhcp_relay(vid, dhcp_relay_ips, db, ip_version, relay_type=None):
-    relay_type = get_target_relay_type(db, ip_version, relay_type)
+    relay_type = get_target_relay_type(ip_version, relay_type)
     table_name, servers_field = RELAY_SERVERS_LOCATION[(ip_version, relay_type)]
     vlan_name = "Vlan{}".format(vid)
     ctx = click.get_current_context()
@@ -164,31 +146,11 @@ def add_dhcp_relay(vid, dhcp_relay_ips, db, ip_version, relay_type=None):
 
     write_relay_servers(db, vlan_name, table_name, servers_field, dhcp_servers)
     click.echo("Added DHCP relay address [{}] to {}".format(",".join(dhcp_relay_ips), vlan_name))
-    restart_relay_or_notify(db, [(ip_version, relay_type)])
-
-
-def update_legacy_dhcpv4_relay(vid, dhcp_relay_ips, db):
-    vlan_name = "Vlan{}".format(vid)
-    ctx = click.get_current_context()
-    validate_ips(ctx, dhcp_relay_ips, IPV4)
-    validate_vlan_ready_for_relay(db, vlan_name, IPV4, RELAY_TYPE_LEGACY)
-
-    dhcp_servers = list(db.cfgdb.get_entry(VLAN_TABLE, vlan_name).get(DHCPV4_SERVERS, []))
-    if not dhcp_servers:
-        ctx.fail("No existing DHCPv4 relay configuration found for {}".format(vlan_name))
-
-    new_servers = [ip for ip in dict.fromkeys(dhcp_relay_ips) if ip not in dhcp_servers]
-    if not new_servers:
-        click.echo("No changes made to {}".format(vlan_name))
-        return
-
-    write_relay_servers(db, vlan_name, VLAN_TABLE, DHCPV4_SERVERS, dhcp_servers + new_servers)
-    click.echo("Updated DHCPv4 Servers as {} to {}".format(",".join(dhcp_relay_ips), vlan_name))
-    restart_relay_or_notify(db, [(IPV4, RELAY_TYPE_LEGACY)])
+    restart_relay_or_notify([(ip_version, relay_type)])
 
 
 def del_dhcp_relay(vid, dhcp_relay_ips, db, ip_version, relay_type=None):
-    relay_type = get_target_relay_type(db, ip_version, relay_type)
+    relay_type = get_target_relay_type(ip_version, relay_type)
     table_name, servers_field = RELAY_SERVERS_LOCATION[(ip_version, relay_type)]
     vlan_name = "Vlan{}".format(vid)
     ctx = click.get_current_context()
@@ -215,7 +177,7 @@ def del_dhcp_relay(vid, dhcp_relay_ips, db, ip_version, relay_type=None):
 
     write_relay_servers(db, vlan_name, table_name, servers_field, dhcp_servers)
     click.echo("Removed DHCP relay address [{}] from {}".format(",".join(dhcp_relay_ips), vlan_name))
-    restart_relay_or_notify(db, [(ip_version, relay_type)])
+    restart_relay_or_notify([(ip_version, relay_type)])
 
 
 def is_dhcp_server_enabled(db):
@@ -358,7 +320,6 @@ def update_dhcpv4_relay(db, vlan_name, dhcpv4_servers, source_interface, link_se
 
     if updated_fields:
         click.echo(f"Updated {', '.join(updated_fields)} to {vlan_name}")
-        restart_relay_or_notify(db, [(IPV4, RELAY_TYPE_SONIC)])
     else:
         click.echo(f"No changes made to {vlan_name}")
 
@@ -436,7 +397,6 @@ def add_dhcpv4_relay(db, dhcpv4_servers, vlan_name, source_interface, link_selec
 
     config_db.set_entry(DHCPV4_RELAY_TABLE, vlan_name, relay_entry)
     click.echo(f"Added {', '.join(added_fields)} to {vlan_name}")
-    restart_relay_or_notify(db, [(IPV4, RELAY_TYPE_SONIC)])
 
 
 @dhcpv4_relay.command("del")
@@ -464,7 +424,6 @@ def del_dhcpv4_relay(db, dhcpv4_servers,  source_interface, link_selection, vrf_
     if len([v for k, v in ctx.params.items() if k != "vlan_name" and v]) == 0:
         config_db.set_entry(DHCPV4_RELAY_TABLE, vlan_name, None)
         click.echo(f"Removed DHCPv4 relay configuration for {vlan_name}")
-        restart_relay_or_notify(db, [(IPV4, RELAY_TYPE_SONIC)])
         return
 
     deleted_fields = []
@@ -481,7 +440,6 @@ def del_dhcpv4_relay(db, dhcpv4_servers,  source_interface, link_selection, vrf_
         if not updated_servers:
             config_db.set_entry(DHCPV4_RELAY_TABLE, vlan_name, None)
             click.echo(f"Removed DHCPv4 relay configuration for {vlan_name}")
-            restart_relay_or_notify(db, [(IPV4, RELAY_TYPE_SONIC)])
             return
         else:
             relay_entry["dhcpv4_servers"] = updated_servers
@@ -523,7 +481,6 @@ def del_dhcpv4_relay(db, dhcpv4_servers,  source_interface, link_selection, vrf_
 
     if deleted_fields:
         click.echo(f"Removed DHCPv4 relay configuration from {vlan_name} for {', '.join(deleted_fields)}")
-        restart_relay_or_notify(db, [(IPV4, RELAY_TYPE_SONIC)])
 
 
 @click.group(cls=clicommon.AbbreviationGroup, name="dhcp_relay")
@@ -584,14 +541,22 @@ def dhcp_relay_ipv4_helper():
 @relay_type_option
 @clicommon.pass_db
 def add_dhcp_relay_ipv4_helper(db, vid, dhcp_relay_helpers, source_interface, link_selection, vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count, relay_type):
-    if get_target_relay_type(db, IPV4, relay_type) == RELAY_TYPE_SONIC:
-        # config dhcpv4_relay add checks dhcp_server itself
-        add_dhcpv4_relay.callback(",".join(dhcp_relay_helpers), "Vlan"+str(vid), source_interface, link_selection, vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
-        return
-
-    validate_dhcp_server_disabled(db)
-    validate_no_sonic_only_options(source_interface, link_selection, vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
-    add_dhcp_relay(vid, dhcp_relay_helpers, db, IPV4, RELAY_TYPE_LEGACY)
+    get_target_relay_type(IPV4, relay_type)
+    vlan_name = "Vlan" + str(vid)
+    existing = db.cfgdb.get_entry(DHCPV4_RELAY_TABLE, vlan_name)
+    added = set()
+    for server in dhcp_relay_helpers:
+        if server in added:
+            click.get_current_context().fail("Find duplicate DHCP relay ip {} in add list".format(server))
+        if server in existing.get("dhcpv4_servers", []):
+            click.get_current_context().fail("{} is already a DHCP relay for {}".format(server, vlan_name))
+        added.add(server)
+    if existing:
+        update_dhcpv4_relay.callback(vlan_name, ",".join(dhcp_relay_helpers), source_interface, link_selection,
+                                    vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
+    else:
+        add_dhcpv4_relay.callback(",".join(dhcp_relay_helpers), vlan_name, source_interface, link_selection,
+                                 vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
 
 @dhcp_relay_ipv4_helper.command("update")
 @click.argument("vid", metavar="<vid>", required=True, type=int)
@@ -607,15 +572,9 @@ def add_dhcp_relay_ipv4_helper(db, vid, dhcp_relay_helpers, source_interface, li
 @relay_type_option
 @clicommon.pass_db
 def update_dhcp_relay_ipv4_helper(db, vid, dhcp_relay_helpers, source_interface, link_selection, vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count, relay_type):
-    if get_target_relay_type(db, IPV4, relay_type) == RELAY_TYPE_SONIC:
-        # config dhcpv4_relay update checks dhcp_server itself
-        update_dhcpv4_relay.callback("Vlan"+str(vid), ",".join(dhcp_relay_helpers), source_interface, link_selection, vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
-        return
-
-    validate_dhcp_server_disabled(db)
-    validate_no_sonic_only_options(source_interface, link_selection, vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
-    update_legacy_dhcpv4_relay(vid, dhcp_relay_helpers, db)
-
+    get_target_relay_type(IPV4, relay_type)
+    update_dhcpv4_relay.callback("Vlan" + str(vid), ",".join(dhcp_relay_helpers), source_interface, link_selection,
+                                 vrf_selection, server_id_override, server_vrf, agent_relay_mode, max_hop_count)
 
 @dhcp_relay_ipv4_helper.command("del")
 @click.argument("vid", metavar="<vid>", required=True, type=int)
@@ -666,7 +625,7 @@ def add_vlan_dhcp_relay_destination(db, vid, dhcp_relay_destination_ips, relay_t
     additions = []
     added_servers = []
     for ip_version, ips in ips_by_version.items():
-        target_relay_type = get_target_relay_type(db, ip_version, relay_type)
+        target_relay_type = get_target_relay_type(ip_version, relay_type)
         table_name, servers_field = RELAY_SERVERS_LOCATION[(ip_version, target_relay_type)]
         dhcp_servers = list(db.cfgdb.get_entry(table_name, vlan_name).get(servers_field, []))
         new_servers = []
@@ -688,7 +647,7 @@ def add_vlan_dhcp_relay_destination(db, vid, dhcp_relay_destination_ips, relay_t
         write_relay_servers(db, vlan_name, table_name, servers_field, dhcp_servers)
 
     click.echo("Added DHCP relay destination addresses {} to {}".format(added_servers, vlan_name))
-    restart_relay_or_notify(db, [(ip_version, target_relay_type) for ip_version, target_relay_type, _ in additions])
+    restart_relay_or_notify([(ip_version, target_relay_type) for ip_version, target_relay_type, _ in additions])
 
 
 @vlan_dhcp_relay.command('del')
@@ -705,7 +664,7 @@ def del_vlan_dhcp_relay_destination(db, vid, dhcp_relay_destination_ips, relay_t
     # Check every IP version before changing any configuration
     removals = []
     for ip_version, ips in ips_by_version.items():
-        target_relay_type = get_target_relay_type(db, ip_version, relay_type)
+        target_relay_type = get_target_relay_type(ip_version, relay_type)
         table_name, servers_field = RELAY_SERVERS_LOCATION[(ip_version, target_relay_type)]
         dhcp_servers = list(db.cfgdb.get_entry(table_name, vlan_name).get(servers_field, []))
         for ip_addr in ips:
@@ -720,7 +679,7 @@ def del_vlan_dhcp_relay_destination(db, vid, dhcp_relay_destination_ips, relay_t
         write_relay_servers(db, vlan_name, table_name, servers_field, dhcp_servers)
 
     click.echo("Removed DHCP relay destination addresses {} from {}".format(dhcp_relay_destination_ips, vlan_name))
-    restart_relay_or_notify(db, [(ip_version, target_relay_type) for ip_version, target_relay_type, _ in removals])
+    restart_relay_or_notify([(ip_version, target_relay_type) for ip_version, target_relay_type, _ in removals])
 
 
 def register(cli):

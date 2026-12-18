@@ -433,9 +433,9 @@
     },
     "DEVICE_METADATA_CORRECT_BUFFER_MODEL_PATTERN": {
         "sonic-device_metadata:sonic-device_metadata": {
-             "sonic-device_metadata:DEVICE_METADATA": {
+            "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
-                "buffer_model": "dynamic"
+                    "buffer_model": "dynamic"
                 }
             }
         }
@@ -444,7 +444,7 @@
         "sonic-device_metadata:sonic-device_metadata": {
             "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
-                "buffer_model": "traditional"
+                    "buffer_model": "traditional"
                 }
             }
         }
@@ -453,7 +453,7 @@
         "sonic-device_metadata:sonic-device_metadata": {
             "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
-                "buffer_model": "incorrect_pattern"
+                    "buffer_model": "incorrect_pattern"
                 }
             }
         }
@@ -763,7 +763,10 @@
         "sonic-device_metadata:sonic-device_metadata": {
             "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
-                    "supporting_bulk_counter_groups": ["QUEUE_WATERMARK_STAT_COUNTER","PG_WATERMARK_STAT_COUNTER"]
+                    "supporting_bulk_counter_groups": [
+                        "QUEUE_WATERMARK_STAT_COUNTER",
+                        "PG_WATERMARK_STAT_COUNTER"
+                    ]
                 }
             }
         }
@@ -853,7 +856,11 @@
         "sonic-device_metadata:sonic-device_metadata": {
             "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
-                    "t2_group_asns": ["65000", "65001", "65002"]
+                    "t2_group_asns": [
+                        "65000",
+                        "65001",
+                        "65002"
+                    ]
                 }
             }
         }
@@ -862,7 +869,9 @@
         "sonic-device_metadata:sonic-device_metadata": {
             "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
-                    "t2_group_asns": ["str"]
+                    "t2_group_asns": [
+                        "str"
+                    ]
                 }
             }
         }
@@ -871,7 +880,9 @@
         "sonic-device_metadata:sonic-device_metadata": {
             "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
-                    "anchor_route_source": ["local"]
+                    "anchor_route_source": [
+                        "local"
+                    ]
                 }
             }
         }
@@ -962,6 +973,24 @@
             "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
                     "hostname": "sonic\r\nconfigure system description injected"
+                }
+            }
+        }
+    },
+    "DEVICE_METADATA_NATIVE_RELAY_COMPATIBILITY": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "has_sonic_dhcpv4_relay": "True"
+                }
+            }
+        }
+    },
+    "DEVICE_METADATA_RETIRED_ISC_SELECTOR": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "has_sonic_dhcpv4_relay": "False"
                 }
             }
         }

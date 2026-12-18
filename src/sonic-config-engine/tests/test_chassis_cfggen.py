@@ -120,6 +120,7 @@ class TestVoqChassisSingleAsic(TestChassis):
         output = json.loads(self.run_script(argument))
         print(output['localhost'])
         self.assertDictEqual(output['localhost'], {
+            'has_sonic_dhcpv4_relay': 'True',
             'bgp_asn': '65100',
             'region': 'test',
             'cloudtype': None,
@@ -433,6 +434,7 @@ class TestVoqChassisMultiAsic(TestChassis):
         output = json.loads(self.run_script(argument))
         print(output['localhost'])
         self.assertDictEqual(output['localhost'], {
+            'has_sonic_dhcpv4_relay': 'True',
             'region': 'test',
             'cloudtype': 'Public',
             'docker_routing_config_mode': 'separated',
@@ -459,6 +461,7 @@ class TestVoqChassisMultiAsic(TestChassis):
         output = json.loads(self.run_script(argument))
         print(output['localhost'])
         self.assertDictEqual(output['localhost'], {
+            'has_sonic_dhcpv4_relay': 'True',
             'bgp_asn': '65100',
             'region': 'test',
             'cloudtype': None,
@@ -910,8 +913,9 @@ class TestVoqChassisSup(TestChassis):
         print(out)
         output = json.loads(out)
         print(output['localhost'])
-        self.assertDictEqual(output['localhost'], 
+        self.assertDictEqual(output['localhost'],
             {
+                "has_sonic_dhcpv4_relay": "True",
                 "region": "test",
                 "cloudtype": "Public",
                 "docker_routing_config_mode": "separated",
@@ -938,8 +942,9 @@ class TestVoqChassisSup(TestChassis):
         ]
         output = json.loads(self.run_script(argument))
         print(output['localhost'])
-        self.assertDictEqual(output['localhost'], 
+        self.assertDictEqual(output['localhost'],
             {
+                "has_sonic_dhcpv4_relay": "True",
                 "region": "test",
                 "cloudtype": None,
                 "docker_routing_config_mode": "separated",
@@ -1046,8 +1051,9 @@ class TestPacketChassisSup(TestChassis):
         ]
         output = json.loads(self.run_script(argument))
         print(output['localhost'])
-        self.assertDictEqual(output['localhost'], 
+        self.assertDictEqual(output['localhost'],
             {
+                "has_sonic_dhcpv4_relay": "True",
                 "region": "test",
                 "cloudtype": "Public",
                 "docker_routing_config_mode": "separated",
@@ -1074,8 +1080,9 @@ class TestPacketChassisSup(TestChassis):
         ]
         output = json.loads(self.run_script(argument))
         print(output['localhost'])
-        self.assertDictEqual(output['localhost'], 
+        self.assertDictEqual(output['localhost'],
             {
+                "has_sonic_dhcpv4_relay": "True",
                 "region": "test",
                 "cloudtype": None,
                 "docker_routing_config_mode": "separated",

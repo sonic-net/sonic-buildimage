@@ -1,4 +1,4 @@
-"""Check DHCP's real Make selection, legacy prerequisites and version handoff."""
+"""Check DHCP relay Make selection, package prerequisites and version handoff."""
 
 import importlib.util
 from pathlib import Path
@@ -21,8 +21,10 @@ class DhcpRelayMakeTest(unittest.TestCase):
             INCLUDE_FIPS="y", BUILD_WITH_BAZEL_WHEN_AVAILABLE="y", DBG_IMAGE_MARK="dbg",
             DOCKERS_PATH="dockers", TARGET_PATH="target", INCLUDE_DHCP_RELAY="y",
             INSTALL_DEBUG_TOOLS="n", DOCKER_CONFIG_ENGINE_TRIXIE="docker-config-engine-trixie.gz",
-            ISC_DHCP_RELAY="isc-dhcp-relay.deb", SONIC_DHCPMON="sonic-dhcpmon.deb",
+            SONIC_DHCPMON="sonic-dhcpmon.deb",
             SONIC_DHCP4RELAY="sonic-dhcp4relay.deb", SONIC_DHCPRELAY="sonic-dhcp6relay.deb",
+            SONIC_DHCPMON_DBG="sonic-dhcpmon-dbgsym.deb", SONIC_DHCP4RELAY_DBG="sonic-dhcp4relay-dbgsym.deb",
+            SONIC_DHCPRELAY_DBG="sonic-dhcp6relay-dbgsym.deb",
             LIBSWSSCOMMON="libswsscommon.deb", PYTHON3_SWSSCOMMON="python3-swsscommon.deb",
             SONIC_UTILITIES_PY3="sonic_utilities.whl", SONIC_DHCP_UTILITIES_PY3="sonic_dhcp_utilities.whl",
         )
@@ -37,6 +39,7 @@ class DhcpRelayMakeTest(unittest.TestCase):
             "selected": "SONIC_PACKAGES_LOCAL",
             "parent": "$(DOCKER_DHCP_RELAY)_LOAD_DOCKERS",
             "debs": "$(DOCKER_DHCP_RELAY)_DEPENDS",
+            "debug_debs": "$(DOCKER_DHCP_RELAY)_DBG_DEPENDS",
             "wheels": "$(DOCKER_DHCP_RELAY)_PYTHON_WHEELS",
             "builder_wheels": "$(DOCKER_DHCP_RELAY)_INSTALL_PYTHON_WHEELS",
             "builder_debs": "$(DOCKER_DHCP_RELAY)_INSTALL_DEBS",
@@ -75,12 +78,15 @@ class DhcpRelayMakeTest(unittest.TestCase):
         self.assertEqual(self.evaluate(INSTALL_DEBUG_TOOLS="y")["selected"], "docker-dhcp-relay-dbg.gz")
         self.assertEqual(self.evaluate(INCLUDE_DHCP_RELAY="n")["selected"], "")
 
-    def test_legacy_prerequisites_and_service_contract_are_preserved(self):
+    def test_native_package_prerequisites_and_service_contract(self):
         values = self.evaluate()
         self.assertEqual(values["parent"], "docker-config-engine-trixie.gz")
         self.assertEqual(values["debs"].split(), [
-            "isc-dhcp-relay.deb", "sonic-dhcpmon.deb", "sonic-dhcp4relay.deb",
+            "sonic-dhcpmon.deb", "sonic-dhcp4relay.deb",
             "sonic-dhcp6relay.deb", "libswsscommon.deb",
+        ])
+        self.assertEqual(values["debug_debs"].split(), [
+            "sonic-dhcp4relay-dbgsym.deb", "sonic-dhcp6relay-dbgsym.deb", "sonic-dhcpmon-dbgsym.deb",
         ])
         self.assertEqual(values["wheels"], "sonic_dhcp_utilities.whl")
         self.assertEqual(values["builder_wheels"], "sonic_utilities.whl")

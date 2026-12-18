@@ -10,7 +10,7 @@
     },
     "DEVICE_METADATA_DEFAULT_BGP_STATUS": {
         "desc": "DEVICE_METADATA DEFAULT VALUE FOR BGP_STATUS FIELD.",
-        "eStrKey" : "Verify",
+        "eStrKey": "Verify",
         "verify": {
             "xpath": "/sonic-device_metadata:sonic-device_metadata/DEVICE_METADATA/localhost/hostname",
             "key": "sonic-device_metadata:default_bgp_status",
@@ -19,16 +19,16 @@
     },
     "DEVICE_METADATA_DEFAULT_DOCKER_ROUTING_CONFIG_MODE": {
         "desc": "DEVICE_METADATA DEFAULT VALUE FOR DOCKER_ROUTING_CONFIG_MODE FIELD.",
-        "eStrKey" : "Verify",
+        "eStrKey": "Verify",
         "verify": {
-        "xpath": "/sonic-device_metadata:sonic-device_metadata/DEVICE_METADATA/localhost/hostname",
+            "xpath": "/sonic-device_metadata:sonic-device_metadata/DEVICE_METADATA/localhost/hostname",
             "key": "sonic-device_metadata:docker_routing_config_mode",
             "value": "unified"
         }
     },
     "DEVICE_METADATA_DEFAULT_PFCWD_STATUS": {
         "desc": "DEVICE_METADATA DEFAULT VALUE FOR PFCWD FIELD.",
-        "eStrKey" : "Verify",
+        "eStrKey": "Verify",
         "verify": {
             "xpath": "/sonic-device_metadata:sonic-device_metadata/DEVICE_METADATA/localhost/hostname",
             "key": "sonic-device_metadata:default_pfcwd_status",
@@ -37,7 +37,7 @@
     },
     "DEVICE_METADATA_TYPE_INCORRECT_PATTERN": {
         "desc": "DEVICE_METADATA_TYPE_INCORRECT_PATTERN pattern failure.",
-        "eStrKey" : "Pattern"
+        "eStrKey": "Pattern"
     },
     "DEVICE_METADATA_TYPE_CORRECT_PATTERN": {
         "desc": "DEVICE_METADATA correct value for Type field"
@@ -125,7 +125,7 @@
     },
     "DEVICE_METADATA_DEFAULT_SYNCHRONOUS_MODE": {
         "desc": "DEVICE_METADATA DEFAULT VALUE FOR SYNCHRONOUS MODE.",
-        "eStrKey" : "Verify",
+        "eStrKey": "Verify",
         "verify": {
             "xpath": "/sonic-device_metadata:sonic-device_metadata/DEVICE_METADATA/localhost/hostname",
             "key": "sonic-device_metadata:synchronous_mode",
@@ -134,7 +134,7 @@
     },
     "DEVICE_METADATA_DEFAULT_YANG_CONFIG_VALIDATION": {
         "desc": "DEVICE_METADATA DEFAULT VALUE FOR YANG CONFIG VALIDATION.",
-        "eStrKey" : "Verify",
+        "eStrKey": "Verify",
         "verify": {
             "xpath": "/sonic-device_metadata:sonic-device_metadata/DEVICE_METADATA/localhost/hostname",
             "key": "sonic-device_metadata:yang_config_validation",
@@ -204,7 +204,7 @@
     },
     "DEVICE_METADATA_INCORRECT_VOQ_CONFIG": {
         "desc": "Verifying incorrect switch_type configuration.",
-	"eStrKey": "Pattern"
+        "eStrKey": "Pattern"
     },
     "DEVICE_METADATA_CORRECT_VOQ_CONFIG": {
         "desc": "Verifying VOQ configuration."
@@ -230,7 +230,9 @@
     },
     "DEVICE_METADATA_SUPPRESS_PENDING_FIB_ENABLED_SYNCHRONOUS_MODE_DISABLED": {
         "desc": "Enable bgp-suppress-fib-pending when synchronous mode is disabled",
-        "eStr": ["ASIC synchronous mode must be enabled in order to enable suppress FIB pending feature"]
+        "eStr": [
+            "ASIC synchronous mode must be enabled in order to enable suppress FIB pending feature"
+        ]
     },
     "DEVICE_METADATA_VALID_RACK_MGMT_MAP": {
         "desc": "Verifying rack_mgmt_map configuration."
@@ -288,9 +290,9 @@
     "DEVICE_METADATA_VALID_T2_GROUP_ASNS": {
         "desc": "Verifying valid t2_group_asns."
     },
-     "DEVICE_METADATA_VALID_T2_GROUP_ASNS_INVALID": {
-         "desc": "Verifying invalid t2_group_asns.",
-         "eStrKey": "InvalidValue"
+    "DEVICE_METADATA_VALID_T2_GROUP_ASNS_INVALID": {
+        "desc": "Verifying invalid t2_group_asns.",
+        "eStrKey": "InvalidValue"
     },
     "DEVICE_METADATA_VALID_ANCHOR_ROUTE_SOURCE": {
         "desc": "Verifying valid anchor_route_source."
@@ -303,7 +305,7 @@
     },
     "DEVICE_METADATA_DEFAULT_DPU_AUTO_RECOVERY": {
         "desc": "DEVICE_METADATA DEFAULT VALUE FOR DPU_AUTO_RECOVERY FIELD.",
-        "eStrKey" : "Verify",
+        "eStrKey": "Verify",
         "verify": {
             "xpath": "/sonic-device_metadata:sonic-device_metadata/DEVICE_METADATA/localhost/hostname",
             "key": "sonic-device_metadata:dpu_auto_recovery",
@@ -324,5 +326,14 @@
     "DEVICE_METADATA_INVALID_HOSTNAME_CRLF": {
         "desc": "Verifying hostname rejects a carriage return and line feed.",
         "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_NATIVE_RELAY_COMPATIBILITY": {
+        "desc": "Accept the native-only downgrade compatibility value."
+    },
+    "DEVICE_METADATA_RETIRED_ISC_SELECTOR": {
+        "desc": "Reject selection of the removed ISC relay.",
+        "eStr": [
+            "ISC DHCPv4 relay has been removed"
+        ]
     }
 }

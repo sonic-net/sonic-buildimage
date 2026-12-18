@@ -1297,8 +1297,11 @@ instance is supported in SONiC.
 
 ### DHCPV4_RELAY
 
-The key names a VLAN, which must exist in `VLAN`. `source_interface` must exist in `PORT`,
-`PORTCHANNEL`, `VLAN` or `LOOPBACK_INTERFACE`.
+The key names a VLAN, which must exist in `VLAN`. `dhcpv4_servers` contains the IPv4
+helper addresses. `source_interface` must exist in `PORT`, `PORTCHANNEL`, `VLAN`
+or `LOOPBACK_INTERFACE`. `server_vrf` accepts an existing VRF name or `default`
+for the default routing table without a `VRF` entry. Its existing link-selection,
+server-ID override and VRF-selection requirements still apply.
 
 ```
 {
@@ -1319,6 +1322,16 @@ The key names a VLAN, which must exist in `VLAN`. `source_interface` must exist 
 }
 
 ```
+
+Upgrade and saved-file import convert legacy IPv4 `VLAN.dhcp_servers` values.
+New configuration and GCU updates use `DHCPV4_RELAY`. The deprecated
+`DEVICE_METADATA.localhost.has_sonic_dhcpv4_relay` field is saved as `True`
+for downgrade to the previous release. It no longer selects an IPv4 relay engine.
+GCU cannot remove this compatibility field on native-only images. Any IPv6 values
+retained in the deprecated `VLAN.dhcp_servers` field remain inactive and do not
+prevent IPv4 address or VRF changes.
+See the [DHCPv4 relay design](https://github.com/sonic-net/SONiC/blob/master/doc/DHCPv4_relay/DHCPv4-relay-agent-High-Level-Design.md)
+for the native options and packet flows.
 
 ### BMP
 BMP related configuration are defined in **bgp_neighbor_table**,**bgp_rib_in_table**, **bgp_rib_out_table** tables.
@@ -3140,31 +3153,17 @@ This table is where the curret version of the software is recorded.
 
 ### VLAN
 
-This table is where VLANs are defined. VLAN name is used as object key,
-and member list as well as an integer id are defined as attributes. If a
-DHCP relay is required for this VLAN, a dhcp_servers attribute must be
-specified for that VLAN, the value of which is a list that must contain
-the domain name or IP address of one or more DHCP servers.
+This table defines VLANs. The VLAN name is the object key. Configure IPv4 DHCP
+relay helpers in `DHCPV4_RELAY`.
 
-```
+```json
 {
-"VLAN": {
-	"Vlan1000": {
-		"dhcp_servers": [
-			"192.0.0.1",
-			"192.0.0.2",
-			"192.0.0.3",
-			"192.0.0.4"
-		],
-		"members": [
-			"Ethernet0",
-			"Ethernet4",
-			"Ethernet8",
-			"Ethernet12"
-		],
-		"vlanid": "1000"
-	}
-  }
+    "VLAN": {
+        "Vlan1000": {
+            "members": ["Ethernet0", "Ethernet4", "Ethernet8", "Ethernet12"],
+            "vlanid": "1000"
+        }
+    }
 }
 ```
 

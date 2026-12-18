@@ -851,7 +851,8 @@ def parse_dpg(dpg, hname):
     voq_inband_intfs= {}
     vlans= {}
     vlan_members= {}
-    dhcp_relay_table= {}
+    dhcp_relay_table = {}
+    dhcpv4_relay_table = {}
     pcs= {}
     pc_members= {}
     acls= {}
@@ -1068,7 +1069,21 @@ def parse_dpg(dpg, hname):
             if vintf_node is not None and vintf_node.text is not None:
                 vintfdhcpservers = vintf_node.text
                 vdhcpserver_list = vintfdhcpservers.split(';')
-                vlan_attributes['dhcp_servers'] = vdhcpserver_list
+                ipv4_servers = []
+                other_servers = []
+                for address in vdhcpserver_list:
+                    try:
+                        ipaddress.IPv4Address(UNICODE_TYPE(address))
+                    except ipaddress.AddressValueError:
+                        other_servers.append(address)
+                    else:
+                        ipv4_servers.append(address)
+                if ipv4_servers:
+                    dhcpv4_relay_table['Vlan%s' % vlanid] = {'dhcpv4_servers': ipv4_servers,
+                                                                        'agent_relay_mode': 'discard',
+                                                                        'max_hop_count': '10'}
+                if other_servers:
+                    vlan_attributes['dhcp_servers'] = other_servers
 
             vintf_node = vintf.find(str(QName(ns, "Dhcpv6Relays")))
             if vintf_node is not None and vintf_node.text is not None:
@@ -1283,8 +1298,8 @@ def parse_dpg(dpg, hname):
                 for table_key, mg_key in tunnel_qos_remap_table_key_to_mg_key_map.items():
                     if mg_key in mg_tunnel.attrib:
                         tunnelintfs_qos_remap_config[tunnel_type][tunnel_name][table_key] = mg_tunnel.attrib[mg_key]
-        return intfs, lo_intfs, mvrf, mgmt_intf, voq_inband_intfs, vlans, vlan_members, dhcp_relay_table, pcs, pc_members, acls, acl_table_types, vni, tunnelintfs, dpg_ecmp_content, static_routes, tunnelintfs_qos_remap_config
-    return intfs, lo_intfs, mvrf, mgmt_intf, voq_inband_intfs, vlans, vlan_members, dhcp_relay_table, pcs, pc_members, acls, acl_table_types, vni, tunnelintfs, dpg_ecmp_content, static_routes, tunnelintfs_qos_remap_config
+        return intfs, lo_intfs, mvrf, mgmt_intf, voq_inband_intfs, vlans, vlan_members, dhcp_relay_table, dhcpv4_relay_table, pcs, pc_members, acls, acl_table_types, vni, tunnelintfs, dpg_ecmp_content, static_routes, tunnelintfs_qos_remap_config
+    return intfs, lo_intfs, mvrf, mgmt_intf, voq_inband_intfs, vlans, vlan_members, dhcp_relay_table, dhcpv4_relay_table, pcs, pc_members, acls, acl_table_types, vni, tunnelintfs, dpg_ecmp_content, static_routes, tunnelintfs_qos_remap_config
 
 
 def parse_host_loopback(dpg, hname):
@@ -2001,6 +2016,7 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
     vlans = None
     vlan_members = None
     dhcp_relay_table = None
+    dhcpv4_relay_table = {}
     pcs = None
     mgmt_intf = None
     voq_inband_intfs = None
@@ -2088,7 +2104,7 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
     for child in root:
         if asic_hostname is None:
             if child.tag == str(QName(ns, "DpgDec")):
-                (intfs, lo_intfs, mvrf, mgmt_intf, voq_inband_intfs, vlans, vlan_members, dhcp_relay_table, pcs, pc_members, acls, acl_table_types, vni, tunnel_intfs, dpg_ecmp_content, static_routes, tunnel_intfs_qos_remap_config) = parse_dpg(child, hostname)
+                (intfs, lo_intfs, mvrf, mgmt_intf, voq_inband_intfs, vlans, vlan_members, dhcp_relay_table, dhcpv4_relay_table, pcs, pc_members, acls, acl_table_types, vni, tunnel_intfs, dpg_ecmp_content, static_routes, tunnel_intfs_qos_remap_config) = parse_dpg(child, hostname)
             elif child.tag == str(QName(ns, "CpgDec")):
                 (bgp_sessions, bgp_internal_sessions, bgp_voq_chassis_sessions, bgp_asn, bgp_peers_with_range, bgp_monitors, bgp_sentinel_sessions) = parse_cpg(child, hostname)
             elif child.tag == str(QName(ns, "PngDec")):
@@ -2103,7 +2119,7 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
                 (port_speeds_default, port_descriptions, sys_ports) = parse_deviceinfo(child, hwsku)
         else:
             if child.tag == str(QName(ns, "DpgDec")):
-                (intfs, lo_intfs, mvrf, mgmt_intf, voq_inband_intfs, vlans, vlan_members, dhcp_relay_table, pcs, pc_members, acls, acl_table_types, vni, tunnel_intfs, dpg_ecmp_content, static_routes, tunnel_intfs_qos_remap_config) = parse_dpg(child, asic_hostname)
+                (intfs, lo_intfs, mvrf, mgmt_intf, voq_inband_intfs, vlans, vlan_members, dhcp_relay_table, dhcpv4_relay_table, pcs, pc_members, acls, acl_table_types, vni, tunnel_intfs, dpg_ecmp_content, static_routes, tunnel_intfs_qos_remap_config) = parse_dpg(child, asic_hostname)
                 host_lo_intfs = parse_host_loopback(child, hostname)
             elif child.tag == str(QName(ns, "CpgDec")):
                 (bgp_sessions, bgp_internal_sessions, bgp_voq_chassis_sessions, bgp_asn, bgp_peers_with_range, bgp_monitors, bgp_sentinel_sessions) = parse_cpg(child, asic_hostname, local_devices)
@@ -2623,7 +2639,10 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
         results['BGP_PEER_RANGE'] = {}
         results['BGP_SENTINELS'] = {}
 
+    results['DEVICE_METADATA']['localhost']['has_sonic_dhcpv4_relay'] = 'True'
     results['VLAN'] = vlans
+    if dhcpv4_relay_table:
+        results['DHCPV4_RELAY'] = dhcpv4_relay_table
     results['VLAN_MEMBER'] = vlan_members
 
     # Add src_ip and qos remapping config into TUNNEL table if tunnel_qos_remap is enabled

@@ -17,8 +17,6 @@ gcc-14-x86-64-linux-gnu==14.2.0-19
 gcc-x86-64-linux-gnu==4:14.2.0-1
 gdb==16.3-1
 gdbserver==16.3-1
-isc-dhcp-relay==4.4.3-P1-2
-isc-dhcp-relay-dbgsym==4.4.3-P1-2
 libasan8==14.2.0-19
 libbabeltrace1==1.5.11-4+b2
 libbinutils==2.44-3
