@@ -17,9 +17,6 @@ wherever it sits.  In discard and replace mode, also drop the packet if an
 option 82 lies in the part of the packet the loop does not process.  A
 non-DHCP packet from which a client option 82 was removed is dropped,
 since the removal cannot be undone.
-
-Reported-by: Sakari Lukkari <slukkari@icloud.com>
-Signed-off-by: Ashutosh Agrawal <ashu@cisco.com>
 ---
  relay/dhcrelay.c | 37 +++++++++++++++++++++++++++----------
  1 file changed, 27 insertions(+), 10 deletions(-)
