@@ -233,6 +233,18 @@ class BundleSelectionTest(unittest.TestCase):
                 if image == "docker-dash-engine":
                     self.assertEqual(plain["apt_lock"], bundles.DASH_LOCK)
 
+    def test_watchdog_stages_the_gnmi_client_image_before_validating_its_overlay(self):
+        image = "docker-gnmi-watchdog"
+        parent = "docker-sonic-gnmi"
+        archive = image + ".gz"
+        installer = {archive: f"//dockers/{image}:{archive}"}
+        with patch("tools.bazel.ci.vs_probe_policy.preparation_targets", return_value={}):
+            families = bundles.validation_targets(installer, set(), False)
+        self.assertEqual(bundles.PARENT_IMAGES[image], parent)
+        self.assertEqual(bundles.validation_parents(installer), (*bundles.PARENTS, parent))
+        self.assertEqual(families[parent]["members"]["runtime"][2], f"//dockers/{parent}:{parent}")
+        self.assertNotIn(parent, bundles.validation_parents({}))
+
     def test_service_only_installer_stages_shared_parents_in_dependency_order(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

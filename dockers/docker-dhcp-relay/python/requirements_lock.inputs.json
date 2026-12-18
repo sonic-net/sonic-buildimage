@@ -162,7 +162,7 @@
       "version": "1.17.0"
     }
   },
-  "plan_sha256": "c2d1cdd3a1ae5cb42070502f66eeca4995819e447bc9b990c4dcf78491e4b953",
+  "plan_sha256": "74801272d34ff9d32fa738718379528ab9bd7191515429b1cde57bceff067187",
   "requirements_sha256": "9cf2c9aa19753703befcaf55b8f949b6f4fb6a82a12c997abfd041c458167a7e",
   "schema_version": 1,
   "uv_version": "0.12.18"

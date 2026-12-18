@@ -701,7 +701,7 @@ serdes_fabric_clk_freq_out=1
 
 dport_map_direct=1
 
-rif_id_max=0x6000
+rif_id_max=0x5000
 
 phy_rx_polarity_flip_phy0=0
 phy_rx_polarity_flip_phy1=0

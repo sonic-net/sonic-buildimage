@@ -82,7 +82,7 @@
 SONIC_CACHE_RECIPE_VER := 3
 # Git object hash of slave.mk when SONIC_CACHE_RECIPE_VER was last set/bumped.
 # Used by the guard below to detect unreviewed slave.mk changes.
-SONIC_CACHE_RECIPE_VER_BASELINE := 1e337b0c95ef6248f166ab9700bc9d1ea65721a9
+SONIC_CACHE_RECIPE_VER_BASELINE := 751c902568aa567164633056947eee5325038bc7
 
 # Guard: warn if slave.mk changed since SONIC_CACHE_RECIPE_VER was last reviewed.
 # This catches the case where someone modifies slave.mk build recipes without
@@ -252,12 +252,21 @@ define GET_MOD_DEP_SHA
                             $($(1)_DBG_DEPENDS) $($(1)_DBG_IMAGE_PACKAGES) $($(1)_LOAD_DOCKERS),\
                             $(if $($(dfile)_MAIN_DEB),$($(dfile)_MAIN_DEB),$(dfile))) )
 
+	# <target>_CACHE_KEY_IGNORE_DEPS names dependencies that the target's recipe
+	# provably does not read, for example native packages of a target that Bazel
+	# builds from registry modules. A derived package stands for its main package.
+	# Only this hash leaves them out. GET_MODIFIED_FILES still reads the whole
+	# list: a dependency that this make run found locally modified makes the
+	# target save to the local cache. The dependency lists still order the build,
+	# install the dependencies before it and feed the images and the SBOM.
+	$(eval $(1)_DEP_MOD_SHA_PKGS := $(filter-out $(foreach dfile,$($(1)_CACHE_KEY_IGNORE_DEPS),$(if $($(dfile)_MAIN_DEB),$($(dfile)_MAIN_DEB),$(dfile))),$($(1)_MOD_DEP_PKGS)))
+
 	$(if $(MDEBUG), $(info $(1)_MOD_DEP_PKGS: $($(1)_MOD_DEP_PKGS)))
 
 	# Bazel archives have no Make dependency sidecars. Hash the published bytes
 	# instead: a source or module change can alter the base image without changing
 	# its legacy .flags/.dep.sha files (which may also be left from a Make build).
-	$(eval $(1)_DEP_MOD_SHA_FILES := $(foreach dfile,$($(1)_MOD_DEP_PKGS), \
+	$(eval $(1)_DEP_MOD_SHA_FILES := $(foreach dfile,$($(1)_DEP_MOD_SHA_PKGS), \
 	                        $(if $(filter $(dfile),$(SONIC_BAZEL_DOCKER_IMAGES) $(SONIC_BAZEL_DBG_DOCKER_IMAGES)), \
 	                            $(TARGET_PATH)/$(dfile), \
 	                            $($(dfile)_DEP_FLAGS_FILE) $($(dfile)_MOD_HASH_FILE) $($(dfile)_SMOD_HASH_FILE))) )
@@ -266,7 +275,7 @@ define GET_MOD_DEP_SHA
 	$(if $($(1)_DEP_FILES_MISSING), $(warning "[ DPKG ] Dependency file(s) are not found for $(1) : $($(1)_DEP_FILES_MISSING)))
 
 	# Include package dependencies hash values into package hash calculation
-	$(eval $(1)_DEP_PKGS_SHA := $(foreach dfile,$($(1)_MOD_DEP_PKGS),$($(dfile)_DEP_MOD_SHA) $($(dfile)_MOD_HASH)))
+	$(eval $(1)_DEP_PKGS_SHA := $(foreach dfile,$($(1)_DEP_MOD_SHA_PKGS),$($(dfile)_DEP_MOD_SHA) $($(dfile)_MOD_HASH)))
 
 	$(eval $(1)_DEP_MOD_SHA := $(shell bash -c "git hash-object  $($(1)_DEP_MOD_SHA_FILES) && echo $($(1)_DEP_PKGS_SHA)" \
                             | sha1sum | awk '{print substr($$1,0,23);}'))
@@ -294,6 +303,7 @@ endef
 #   1.  24 byte SHA value is derived from the dependency files list
 #          Flags: Module ENV flags file
 #          Dependent packages : DEPENDS, RDEPENDS, WHEEL_DEPENDS, PYTHON_DEBS, PYTHON_WHEELS, DBG_DEPENDS, DBG_IMAGE_PACKAGES, LOAD_DOCKERS
+#                               except those listed in <target>_CACHE_KEY_IGNORE_DEPS
 #   2.  24 byte SHA value from one of the keyword type - GIT_COMMIT_SHA or GIT_CONTENT_SHA
 #          GIT_COMMIT_SHA   - SHA value of the last git commit id if it is a submodule
 #          GIT_CONTENT_SHA  - SHA value is calculated from the target dependency files content.
@@ -334,18 +344,22 @@ define LOAD_FROM_CACHE
 	# Load the cache if cache is enabled and cache file is present in the cache
 	# Update the cache_loaded variable
 	$(if $(and $(CACHE_FILE_SELECT),$(call CHECK_RCACHE_ENABLED,$(1))),
-		$(if $($(1)_CACHE_FORCE_RESTORE),
-			# Switchable container archives must replace the other builder's output.
-			# Stage this single-output restore so an invalid cache preserves the old
-			# archive and leaves its newer method stamp to trigger another attempt.
+		$(if $(or $($(1)_CACHE_FORCE_RESTORE),$(LOAD_DRV_DEB)),
+			# Do not leave extracted targets behind when a corrupt cache fails.
+			# Publish companions first and the main target last so retries rebuild.
 			(
 				cache_restore_dir=$$(mktemp -d "$($(1)_DST_PATH)/.cache-restore.XXXXXX")
 				trap '$($(1)_CACHE_USER) rm -rf "$$cache_restore_dir"' EXIT
-				$($(1)_CACHE_USER) tar -C "$$cache_restore_dir" -mxzvf $(CACHE_FILE_SELECT) $(2) $($(1)_DST_PATH)/$(1).cached.log 1>> $($(1)_DST_PATH)/$(1).log
-				$($(1)_CACHE_USER) mv -f "$$cache_restore_dir/$($(1)_DST_PATH)/$(1).cached.log" "$($(1)_DST_PATH)/$(1).cached.log"
-				$($(1)_CACHE_USER) mv -f "$$cache_restore_dir/$(2)" "$(2)"
-			),
-			$(if $(LOAD_DRV_DEB), $($(1)_CACHE_USER) tar -C $($(1)_BASE_PATH) -mxzvf $(CACHE_FILE_SELECT) 1>> $($(1)_DST_PATH)/$(1).log ,echo ));
+				$($(1)_CACHE_USER) tar -C "$$cache_restore_dir" -mxzvf $(CACHE_FILE_SELECT) \
+					$(2) $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) \
+					1>> $($(1)_DST_PATH)/$(1).log
+				for cache_file in $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) $(2); do
+					test -e "$$cache_restore_dir/$$cache_file" || test -L "$$cache_restore_dir/$$cache_file"
+				done
+				for cache_file in $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) $(2); do
+					$($(1)_CACHE_USER) mv -f "$$cache_restore_dir/$$cache_file" "$($(1)_BASE_PATH)/$$cache_file"
+				done
+			),echo );
 		echo "File $(CACHE_FILE_SELECT) is loaded from cache into $($(1)_BASE_PATH)" >> $($(1)_DST_PATH)/$(1).log
 		$(eval $(1)_CACHE_LOADED := Yes)
 		$(if $(call CHECK_WCACHE_ENABLED,$(1)), $(shell touch $(CACHE_FILE_SELECT)))
@@ -385,9 +399,15 @@ define SAVE_INTO_CACHE
 		$(eval $(1)_CACHE_DIR := $(SONIC_DPKG_LOCAL_CACHE_DIR))
 	 )
 	cp $($(1)_DST_PATH)/$(1).log $($(1)_DST_PATH)/$(1).cached.log
-	$($(1)_CACHE_USER) tar -C $($(1)_BASE_PATH) -mczvf $($(1)_CACHE_DIR)/$(MOD_CACHE_FILE) $(2) $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log)  \
-		1>>$($(1)_DST_PATH)/$(1).log
-	sudo chmod 777 $($(1)_CACHE_DIR)/$(MOD_CACHE_FILE)
+	# Readers do not take the writer lock, so publish only a complete archive.
+	(
+		cache_save_file=$$(mktemp "$($(1)_CACHE_DIR)/.$(MOD_CACHE_FILE).tmp.XXXXXX")
+		trap '$($(1)_CACHE_USER) rm -f "$$cache_save_file"' EXIT
+		$($(1)_CACHE_USER) tar -C $($(1)_BASE_PATH) -mczvf "$$cache_save_file" $(2) $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) \
+			1>>$($(1)_DST_PATH)/$(1).log
+		sudo chmod 777 "$$cache_save_file"
+		$($(1)_CACHE_USER) mv -f "$$cache_save_file" "$($(1)_CACHE_DIR)/$(MOD_CACHE_FILE)"
+	)
 	rm -f $($(1)_DST_PATH)/$(1).cached.log
 	
 	echo "File $($(1)_CACHE_DIR)/$(MOD_CACHE_FILE) saved in cache " >> $($(1)_DST_PATH)/$(1).log
@@ -563,7 +583,7 @@ rfs_secret_fp = $(if $(strip $(1)),$(shell printf '%s' '$(call rfs_shell_escape,
 # Track embedding being toggled; certificate contents are hashed through RFS_DEP_FILES.
 RFS_INLINE_ENV_FLAGS := $(USERNAME) $(CHANGE_DEFAULT_PASSWORD) $(BMC_NOS_ACCOUNT_USERNAME) \
                         $(MASTER_KUBERNETES_VERSION) $(MASTER_CRI_DOCKERD) \
-                        $(TRUSTED_GPG_URLS) $(BUILD_PACKAGES_URL) \
+                        $(TRUSTED_GPG_URLS) $(BUILD_PACKAGES_URL) $(ENABLE_RAM2DISK) \
                         $(call rfs_secret_fp,$(PASSWORD)) \
                         $(call rfs_secret_fp,$(BMC_ROOT_ACCOUNT_DEFAULT_PASSWORD)) \
                         SECURE_BOOT_DB_CERT_ENABLED=$(SECURE_BOOT_DB_CERT_ENABLED)

@@ -57,8 +57,11 @@ def output_files(paths):
     return outputs
 
 
-def check_packages(directory, architecture=None, kernel_config=None, package_paths=None):
+def check_packages(directory, workspace, architecture=None, kernel_config=None, package_paths=None):
     manifest = json.loads((directory / MANIFEST).read_text())
+    recipe = prepare.registered_recipe(workspace)
+    if recipe:
+        prepare.verify_source_inventory(manifest, recipe['source_tree_sha256'])
     if architecture and manifest['architecture'] != architecture:
         raise ValueError('Kernel package architecture differs from request')
     if kernel_config:
@@ -82,7 +85,7 @@ def check_packages(directory, architecture=None, kernel_config=None, package_pat
 
 def verify(directory, workspace, architecture=None, kernel_config=None):
     directory, workspace = Path(directory), Path(workspace)
-    manifest = check_packages(directory, architecture, kernel_config)
+    manifest = check_packages(directory, workspace, architecture, kernel_config)
     provenance = json.loads((directory / PROVENANCE).read_text())
     if provenance.get('schema') != 3 or provenance.get('target') != TARGET:
         raise ValueError('Unsupported direct Bazel kernel provenance')
@@ -99,7 +102,7 @@ def publish(paths, directory, workspace, architecture, kernel_config, *, resolut
     if len(manifests) != 1:
         raise ValueError('Bazel must report exactly one kernel manifest')
     source = manifests[0].parent
-    manifest = check_packages(source, architecture,
+    manifest = check_packages(source, workspace, architecture,
                               package_paths={path.name: path for path in paths})
     expected = {item['name'] for item in manifest['packages']} | {MANIFEST}
     if {path.name for path in paths} != expected:
