@@ -60,15 +60,25 @@ function check_fast_boot()
     fi
 }
 
+function wait_for_config_db_initialization()
+{
+    until [[ $($SONIC_DB_CLI CONFIG_DB GET "CONFIG_DB_INITIALIZED") == "1" ]]; do
+        sleep 1
+    done
+}
+
 function wait_for_database_service()
 {
     local ping_cli="$SONIC_DB_CLI"
 
-    # A SmartSwitch DPU's aggregate PING includes a TCP-only midplane Redis instance.
-    if [[ "$SERVICE" == "syncd" && -z "$NET_NS" ]] &&
-       [[ $($SONIC_DB_CLI CONFIG_DB HGET 'DEVICE_METADATA|localhost' switch_type) == "dpu" ||
-          $($SONIC_DB_CLI CONFIG_DB HGET 'DEVICE_METADATA|localhost' type) == "SmartSwitchDPU" ]]; then
-        ping_cli="sonic-db-cli"
+    if [[ "$SERVICE" == "syncd" && -z "$NET_NS" ]]; then
+        # Wait for the device metadata before selecting the aggregate probe.
+        wait_for_config_db_initialization
+        # A SmartSwitch DPU's aggregate PING includes a TCP-only midplane Redis instance.
+        if [[ $($SONIC_DB_CLI CONFIG_DB HGET 'DEVICE_METADATA|localhost' switch_type) == "dpu" ||
+              $($SONIC_DB_CLI CONFIG_DB HGET 'DEVICE_METADATA|localhost' type) == "SmartSwitchDPU" ]]; then
+            ping_cli="sonic-db-cli"
+        fi
     fi
 
     # Wait for redis server start before database clean
@@ -76,10 +86,7 @@ function wait_for_database_service()
       sleep 1;
     done
 
-    # Wait for configDB initialization
-    until [[ $($SONIC_DB_CLI CONFIG_DB GET "CONFIG_DB_INITIALIZED") -eq 1 ]];
-        do sleep 1;
-    done
+    wait_for_config_db_initialization
 }
 
 function getBootType()
