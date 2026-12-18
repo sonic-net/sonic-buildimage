@@ -78,7 +78,8 @@ def _store_test_leak(sensor: LeakageSensor, severity: Optional[LeakSeverity]):
         return
     # Create only the leaf, never /run/bmc itself.
     Path(store).mkdir(0o755, exist_ok=True)
-    os.chmod(store, 0o755)  # override the umask
+    # Override the umask. A directory needs its search bit, and only root can write in it.
+    os.chmod(store, 0o755)  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
     fd, tmp = tempfile.mkstemp(dir=store)
     try:
         with os.fdopen(fd, "w") as tmp_file:
