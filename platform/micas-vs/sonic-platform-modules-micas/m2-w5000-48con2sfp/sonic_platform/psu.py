@@ -22,7 +22,6 @@ try:
 except ImportError as e:
     raise ImportError(str(e) + "- required module not found") from e
 
-
 class PsuFan:
     """Hardcoded PSU fan object used by the platform API tests."""
 
