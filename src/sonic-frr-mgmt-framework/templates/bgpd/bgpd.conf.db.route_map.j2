@@ -69,6 +69,14 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
 {% set ns.as_str = rm_val['set_asn'] %}
 {% endif %}
  set as-path prepend{{ns.as_str}}
+{% elif 'set_asn_list' in rm_val %}
+{% set ns = namespace(as_str='') %}
+{% for asn in rm_val['set_asn_list'].split(',') %}
+{% if asn %}
+{% set ns.as_str = ns.as_str+' '+asn %}
+{% endif %}
+{% endfor %}
+ set as-path prepend{{ns.as_str}}
 {% endif %}
 {# ---------------set as-path prepend - End ------------------- #}
 {# ---------------set community - Start------------------------ #}
@@ -115,7 +123,9 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
 {% if 'set_ipv6_next_hop_prefer_global' in rm_val and rm_val['set_ipv6_next_hop_prefer_global'] == 'true' %}
  set ipv6 next-hop prefer-global
 {% endif %}
-{% if 'set_local_preference' in rm_val %}
+{% if 'set_local_pref' in rm_val %}
+ set local-preference {{rm_val['set_local_pref']}}
+{% elif 'set_local_preference' in rm_val %}
  set local-preference {{rm_val['set_local_preference']}}
 {% endif %}
 {# ---------------set metric and med - Start--------------------- #}
