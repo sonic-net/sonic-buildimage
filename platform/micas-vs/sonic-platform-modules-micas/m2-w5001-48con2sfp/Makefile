@@ -12,7 +12,6 @@ INSTALL_S3IP_CONFIG_DIR = $(SUB_BUILD_DIR)/etc/s3ip
 INSTALL_NET_RULES_DIR = $(SUB_BUILD_DIR)/etc/udev/rules.d
 INSTALL_SERVICE_DIR = $(SUB_BUILD_DIR)/lib/systemd/system
 
-
 all:
 	$(MAKE) -C $(KBUILD_OUTPUT) M=$(DIR_KERNEL_SRC) modules
 	@if [ ! -d ${INSTALL_DIR} ]; then mkdir -p ${INSTALL_DIR} ;fi
