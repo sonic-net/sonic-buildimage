@@ -21,3 +21,4 @@
 0021-teamd-lacp-guard-missing-port-on-removal.patch
 0022-libteam-Add-configurable-LACP-fallback-timeout.patch
 0023-teamd-serviceability.patch
+0024-libteam-Add-runtime-LACP-runner-option-setters.patch

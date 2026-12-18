@@ -1,0 +1,349 @@
+From 7016f255be66df4d82584689226c0aa4a5e82d5f Mon Sep 17 00:00:00 2001
+From: varunamayya1 <varuna.m@nokia.com>
+Date: Fri, 18 Dec 2026 09:14:11 +0000
+Subject: [PATCH] libteam: Add runtime setters for LACP runner options
+
+Allow "teamdctl <lag> state item set" for runner.active, runner.fast_rate,
+runner.fallback, runner.fallback_timeout and runner.min_ports so SONiC can
+change these options on a running PortChannel without recreating it.
+
+- active: defers the change to the work queue, re-evaluates the periodic
+  LACPDU timer and advertises the new actor activity bit.
+- fast_rate: re-arms the partner timeout of CURRENT members and
+  advertises the new actor timeout bit.
+- fallback: (re)starts or cancels the fallback timer of DEFAULTED
+  members and re-runs the single-member fallback election.
+- fallback_timeout: restarts the timer of DEFAULTED members that are
+  still waiting.
+- min_ports: re-evaluates the LAG carrier. runner.min_ports is already
+  exposed as a state value by the teamd serviceability patch; this only
+  makes it writable.
+
+Signed-off-by: varunamayya1 <varuna.m@nokia.com>
+---
+ teamd/teamd_runner_lacp.c | 278 ++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 278 insertions(+)
+
+diff --git a/teamd/teamd_runner_lacp.c b/teamd/teamd_runner_lacp.c
+index d436225..4dd9008 100644
+--- a/teamd/teamd_runner_lacp.c
++++ b/teamd/teamd_runner_lacp.c
+@@ -2320,6 +2320,279 @@ static int lacp_state_fallback_timeout_get(struct teamd_context *ctx,
+ 	return 0;
+ }
+ 
++/* Runtime setters for runner options. The new value is applied from the
++ * work queue so the state machine is only touched from the main loop. */
++struct lacp_state_set_info {
++	struct teamd_workq workq;
++	struct lacp *lacp;
++	int val;
++};
++
++static int lacp_state_set_schedule(struct teamd_context *ctx,
++				   struct lacp *lacp, int val,
++				   teamd_workq_func_t func)
++{
++	struct lacp_state_set_info *info;
++
++	info = malloc(sizeof(*info));
++	if (!info)
++		return -ENOMEM;
++	teamd_workq_init_work(&info->workq, func);
++	info->lacp = lacp;
++	info->val = val;
++	teamd_workq_schedule_work(ctx, &info->workq);
++	return 0;
++}
++
++static struct lacp *lacp_state_set_info_take(struct teamd_workq *workq,
++					     int *val)
++{
++	struct lacp_state_set_info *info;
++	struct lacp *lacp;
++
++	info = get_container(workq, struct lacp_state_set_info, workq);
++	lacp = info->lacp;
++	*val = info->val;
++	free(info);
++	return lacp;
++}
++
++/* Advertise the current actor state on every port that runs LACP. */
++static void lacp_ports_actor_refresh(struct lacp *lacp)
++{
++	struct teamd_port *tdport;
++
++	teamd_for_each_tdport(tdport, lacp->ctx) {
++		struct lacp_port *lacp_port = lacp_port_get(lacp, tdport);
++
++		lacp_port_actor_update(lacp_port);
++		if (lacp_port->state != PORT_STATE_DISABLED)
++			lacpdu_send(lacp_port);
++	}
++}
++
++/* Re-run the fallback election and member selection after a fallback
++ * option change. */
++static int lacp_fallback_refresh(struct lacp *lacp)
++{
++	struct teamd_port *tdport;
++	int err;
++
++	lacp->fallback_elected = lacp_fallback_elected_port(lacp);
++	teamd_for_each_tdport(tdport, lacp->ctx) {
++		err = lacp_port_agg_update(lacp_port_get(lacp, tdport));
++		if (err)
++			return err;
++	}
++	lacp_ports_actor_refresh(lacp);
++	return 0;
++}
++
++static int lacp_state_active_work(struct teamd_context *ctx,
++				  struct teamd_workq *workq)
++{
++	struct teamd_port *tdport;
++	struct lacp *lacp;
++	int val;
++
++	lacp = lacp_state_set_info_take(workq, &val);
++	if ((bool) val == lacp->cfg.active)
++		return 0;
++	teamd_log_info("LACP activity changed from %s to %s.",
++		       lacp->cfg.active ? "active" : "passive",
++		       val ? "active" : "passive");
++	lacp->cfg.active = val;
++
++	teamd_for_each_tdport(tdport, lacp->ctx)
++		lacp_port_periodic_cb_change_enabled(lacp_port_get(lacp, tdport));
++	lacp_ports_actor_refresh(lacp);
++	return 0;
++}
++
++static int lacp_state_active_set(struct teamd_context *ctx,
++				 struct team_state_gsc *gsc,
++				 void *priv)
++{
++	return lacp_state_set_schedule(ctx, priv, gsc->data.bool_val,
++				       lacp_state_active_work);
++}
++
++static int lacp_state_fast_rate_work(struct teamd_context *ctx,
++				     struct teamd_workq *workq)
++{
++	struct teamd_port *tdport;
++	struct lacp *lacp;
++	int val;
++	int err;
++
++	lacp = lacp_state_set_info_take(workq, &val);
++	if ((bool) val == lacp->cfg.fast_rate)
++		return 0;
++	teamd_log_info("LACP fast_rate changed from %d to %d.",
++		       lacp->cfg.fast_rate, val);
++	lacp->cfg.fast_rate = val;
++
++	/* EXPIRED ports keep their forced short timeout. */
++	teamd_for_each_tdport(tdport, lacp->ctx) {
++		struct lacp_port *lacp_port = lacp_port_get(lacp, tdport);
++
++		if (lacp_port->state != PORT_STATE_CURRENT)
++			continue;
++		err = lacp_port_timeout_set(lacp_port, false);
++		if (err)
++			return err;
++	}
++	lacp_ports_actor_refresh(lacp);
++	return 0;
++}
++
++static int lacp_state_fast_rate_set(struct teamd_context *ctx,
++				    struct team_state_gsc *gsc,
++				    void *priv)
++{
++	return lacp_state_set_schedule(ctx, priv, gsc->data.bool_val,
++				       lacp_state_fast_rate_work);
++}
++
++/* (Re)start the fallback timer of a DEFAULTED port, or mark the port ready
++ * right away when no timeout applies. */
++static int lacp_port_fallback_timer_restart(struct lacp_port *lacp_port)
++{
++	int err;
++
++	if (!lacp_port->lacp->cfg.fallback_timeout) {
++		lacp_port->fallback_ready = true;
++		teamd_loop_callback_disable(lacp_port->ctx,
++					    LACP_FALLBACK_TIMEOUT_CB_NAME,
++					    lacp_port);
++		return 0;
++	}
++	lacp_port->fallback_ready = false;
++	err = lacp_port_fallback_timeout_set(lacp_port);
++	if (err)
++		return err;
++	teamd_loop_callback_enable(lacp_port->ctx,
++				   LACP_FALLBACK_TIMEOUT_CB_NAME, lacp_port);
++	return 0;
++}
++
++static int lacp_state_fallback_work(struct teamd_context *ctx,
++				    struct teamd_workq *workq)
++{
++	struct teamd_port *tdport;
++	struct lacp *lacp;
++	int val;
++	int err;
++
++	lacp = lacp_state_set_info_take(workq, &val);
++	if ((bool) val == lacp->cfg.fallback)
++		return 0;
++	teamd_log_info("LACP fallback changed from %d to %d.",
++		       lacp->cfg.fallback, val);
++	lacp->cfg.fallback = val;
++	/* Match lacp_load_config(): no timeout while fallback is disabled. */
++	if (!lacp->cfg.fallback)
++		lacp->cfg.fallback_timeout = 0;
++	else if (!lacp->cfg.fallback_timeout)
++		lacp->cfg.fallback_timeout = LACP_CFG_DFLT_FALLBACK_TIMEOUT;
++
++	/* A port that is already DEFAULTED waits the full fallback_timeout
++	 * from now, as it would after a fresh EXPIRED->DEFAULTED transition. */
++	teamd_for_each_tdport(tdport, lacp->ctx) {
++		struct lacp_port *lacp_port = lacp_port_get(lacp, tdport);
++
++		if (lacp_port->state != PORT_STATE_DEFAULTED)
++			continue;
++		if (lacp->cfg.fallback) {
++			err = lacp_port_fallback_timer_restart(lacp_port);
++			if (err)
++				return err;
++		} else {
++			lacp_port->fallback_ready = false;
++			teamd_loop_callback_disable(ctx,
++						    LACP_FALLBACK_TIMEOUT_CB_NAME,
++						    lacp_port);
++		}
++	}
++	return lacp_fallback_refresh(lacp);
++}
++
++static int lacp_state_fallback_set(struct teamd_context *ctx,
++				   struct team_state_gsc *gsc,
++				   void *priv)
++{
++	return lacp_state_set_schedule(ctx, priv, gsc->data.bool_val,
++				       lacp_state_fallback_work);
++}
++
++static int lacp_state_fallback_timeout_work(struct teamd_context *ctx,
++					    struct teamd_workq *workq)
++{
++	struct teamd_port *tdport;
++	struct lacp *lacp;
++	int val;
++	int err;
++
++	lacp = lacp_state_set_info_take(workq, &val);
++	if (val == lacp->cfg.fallback_timeout)
++		return 0;
++	teamd_log_info("LACP fallback_timeout changed from %u to %d s.",
++		       lacp->cfg.fallback_timeout, val);
++	lacp->cfg.fallback_timeout = val;
++	if (!lacp->cfg.fallback)
++		return 0;
++
++	/* Only members still waiting pick up the new timeout; a member that
++	 * is already fallback-ready stays ready. */
++	teamd_for_each_tdport(tdport, lacp->ctx) {
++		struct lacp_port *lacp_port = lacp_port_get(lacp, tdport);
++
++		if (lacp_port->state != PORT_STATE_DEFAULTED ||
++		    lacp_port->fallback_ready)
++			continue;
++		err = lacp_port_fallback_timer_restart(lacp_port);
++		if (err)
++			return err;
++	}
++	return 0;
++}
++
++static int lacp_state_fallback_timeout_set(struct teamd_context *ctx,
++					   struct team_state_gsc *gsc,
++					   void *priv)
++{
++	if (gsc->data.int_val < 1 || gsc->data.int_val > 300)
++		return -EINVAL;
++	return lacp_state_set_schedule(ctx, priv, gsc->data.int_val,
++				       lacp_state_fallback_timeout_work);
++}
++
++static int lacp_state_min_ports_work(struct teamd_context *ctx,
++				     struct teamd_workq *workq)
++{
++	struct lacp *lacp;
++	int val;
++
++	lacp = lacp_state_set_info_take(workq, &val);
++	if (val == lacp->cfg.min_ports)
++		return 0;
++	teamd_log_info("LACP min_ports changed from %d to %d.",
++		       lacp->cfg.min_ports, val);
++	lacp->cfg.min_ports = val;
++	return lacp_update_carrier(lacp);
++}
++
++static int lacp_state_min_ports_set(struct teamd_context *ctx,
++				    struct team_state_gsc *gsc,
++				    void *priv)
++{
++	if (gsc->data.int_val < 1 ||
++	    gsc->data.int_val > LACP_CFG_DFLT_MIN_PORTS_MAX)
++		return -EINVAL;
++	return lacp_state_set_schedule(ctx, priv, gsc->data.int_val,
++				       lacp_state_min_ports_work);
++}
++
+ static int lacp_state_select_policy_get(struct teamd_context *ctx,
+ 					struct team_state_gsc *gsc,
+ 					void *priv)
+@@ -2505,6 +2778,7 @@ static const struct teamd_state_val lacp_state_vals[] = {
+ 		.subpath = "active",
+ 		.type = TEAMD_STATE_ITEM_TYPE_BOOL,
+ 		.getter = lacp_state_active_get,
++		.setter = lacp_state_active_set,
+ 	},
+ 	{
+ 		.subpath = "sys_prio",
+@@ -2515,16 +2789,19 @@ static const struct teamd_state_val lacp_state_vals[] = {
+ 		.subpath = "fast_rate",
+ 		.type = TEAMD_STATE_ITEM_TYPE_BOOL,
+ 		.getter = lacp_state_fast_rate_get,
++		.setter = lacp_state_fast_rate_set,
+ 	},
+ 	{
+ 		.subpath = "fallback",
+ 		.type = TEAMD_STATE_ITEM_TYPE_BOOL,
+ 		.getter = lacp_state_fallback_get,
++		.setter = lacp_state_fallback_set,
+ 	},
+ 	{
+ 		.subpath = "fallback_timeout",
+ 		.type = TEAMD_STATE_ITEM_TYPE_INT,
+ 		.getter = lacp_state_fallback_timeout_get,
++		.setter = lacp_state_fallback_timeout_set,
+ 	},
+ 	{
+ 		.subpath = "select_policy",
+@@ -2547,6 +2824,7 @@ static const struct teamd_state_val lacp_state_vals[] = {
+                 .subpath = "min_ports",
+                 .type = TEAMD_STATE_ITEM_TYPE_INT,
+                 .getter = lacp_state_min_ports_get,
++                .setter = lacp_state_min_ports_set,
+         },
+ };
+ 
+-- 
+2.47.3
+

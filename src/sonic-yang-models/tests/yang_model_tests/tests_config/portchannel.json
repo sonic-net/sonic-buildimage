@@ -248,6 +248,20 @@
             }
         }
     },
+    "PORT_CHANNEL_FALLBACK_TIMEOUT_WITHOUT_FALLBACK": {
+        "sonic-portchannel:sonic-portchannel": {
+            "sonic-portchannel:PORTCHANNEL": {
+                "PORTCHANNEL_LIST": [
+                    {
+                        "admin_status": "up",
+                        "name": "PortChannel0001",
+                        "fallback_timeout": "90",
+                        "mode": "routed"
+                    }
+                ]
+            }
+        }
+    },
     "PORTCHANNEL_INTERFACE_IP_ADDR_TEST": {
         "sonic-portchannel:sonic-portchannel": {
             "sonic-portchannel:PORTCHANNEL": {

@@ -24,6 +24,10 @@ module sonic-portchannel {
 
     description "Link Aggregation Group (LAG/PortChannel) configuration using LACP";
 
+    revision 2026-12-01 {
+        description "Allow fallback_timeout to be retained while fallback is disabled";
+    }
+
     revision 2026-11-25 {
         description "Add LACP activity mode (active/passive)";
     }
@@ -134,10 +138,15 @@ module sonic-portchannel {
                     type stypes:boolean_type;
                 }
                 leaf fallback_timeout {
-                    when "current()/../fallback = 'true' or current()/../fallback = 'True'";
                     description
-                        "LACP fallback timeout in seconds. Valid only when fallback is enabled.
-                         If this leaf is omitted, teamd uses 90 seconds.";
+                        "LACP fallback timeout in seconds. The value may remain configured
+                         while fallback is disabled so it can be restored when fallback is
+                         re-enabled. If this leaf is omitted, teamd uses 90 seconds.";
+                    must "../fallback = 'true' or ../fallback = 'True' or "
+                       + "../fallback = 'false' or ../fallback = 'False'" {
+                        error-message "fallback_timeout requires fallback to be configured.";
+                        error-app-tag fallback-timeout-requires-fallback;
+                    }
                     type uint16 {
                         range 1..300;
                     }
