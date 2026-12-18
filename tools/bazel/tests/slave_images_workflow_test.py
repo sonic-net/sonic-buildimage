@@ -55,10 +55,14 @@ elif name == "docker" and operation == "pull":
     raise SystemExit(0 if os.environ.get("PULL_HIT") == "1" else 1)
 elif name == "docker" and operation == "image":
     print("{}")
-elif name == "az" and operation == "acr":
-    print(os.environ.get("ACR_TOKEN", "fixture-acr-token"))
+elif name == "az" and operation == "account":
+    print(os.environ.get("IDENTITY_TOKEN", "fixture-identity-token"))
+elif name == "curl" and any(arg.endswith("/oauth2/exchange") for arg in args):
+    if sys.stdin.read() != os.environ.get("IDENTITY_TOKEN", "fixture-identity-token"):
+        raise SystemExit(22)
+    print(json.dumps({"refresh_token": os.environ.get("REFRESH_TOKEN", "fixture-refresh-token")}))
 elif name == "docker" and operation == "login":
-    if sys.stdin.read() != os.environ.get("ACR_TOKEN", "fixture-acr-token"):
+    if sys.stdin.read() != os.environ.get("REFRESH_TOKEN", "fixture-refresh-token"):
         raise SystemExit(1)
 elif name == "sudo" and args[:3] == ["-n", "test", "-d"]:
     exists = (os.environ["CACHE_DIRECTORY_EXISTS"] == "1"
@@ -78,7 +82,7 @@ elif name == "stat":
             PATH=str(self.commands) + os.pathsep + os.defpath,
             CALLS=str(self.calls), SONIC_CI_CONTAINER_LABEL="fixture=slave-images",
             REGISTRY_SERVER="sonicdev-microsoft.azurecr.io", REGISTRY_PORT="443",
-            ACR_REGISTRY_NAME="sonicdev", AZURE_SUBSCRIPTION_ID="fixture-subscription",
+            ACR_REGISTRY_NAME="sonicdev",
             DOCKER_CONFIG=str(self.directory / "docker-config"))
         self.publisher = yaml.safe_load(PUBLISH.read_text())["jobs"]["publish"]
         self.consumer = yaml.safe_load(CONSUME.read_text())["jobs"]["vs_container"]
@@ -129,8 +133,8 @@ elif name == "stat":
         self.assertEqual(self.consumer["env"]["SONIC_DPKG_CACHE_SOURCE"], "/nfs/dpkg_cache/vs")
         self.assertEqual(self.publisher["env"]["ACR_REGISTRY_NAME"], "sonicdev")
         self.assertEqual(self.publisher["env"]["REGISTRY_SERVER"], "sonicdev-microsoft.azurecr.io")
-        self.assertEqual(self.publisher["env"]["AZURE_SUBSCRIPTION_ID"],
-                         "${{ vars.ACR_SUBSCRIPTION_ID }}")
+        for job in (self.publisher, self.consumer):
+            self.assertNotIn("AZURE_SUBSCRIPTION_ID", job["env"])
         self.assertEqual(self.publisher["env"]["MIRROR_SNAPSHOT"], "y")
         for job in (self.publisher, self.consumer):
             self.assertFalse(any(name.startswith("SONIC_SLAVE_REUSE_") for name in job["env"]))
@@ -477,35 +481,52 @@ elif name == "stat":
         login = next(step for step in self.publisher["steps"]
                      if step["name"] == "Authenticate to the slave image registry")
         script = login["run"].replace("tools/ci/runner/azure_acr_login.sh", str(helper))
+        def exchange(server):
+            return ["curl", "--fail", "--silent", "--show-error", "--retry", "3",
+                    "--proto", "=https", "--tlsv1.2",
+                    "--data-urlencode", "grant_type=access_token",
+                    "--data-urlencode", "service=" + server,
+                    "--data-urlencode", "access_token@-",
+                    "https://" + server + "/oauth2/exchange"]
         expected = [
             ["az", "version", "--output", "none"],
-            ["az", "login", "--identity", "--output", "none"],
-            ["az", "account", "set", "--subscription", "fixture-subscription"],
-            ["az", "acr", "login", "--name", "sonicdev", "--suffix", "microsoft", "--expose-token",
+            ["az", "login", "--identity", "--allow-no-subscriptions", "--output", "none"],
+            ["az", "account", "get-access-token", "--scope", "https://containerregistry.azure.net/.default",
              "--query", "accessToken", "--output", "tsv"],
+            exchange("sonicdev-microsoft.azurecr.io"),
             ["docker", "login", "sonicdev-microsoft.azurecr.io:443",
              "--username", "00000000-0000-0000-0000-000000000000", "--password-stdin"],
         ]
         for index, failure in enumerate(("", "az version", "az login", "az account",
-                                         "az acr", "docker login")):
+                                         "curl --fail", "docker login")):
             with self.subTest(failure=failure):
                 result = self.run_shell(script, FAIL_COMMAND=failure)
                 self.assertEqual(result.returncode, 1 if failure else 0, result.stderr)
                 count = len(expected) if not failure else index
                 self.assertEqual(self.recorded(), expected[:count])
-                self.assertNotIn("fixture-acr-token", result.stdout + result.stderr)
-                self.assertNotIn("fixture-acr-token", self.calls.read_text())
-        result = self.run_shell(script, ACR_TOKEN="")
+                for token in ("fixture-identity-token", "fixture-refresh-token"):
+                    self.assertNotIn(token, result.stdout + result.stderr)
+                    self.assertNotIn(token, self.calls.read_text())
+                self.assertNotIn(["az", "account", "set"], [call[:3] for call in self.recorded()])
+        result = self.run_shell(script, IDENTITY_TOKEN="")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("ACR returned an empty access token", result.stderr)
-        self.assertEqual(self.recorded(), expected[:-1])
+        self.assertIn("Azure returned an empty identity token", result.stderr)
+        self.assertEqual(self.recorded(), expected[:3])
+        result = self.run_shell(script, REFRESH_TOKEN="")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ACR returned an empty refresh token", result.stderr)
+        self.assertEqual(self.recorded(), expected[:4])
         result = self.run_shell(script, REGISTRY_PORT="5000")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.recorded()[-1][2], "sonicdev-microsoft.azurecr.io:5000")
         result = self.run_shell(script, REGISTRY_SERVER="sonicdev.azurecr.io")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("--suffix", self.recorded()[-2])
+        self.assertEqual(self.recorded()[-2], exchange("sonicdev.azurecr.io"))
         self.assertEqual(self.recorded()[-1][2], "sonicdev.azurecr.io:443")
+        result = self.run_shell(script, REGISTRY_SERVER="other-microsoft.azurecr.io")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("is not a login server for registry sonicdev", result.stderr)
+        self.assertFalse(self.calls.exists())
         environment = dict(self.environment)
         del environment["ACR_REGISTRY_NAME"]
         result = subprocess.run(
@@ -516,7 +537,7 @@ elif name == "stat":
 
     def test_missing_registry_configuration_fails_before_azure_commands(self):
         helper = ROOT / "tools/ci/runner/azure_acr_login.sh"
-        for name in ("AZURE_SUBSCRIPTION_ID", "REGISTRY_SERVER", "REGISTRY_PORT", "DOCKER_CONFIG"):
+        for name in ("REGISTRY_SERVER", "REGISTRY_PORT", "DOCKER_CONFIG"):
             for value in ("", None):
                 with self.subTest(name=name, value=value):
                     environment = dict(self.environment)

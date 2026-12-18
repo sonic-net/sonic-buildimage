@@ -86,23 +86,23 @@ order after a master push; publication is an optimization, not a prerequisite.
 An installer can build locally if the publisher has not supplied its tag yet.
 Shared package-cache writes remain enabled with the computed build environment.
 
-Both jobs install Azure CLI if missing and authenticate using
-`az login --identity`, explicitly select the ACR subscription, then obtain an ACR
-token with `az acr login --name sonicdev --suffix microsoft --expose-token`.
-The tenant suffix selects the configured login server when a runner has image
-pull access and Azure Resource Manager cannot resolve the registry. The helper passes the
+Both jobs install Azure CLI if missing, sign in with
+`az login --identity --allow-no-subscriptions`, and request a managed-identity
+token for `https://containerregistry.azure.net/.default`. The helper exchanges
+that token at `https://$REGISTRY_SERVER/oauth2/exchange` for an ACR refresh token,
+the same exchange `az acr login` performs. No subscription selection or Azure
+Resource Manager lookup is involved; access depends only on the identity's
+registry role assignments. The helper passes the
 token through `docker login --password-stdin` using the exact
 `REGISTRY_SERVER:REGISTRY_PORT` endpoint used by Make and publication, currently
 `sonicdev-microsoft.azurecr.io:443`. This avoids storing credentials only for the
 hostname without the port and leaves Make's registry formatting unchanged.
-The token is not printed or passed as a command-line argument.
-Set the repository Actions variable `ACR_SUBSCRIPTION_ID` to that subscription's
-ID or name; both workflows pass it as `AZURE_SUBSCRIPTION_ID`. The helper fails
-before authentication if it is missing, and stops if subscription selection fails.
-No subscription ID is stored in source code or inferred from the agent's default.
+Tokens are passed through standard input and are not printed or passed as
+command-line arguments.
 Both workflows set `ACR_REGISTRY_NAME=sonicdev` separately from the Docker
 login server `REGISTRY_SERVER=sonicdev-microsoft.azurecr.io`; the Azure resource
-name must not be derived from this hostname.
+name must not be derived from this hostname. The helper only checks that the
+login server is `sonicdev.azurecr.io` or `sonicdev-<suffix>.azurecr.io`.
 The host needs a system-assigned managed identity with registry pull permission;
 the publication job additionally needs push permission (`AcrPush` for this
 registry's `LegacyRegistryPermissions` mode). Successful login alone does not
