@@ -85,7 +85,7 @@ class ImageWorkerTest(unittest.TestCase):
             ('workflow_dispatch', '', True, True, False),
         ):
             github = SimpleNamespace(event_name=event, head_ref=branch, repository='securely1g/sonic-buildimage',
-                ref='refs/heads/master', event=SimpleNamespace(pull_request=SimpleNamespace(
+                ref='refs/heads/master', event=SimpleNamespace(pull_request=SimpleNamespace(number=1,
                     head=SimpleNamespace(repo=SimpleNamespace(full_name='securely1g/sonic-buildimage' if same_repo else 'other/sonic-buildimage')))))
             inputs = SimpleNamespace(skip_vs=skip, source_image='none')
             def evaluate(expression):
