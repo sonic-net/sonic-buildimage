@@ -1,0 +1,820 @@
+{
+    "CSIG_COMPACT_PROFILE_VALID": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ],
+                        "device_id": 1,
+                        "inline": "true",
+                        "ether_type": "0x9900",
+                        "bw_time_interval": 256,
+                        "csig_d_bit": "true"
+                    }
+                ]
+            },
+            "sonic-csig:CSIG_GLOBAL": {
+                "CSIG_GLOBAL_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "admin_status": "enabled",
+                        "profiles": [
+                            "ABW_COMPACT"
+                        ]
+                    }
+                ]
+            },
+            "sonic-csig:CSIG_PORT": {
+                "CSIG_PORT_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "int_delete": "true",
+                        "int_metadata": 1
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_DEFAULT_ETHER_TYPE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_DEFAULT_BW_TIME_INTERVAL": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_WIDE_PROFILE_VALID": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "DELAY_WIDE",
+                        "tag_type": "wide",
+                        "signal_type": "delay",
+                        "quant_bands": 1024,
+                        "wide_quant_base_value": 1024,
+                        "wide_quant_step_value": 64,
+                        "inline": "false",
+                        "csig_d_bit": "true"
+                    }
+                ]
+            },
+            "sonic-csig:CSIG_GLOBAL": {
+                "CSIG_GLOBAL_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "admin_status": "enabled",
+                        "profiles": [
+                            "DELAY_WIDE"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_DECIMAL_ETHER_TYPE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ],
+                        "ether_type": "39168"
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_MISSING_TAG_TYPE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "signal_type": "abw",
+                        "quant_bands": 4
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_MISSING_SIGNAL_TYPE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_MISSING_QUANT_BANDS": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_INVALID_TAG_TYPE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "medium",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_INVALID_SIGNAL_TYPE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "ecn",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_INVALID_HEX_ETHER_TYPE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ],
+                        "ether_type": "0x19900"
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_INVALID_DECIMAL_ETHER_TYPE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ],
+                        "ether_type": "65536"
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_BW_TIME_INTERVAL_FOR_DELAY": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "delay",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ],
+                        "bw_time_interval": 128
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_BW_TIME_INTERVAL_ZERO": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ],
+                        "bw_time_interval": 0
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_QUANT_BANDS_ZERO": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "DELAY_WIDE",
+                        "tag_type": "wide",
+                        "signal_type": "delay",
+                        "quant_bands": 0,
+                        "wide_quant_base_value": 1024,
+                        "wide_quant_step_value": 64
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_COMPACT_TOO_MANY_QUANT_BANDS": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 33,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3",
+                            "4",
+                            "5",
+                            "6",
+                            "7",
+                            "8",
+                            "9",
+                            "10",
+                            "11",
+                            "12",
+                            "13",
+                            "14",
+                            "15",
+                            "16",
+                            "17",
+                            "18",
+                            "19",
+                            "20",
+                            "21",
+                            "22",
+                            "23",
+                            "24",
+                            "25",
+                            "26",
+                            "27",
+                            "28",
+                            "29",
+                            "30",
+                            "31"
+                        ],
+                        "quant_band_ranges": [
+                            "0-99",
+                            "100-199",
+                            "200-299",
+                            "300-399",
+                            "400-499",
+                            "500-599",
+                            "600-699",
+                            "700-799",
+                            "800-899",
+                            "900-999",
+                            "1000-1099",
+                            "1100-1199",
+                            "1200-1299",
+                            "1300-1399",
+                            "1400-1499",
+                            "1500-1599",
+                            "1600-1699",
+                            "1700-1799",
+                            "1800-1899",
+                            "1900-1999",
+                            "2000-2099",
+                            "2100-2199",
+                            "2200-2299",
+                            "2300-2399",
+                            "2400-2499",
+                            "2500-2599",
+                            "2600-2699",
+                            "2700-2799",
+                            "2800-2899",
+                            "2900-2999",
+                            "3000-3099",
+                            "3100-3199"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_COMPACT_BAND_IDS_COUNT_MISMATCH": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_COMPACT_BAND_RANGES_COUNT_MISMATCH": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_INVALID_BAND_RANGE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_WIDE_WITH_BAND_IDS": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "DELAY_WIDE",
+                        "tag_type": "wide",
+                        "signal_type": "delay",
+                        "quant_bands": 1024,
+                        "wide_quant_base_value": 1024,
+                        "wide_quant_step_value": 64,
+                        "quant_band_ids": [
+                            "0"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_COMPACT_WITH_WIDE_BASE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ],
+                        "wide_quant_base_value": 1024
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PROFILE_WIDE_STEP_ZERO": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "DELAY_WIDE",
+                        "tag_type": "wide",
+                        "signal_type": "delay",
+                        "quant_bands": 1024,
+                        "wide_quant_base_value": 1024,
+                        "wide_quant_step_value": 0
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_GLOBAL_DISABLED_WITHOUT_PROFILES": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_GLOBAL": {
+                "CSIG_GLOBAL_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "admin_status": "disabled"
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_GLOBAL_ENABLED_WITHOUT_PROFILES": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            },
+            "sonic-csig:CSIG_GLOBAL": {
+                "CSIG_GLOBAL_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "admin_status": "enabled"
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_GLOBAL_NON_EXISTENT_PROFILE": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            },
+            "sonic-csig:CSIG_GLOBAL": {
+                "CSIG_GLOBAL_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "admin_status": "enabled",
+                        "profiles": [
+                            "NQD_COMPACT"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_GLOBAL_INVALID_KEY": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_GLOBAL": {
+                "CSIG_GLOBAL_LIST": [
+                    {
+                        "name": "global",
+                        "admin_status": "disabled"
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_GLOBAL_MISSING_ADMIN_STATUS": {
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PROFILE": {
+                "CSIG_PROFILE_LIST": [
+                    {
+                        "name": "ABW_COMPACT",
+                        "tag_type": "compact",
+                        "signal_type": "abw",
+                        "quant_bands": 4,
+                        "quant_band_ids": [
+                            "0",
+                            "1",
+                            "2",
+                            "3"
+                        ],
+                        "quant_band_ranges": [
+                            "0-999999999",
+                            "1000000000-9999999999",
+                            "10000000000-99999999999",
+                            "100000000000-18446744073709551615"
+                        ]
+                    }
+                ]
+            },
+            "sonic-csig:CSIG_GLOBAL": {
+                "CSIG_GLOBAL_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "profiles": [
+                            "ABW_COMPACT"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PORT_NON_EXISTENT_PORT": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PORT": {
+                "CSIG_PORT_LIST": [
+                    {
+                        "ifname": "Ethernet4",
+                        "int_delete": "true"
+                    }
+                ]
+            }
+        }
+    },
+    "CSIG_PORT_INVALID_INT_METADATA": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-csig:sonic-csig": {
+            "sonic-csig:CSIG_PORT": {
+                "CSIG_PORT_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "int_metadata": 65536
+                    }
+                ]
+            }
+        }
+    }
+}
