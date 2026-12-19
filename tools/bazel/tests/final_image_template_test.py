@@ -76,7 +76,7 @@ docker-orchagent.gz_CONTAINER_NAME := swss
 docker-orchagent.gz_VERSION := 1
 docker-orchagent.gz_BASE_IMAGE_FILES := fixture.conf:etc/fixture.conf
 SERVICES := swss.service swss@.service
-''' + ''.join(globals_) + f'include {ROOT / "rules/system-health.mk"}\n' + settings +
+''' + ''.join(globals_) + settings +
                 '\ntarget/%:\n' + ''.join(exports) +
                 f'\t{sys.executable} {renderer} {ROOT}\n')
             # Do not inherit wrapper flags or ambient build settings: GNU Make
