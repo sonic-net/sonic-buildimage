@@ -27,7 +27,7 @@ on_exit()
 
 on_error()
 {
-    netstat -antp
+    sudo netstat -antp
     ps aux
     echo "============= kvm_log =============="
     cat $kvm_log
@@ -74,20 +74,18 @@ wait_kvm_ready()
     done
 }
 
-apt-get install -y net-tools
 create_disk
 prepare_installer_disk
 
 echo "Prepare memory for KVM build: $vs_build_prepare_mem"
-mount proc /proc -t proc || true
 free -m
 if [[ "$vs_build_prepare_mem" == "yes" ]]; then
     # Force o.s. to drop cache and compact memory so that KVM can get 2G memory
-    bash -c 'echo 1 > /proc/sys/vm/drop_caches'
+    echo 1 | sudo tee /proc/sys/vm/drop_caches
     # Not all kernels support compact_memory
-    if [[ -w '/proc/sys/vm/compact_memory' ]]
+    if [[ -f '/proc/sys/vm/compact_memory' ]]
     then
-        bash -c 'echo 1 > /proc/sys/vm/compact_memory'
+        echo 1 | sudo tee /proc/sys/vm/compact_memory
     fi
     free -m
 fi
@@ -105,7 +103,7 @@ if [[ "$BOOT_FIRMWARE" == "UEFI" ]]; then
     uefi_options="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd -drive if=pflash,format=raw,file=$efi_vars"
 fi
 
-/usr/bin/kvm -m $MEM \
+sudo /usr/bin/kvm -m $MEM \
     -machine "q35,smm=on" \
     -name "onie" \
     -boot "order=cd,once=d" -cdrom "$ONIE_RECOVERY_ISO" \
@@ -131,14 +129,14 @@ echo "to kill kvm:  sudo kill $kvm_pid"
 
 ./install_sonic.py
 
-kill $kvm_pid
+sudo kill $kvm_pid
 
 if [ -n "${SONIC_IMAGE_TIMING_FILE:-}" ]; then
     python3 ./scripts/image_timing.py switch boot-checks "${SONIC_IMAGE_TIMING_CONTEXT:-}" 2>/dev/null || true
 fi
 echo "Booting up SONiC"
 
-/usr/bin/kvm -m $MEM \
+sudo /usr/bin/kvm -m $MEM \
     -machine "q35,smm=on" \
     -name "onie" \
     ${uefi_options} \
@@ -166,9 +164,24 @@ SONIC_PASSWORD="$login_password" ./check_install.py -u "$SONIC_USERNAME" -p "$KV
 unset login_password
 set -x
 
-kill $kvm_pid
+sudo kill $kvm_pid
+
+if [[ "$BOOT_FIRMWARE" == "UEFI" ]]; then
+    # Only handling the simpler developer signing mode here. If using
+    # production signing mode for secure boot, then the secure-boot-enabled
+    # UEFI variable file will not be created.
+    if [[ ${sonic_su_mode} = "dev" ]]; then
+        tmpdir=$(mktemp -d)
+        for i in PK KEK; do
+            openssl req -new -x509 -newkey rsa:4096 -subj "/CN=SONiC ${i} certificate/" -keyout "${tmpdir}/${i}.key" -out "${tmpdir}/${i}.crt" -days 3 -noenc -sha512 
+        done
+        sb_efi_vars=${efi_vars%vars.fd}sb-vars.fd
+        virt-fw-vars --input "${efi_vars}" --set-pk 8c7f3d10-9b67-4e17-8d8a-73e6f9725b1d "${tmpdir}/PK.crt" --add-kek 8c7f3d10-9b67-4e17-8d8a-73e6f9725b1d "${tmpdir}/KEK.crt" --add-db d719b2cb-3d3a-4596-a3bc-dad00e67656f "${sonic_su_signing_cert}" --secure-boot --output "${sb_efi_vars}"
+    fi
+fi
 
 if [ -n "${SONIC_IMAGE_TIMING_FILE:-}" ]; then
     python3 ./scripts/image_timing.py switch assembly "${SONIC_IMAGE_TIMING_CONTEXT:-}" 2>/dev/null || true
 fi
+
 exit 0
