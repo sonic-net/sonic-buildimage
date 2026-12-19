@@ -2428,6 +2428,11 @@ def parse_xml(filename, platform=None, port_config_file=None, asic_name=None, hw
         autoneg = linkmetas.get(alias, {}).get('AutoNegotiation')
         if autoneg:
             port['autoneg'] = 'on' if autoneg.lower() == 'true' else 'off'
+            # Autoneg without adv_speeds advertises every supported speed, so the link could
+            # come up faster than configured. Advertise only the configured speed, unless
+            # port_config.ini already provides the speeds to advertise.
+            if port['autoneg'] == 'on' and port.get('speed'):
+                port.setdefault('adv_speeds', port['speed'])
 
         # If macsec is enabled on interface, and profile is valid, add the profile to port
         macsec_enabled = linkmetas.get(alias, {}).get('MacSecEnabled')
