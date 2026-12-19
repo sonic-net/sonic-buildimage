@@ -462,7 +462,7 @@ libyuv0==0.0~git20230123.b2528b0-1
 libz3-4==4.8.12-3.1
 libz3-dev==4.8.12-3.1
 libzstd1==1.5.4+dfsg2-5+deb12u1
-linux-libc-dev==6.1.194-1
+linux-libc-dev==6.1.195-1
 llvm==1:14.0-55.7~deb12u1
 llvm-14==1:14.0.6-12
 llvm-14-dev==1:14.0.6-12
