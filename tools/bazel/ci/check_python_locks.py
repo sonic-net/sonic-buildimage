@@ -43,7 +43,6 @@ OTHER_GENERATORS = {
     "dockers/docker-dhcp-relay/python/requirements_lock.txt": _RUNTIME_LOCK,
     "dockers/docker-platform-monitor/bazel/pddf/requirements_lock.txt": _RUNTIME_LOCK,
     "dockers/docker-platform-monitor/bazel/python/requirements_lock.txt": _RUNTIME_LOCK,
-    "tools/bazel/image/vs/python/requirements_lock.txt": _RUNTIME_LOCK,
     "dockers/docker-snmp/requirements_lock.txt": "compiled from Make's docker-snmp versions-py3, not a requirements.in",
 }
 
