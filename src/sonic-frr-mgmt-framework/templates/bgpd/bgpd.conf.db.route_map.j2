@@ -59,16 +59,11 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
  match source-protocol {{rm_val['match_protocol']}}
 {% endif %}
 {# ---------------set as-path prepend - Start ----------------- #}
-{% if 'set_asn' in rm_val and 'set_repeat_asn' in rm_val %}
-{% set ns = namespace(as_str='') %}
-{% if rm_val['set_repeat_asn'] > 0 %}
-{% for i in range(rm_val['set_repeat_asn']|int) %}
-{% set ns.as_str = ns.as_str+' '+rm_val['set_asn'] %}
-{% endfor %}
-{% else %}
-{% set ns.as_str = rm_val['set_asn'] %}
+{% if 'set_asn' in rm_val %}
+{% set repeat = rm_val['set_repeat_asn']|default('1')|int %}
+{% if repeat > 0 %}
+ set as-path prepend {{ ([rm_val['set_asn']] * repeat)|join(' ') }}
 {% endif %}
- set as-path prepend{{ns.as_str}}
 {% endif %}
 {# ---------------set as-path prepend - End ------------------- #}
 {# ---------------set community - Start------------------------ #}
