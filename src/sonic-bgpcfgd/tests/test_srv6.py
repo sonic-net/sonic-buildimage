@@ -259,6 +259,74 @@ def test_add_unmatched_sid():
 
     assert not sid_mgr.directory.path_exist(sid_mgr.db_name, sid_mgr.table_name, "loc1|fcbb:bbbb:21::\\48")
 
+
+def test_uDT4_add_del_vrf1():
+    loc_mgr, sid_mgr = constructor()
+    assert loc_mgr.set_handler("loc1", {'prefix': 'fcbb:bbbb:1::'})
+
+    # VRF must exist in directory for uDT4 with non-default decap_vrf
+    sid_mgr.directory.put("APPL_DB", "VRF_TABLE", "Vrf1", {})
+
+    op_test(sid_mgr, 'SET', ("loc1|FCBB:BBBB:1:F3::/64", {
+        'action': 'uDT4',
+        'decap_vrf': 'Vrf1'
+    }), expected_ret=True, expected_cmds=[
+        'segment-routing',
+        'srv6',
+        'static-sids',
+        'sid fcbb:bbbb:1:f3::/64 locator loc1 behavior uDT4 vrf Vrf1'
+    ])
+    assert sid_mgr.directory.path_exist(sid_mgr.db_name, sid_mgr.table_name, "loc1|fcbb:bbbb:1:f3::\\64")
+
+    op_test(sid_mgr, 'DEL', ("loc1|FCBB:BBBB:1:F3::/64",), expected_ret=True, expected_cmds=[
+        'segment-routing',
+        'srv6',
+        'static-sids',
+        'no sid fcbb:bbbb:1:f3::/64 locator loc1 behavior uDT4 vrf Vrf1'
+    ])
+    assert not sid_mgr.directory.path_exist(sid_mgr.db_name, sid_mgr.table_name, "loc1|fcbb:bbbb:1:f3::\\64")
+
+
+def test_uDT6_add_del_vrf1():
+    loc_mgr, sid_mgr = constructor()
+    assert loc_mgr.set_handler("loc1", {'prefix': 'fcbb:bbbb:1::'})
+
+    # VRF must exist in directory for uDT6 with non-default decap_vrf
+    sid_mgr.directory.put("APPL_DB", "VRF_TABLE", "Vrf1", {})
+
+    op_test(sid_mgr, 'SET', ("loc1|FCBB:BBBB:1:F4::/64", {
+        'action': 'uDT6',
+        'decap_vrf': 'Vrf1'
+    }), expected_ret=True, expected_cmds=[
+        'segment-routing',
+        'srv6',
+        'static-sids',
+        'sid fcbb:bbbb:1:f4::/64 locator loc1 behavior uDT6 vrf Vrf1'
+    ])
+    assert sid_mgr.directory.path_exist(sid_mgr.db_name, sid_mgr.table_name, "loc1|fcbb:bbbb:1:f4::\\64")
+
+    op_test(sid_mgr, 'DEL', ("loc1|FCBB:BBBB:1:F4::/64",), expected_ret=True, expected_cmds=[
+        'segment-routing',
+        'srv6',
+        'static-sids',
+        'no sid fcbb:bbbb:1:f4::/64 locator loc1 behavior uDT6 vrf Vrf1'
+    ])
+    assert not sid_mgr.directory.path_exist(sid_mgr.db_name, sid_mgr.table_name, "loc1|fcbb:bbbb:1:f4::\\64")
+
+
+def test_unsupported_action_add():
+    loc_mgr, sid_mgr = constructor()
+    assert loc_mgr.set_handler("loc1", {'prefix': 'fcbb:bbbb:1::'})
+    sid_mgr.directory.put("APPL_DB", "VRF_TABLE", "Vrf1", {})
+
+    # behaviors outside supported_SRv6_behaviors are not sent to FRR
+    op_test(sid_mgr, 'SET', ("loc1|FCBB:BBBB:1:F5::/64", {
+        'action': 'uDX4',
+        'decap_vrf': 'Vrf1'
+    }), expected_ret=False, expected_cmds=[])
+
+    assert not sid_mgr.directory.path_exist(sid_mgr.db_name, sid_mgr.table_name, "loc1|fcbb:bbbb:1:f5::\\64")
+
 def test_out_of_order_add():
     loc_mgr, sid_mgr = constructor()
     loc_mgr.cfg_mgr.push_list = MagicMock()
