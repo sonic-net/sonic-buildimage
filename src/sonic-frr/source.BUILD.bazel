@@ -2348,7 +2348,7 @@ cc_library(
 
 cc_library(
     name = "zebra_dplane_fpm_sonic_la_objects",
-    srcs = ["zebra/dplane_fpm_sonic.c", "zebra/fpm_mac.c", "zebra/fpm_mac.h"],
+    srcs = ["zebra/dplane_fpm_sonic.c", "zebra/bridge_port_protection.h", "zebra/fpm_mac.c", "zebra/fpm_mac.h"],
     textual_hdrs = [],
     deps = [
         ":generated_headers",
