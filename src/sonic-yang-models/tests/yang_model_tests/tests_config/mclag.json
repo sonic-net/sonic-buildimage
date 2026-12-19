@@ -280,6 +280,32 @@
             }
         }
     },
+    "MCLAG_KEEPALIVE_DEFAULT_SESSION_TIMEOUT_VALID_TEST": {
+        "sonic-mclag:sonic-mclag": {
+            "sonic-mclag:MCLAG_DOMAIN": {
+                "MCLAG_DOMAIN_LIST": [
+                    {
+                        "domain_id": "123",
+                        "source_ip": "1.1.1.1",
+                        "keepalive_interval" : "5"
+                    }
+                ]
+            }
+        }
+    },
+    "MCLAG_INVALID_KEEPALIVE_DEFAULT_SESSION_TIMEOUT_TEST": {
+        "sonic-mclag:sonic-mclag": {
+            "sonic-mclag:MCLAG_DOMAIN": {
+                "MCLAG_DOMAIN_LIST": [
+                    {
+                        "domain_id": "123",
+                        "source_ip": "1.1.1.1",
+                        "keepalive_interval" : "10"
+                    }
+                ]
+            }
+        }
+    },
     "MCLAG_INTERFACE_DOMAIN_ABSENT_TEST": {
         "sonic-mclag:sonic-mclag": {
             "sonic-mclag:MCLAG_INTERFACE": {
