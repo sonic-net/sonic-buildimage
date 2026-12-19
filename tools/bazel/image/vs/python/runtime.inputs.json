@@ -1,5 +1,5 @@
 {
-  "lock_sha256": "8296ca3d95210284fe6d9c9999935731f4526cb249cfd3844123718a45971eec",
+  "lock_sha256": "d1a3ed6833b30e2870b4a13db93cd7458b6eb3a4dcbba897a8cb905b07b78de8",
   "packages": {
     "azure-common": {
       "hashes": [
@@ -86,12 +86,12 @@
     },
     "filelock": {
       "hashes": [
-        "9479aaeb4db20b5a53e3da28493edd24720b66b8a0b84030aa56ccdf243d6857",
-        "fcc3c0cb8bfe7f4b3bb0e231c04b15dbad068cb3c2515f343d8fde4dce93bd5d"
+        "143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1",
+        "f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979"
       ],
-      "requirement": "filelock==4.2.10",
+      "requirement": "filelock==4.3.0",
       "url": null,
-      "version": "4.2.10"
+      "version": "4.3.0"
     },
     "grpcio": {
       "hashes": [
