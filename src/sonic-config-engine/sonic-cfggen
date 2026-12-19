@@ -55,6 +55,7 @@ PY3x = sys.version_info >= (3, 0)
 if PY3x:
     from collections.abc import Mapping
     from io import IOBase
+    from sonic_yang import SonicYangException
     from sonic_yang_cfg_generator import SonicYangCfgDbGenerator
     STR_TYPE = str
     FILE_TYPE = IOBase
@@ -577,8 +578,13 @@ def main():
         #TODO: Remove this check onces SONiC moves to python3.x
         if PY3x:
             yang_file = args.yang
-            config_db_json = SonicYangCfgDbGenerator().generate_config(
-                yang_data_file=yang_file)
+            try:
+                config_db_json = SonicYangCfgDbGenerator().generate_config(
+                    yang_data_file=yang_file)
+            except SonicYangException as e:
+                print('Invalid Yang data file {}: {}'.format(
+                    yang_file, e), file=sys.stderr)
+                sys.exit(1)
             deep_update(data, FormatConverter.to_deserialized(config_db_json))
         else:
             print('-Y/--yang option is not available in Python2', file=sys.stderr)

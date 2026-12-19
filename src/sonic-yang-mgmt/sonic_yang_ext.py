@@ -229,7 +229,8 @@ class SonicYangExtMixin(SonicYangPathMixin):
         # Let these new schemas validate the original keys. Trimming first hides
         # forbidden whitespace and can change references or collapse distinct keys.
         preserve_key = self.elementPath and self.elementPath[0] in (
-            "DHCP_SERVER_IPV4_MATCH", "DHCP_SERVER_IPV4_BINDING")
+            "DHCP_SERVER_IPV4_MATCH", "DHCP_SERVER_IPV4_BINDING",
+            "OTN_OA", "OTN_ATTENUATOR")
         for i in range(len(keyList)):
             keyDict[keyList[i]] = value[i] if preserve_key else value[i].strip()
 
@@ -633,6 +634,9 @@ class SonicYangExtMixin(SonicYangPathMixin):
             val = entry.get(key)
             if val:
                 keyDict[key] = sval = str(val)
+                if "|" in sval:
+                    raise SonicYangException("key {} value {} contains '|', "
+                        "the Config DB key separator".format(key, sval))
                 keyV += sval + "|"
             else:
                 raise Exception("key {} not found in entry".format(key))
