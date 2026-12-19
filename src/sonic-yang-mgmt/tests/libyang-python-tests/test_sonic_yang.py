@@ -5,6 +5,7 @@ import sonic_yang as sy
 import json
 import glob
 import logging
+import syslog
 from ijson import items as ijson_itmes
 
 test_path = os.path.dirname(os.path.abspath(__file__))
@@ -869,8 +870,8 @@ class Test_SonicYang(object):
         return
 
     def test_loaddata_default_logs_syslog_on_success(self, sonic_yang_data, monkeypatch):
-        # Default (quiet=False) preserves existing behavior: the
-        # "Try to load Data" sysLog call must be emitted on success.
+        # Default (quiet=False) emits the "Try to load Data" sysLog call on
+        # success, at LOG_DEBUG so it stays out of syslog unless debug=True.
         # monkeypatch.setattr cleanly reverts on teardown.
         test_file = sonic_yang_data['test_file']
         syc = sonic_yang_data['syc']
@@ -887,6 +888,11 @@ class Test_SonicYang(object):
         ]
         assert any('Try to load Data' in str(m) for m in msgs), \
             "default quiet=False must log 'Try to load Data': {}".format(msgs)
+        levels = [kw.get('debug', a[0] if a else syslog.LOG_INFO)
+                  for (a, kw) in calls
+                  if 'Try to load Data' in str(kw.get('msg', a[1] if len(a) > 1 else ''))]
+        assert levels == [syslog.LOG_DEBUG], \
+            "'Try to load Data' must be logged at LOG_DEBUG: {}".format(levels)
 
         return
 
