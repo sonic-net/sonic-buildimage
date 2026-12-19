@@ -350,18 +350,6 @@
         "desc": "A BGP neighbor local_addr naming a VLAN that does not exist is refused.",
         "eStrKey": "LeafRef"
     },
-    "BGP_NEIGHBOR_VLAN_4095": {
-        "desc": "A BGP neighbor on Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
-    },
-    "BGP_NEIGHBOR_LOCAL_ADDR_VLAN_4095": {
-        "desc": "A BGP neighbor local_addr of Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
-    },
     "BGP_GLOBAL_AF_NEG_EVPN_RD_WRONG_AF": {
         "desc": "evpn_rd must only be set on l2vpn_evpn address family.",
         "eStr": [

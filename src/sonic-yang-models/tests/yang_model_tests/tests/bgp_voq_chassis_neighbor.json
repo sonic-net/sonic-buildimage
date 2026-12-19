@@ -32,11 +32,5 @@
     "BGP_VOQ_CHASSIS_SUBINTF_NEIGHBOR_MISSING": {
         "desc": "A BGP_VOQ_CHASSIS_NEIGHBOR naming a VLAN sub-interface that does not exist is refused.",
         "eStrKey": "LeafRef"
-    },
-    "BGP_VOQ_CHASSIS_VLAN_NEIGHBOR_4095": {
-        "desc": "A BGP_VOQ_CHASSIS_NEIGHBOR on Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
     }
 }

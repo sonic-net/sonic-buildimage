@@ -28,6 +28,11 @@ module sonic-mclag {
     description
         "SONIC MCLAG";
 
+    revision 2026-12-15 {
+        description
+            "Drop the per-leaf Vlan4095 check; VLAN.name refuses Vlan4095.";
+    }
+
     revision 2026-11-19 {
         description
             "MCLAG_UNIQUE_IP if_name names its VLAN by leafref to VLAN, so a row cannot name a
@@ -148,9 +153,6 @@ module sonic-mclag {
                 //    }
 
                 leaf if_name {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     description  "The VLAN on which MCLAG unique ip config is done; it must exist in VLAN.";
                     type leafref {
                         path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";

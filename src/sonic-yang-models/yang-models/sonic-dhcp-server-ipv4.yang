@@ -32,6 +32,11 @@ module sonic-dhcp-server-ipv4 {
 
     description "DHCP_SERVER_IPV4 YANG module for SONiC OS";
 
+    revision 2026-12-15 {
+        description
+            "Drop the per-leaf Vlan4095 check; VLAN.name refuses Vlan4095.";
+    }
+
     revision 2026-11-19 {
         description
             "DHCP_SERVER_IPV4 name names a VLAN by leafref to VLAN, so a server cannot name a
@@ -59,9 +64,6 @@ module sonic-dhcp-server-ipv4 {
                 key "name";
 
                 leaf name {
-                    must "current() != 'Vlan4095'" {
-                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-                    }
                     description
                         "The VLAN or midplane bridge the DHCP server serves; it must exist in its
                          table.";
