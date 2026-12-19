@@ -6,7 +6,7 @@ import subprocess
 import time
 import syslog
 import os
-from swsscommon.swsscommon import ConfigDBConnector, isInterfaceNameValid, isVrfNameValid
+from swsscommon.swsscommon import ConfigDBConnector, DBConnector, isInterfaceNameValid, isVrfNameValid, Table
 from sonic_py_common.bgp import validate_asn
 import socket
 import threading
@@ -16,6 +16,8 @@ import re
 import logging
 import netaddr
 import io
+import ipaddress
+import json
 import struct
 
 class CachedDataWithOp:
@@ -122,6 +124,10 @@ class BgpdClientMgr(threading.Thread):
             'PIM_INTERFACE': ['pimd'],
             'IGMP_INTERFACE': ['pimd'],
             'IGMP_INTERFACE_QUERY': ['pimd'],
+            'VRRP': ['vrrpd'],
+            'VRRP6': ['vrrpd'],
+            'VRRP_TRACK': ['vrrpd'],
+            'VRRP6_TRACK': ['vrrpd'],
             'SRV6_MY_LOCATORS': ['zebra'],
             'SRV6_MY_SOURCE': ['zebra'],
             'SRV6_MY_SIDS': ['mgmtd']
@@ -140,6 +146,8 @@ class BgpdClientMgr(threading.Thread):
                         (r'show ip sla($|\s+\S+)', ['iptrackd']),
                         (r'clear ip sla($|\s+\S+)', ['iptrackd']),
                         (r'clear ip igmp($|\s+\S+)', ['pimd']),
+                        (r'show vrrp($|\s+\S+)', ['vrrpd']),
+                        (r'show vrrp6($|\s+\S+)', ['vrrpd']),
                         (r'.*', ['bgpd'])]
     @staticmethod
     def __create_proxy_socket():
@@ -2656,6 +2664,153 @@ class BGPConfigDaemon:
                     command += ['-c', 'shutdown']
             self.__run_command(table, command)
 
+    @staticmethod
+    def _vrrp_vips_from_data(data, ip_version):
+        vips = set()
+        if not data:
+            return vips
+        as_list = lambda v: v if isinstance(v, list) else str(v).split(',')
+        for param in ('vip', 'vip@'):
+            if param not in data:
+                continue
+            for vip in as_list(data[param]):
+                vip = (vip or '').strip()
+                if not vip:
+                    continue
+                try:
+                    ip_addr = ipaddress.ip_interface(vip.split('/')[0])
+                except ValueError:
+                    continue
+                if ip_addr.version == ip_version:
+                    vips.add(str(ip_addr.ip))
+        return vips
+
+    def vrrp_handler(self, table, key, data):
+        syslog.syslog(syslog.LOG_INFO, '[vrrp cfgd](vrrp) value for {} changed to {}'.format(key, data))
+        key_params = key.split('|')
+        intf_cmd = 'interface {}'.format(key_params[0])
+        cmd = 'vrrp {}'.format(key_params[1])
+        cache_key = self.config_db.get_table_key(table, key)
+
+        if not data:
+            command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd, '-c', 'no {}'.format(cmd)]
+            self.__run_command(table, command)
+            self.table_data_cache.pop(cache_key, None)
+            vrrp_state_refresh()
+            return
+
+        new_vips = self._vrrp_vips_from_data(data, 4)
+        old_vips = self._vrrp_vips_from_data(self.table_data_cache.get(cache_key), 4)
+        command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd]
+        for vip in sorted(old_vips - new_vips):
+            syslog.syslog(syslog.LOG_INFO, '[vrrp cfgd](vrrp) remove vip {} from {}'.format(vip, key))
+            command += ['-c', 'no {} ip {}'.format(cmd, vip)]
+        for vip in sorted(new_vips):
+            command += ['-c', '{} ip {}'.format(cmd, vip)]
+        for param in data:
+            if param == 'vip' or param == 'vip@':
+                continue
+            elif param == 'priority':
+                command += ['-c', '{} priority {}'.format(cmd, data[param])]
+            elif param == 'adv_interval':
+                command += ['-c', '{} advertisement-interval {}'.format(cmd, int(data[param]) * 1000)]
+            elif param == 'version':
+                command += ['-c', '{} version {}'.format(cmd, data[param])]
+            elif param == 'admin_status' and data[param] == 'down':
+                command += ['-c', '{} shutdown'.format(cmd)]
+            elif param == 'admin_status' and (data[param] == 'up' or data[param] == ''):
+                command += ['-c', 'no {} shutdown'.format(cmd)]
+            elif param == 'preempt':
+                val = str(data[param]).strip().lower()
+                if val in ('enabled', 'true', 'yes', '1'):
+                    command += ['-c', '{} preempt'.format(cmd)]
+                elif val in ('disabled', 'false', 'no', '0'):
+                    command += ['-c', 'no {} preempt'.format(cmd)]
+            elif param == 'use_v2_checksum':
+                val = str(data[param]).strip().lower()
+                if val in ('true', 'enabled', 'yes', '1'):
+                    command += ['-c', '{} checksum-with-ipv4-pseudoheader'.format(cmd)]
+                else:
+                    command += ['-c', 'no {} checksum-with-ipv4-pseudoheader'.format(cmd)]
+
+        self.__run_command(table, command)
+        self.table_data_cache[cache_key] = dict(data)
+        vrrp_state_refresh()
+
+    def vrrp6_handler(self, table, key, data):
+        syslog.syslog(syslog.LOG_INFO, '[vrrp cfgd](vrrp6) value for {} changed to {}'.format(key, data))
+        key_params = key.split('|')
+        intf_cmd = 'interface {}'.format(key_params[0])
+        cmd = 'vrrp6 {}'.format(key_params[1])
+        cache_key = self.config_db.get_table_key(table, key)
+
+        if not data:
+            command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd, '-c', 'no {}'.format(cmd)]
+            self.__run_command(table, command)
+            self.table_data_cache.pop(cache_key, None)
+            vrrp_state_refresh()
+            return
+
+        new_vips = self._vrrp_vips_from_data(data, 6)
+        old_vips = self._vrrp_vips_from_data(self.table_data_cache.get(cache_key), 6)
+        command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd]
+        for vip in sorted(old_vips - new_vips):
+            syslog.syslog(syslog.LOG_INFO, '[vrrp cfgd](vrrp6) remove vip {} from {}'.format(vip, key))
+            command += ['-c', 'no {} ipv6 {}'.format(cmd, vip)]
+        for vip in sorted(new_vips):
+            command += ['-c', '{} ipv6 {}'.format(cmd, vip)]
+        for param in data:
+            if param == 'vip' or param == 'vip@':
+                continue
+            elif param == 'priority':
+                command += ['-c', '{} priority {}'.format(cmd, data[param])]
+            elif param == 'adv_interval':
+                command += ['-c', '{} advertisement-interval {}'.format(cmd, int(data[param]) * 1000)]
+            elif param == 'version':
+                command += ['-c', '{} version {}'.format(cmd, data[param])]
+            elif param == 'admin_status' and data[param] == 'down':
+                command += ['-c', '{} shutdown'.format(cmd)]
+            elif param == 'admin_status' and (data[param] == 'up' or data[param] == ''):
+                command += ['-c', 'no {} shutdown'.format(cmd)]
+            elif param == 'preempt':
+                val = str(data[param]).strip().lower()
+                if val in ('enabled', 'true', 'yes', '1'):
+                    command += ['-c', '{} preempt'.format(cmd)]
+                elif val in ('disabled', 'false', 'no', '0'):
+                    command += ['-c', 'no {} preempt'.format(cmd)]
+
+        self.__run_command(table, command)
+        self.table_data_cache[cache_key] = dict(data)
+        vrrp_state_refresh()
+
+    def vrrp_track_handler(self, table, key, data):
+        syslog.syslog(syslog.LOG_INFO, '[bgp cfgd](vrrp track) value for {} changed to {}'.format(key, data))
+        key_params = key.split('|')
+        intf_cmd = 'interface {}'.format(key_params[0])
+        cmd = 'vrrp {} track-interface {}'.format(key_params[1], key_params[2])
+
+        if not data:
+            command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd, '-c', 'no {}'.format(cmd)]
+            self.__run_command(table, command)
+        elif 'priority_decrement' in data:
+            command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd, '-c', '{} priority-dec {}'.format(cmd, data['priority_decrement'])]
+            self.__run_command(table, command)
+        vrrp_state_refresh()
+
+    def vrrp6_track_handler(self, table, key, data):
+        syslog.syslog(syslog.LOG_INFO, '[bgp cfgd](vrrp6 track) value for {} changed to {}'.format(key, data))
+        key_params = key.split('|')
+        intf_cmd = 'interface {}'.format(key_params[0])
+        cmd = 'vrrp6 {} track-interface {}'.format(key_params[1], key_params[2])
+
+        if not data:
+            command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd, '-c', 'no {}'.format(cmd)]
+            self.__run_command(table, command)
+        elif 'priority_decrement' in data:
+            command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd, '-c', '{} priority-dec {}'.format(cmd, data['priority_decrement'])]
+            self.__run_command(table, command)
+        vrrp_state_refresh()
+
     def vrf_handler(self, table, key, data):
         syslog.syslog(syslog.LOG_INFO, '[bgp cfgd](vrf) value for {} changed to {}'.format(key, data))
         #get vrf key
@@ -4340,13 +4495,202 @@ class BGPConfigDaemon:
 
     def start(self):
         self.subscribe_all()
+        self.replay_vrrp_tables()
         self.config_db.listen()
     def stop(self):
         self.config_db.stop_listen()
         if self.config_db.sub_thread.is_alive():
             self.config_db.sub_thread.join()
+class VrrpVtyClient:
+    """Read-only vty connection to FRR vrrpd, private to the state sync thread.
+    Note: BgpdClientMgr's connection: serialized by a
+    lock held across configuration (120s socket timeout).
+    """
+    SOCK_PATH = '/run/frr/vrrpd.vty'
+    TIMEOUT_SEC = 5
+    MAX_REPLY_BYTES = 4 * 1024 * 1024
+
+    def __init__(self):
+        self.sock = None
+
+    def close(self):
+        if self.sock is None:
+            return
+        try:
+            self.sock.close()
+        except socket.error:
+            pass
+        self.sock = None
+
+    def __connect(self):
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(self.TIMEOUT_SEC)
+        sock.connect(self.SOCK_PATH)
+        self.sock = sock
+
+    def __recv_reply(self):
+        buf = bytearray()
+        while True:
+            chunk = self.sock.recv(16384)
+            if not chunk:
+                raise socket.error('vrrpd closed the vty connection')
+            buf += chunk
+            if len(buf) > self.MAX_REPLY_BYTES:
+                raise ValueError('reply exceeded %d bytes' % self.MAX_REPLY_BYTES)
+            if len(buf) >= 4 and buf[-4] == 0 and buf[-3] == 0 and buf[-2] == 0:
+                return (buf[-1], buf[:-4].decode('utf-8', 'replace'))
+
+    def run(self, command):
+        for _ in range(2):
+            try:
+                if self.sock is None:
+                    self.__connect()
+                self.sock.sendall(bytes(command + '\0', 'utf-8'))
+                ret_code, reply = self.__recv_reply()
+                if ret_code != 0:
+                    syslog.syslog(syslog.LOG_WARNING,
+                                  '[vrrp state] "%s" returned code %d' % (command, ret_code))
+                    return None
+                return reply
+            except (socket.error, ValueError) as msg:
+                syslog.syslog(syslog.LOG_WARNING,
+                              '[vrrp state] "%s" failed: %s' % (command, msg))
+                self.close()
+        return None
+
+
+class VrrpStateSync(threading.Thread):
+    AF_SOURCES = [('vrrp', 'show vrrp json', 'v4', 'VRRP_STATE_TABLE'),
+                  ('vrrp6', 'show vrrp6 json', 'v6', 'VRRP6_STATE_TABLE')]
+    COUNTER_FIELDS_BY_AF = {
+        'v4': (('adverTx', 'advertisements_tx'),
+               ('adverRx', 'advertisements_rx'),
+               ('garpTx', 'gratuitous_arp_tx'),
+               ('transitions', 'state_transitions')),
+        'v6': (('adverTx', 'advertisements_tx'),
+               ('adverRx', 'advertisements_rx'),
+               ('neighborAdverTx', 'neighbor_advertisements_tx'),
+               ('transitions', 'state_transitions')),
+    }
+    POLL_INTERVAL_SEC = 4
+
+    def __init__(self):
+        super(VrrpStateSync, self).__init__(name='VRRP state sync')
+        self.daemon = True
+        self.vty = VrrpVtyClient()
+        self.stop_event = threading.Event()
+        self.refresh_event = threading.Event()
+        self.state_db = swsscommon.DBConnector('STATE_DB', 0)
+        self.tables = {af: swsscommon.Table(self.state_db, table_name)
+                       for af, _, _, table_name in self.AF_SOURCES}
+        self.published = {af: None for af, _, _, _ in self.AF_SOURCES}
+
+    def request_refresh(self):
+        self.refresh_event.set()
+
+    def shutdown(self):
+        self.stop_event.set()
+        self.refresh_event.set()
+
+    @staticmethod
+    def __parse_reply(reply, af_key):
+        rows = {}
+        for entry in json.loads(reply):
+            af_data = entry.get(af_key)
+            if not isinstance(af_data, dict):
+                continue
+            ifname = entry.get('interface')
+            vrid = entry.get('vrid')
+            priority = af_data.get('effectivePriority')
+            state = af_data.get('status')
+            if ifname is None or vrid is None or priority is None or state is None:
+                continue
+
+            fields = {
+                'effective_priority': str(int(priority)),
+                'state': str(state),
+            }
+            stats = af_data.get('stats')
+            if not isinstance(stats, dict):
+                stats = {}
+            for json_name, db_name in VrrpStateSync.COUNTER_FIELDS_BY_AF[af_key]:
+                value = stats.get(json_name)
+                if value is None:
+                    fields[db_name] = ''
+                    continue
+                try:
+                    fields[db_name] = str(int(value))
+                except (TypeError, ValueError):
+                    fields[db_name] = ''
+                    syslog.syslog(
+                        syslog.LOG_WARNING,
+                        '[vrrp state] invalid counter %s=%r for %s|%s'
+                        % (json_name, value, ifname, vrid))
+            rows['{}|{}'.format(ifname, vrid)] = fields
+        return rows
+
+    def __publish(self, af, rows):
+        table = self.tables[af]
+        prev = self.published[af]
+        if prev is None:
+            prev = {key: None for key in table.getKeys()}
+        now = str(int(time.time()))
+        published = {}
+        for key, row in rows.items():
+            fields = dict(row)
+            old = prev.get(key)
+            state_changed = old is None or any(
+                old.get(field) != fields[field]
+                for field in ('effective_priority', 'state'))
+            fields['last_changed'] = (
+                now if state_changed else old.get('last_changed', now))
+            if old is not None and all(old.get(f) == v for f, v in fields.items()):
+                published[key] = old
+                continue
+            table.set(key, list(fields.items()))
+            published[key] = fields
+        for key in prev:
+            if key not in rows:
+                table._del(key)
+        self.published[af] = published
+
+    def __poll(self):
+        for af, command, af_key, _ in self.AF_SOURCES:
+            reply = self.vty.run(command)
+            if reply is None:
+                continue
+            reply = reply.strip()
+            if not reply:
+                continue
+            try:
+                rows = self.__parse_reply(reply, af_key)
+            except (ValueError, TypeError) as msg:
+                syslog.syslog(syslog.LOG_WARNING,
+                              '[vrrp state] cannot parse "%s" output: %s' % (command, msg))
+                continue
+            self.__publish(af, rows)
+
+    def run(self):
+        syslog.syslog(syslog.LOG_INFO, '[vrrp state] state sync started')
+        while not self.stop_event.is_set():
+            try:
+                self.__poll()
+            except Exception as msg:
+                syslog.syslog(syslog.LOG_ERR, '[vrrp state] poll failed: %s' % msg)
+                self.vty.close()
+            self.refresh_event.wait(self.POLL_INTERVAL_SEC)
+            self.refresh_event.clear()
+        self.vty.close()
+        syslog.syslog(syslog.LOG_INFO, '[vrrp state] state sync stopped')
+
 
 main_loop = True
+vrrp_state_sync = None
+
+
+def vrrp_state_refresh():
+    if vrrp_state_sync is not None:
+        vrrp_state_sync.request_refresh()
 
 def sig_handler(signum, frame):
     global main_loop
@@ -4354,18 +4698,26 @@ def sig_handler(signum, frame):
     main_loop = False
 
 def main():
-    global bgpd_client
+    global bgpd_client, vrrp_state_sync
     for sig_num in [signal.SIGTERM, signal.SIGINT]:
         signal.signal(sig_num, sig_handler)
     syslog.syslog(syslog.LOG_DEBUG, 'entering BGP configuration daemon')
     bgpd_client = BgpdClientMgr()
     bgpd_client.start()
+    try:
+        vrrp_state_sync = VrrpStateSync()
+        vrrp_state_sync.start()
+    except Exception as msg:
+        syslog.syslog(syslog.LOG_ERR, 'failed to start VRRP state sync: %s' % msg)
+        vrrp_state_sync = None
     daemon = BGPConfigDaemon()
     daemon.start()
     while main_loop:
         signal.pause()
     syslog.syslog(syslog.LOG_DEBUG, 'leaving BGP configuration daemon')
     bgpd_client.shutdown()
+    if vrrp_state_sync is not None:
+        vrrp_state_sync.shutdown()
     daemon.stop()
 
 if __name__ == "__main__":

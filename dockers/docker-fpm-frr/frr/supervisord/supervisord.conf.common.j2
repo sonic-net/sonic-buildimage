@@ -277,3 +277,19 @@ dependent_startup=true
 dependent_startup_wait_for=zebra:running
 {% endif %}
 {% endif %}
+
+{% if DEVICE_METADATA is defined and DEVICE_METADATA.localhost.docker_routing_config_mode is defined and (DEVICE_METADATA.localhost.docker_routing_config_mode == "unified" or DEVICE_METADATA.localhost.docker_routing_config_mode == "split-unified") %}
+[program:vrrpd]
+command=/usr/lib/frr/vrrpd -A 127.0.0.1
+priority={{ _pbase }}
+stopsignal=KILL
+autostart=false
+autorestart=false
+startsecs=0
+stdout_logfile=syslog
+stderr_logfile=syslog
+{% if _dep %}
+dependent_startup=true
+dependent_startup_wait_for=zebra:running
+{% endif %}
+{% endif %}
