@@ -1,0 +1,6 @@
+#!/bin/bash
+# Keep the bash basename for GNU Make's .ONESHELL prefix handling.
+if [[ -n "${SONIC_PACKAGE_BUILD_UMASK:-}" ]]; then
+    umask "$SONIC_PACKAGE_BUILD_UMASK" || exit $?
+fi
+exec /bin/bash "$@"
