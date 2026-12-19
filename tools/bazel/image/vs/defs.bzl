@@ -62,7 +62,7 @@ def vs_host_layers(name, apt_packages, source_payloads, source_metadata, direct_
     effects += ["//tools/bazel/image/vs/host:host_locale"]
     return struct(layers = layers, unpacked = ":" + name + "_unpacked", effects = effects)
 
-def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_controls, fips_payloads, fips_controls, python_runtime, images, local_images, debug, image_version, build_identity, build_values, platform_archive, platforms_asic):
+def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_controls, fips_payloads, fips_controls, python_runtime, images, local_images, debug, image_version, build_identity, build_values, platform_archive, platforms_asic, containers = "//tools/bazel/image/vs/metadata:containers.json", machine_conf = ":machine_conf", platform = "vs"):
     """Default mainline VS/AMD64/Trixie/FIPS/DASH ONIE installer assembly."""
     host = vs_host_layers(
         name = "host",
@@ -76,7 +76,7 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         kernel_runtime = "//tools/bazel/image/kernel:runtime",
         kernel_control = "//tools/bazel/image/kernel:control",
         kernel_metadata = "//tools/bazel/image/kernel:metadata",
-        containers = "//tools/bazel/image/vs/metadata:containers.json",
+        containers = containers,
         local_images = local_images,
         images = images,
         image_version = image_version,
@@ -123,7 +123,7 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         excludes = ["boot", "var/lib/docker", "platform"],
         compression = "zstd",
         block_size = 1048576,
-        out = "sonic-vs.squashfs",
+        out = "sonic-%s.squashfs" % platform,
         mksquashfs = "@sonic_build_infra//tools/build_tools:mksquashfs",
     )
     docker_overlay2_store(
@@ -148,12 +148,12 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         platform_compression = "none",
         install_sh = "//:installer/install.sh",
         sharch_body = "//:installer/sharch_body.sh",
-        machine_conf = ":machine_conf",
+        machine_conf = machine_conf,
         default_platform_conf = "//:installer/default_platform.conf",
         onie_image_conf = "//:onie-image.conf",
         platforms_asic = platforms_asic,
         efi_sbatlevel = "//:installer/efi_sbatlevel.py",
-        installer_variables = {"ARCH": "amd64", "DEMO_TYPE": "OS", "ONIE_IMAGE_PART_SIZE": "32768", "EXTRA_CMDLINE_LINUX": "", "OUTPUT_RAW_IMAGE": "target/sonic-vs.raw"},
+        installer_variables = {"ARCH": "amd64", "DEMO_TYPE": "OS", "ONIE_IMAGE_PART_SIZE": "32768", "EXTRA_CMDLINE_LINUX": "", "OUTPUT_RAW_IMAGE": "target/sonic-%s.raw" % platform},
         signing_mode = "no_sign",
         out = name,
     )
