@@ -14,4 +14,5 @@ $(DOCKER_SYNCD_BASE)_DBG_DEPENDS += $(SYNCD_DBG) \
 $(DOCKER_SYNCD_BASE)_VERSION = 1.0.0
 $(DOCKER_SYNCD_BASE)_PACKAGE_NAME = syncd
 $(DOCKER_SYNCD_BASE)_MACHINE = marvell-teralynx
-
+$(DOCKER_SYNCD_BASE)_RUN_OPT += -v /usr/share/sonic/templates/buffers_config.j2:/usr/share/sonic/templates/buffers_config.j2:ro
+$(DOCKER_SYNCD_BASE)_RUN_OPT += -v /usr/share/sonic/templates/qos_config.j2:/usr/share/sonic/templates/qos_config.j2:ro
