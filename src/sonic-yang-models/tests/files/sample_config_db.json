@@ -31,6 +31,7 @@
         },
         "DNS_OPTIONS": {
             "GLOBAL": {
+                "domain": "example.com",
                 "search": [ "d1.example.com", "d2.example.com", "d3.example.com" ],
                 "ndots": "0",
                 "timeout": "1",

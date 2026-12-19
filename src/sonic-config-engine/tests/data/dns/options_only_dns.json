@@ -1,0 +1,8 @@
+{
+    "DNS_OPTIONS": {
+        "GLOBAL": {
+            "search": ["example.test"],
+            "ndots": 2
+        }
+    }
+}
