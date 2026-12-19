@@ -11,16 +11,15 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files(["Cargo.lock", "Cargo.toml"])
 
-# Bazel uses one shared third-party graph and compiles Common through its
-# source owner's public target. Cargo inputs remain unchanged for Make.
-_COMMON = "@sonic_swss_common//crates/swss-common:swss_common"
-_DEPS = [_COMMON] + [
-    "@sonic_rust_deps//:" + name
+# Bazel reads this package's Cargo.lock (@supervisord_crates), as Make does.
+_DEPS = [
+    "@supervisord_crates//:" + name
     for name in [
         "clap",
         "log",
         "mio",
         "nix",
+        "swss-common",
         "syslog-tracing",
         "thiserror",
         "tracing",
@@ -29,7 +28,7 @@ _DEPS = [_COMMON] + [
     ]
 ]
 _TEST_DEPS = _DEPS + [
-    "@sonic_rust_deps//:" + name
+    "@supervisord_crates//:" + name
     for name in ["injectorpp", "scopeguard", "serde_json", "tempfile"]
 ]
 
