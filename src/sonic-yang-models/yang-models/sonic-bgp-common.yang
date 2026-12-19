@@ -48,6 +48,12 @@ module sonic-bgp-common {
     description
         "SONIC BGP common YANG attributes for Neighbors and Peer group";
 
+    revision 2026-12-15 {
+        description
+            "Add encapsulation_srv6 to the neighbor and peer-group address-family
+             grouping for the ipv4_vpn and ipv6_vpn address families.";
+    }
+
     revision 2026-11-19 {
         description
             "local_addr names a VLAN by leafref to VLAN, so it cannot name a VLAN that does not
@@ -464,6 +470,17 @@ module sonic-bgp-common {
         leaf unchanged_nexthop {
             type boolean;
             description "Propagate the nexthop attribute unchanged to this neighbor.";
+        }
+
+        leaf encapsulation_srv6 {
+            type boolean;
+            must "../afi_safi = 'ipv4_vpn' or ../afi_safi = 'ipv6_vpn'" {
+                error-message "encapsulation_srv6 is only valid for the ipv4_vpn and ipv6_vpn address families.";
+            }
+            description
+                "Send L3VPN updates to this neighbor or peer group with an SRv6 prefix SID.
+                 FRR installs the command only under address-family ipv4 vpn and
+                 address-family ipv6 vpn.";
         }
 
         leaf filter_list_in {

@@ -1785,8 +1785,13 @@ class IpNextHopSet(set):
 class BGPConfigDaemon:
     DEFAULT_VRF = 'default'
 
+    # bgpd does not install neighbor default-originate or capability orf on
+    # BGP_VPNV4_NODE / BGP_VPNV6_NODE. Both have a hidden copy at `router bgp`,
+    # so vtysh accepts the line there and the rest of the vpn stanza would
+    # configure ipv4 unicast.
+    NBR_AF_VPN_DROPPED_FIELDS = frozenset(['send_default_route', 'default_rmap', 'cap_orf'])
+
     global_key_map = [('router_id',                                     '{no:no-prefix}bgp router-id {}'),
-                      ('sid_vpn_per_vrf_export_explicit',               '{no:no-prefix}sid vpn per-vrf export explicit {}'),
                       (['load_balance_mp_relax', '+as_path_mp_as_set'], '{no:no-prefix}bgp bestpath as-path multipath-relax {:mp-as-set}', ['true', 'false']),
                       ('always_compare_med',                            '{no:no-prefix}bgp always-compare-med', ['true', 'false']),
                       ('external_compare_router_id',                    '{no:no-prefix}bgp bestpath compare-routerid', ['true', 'false']),
@@ -1900,6 +1905,7 @@ class BGPConfigDaemon:
                       ('admin_status|ipv4',                                 '{no:no-prefix}neighbor {} activate', hdl_admin_status),
                       ('admin_status|ipv6',                                 '{no:no-prefix}neighbor {} activate', hdl_admin_status),
                       ('admin_status|l2vpn',                                '{no:no-prefix}neighbor {} activate', hdl_admin_status),
+                      ('encapsulation_srv6|vpn',                            '{no:no-prefix}neighbor {} encapsulation-srv6', ['true', 'false']),
                       (['send_default_route', '+default_rmap'],             '{no:no-prefix}neighbor {} default-originate {:default-rmap}', ['true', 'false']),
                       ('default_rmap',                                      '{no:no-prefix}neighbor {} default-originate route-map {}'),
                       (['max_prefix_limit', '++max_prefix_warning_threshold',
@@ -2175,7 +2181,7 @@ class BGPConfigDaemon:
         'BGP_GLOBALS_EVPN_VNI': 1,
         'BGP_GLOBALS_EVPN_VNI_RT': 1,
     }
-    bgp_afi_safi_values = {'ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn'}
+    bgp_afi_safi_values = {'ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn', 'ipv4_vpn', 'ipv6_vpn'}
     bgp_identifier_fields = {
         'BGP_NEIGHBOR': {'peer_group_name'},
         'BGP_GLOBALS_LISTEN_PREFIX': {'peer_group'},
@@ -2369,8 +2375,16 @@ class BGPConfigDaemon:
             self.use_template_render_for_restore = db_entry['use_template_render_for_restore']
         else:
             self.use_template_render_for_restore = 'true'
-        # VRF ==> local_as
+        # VRF ==> local_as. Seeded from CONFIG_DB before any vtysh command,
+        # so it does not mean bgpd has the instance.
         self.bgp_asn = {}
+        # VRFs for which bgpd has `router bgp`. Filled before the replay below.
+        self._bgp_instance_created = set()
+        # VRF ==> locator already present in bgpd when replay started.
+        self._running_srv6_locators = {}
+        # VRF ==> locator name waiting for the default BGP instance.
+        # None means the leaf was removed before it could be programmed.
+        self._deferred_srv6_locators = {}
         # VRF ==> confederation peer list
         self.bgp_confed_peers = {}
         glb_table = self.config_db.get_table('BGP_GLOBALS')
@@ -2564,10 +2578,20 @@ class BGPConfigDaemon:
                 self.evpn_es_pc_mac[ifname] = pc_entry.get('system_mac', '').lower()
         # True only while CONFIG_DB is replayed into FRR, which may already hold that config.
         self._replaying = self.config_mode == "unified" and self.use_template_render_for_restore == 'false'
+        if not self._replaying:
+            # frr.conf was rendered from CONFIG_DB, so every BGP_GLOBALS row
+            # with a local_asn is already a bgpd instance.
+            self._bgp_instance_created = set(self.bgp_asn)
         if self._replaying:
+            self.__load_running_srv6_locators()
             for table, _ in self.table_handler_list:
                 table_list = self.config_db.get_table(table)
-                for key, data in table_list.items():
+                items = list(table_list.items())
+                if table == 'BGP_GLOBALS':
+                    # CONFIG_DB order is not VRF order. The default instance has
+                    # to exist before a VRF locator, or bgpd aborts.
+                    items.sort(key=lambda item: (item[0] != self.DEFAULT_VRF, str(item[0])))
+                for key, data in items:
                     syslog.syslog(syslog.LOG_DEBUG, 'config replay for table {} key {}'.format(table, key))
                     self.__replay_table_entry(table, key, data)
         self._replaying = False
@@ -2709,6 +2733,9 @@ class BGPConfigDaemon:
             return False
         if vrf in self.bgp_asn:
             del(self.bgp_asn[vrf])
+        self._bgp_instance_created.discard(vrf)
+        self._deferred_srv6_locators.pop(vrf, None)
+        self._running_srv6_locators.pop(vrf, None)
         for dkey, dval in data.items():
             # force delete all VRF instance attributes in cache
             dval.status = CachedDataWithOp.STAT_SUCC
@@ -2912,10 +2939,15 @@ class BGPConfigDaemon:
                     continue
             if table in self.tbl_to_key_map:
                 tbl_key = None
+                is_vpn_af = False
                 if table == 'BGP_NEIGHBOR_AF' or table == 'BGP_PEER_GROUP_AF' and key is not None:
                     _, af_ip_type = key.split('|')
-                    tbl_key, _ = af_ip_type.lower().split('_')
-                    tbl_key = {'admin_status': tbl_key}
+                    af_val, ip_type = af_ip_type.lower().split('_')
+                    # encapsulation-srv6 is installed only on the vpn nodes.
+                    # A non-matching tag drops the command on every other family.
+                    tbl_key = {'admin_status': af_val,
+                               'encapsulation_srv6': 'vpn' if ip_type == 'vpn' else ''}
+                    is_vpn_af = (ip_type == 'vpn')
                 elif table == 'ROUTE_MAP':
                     tbl_key = {}
                     for attr_name, table_name in {'match_prefix_set': 'PREFIX', 'match_next_hop_set': 'PREFIX'}.items():
@@ -2930,6 +2962,9 @@ class BGPConfigDaemon:
                         key = new_key
                         tbl_key = {'ip_prefix': ('ipv4' if af_id == socket.AF_INET else 'ipv6')}
                 key_map = BGPKeyMapList(self.tbl_to_key_map[table], table, tbl_key)
+                if is_vpn_af:
+                    key_map[:] = [entry for entry in key_map
+                                  if self.__key_map_primary_field(entry[0]) not in self.NBR_AF_VPN_DROPPED_FIELDS]
             else:
                 key_map = None
             if table == 'BGP_GLOBALS':
@@ -2951,6 +2986,9 @@ class BGPConfigDaemon:
                             if self.__run_command(table, command):
                                 syslog.syslog(syslog.LOG_DEBUG, 'set local_asn %s to VRF %s, re-apply all VRF related tables' % (dval.data, vrf))
                                 self.bgp_asn[vrf] = dval.data
+                                self._bgp_instance_created.add(vrf)
+                                if vrf == self.DEFAULT_VRF:
+                                    self.__replay_deferred_srv6_locators()
                                 self.__apply_dep_vrf_table(vrf, 'ROUTE_REDISTRIBUTE')
                                 dval.status = CachedDataWithOp.STAT_SUCC
                             else:
@@ -2964,14 +3002,15 @@ class BGPConfigDaemon:
                         syslog.syslog(syslog.LOG_ERR, 'local ASN for VRF %s was not configured' % vrf)
                         continue
                     cmd_prefix = ['configure terminal', 'router bgp {} vrf {}'.format(local_asn, vrf)]
-                    if 'srv6_locator' in data:
-                        cmd = ['vtysh', '-c', 'configure terminal',
-                               '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
-                               '-c', 'segment-routing srv6',
-                               '-c', 'locator {}'.format(data['srv6_locator'].data)]
-                        if not self.__run_command(table, cmd):
-                            syslog.syslog(syslog.LOG_ERR, 'failed running SRV6 POLICY config command')
-                            continue
+                    if 'srv6_locator' not in data:
+                        # A deferred locator is not in the cache, so dropping
+                        # the leaf produces no OP_DELETE. Forget it here.
+                        self._deferred_srv6_locators.pop(vrf, None)
+                    elif not self.__apply_srv6_locator(table, vrf, local_asn, data['srv6_locator']):
+                        continue
+                    if ('sid_vpn_per_vrf_export_explicit' in data and
+                            not self.__apply_explicit_sid(table, vrf, local_asn, data['sid_vpn_per_vrf_export_explicit'])):
+                        continue
                     if not key_map.run_command(self, table, data, cmd_prefix):
                         syslog.syslog(syslog.LOG_ERR, 'failed running BGP global config command')
                         continue
@@ -3020,6 +3059,12 @@ class BGPConfigDaemon:
 
             elif table == 'BGP_GLOBALS_AF':
                 af, ip_type = key.lower().split('_')
+                if ip_type == 'vpn':
+                    # Route-target and route-distinguisher commands belong on
+                    # the VRF's unicast address family. The vpn node is
+                    # neighbor context.
+                    syslog.syslog(syslog.LOG_WARNING, 'BGP_GLOBALS_AF has no global config for VPN SAFI %s, skipping' % key)
+                    continue
                 #this is to temporarily make table cache key accessible to key_map handler function
                 self.tmp_cache_key = 'BGP_GLOBALS_AF&&{}|{}'.format(vrf, key.lower())
                 syslog.syslog(syslog.LOG_INFO, 'Set address family global to {} {} cache-key to {}'.format(af, ip_type, self.tmp_cache_key))
@@ -3099,11 +3144,11 @@ class BGPConfigDaemon:
                             self.__apply_dep_vrf_table(vrf, 'BGP_GLOBALS_LISTEN_PREFIX', match = match_pg)
                             match_nbr = lambda data: data.get('peer_group_name', None) == key
                             self.__apply_dep_vrf_table(vrf, 'BGP_NEIGHBOR', match = match_nbr)
-                            for af in ['ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn']:
+                            for af in ['ipv4_unicast', 'ipv6_unicast', 'l2vpn_evpn', 'ipv4_vpn', 'ipv6_vpn']:
                                 syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s peer_group %s af %s' % (vrf, key, af))
                                 self.__apply_dep_vrf_table(vrf, 'BGP_PEER_GROUP_AF', key, af)
                         else:
-                            for af in ['ipv4_unicast', 'ipv6_unicast']:
+                            for af in ['ipv4_unicast', 'ipv6_unicast', 'ipv4_vpn', 'ipv6_vpn']:
                                 syslog.syslog(syslog.LOG_DEBUG, 'apply attributes to FRR for vrf %s neighbor %s af %s' % (vrf, key, af))
                                 self.__apply_dep_vrf_table(vrf, 'BGP_NEIGHBOR_AF', key, af)
                 else:
@@ -4318,6 +4363,151 @@ class BGPConfigDaemon:
         for table, key, data in upd_data_list:
             table_key = ExtConfigDBConnector.get_table_key(table, key)
             self.__update_cache_data(table_key, data)
+
+    @staticmethod
+    def __key_map_primary_field(db_field):
+        """Return the CONFIG_DB field a key map entry is keyed on."""
+        field = db_field[0] if isinstance(db_field, list) else db_field
+        return field.lstrip('+').split('|', 1)[0].split('&', 1)[0]
+
+    def __apply_srv6_locator(self, table, vrf, local_asn, dval):
+        # Re-sending `locator NAME` withdraws the instance's SRv6 SIDs in
+        # bgpd, so an unchanged leaf is left alone. A removed leaf arrives as
+        # OP_DELETE carrying the programmed name. FRR rejects a second
+        # locator, so a rename withdraws the previous one first.
+        if dval.op == CachedDataWithOp.OP_NONE:
+            dval.status = CachedDataWithOp.STAT_SUCC
+            return True
+        # The zebra locator reply calls vpn_leak_postchange_all, which aborts
+        # when the default BGP instance does not exist yet. bgp_asn is filled
+        # from CONFIG_DB before any vtysh command, so the gate is the set of
+        # instances bgpd has. Hold the command (status stays failed, so the
+        # leaf is not cached as programmed) until that instance exists.
+        if vrf != self.DEFAULT_VRF and self.DEFAULT_VRF not in self._bgp_instance_created:
+            if dval.op == CachedDataWithOp.OP_DELETE:
+                self._deferred_srv6_locators[vrf] = None
+            else:
+                self._deferred_srv6_locators[vrf] = dval.data
+            syslog.syslog(syslog.LOG_INFO,
+                          'defer BGP SRv6 locator on VRF %s until the default BGP instance exists' % vrf)
+            return True
+        # Replay builds every field as OP_ADD. Sending `locator NAME` again
+        # would withdraw SIDs bgpd already installed for that locator.
+        prior = None
+        if self._replaying and dval.op == CachedDataWithOp.OP_ADD:
+            running = self._running_srv6_locators.get(vrf)
+            if running == dval.data:
+                self._deferred_srv6_locators.pop(vrf, None)
+                dval.status = CachedDataWithOp.STAT_SUCC
+                return True
+            prior = running
+        elif dval.op == CachedDataWithOp.OP_UPDATE:
+            cache_key = ExtConfigDBConnector.get_table_key(table, vrf)
+            prior = self.table_data_cache.get(cache_key, {}).get('srv6_locator')
+        loc_cmds = []
+        if prior and prior != dval.data and dval.op != CachedDataWithOp.OP_DELETE:
+            loc_cmds.append('no locator {}'.format(prior))
+        if dval.op == CachedDataWithOp.OP_DELETE:
+            loc_cmds.append('no locator {}'.format(dval.data))
+        else:
+            loc_cmds.append('locator {}'.format(dval.data))
+        cmd = ['vtysh', '-c', 'configure terminal',
+               '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
+               '-c', 'segment-routing srv6']
+        for loc_cmd in loc_cmds:
+            cmd += ['-c', loc_cmd]
+        if not self.__run_command(table, cmd):
+            syslog.syslog(syslog.LOG_ERR, 'failed running BGP SRv6 locator command')
+            return False
+        self._deferred_srv6_locators.pop(vrf, None)
+        self._running_srv6_locators.pop(vrf, None)
+        dval.status = CachedDataWithOp.STAT_SUCC
+        return True
+
+    def __apply_explicit_sid(self, table, vrf, local_asn, dval):
+        # bgpd keeps the previous explicit SID when a second
+        # `sid vpn per-vrf export explicit` arrives while one is set.
+        if dval.op == CachedDataWithOp.OP_NONE:
+            dval.status = CachedDataWithOp.STAT_SUCC
+            return True
+        cache_key = ExtConfigDBConnector.get_table_key(table, vrf)
+        old = self.table_data_cache.get(cache_key, {}).get('sid_vpn_per_vrf_export_explicit')
+        cmds = []
+        if dval.op == CachedDataWithOp.OP_DELETE:
+            cmds.append('no sid vpn per-vrf export explicit {}'.format(dval.data))
+        else:
+            if old and old != dval.data:
+                cmds.append('no sid vpn per-vrf export explicit {}'.format(old))
+            cmds.append('sid vpn per-vrf export explicit {}'.format(dval.data))
+        cmd = ['vtysh', '-c', 'configure terminal',
+               '-c', 'router bgp {} vrf {}'.format(local_asn, vrf)]
+        for sid_cmd in cmds:
+            cmd += ['-c', sid_cmd]
+        if not self.__run_command(table, cmd):
+            syslog.syslog(syslog.LOG_ERR, 'failed running BGP explicit SRv6 SID command')
+            return False
+        dval.status = CachedDataWithOp.STAT_SUCC
+        return True
+
+    def __load_running_srv6_locators(self):
+        """Record the locators bgpd already has, so replay does not resend them."""
+        self._running_srv6_locators = {}
+        try:
+            proc = subprocess.Popen(['vtysh', '-c', 'show running-config'],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            out, _ = proc.communicate()
+            if proc.returncode != 0:
+                return
+            text = out.decode('utf-8', 'replace') if isinstance(out, bytes) else out
+        except Exception as e:
+            syslog.syslog(syslog.LOG_ERR, 'failed reading bgpd locators: %s' % e)
+            return
+        vrf = None
+        in_srv6 = False
+        for raw in text.splitlines():
+            line = raw.strip()
+            if line.startswith('router bgp '):
+                in_srv6 = False
+                parts = line.split()
+                vrf = parts[4] if len(parts) >= 5 and parts[3] == 'vrf' else self.DEFAULT_VRF
+            elif line == 'segment-routing srv6':
+                in_srv6 = True
+            elif line == 'exit':
+                in_srv6 = False
+            elif in_srv6 and vrf and line.startswith('locator '):
+                self._running_srv6_locators[vrf] = line.split()[1]
+
+    def __replay_deferred_srv6_locators(self):
+        for vrf, locator in list(self._deferred_srv6_locators.items()):
+            local_asn = self.__get_vrf_asn(vrf)
+            if local_asn is None:
+                continue
+            cache_key = ExtConfigDBConnector.get_table_key('BGP_GLOBALS', vrf)
+            cached = self.table_data_cache.setdefault(cache_key, {})
+            programmed = cached.get('srv6_locator')
+            if locator is None:
+                if not programmed:
+                    self._deferred_srv6_locators.pop(vrf, None)
+                    if not cached:
+                        self.table_data_cache.pop(cache_key, None)
+                    continue
+                dval = CachedDataWithOp(programmed, CachedDataWithOp.OP_DELETE)
+            else:
+                # Same name already programmed: `locator NAME` would withdraw
+                # the instance's SRv6 SIDs, so there is nothing to send.
+                if programmed == locator:
+                    self._deferred_srv6_locators.pop(vrf, None)
+                    continue
+                op = CachedDataWithOp.OP_UPDATE if programmed else CachedDataWithOp.OP_ADD
+                dval = CachedDataWithOp(locator, op)
+            if not self.__apply_srv6_locator('BGP_GLOBALS', vrf, local_asn, dval):
+                continue
+            if locator is None:
+                cached.pop('srv6_locator', None)
+            else:
+                cached['srv6_locator'] = locator
+            if not cached:
+                self.table_data_cache.pop(cache_key, None)
 
     def bgp_global_handler(self, table, key, data):
         self.bgp_table_handler_common(table, key, data, [{'keepalive', 'holdtime'}])

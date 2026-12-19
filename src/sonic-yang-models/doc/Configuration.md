@@ -14,6 +14,7 @@
   * [BGP Device Global](#bgp-device-global)
   * [BGP EVPN](#bgp-evpn)
   * [BGP Sessions](#bgp-sessions)
+  * [BGP SRv6 L3VPN](#bgp-srv6-l3vpn)
   * [BUFFER_PG](#buffer_pg)
   * [Buffer pool](#buffer-pool)
   * [Buffer profile](#buffer-profile)
@@ -685,6 +686,48 @@ which must exist in `PORT`, `PORTCHANNEL`, `VLAN` or `VLAN_SUB_INTERFACE`.
         "src_address": "10.1.0.32"
      }
   }
+}
+```
+
+### BGP SRv6 L3VPN
+
+A BGP instance exports VRF routes to the VPN table with an SRv6 service SID when
+its **BGP_GLOBALS** row names a locator.
+
+**BGP_GLOBALS** (key `vrf_name`):
+ * `srv6_locator`: a locator in **SRV6_MY_LOCATORS** that the instance allocates SRv6 SIDs from
+   (FRR: `segment-routing srv6` / `locator NAME` under `router bgp`).
+ * `sid_vpn_per_vrf_export_explicit`: an explicit SRv6 SID for routes leaked from this VRF to VPN,
+   shared by IPv4 and IPv6 (FRR: `sid vpn per-vrf export explicit X:X::X:X`).
+
+**BGP_NEIGHBOR_AF** and **BGP_PEER_GROUP_AF** rows with `afi_safi` `ipv4_vpn` or `ipv6_vpn`
+activate the neighbor or peer group in the VPN address family. `encapsulation_srv6` = `true`
+sends VPN updates with an SRv6 prefix SID (FRR: `neighbor X encapsulation-srv6`). It is valid only
+for those two address families. Route distinguisher, route-targets and `import vpn` / `export vpn`
+stay on the VRF's `ipv4_unicast` and `ipv6_unicast` rows of **BGP_GLOBALS_AF**.
+
+```json
+{
+    "BGP_GLOBALS": {
+        "default": {
+            "local_asn": "65100"
+        },
+        "Vrf1": {
+            "local_asn": "65100",
+            "srv6_locator": "loc1",
+            "sid_vpn_per_vrf_export_explicit": "fcbb:bbbb:1:46::"
+        }
+    },
+    "BGP_NEIGHBOR_AF": {
+        "default|fc00::2|ipv4_vpn": {
+            "admin_status": "up",
+            "encapsulation_srv6": "true"
+        },
+        "default|fc00::2|ipv6_vpn": {
+            "admin_status": "up",
+            "encapsulation_srv6": "true"
+        }
+    }
 }
 ```
 
