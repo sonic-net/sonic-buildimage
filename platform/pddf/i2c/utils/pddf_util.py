@@ -137,6 +137,8 @@ def log_os_system(cmd):
     logger.debug("      output: "+ output)
     if status:
         logger.error('Failed :'+cmd)
+        if output:
+            logger.error("output of failed command: %s", output)
     return  status, output
             
 def driver_check():
@@ -525,10 +527,10 @@ def do_uninstall():
         status = driver_uninstall()
         if status:
             logger.error("PDDF uninstall: driver removal failed (rc=%d)", status)
-            if FORCE == 0:        
-                return  status                          
+            if FORCE == 0:
+                return  status
     logger.info("PDDF uninstall: completed")
-    return       
+    return
 
 def do_switch_pddf():
     try:
