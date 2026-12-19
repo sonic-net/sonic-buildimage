@@ -120,6 +120,18 @@ jobs:
         run: |
           python3 -B tools/bazel/ci/source_mirrors.py --output "$RUNNER_TEMP/sonic-source-mirrors.cfg"
           printf 'common --downloader_config=%s\n' "$RUNNER_TEMP/sonic-source-mirrors.cfg" >> .bazelrc.user
+      # Temporary fork-PR check; the full installer remains on the dedicated VS runner.
+      - name: Analyze the VS gNMI boot container (PR 31813)
+        if: >-
+          github.repository == 'sonic-net/sonic-buildimage' &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.number == 31813 &&
+          matrix.architecture == 'amd64'
+        env:
+          BAZELISK_GITHUB_TOKEN: ""
+        run: |
+          bazel build --nobuild --lockfile_mode=off --config=syncd-dash \
+            //dockers/docker-sonic-gnmi:docker-sonic-gnmi.gz.boot-oci
       - name: Run public Bazel rule actions
         env:
           BAZELISK_GITHUB_TOKEN: ""

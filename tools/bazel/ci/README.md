@@ -425,8 +425,8 @@ Azure slave pipeline's generic build profile, with snapshot mode explicitly enab
 Both workflows set `MIRROR_SNAPSHOT=y` to use Debian snapshots under
 `packages.trafficmanager.net/snapshot`. They retain the repository's base-image
 registry and Docker/APT retry defaults, without separate slave-only overrides.
-Registry authentication selects the subscription configured in the repository
-Actions variable `ACR_SUBSCRIPTION_ID` after managed-identity login.
+Registry authentication exchanges the runner's managed-identity token directly
+with the registry and needs no Azure subscription.
 Both jobs export a private `DOCKER_CONFIG` before Docker operations and always
 attempt registry logout and credential-file removal at job completion. They also
 prune unused Docker images and build cache before checking free space, so their

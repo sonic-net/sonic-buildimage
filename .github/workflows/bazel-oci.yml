@@ -966,6 +966,8 @@ jobs:
           (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
           (github.event_name == 'pull_request' &&
            github.event.pull_request.head.repo.full_name == github.repository) ||
+          (github.event_name == 'pull_request' && github.event.pull_request.number == 31813 &&
+           github.event.pull_request.head.repo.full_name == 'yijingyan2/sonic-buildimage') ||
           (github.event_name == 'workflow_dispatch' && !inputs.skip_vs)
         run: |
           python3 -B tools/ci/p4_source_inputs.py --fetch \
@@ -1023,10 +1025,13 @@ jobs:
       kernel_artifact_id: ${{ steps.vs_kernel_upload.outputs.artifact-id }}
       installer_artifact_id: ${{ steps.vs_installer_upload.outputs.artifact-id }}
       debug_layer: ${{ steps.bundles.outputs.debug_layer }}
+    # Temporary: run the full installer for fork PR 31813. Remove before merge.
     if: >-
       ((github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'pull_request' && github.event.pull_request.number == 31813 &&
+       github.event.pull_request.head.repo.full_name == 'yijingyan2/sonic-buildimage') ||
       (github.event_name == 'workflow_dispatch' && inputs.source_image == 'none' && !inputs.skip_vs))
     runs-on: [self-hosted, linux, bazel-x64, vs]
     timeout-minutes: 720
@@ -1049,7 +1054,6 @@ jobs:
       ENABLE_DOCKER_BASE_PULL: "y"
       REGISTRY_SERVER: sonicdev-microsoft.azurecr.io
       ACR_REGISTRY_NAME: sonicdev
-      AZURE_SUBSCRIPTION_ID: ${{ vars.ACR_SUBSCRIPTION_ID }}
       REGISTRY_PORT: "443"
       INCLUDE_FIPS: "y"
       SONIC_VERSION_CONTROL_COMPONENTS: py2,py3,web,git,docker

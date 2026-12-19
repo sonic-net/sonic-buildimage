@@ -27,7 +27,6 @@ jobs:
       ENABLE_DOCKER_BASE_PULL: "y"
       REGISTRY_SERVER: sonicdev-microsoft.azurecr.io
       ACR_REGISTRY_NAME: sonicdev
-      AZURE_SUBSCRIPTION_ID: ${{ vars.ACR_SUBSCRIPTION_ID }}
       REGISTRY_PORT: "443"
       INCLUDE_FIPS: "y"
       SONIC_VERSION_CONTROL_COMPONENTS: py2,py3,web,git,docker
