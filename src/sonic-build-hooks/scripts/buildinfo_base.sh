@@ -329,9 +329,22 @@ drop_pip_pin()
     mv -f $1.new $1
 }
 
+# Drop from the constraint file $1 every package the locked file $2 pins.
+drop_locked_pins()
+{
+    awk -F'==' 'function norm(n) { n = tolower(n); gsub(/[-_.]+/, "-", n); return n }
+        FILENAME == ARGV[1] { locked[norm($1)] = 1; next }
+        !(norm($1) in locked)' $2 $1 > $1.new
+    mv -f $1.new $1
+}
+
 run_pip_command()
 {
     declare -a parameters=("--default-timeout" "$PIP_HTTP_TIMEOUT" "$@")
+    # Locked versions (scripts/python_lock_pins.py) apply to every install and are never released.
+    local locked_file=$(dirname "$PIP_VERSION_FILE")/locked-$(basename "$PIP_VERSION_FILE")
+    [ -f "$locked_file" ] || locked_file=
+    local para
     PIP_CACHE_PATH=${PKG_CACHE_PATH}/pip
     PKG_CACHE_OPTION="--cache-dir=${PIP_CACHE_PATH}"
 
@@ -345,6 +358,14 @@ run_pip_command()
     fi
 
     if [[ "$SKIP_BUILD_HOOK" == y || "$ENABLE_VERSION_CONTROL_PY" != "y" ]]; then
+        if [[ "$SKIP_BUILD_HOOK" != y && -n "$locked_file" ]]; then
+            for para in "$@"; do
+                if [ "$para" == "install" ]; then
+                    set -- "$@" -c "$locked_file"
+                    break
+                fi
+            done
+        fi
 		if [ ! -z "$(get_version_cache_option)" ]; then
 			FLOCK ${PIP_CACHE_PATH}
 			$REAL_COMMAND ${PKG_CACHE_OPTION} "$@"
@@ -370,6 +391,7 @@ run_pip_command()
     local released_file=$pip_version_file.released
     local released newly_released=""
     [ -f "$pip_version_file" ] && cp -f $pip_version_file $tmp_version_file
+    [ -n "$locked_file" ] && drop_locked_pins $tmp_version_file $locked_file
     if [ -f "$released_file" ]; then
         for released in $(cat $released_file); do
             drop_pip_pin $tmp_version_file $released
@@ -401,6 +423,9 @@ run_pip_command()
         parameters+=("-c")
         parameters+=("${tmp_version_file}")
     fi
+    if [ "$install" == "y" ] && [ -n "$locked_file" ]; then
+        parameters+=("-c" "$locked_file")
+    fi
 
     # The hook builds without isolation, so a source build uses the build tools installed
     # here. Remember whether the hook, not the caller, asked for it.
@@ -425,6 +450,24 @@ run_pip_command()
             result=$?
         fi
         [ "$result" == 0 ] || [ "$found" == "y" ] || [ "$install" != "y" ] && break
+        # A package built from source, such as one with no wheel for this architecture, can
+        # need build tools, or a build backend, that are not installed here (a missing backend
+        # fails as BackendUnavailable). Build it once more in pip's isolated build environment,
+        # which fetches them for the build only. The frozen versions stay constraints on
+        # everything the install puts in place. A build that wrote the wrong version, such as
+        # a setuptools_scm one without setuptools_scm, does not fail, so pip discards it as an
+        # inconsistent version; build isolated before releasing any pin.
+        if [ "$hook_no_isolation" == "y" ] &&
+           grep -qE 'metadata-generation-failed|failed-wheel-build|Failed building wheel|Failed to build|BackendUnavailable|has inconsistent version' $pip_log; then
+            echo "pip build hook: a package failed to build without build isolation, building it isolated; the frozen versions stay constraints" 1>&2
+            local isolated=()
+            for param in "${parameters[@]}"; do
+                [ "$param" == "--no-build-isolation" ] || isolated+=("$param")
+            done
+            parameters=("${isolated[@]}")
+            hook_no_isolation=n
+            continue
+        fi
         # The resolver names each frozen pin that blocks it, such as a pin whose newer
         # dependents need a newer release, or one with no usable wheel on this architecture.
         # pip also names a package whose pin it cannot apply because the installed copy came
@@ -436,7 +479,12 @@ run_pip_command()
         for name in $pins; do
             pin=$(awk -F'==' -v name="$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]\+/-/g')" \
                 '{ n = tolower($1); gsub(/[-_.]+/, "-", n); if (n == name) print }' $tmp_version_file)
-            [ -z "$pin" ] && continue
+            if [ -z "$pin" ]; then
+                pin=$(awk -F'==' -v name="$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]\+/-/g')" \
+                    '{ n = tolower($1); gsub(/[-_.]+/, "-", n); if (n == name) print }' ${locked_file:-/dev/null})
+                [ -n "$pin" ] && echo "pip build hook: the locked ${pin//$'\n'/, } ($locked_file) blocks the install; a locked version is never released" 1>&2
+                continue
+            fi
             # A package pinned under two spellings matches two lines. Keep the message on one
             # line, so a check that reads it, such as build_vs_configured_host.sh, sees it whole.
             echo "pip build hook: the frozen ${pin//$'\n'/, } blocks the install, releasing it for the rest of this build" 1>&2
@@ -444,21 +492,6 @@ run_pip_command()
             newly_released+=" $name"
         done
         [ "$(wc -l < $tmp_version_file)" != "$before" ] && continue
-        # A package built from source, such as one with no wheel for this architecture, can
-        # need build tools that are not installed here. Build it once more in pip's isolated
-        # build environment, which fetches them for the build only. The frozen versions stay
-        # constraints on everything the install puts in place.
-        if [ "$hook_no_isolation" == "y" ] &&
-           grep -qE 'metadata-generation-failed|failed-wheel-build|Failed building wheel|Failed to build' $pip_log; then
-            echo "pip build hook: a package failed to build without build isolation, building it isolated; the frozen versions stay constraints" 1>&2
-            local isolated=()
-            for param in "${parameters[@]}"; do
-                [ "$param" == "--no-build-isolation" ] || isolated+=("$param")
-            done
-            parameters=("${isolated[@]}")
-            hook_no_isolation=n
-            continue
-        fi
         # Nothing changed; the same install would fail the same way.
         break
     done
@@ -467,7 +500,7 @@ run_pip_command()
         printf '%s\n' $newly_released | $SUDO tee -a $released_file > /dev/null
     fi
     if [ "$result" != 0 ] && [ "$install" == "y" ]; then
-        echo "pip build hook: the install failed with the frozen versions in $pip_version_file as constraints" 1>&2
+        echo "pip build hook: the install failed with the frozen versions in $pip_version_file${locked_file:+ and the locked versions in $locked_file} as constraints" 1>&2
     fi
     rm -f $tmp_version_file $pip_log
     return $result
