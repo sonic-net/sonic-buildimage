@@ -128,6 +128,7 @@ class TestChangeEventSeekFailure:
     @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
+    @mock.patch('sonic_platform.chassis.Chassis.capture_current_asic_states', mock.MagicMock(return_value={'asic1_ready': '1'}))
     def test_get_change_event_module_host_management_seek_fails(
         self, mock_time, mock_sleep, mock_create_poll, mock_get_fd, mock_ready, mock_get_asic_event,
     ):
@@ -288,6 +289,7 @@ class TestChangeEvent:
     @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
+    @mock.patch('sonic_platform.chassis.Chassis.capture_current_asic_states', mock.MagicMock(return_value={'asic1_ready': '1'}))
     def test_get_change_event_for_module_host_management_mode(self, mock_time, mock_create_poll, mock_get_fd, mock_ready, mock_get_asic_event):
         """Test steps:
             1. Simulate polling with no event
@@ -486,6 +488,7 @@ class TestFastRemoveInsert:
     @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
+    @mock.patch('sonic_platform.chassis.Chassis.capture_current_asic_states', mock.MagicMock(return_value={'asic1_ready': '1'}))
     def test_module_host_management_mode(self, mock_time, mock_create_poll, mock_get_fd):
         c = chassis.Chassis()
         c.initialize_sfp()
@@ -610,6 +613,7 @@ class TestFastRemoveInsert:
     @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
+    @mock.patch('sonic_platform.chassis.Chassis.capture_current_asic_states', mock.MagicMock(return_value={'asic1_ready': '1'}))
     def test_firmware_control_error_recovery(self, mock_time, mock_create_poll, mock_get_fd):
         # A firmware control module reads 2 on an error and 1 when it recovers.
         # The recovery is reported as inserted, not as a removal and insertion.

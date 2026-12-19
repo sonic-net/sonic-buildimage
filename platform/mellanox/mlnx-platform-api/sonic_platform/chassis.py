@@ -147,7 +147,9 @@ class Chassis(ChassisBase):
         # Mapping asic ID to list of SFP indices
         # values are set of SFP indices to not have sfp duplications per asic
         self._asic_modules_dict = defaultdict(set)
-        self._last_asic_ready_states = {}
+        self._last_asic_ready_states = self.capture_current_asic_states(
+            "/var/run/hw-management/config",
+            {f"asic{asic_index}_ready" for asic_index in range(1, DeviceDataManager.get_asic_count() + 1)})
 
         self._num_npus = device_info.get_num_npus()
 
