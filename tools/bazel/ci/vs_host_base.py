@@ -41,6 +41,7 @@ SOURCE_PATHS = (
     "build_debian.sh", "functions.sh", "onie-image.conf", ".platform", ".arch",
     "scripts/vs_host_base_state.sh", "scripts/build_debian_base_system.sh",
     "scripts/prepare_debian_image_buildinfo.sh", "scripts/build_mirror_config.sh", "scripts/versions_manager.py",
+    "scripts/python_lock_pins.py", "files/host-python",
     "files/initramfs-tools", "files/apt/apt.conf.d", "files/apt/sources.list.j2", "files/apt/apt-retries-count.j2",
     "files/apparmor/usr.bin.tcpdump", "files/docker/docker.service.conf", "files/sshd",
     "files/image_config/kdump/vmcore-sysctl.conf", "files/image_config/logrotate/logrotateOverride.conf",
