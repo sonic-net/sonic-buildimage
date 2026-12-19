@@ -30,6 +30,24 @@ router bgp {{ bgp_sess['local_asn']}}
 {% else %}
 router bgp {{ bgp_sess['local_asn']}} vrf {{ vrf }}
 {% endif %}
+{% if 'ebgp_requires_policy' in bgp_sess %}
+{% if bgp_sess['ebgp_requires_policy'] == 'true' %}
+ bgp ebgp-requires-policy
+{% else %}
+ no bgp ebgp-requires-policy
+{% endif %}
+{% endif %}
+{# suppress-fib-pending is device-wide (DEVICE_METADATA). It is rendered in the default
+   instance only, as bgpcfgd does; FRR's top-level 'bgp suppress-fib-pending' would also
+   apply it to every VRF instance, which bgpcfgd does not. Absent => nothing emitted. #}
+{% if vrf == 'default' and DEVICE_METADATA is defined and 'localhost' in DEVICE_METADATA and
+      'suppress-fib-pending' in DEVICE_METADATA['localhost'] %}
+{% if DEVICE_METADATA['localhost']['suppress-fib-pending'] == 'enabled' %}
+ bgp suppress-fib-pending
+{% else %}
+ no bgp suppress-fib-pending
+{% endif %}
+{% endif %}
 {% if 'fast_external_failover' in bgp_sess and bgp_sess['fast_external_failover'] == 'false' %}
  no bgp fast-external-failover
 {% endif %}
