@@ -64,12 +64,16 @@
 {% if ROUTE_REDISTRIBUTE is defined and ROUTE_REDISTRIBUTE|length > 0 %}
 {% for rr_key, rr_val in ROUTE_REDISTRIBUTE.items() %}
 {% if vrf == rr_key[0] and af_str == rr_key[3] %}
+{% set rr_ns = namespace(metric = '') %}
+{% if 'metric' in rr_val %}
+{% set rr_ns.metric = ' metric ' ~ rr_val['metric'] %}
+{% endif %}
 {% if 'route_map' in rr_val %}
 {% for rmap in rr_val['route_map'] %}
-  redistribute {{rr_key[1]}} route-map {{rmap}}
+  redistribute {{rr_key[1]}}{{rr_ns.metric}} route-map {{rmap}}
 {% endfor %}
 {% else %}
-  redistribute {{rr_key[1]}}
+  redistribute {{rr_key[1]}}{{rr_ns.metric}}
 {% endif %}
 {% endif %}
 {% endfor %}
