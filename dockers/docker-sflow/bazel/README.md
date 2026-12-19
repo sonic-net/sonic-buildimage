@@ -73,7 +73,7 @@ modules and utilities omitted from the legacy Docker debug stanza. Inherited
 SWSS/Common symbols come from the parent's complete source graph; this path
 does not copy the legacy stanza's unrelated `DOCKER_TEAMD` assignment.
 
-sFlow uses `@sonic_build_infra//apt:apt.lock.json` (`sflow_debian` plus the shared
+sFlow uses `//tools/bazel/apt:apt.lock.json` (`sflow_debian` plus the shared
 `sysmgr_debug_debian` and `sysmgr_test_debian` sets). Refresh those sets
 through `sonic-build-infra/apt/requests.json` and the infrastructure owner's
 APT workflow, keeping the snapshot URLs intact, then rerun selection,

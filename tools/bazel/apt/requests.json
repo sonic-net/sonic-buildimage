@@ -1,0 +1,4033 @@
+{
+  "dependency_sets": {
+    "base_debian": {
+      "include_transitive": true,
+      "packages": [
+        "ca-certificates:amd64",
+        "ca-certificates:arm64",
+        "curl:amd64",
+        "curl:arm64",
+        "jq:amd64",
+        "jq:arm64",
+        "less:amd64",
+        "less:arm64",
+        "libatm1t64:amd64",
+        "libatm1t64:arm64",
+        "libatomic1:amd64",
+        "libatomic1:arm64",
+        "libbpf1:amd64",
+        "libbpf1:arm64",
+        "libcap2-bin:amd64",
+        "libcap2-bin:arm64",
+        "libcap2:amd64",
+        "libcap2:arm64",
+        "libdaemon0:amd64",
+        "libdaemon0:arm64",
+        "libdb5.3t64:amd64",
+        "libdb5.3t64:arm64",
+        "libdbus-1-3:amd64",
+        "libdbus-1-3:arm64",
+        "libjansson4:amd64",
+        "libjansson4:arm64",
+        "libmnl0:amd64",
+        "libmnl0:arm64",
+        "libreadline8t64:amd64",
+        "libreadline8t64:arm64",
+        "libselinux1:amd64",
+        "libselinux1:arm64",
+        "libtirpc3t64:amd64",
+        "libtirpc3t64:arm64",
+        "libwrap0:amd64",
+        "libwrap0:arm64",
+        "libxtables12:amd64",
+        "libxtables12:arm64",
+        "libzmq5:amd64",
+        "libzmq5:arm64",
+        "net-tools:amd64",
+        "net-tools:arm64",
+        "perl:amd64",
+        "perl:arm64",
+        "procps:amd64",
+        "procps:arm64",
+        "python-is-python3:amd64",
+        "python-is-python3:arm64",
+        "python3-pip:amd64",
+        "python3-pip:arm64",
+        "python3-setuptools:amd64",
+        "python3-setuptools:arm64",
+        "python3-wheel:amd64",
+        "python3-wheel:arm64",
+        "python3:amd64",
+        "python3:arm64",
+        "redis-tools:amd64",
+        "redis-tools:arm64",
+        "rsync:amd64",
+        "rsync:arm64",
+        "rsyslog-relp:amd64",
+        "rsyslog-relp:arm64",
+        "rsyslog:amd64",
+        "rsyslog:arm64",
+        "vim-tiny:amd64",
+        "vim-tiny:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "base_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64",
+        "gdb:arm64",
+        "gdbserver:amd64",
+        "gdbserver:arm64",
+        "sshpass:amd64",
+        "sshpass:arm64",
+        "strace:amd64",
+        "strace:arm64",
+        "vim-nox:amd64 (= 2:9.1.1230-2+deb13u2)",
+        "vim-nox:arm64 (= 2:9.1.1230-2+deb13u2)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "bmv2_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libboost-atomic1.83.0",
+        "libboost-filesystem1.83-dev",
+        "libboost-filesystem1.83.0",
+        "libboost-program-options1.83-dev",
+        "libboost-program-options1.83.0",
+        "libboost-system1.83-dev",
+        "libboost-thread1.83-dev",
+        "libboost-thread1.83.0",
+        "libboost1.83-dev",
+        "libgmp-dev",
+        "libgmp10",
+        "libgrpc++-dev",
+        "libgrpc++1.51t64",
+        "libgrpc-dev",
+        "libgrpc29t64",
+        "libnanomsg-dev",
+        "libnanomsg5",
+        "libpcap-dev",
+        "libpcap0.8t64",
+        "libprotobuf-dev",
+        "libprotobuf32t64",
+        "libssl-dev",
+        "libssl3t64",
+        "libthrift-0.19.0t64",
+        "libthrift-dev",
+        "python3-six",
+        "python3-thrift",
+        "zlib1g"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "bookworm_build_tools": {
+      "include_transitive": true,
+      "packages": [
+        "perl",
+        "perl-base",
+        "perl-modules-5.36",
+        "libperl-dev",
+        "valgrind",
+        "libc6-dbg",
+        "tcl8.6",
+        "tcl-expect"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates",
+        "bookworm-security"
+      ]
+    },
+    "bookworm_target_debug": {
+      "include_transitive": true,
+      "packages": [
+        "libc6-dbg"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates",
+        "bookworm-security"
+      ]
+    },
+    "bookworm_toolchains": {
+      "include_transitive": false,
+      "packages": [
+        "binutils:amd64 (= 2.40-2)",
+        "binutils:arm64 (= 2.40-2)",
+        "binutils-aarch64-linux-gnu:amd64 (= 2.40-2)",
+        "binutils-aarch64-linux-gnu:arm64 (= 2.40-2)",
+        "binutils-common:amd64 (= 2.40-2)",
+        "binutils-common:arm64 (= 2.40-2)",
+        "binutils-x86-64-linux-gnu:amd64 (= 2.40-2)",
+        "cpp-12:amd64 (= 12.2.0-14+deb12u1)",
+        "cpp-12:arm64 (= 12.2.0-14+deb12u1)",
+        "cpp-12-aarch64-linux-gnu:amd64 (= 12.2.0-14cross1)",
+        "g++-12:amd64 (= 12.2.0-14+deb12u1)",
+        "g++-12:arm64 (= 12.2.0-14+deb12u1)",
+        "g++-12-aarch64-linux-gnu:amd64 (= 12.2.0-14cross1)",
+        "gcc-12:amd64 (= 12.2.0-14+deb12u1)",
+        "gcc-12:arm64 (= 12.2.0-14+deb12u1)",
+        "gcc-12-aarch64-linux-gnu:amd64 (= 12.2.0-14cross1)",
+        "gcc-12-aarch64-linux-gnu-base:amd64 (= 12.2.0-14cross1)",
+        "gcc-12-base:amd64 (= 12.2.0-14+deb12u1)",
+        "gcc-12-base:arm64 (= 12.2.0-14+deb12u1)",
+        "gcc-12-cross-base:amd64 (= 12.2.0-14cross1)",
+        "libasan8:amd64 (= 12.2.0-14+deb12u1)",
+        "libasan8:arm64 (= 12.2.0-14+deb12u1)",
+        "libasan8-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libatomic1:amd64 (= 12.2.0-14+deb12u1)",
+        "libatomic1:arm64 (= 12.2.0-14+deb12u1)",
+        "libatomic1-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libbinutils:amd64 (= 2.40-2)",
+        "libbinutils:arm64 (= 2.40-2)",
+        "libc-dev-bin:amd64 (= 2.36-9+deb12u14)",
+        "libc-dev-bin:arm64 (= 2.36-9+deb12u14)",
+        "libc6:amd64 (= 2.36-9+deb12u14)",
+        "libc6:arm64 (= 2.36-9+deb12u14)",
+        "libc6-arm64-cross:amd64 (= 2.36-8cross1)",
+        "libc6-dev:amd64 (= 2.36-9+deb12u14)",
+        "libc6-dev:arm64 (= 2.36-9+deb12u14)",
+        "libc6-dev-arm64-cross:amd64 (= 2.36-8cross1)",
+        "libcc1-0:amd64 (= 12.2.0-14+deb12u1)",
+        "libcc1-0:arm64 (= 12.2.0-14+deb12u1)",
+        "libcom-err2:amd64 (= 1.47.0-2+b2)",
+        "libcom-err2:arm64 (= 1.47.0-2+b2)",
+        "libcrypt-dev:amd64 (= 1:4.4.33-2)",
+        "libcrypt-dev:arm64 (= 1:4.4.33-2)",
+        "libcrypt1:amd64 (= 1:4.4.33-2)",
+        "libcrypt1:arm64 (= 1:4.4.33-2)",
+        "libctf-nobfd0:amd64 (= 2.40-2)",
+        "libctf-nobfd0:arm64 (= 2.40-2)",
+        "libctf0:amd64 (= 2.40-2)",
+        "libctf0:arm64 (= 2.40-2)",
+        "libgcc-12-dev:amd64 (= 12.2.0-14+deb12u1)",
+        "libgcc-12-dev:arm64 (= 12.2.0-14+deb12u1)",
+        "libgcc-12-dev-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libgcc-s1:amd64 (= 12.2.0-14+deb12u1)",
+        "libgcc-s1:arm64 (= 12.2.0-14+deb12u1)",
+        "libgcc-s1-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libgmp10:amd64 (= 2:6.2.1+dfsg1-1.1)",
+        "libgmp10:arm64 (= 2:6.2.1+dfsg1-1.1)",
+        "libgomp1:amd64 (= 12.2.0-14+deb12u1)",
+        "libgomp1:arm64 (= 12.2.0-14+deb12u1)",
+        "libgomp1-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libgprofng0:amd64 (= 2.40-2)",
+        "libgprofng0:arm64 (= 2.40-2)",
+        "libgssapi-krb5-2:amd64 (= 1.20.1-2+deb12u5)",
+        "libgssapi-krb5-2:arm64 (= 1.20.1-2+deb12u5)",
+        "libhwasan0:arm64 (= 12.2.0-14+deb12u1)",
+        "libhwasan0-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libisl23:amd64 (= 0.25-1.1)",
+        "libisl23:arm64 (= 0.25-1.1)",
+        "libitm1:amd64 (= 12.2.0-14+deb12u1)",
+        "libitm1:arm64 (= 12.2.0-14+deb12u1)",
+        "libitm1-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libjansson4:amd64 (= 2.14-2)",
+        "libjansson4:arm64 (= 2.14-2)",
+        "libk5crypto3:amd64 (= 1.20.1-2+deb12u5)",
+        "libk5crypto3:arm64 (= 1.20.1-2+deb12u5)",
+        "libkeyutils1:amd64 (= 1.6.3-2)",
+        "libkeyutils1:arm64 (= 1.6.3-2)",
+        "libkrb5-3:amd64 (= 1.20.1-2+deb12u5)",
+        "libkrb5-3:arm64 (= 1.20.1-2+deb12u5)",
+        "libkrb5support0:amd64 (= 1.20.1-2+deb12u5)",
+        "libkrb5support0:arm64 (= 1.20.1-2+deb12u5)",
+        "liblsan0:amd64 (= 12.2.0-14+deb12u1)",
+        "liblsan0:arm64 (= 12.2.0-14+deb12u1)",
+        "liblsan0-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libmpc3:amd64 (= 1.3.1-1)",
+        "libmpc3:arm64 (= 1.3.1-1)",
+        "libmpfr6:amd64 (= 4.2.0-1)",
+        "libmpfr6:arm64 (= 4.2.0-1)",
+        "libnsl-dev:amd64 (= 1.3.0-2)",
+        "libnsl-dev:arm64 (= 1.3.0-2)",
+        "libnsl2:amd64 (= 1.3.0-2)",
+        "libnsl2:arm64 (= 1.3.0-2)",
+        "libquadmath0:amd64 (= 12.2.0-14+deb12u1)",
+        "libssl3:amd64 (= 3.0.22-1~deb12u2)",
+        "libssl3:arm64 (= 3.0.22-1~deb12u2)",
+        "libstdc++-12-dev:amd64 (= 12.2.0-14+deb12u1)",
+        "libstdc++-12-dev:arm64 (= 12.2.0-14+deb12u1)",
+        "libstdc++-12-dev-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libstdc++6:amd64 (= 12.2.0-14+deb12u1)",
+        "libstdc++6:arm64 (= 12.2.0-14+deb12u1)",
+        "libstdc++6-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libtirpc-common:amd64 (= 1.3.3+ds-1)",
+        "libtirpc-common:arm64 (= 1.3.3+ds-1)",
+        "libtirpc-dev:amd64 (= 1.3.3+ds-1)",
+        "libtirpc-dev:arm64 (= 1.3.3+ds-1)",
+        "libtirpc3:amd64 (= 1.3.3+ds-1)",
+        "libtirpc3:arm64 (= 1.3.3+ds-1)",
+        "libtsan2:amd64 (= 12.2.0-14+deb12u1)",
+        "libtsan2:arm64 (= 12.2.0-14+deb12u1)",
+        "libtsan2-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libubsan1:amd64 (= 12.2.0-14+deb12u1)",
+        "libubsan1:arm64 (= 12.2.0-14+deb12u1)",
+        "libubsan1-arm64-cross:amd64 (= 12.2.0-14cross1)",
+        "libzstd1:amd64 (= 1.5.4+dfsg2-5+deb12u1)",
+        "libzstd1:arm64 (= 1.5.4+dfsg2-5+deb12u1)",
+        "linux-libc-dev:amd64 (= 6.1.192-3)",
+        "linux-libc-dev:arm64 (= 6.1.192-3)",
+        "linux-libc-dev-arm64-cross:amd64 (= 6.1.4-1cross1)",
+        "rpcsvc-proto:amd64 (= 1.4.3-1)",
+        "rpcsvc-proto:arm64 (= 1.4.3-1)",
+        "zlib1g:amd64 (= 1:1.2.13.dfsg-1)",
+        "zlib1g:arm64 (= 1:1.2.13.dfsg-1)"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates",
+        "bookworm-security"
+      ]
+    },
+    "build_tools": {
+      "include_transitive": true,
+      "packages": [
+        "acl:amd64",
+        "aspell-en:amd64",
+        "aspell-en:arm64",
+        "aspell:amd64",
+        "aspell:arm64",
+        "autoconf:amd64",
+        "autoconf:arm64",
+        "automake:amd64",
+        "automake:arm64",
+        "bash:amd64",
+        "bash:arm64",
+        "bc:amd64",
+        "bc:arm64",
+        "bison:amd64",
+        "bison:arm64",
+        "build-essential:amd64",
+        "build-essential:arm64",
+        "busybox:amd64",
+        "ca-certificates:amd64",
+        "comerr-dev:amd64",
+        "comerr-dev:arm64",
+        "coreutils:amd64",
+        "coreutils:arm64",
+        "cpio:amd64",
+        "cpio:arm64",
+        "curl:amd64",
+        "dash:amd64",
+        "dash:arm64",
+        "debhelper:amd64",
+        "debhelper:arm64",
+        "debianutils:amd64",
+        "debianutils:arm64",
+        "dh-python:amd64",
+        "dh-python:arm64",
+        "diffutils:amd64",
+        "diffutils:arm64",
+        "docbook-utils:amd64",
+        "docbook-utils:arm64",
+        "docbook:amd64",
+        "docbook:arm64",
+        "doxygen:amd64",
+        "doxygen:arm64",
+        "dpkg-dev:amd64",
+        "dpkg-dev:arm64",
+        "findutils:amd64",
+        "findutils:arm64",
+        "flex:amd64",
+        "flex:arm64",
+        "fonts-dejavu-core:amd64",
+        "fonts-dejavu-core:arm64",
+        "gawk:amd64",
+        "gcc-14-aarch64-linux-gnu:amd64",
+        "gcc-14-arm-linux-gnueabihf:amd64",
+        "gcc-14:amd64",
+        "gcc-14:arm64",
+        "gcc-aarch64-linux-gnu:amd64",
+        "gcc-arm-linux-gnueabihf:amd64",
+        "gcc-arm-linux-gnueabihf:arm64",
+        "git:amd64",
+        "graphviz:amd64",
+        "graphviz:arm64",
+        "grep:amd64",
+        "grep:arm64",
+        "gzip:amd64",
+        "gzip:arm64",
+        "iproute2:amd64",
+        "iptables:amd64",
+        "iptables:arm64",
+        "j2cli:amd64 (= 0.3.12b-5)",
+        "jq:amd64",
+        "kernel-wedge:amd64",
+        "kernel-wedge:arm64",
+        "kmod:amd64",
+        "kmod:arm64",
+        "libc-bin:amd64",
+        "libc-bin:arm64",
+        "libc6-dbg:amd64",
+        "libc6-dbg:arm64",
+        "libc6:amd64",
+        "libc6:arm64",
+        "libelf-dev:amd64",
+        "libelf-dev:arm64",
+        "libelf-dev:armhf",
+        "libelf1t64:amd64",
+        "libelf1t64:arm64",
+        "libelf1t64:armhf",
+        "libgcc-s1:amd64",
+        "libgcc-s1:arm64",
+        "libprotobuf-dev:amd64",
+        "libprotobuf-dev:arm64",
+        "libsgmls-perl:amd64",
+        "libsgmls-perl:arm64",
+        "libssl-dev:amd64",
+        "libssl-dev:arm64",
+        "libssl-dev:armhf",
+        "libssl3t64:amd64",
+        "libssl3t64:arm64",
+        "libssl3t64:armhf",
+        "libtool-bin:amd64",
+        "libtool-bin:arm64",
+        "libtool:amd64",
+        "libtool:arm64",
+        "libxml-simple-perl:amd64",
+        "libxml-simple-perl:arm64",
+        "libxml2-utils:amd64",
+        "libxml2-utils:arm64",
+        "libzstd-dev:arm64",
+        "libzstd-dev:armhf",
+        "libzstd1:amd64",
+        "libzstd1:arm64",
+        "libzstd1:armhf",
+        "lz4:amd64",
+        "lz4:arm64",
+        "m4:amd64",
+        "m4:arm64",
+        "mawk:amd64",
+        "mawk:arm64",
+        "mount:amd64",
+        "nftables:amd64",
+        "opensp:amd64",
+        "opensp:arm64",
+        "openssl:amd64",
+        "openssl:arm64",
+        "pahole:amd64",
+        "pahole:arm64",
+        "passwd:amd64",
+        "patch:amd64",
+        "patch:arm64",
+        "perl:amd64",
+        "perl:arm64",
+        "pigz:amd64",
+        "pkg-config:amd64",
+        "pkgconf:amd64",
+        "pkgconf:arm64",
+        "protobuf-compiler-grpc:amd64",
+        "protobuf-compiler-grpc:arm64",
+        "protobuf-compiler:amd64",
+        "protobuf-compiler:arm64",
+        "psmisc:amd64",
+        "python3-dacite:amd64",
+        "python3-dacite:arm64",
+        "python3-dev:amd64",
+        "python3-dev:arm64",
+        "python3-jinja2:amd64",
+        "python3-jinja2:arm64",
+        "python3-pytest:amd64",
+        "python3-pytest:arm64",
+        "python3-sphinx:amd64",
+        "python3-sphinx:arm64",
+        "python3:amd64",
+        "python3:arm64",
+        "quilt:amd64",
+        "quilt:arm64",
+        "rsync:amd64",
+        "rsync:arm64",
+        "sed:amd64",
+        "sed:arm64",
+        "sgmlspl:amd64",
+        "sgmlspl:arm64",
+        "squashfs-tools:amd64 (= 1:4.6.1-1)",
+        "ss-dev:amd64",
+        "ss-dev:arm64",
+        "sudo:amd64",
+        "tcl-expect:amd64",
+        "tcl-expect:arm64",
+        "tcl8.6:amd64",
+        "tcl8.6:arm64",
+        "texinfo:amd64",
+        "texinfo:arm64",
+        "thrift-compiler:amd64",
+        "thrift-compiler:arm64",
+        "unzip:amd64",
+        "util-linux:amd64",
+        "util-linux:arm64",
+        "valgrind:amd64",
+        "valgrind:arm64",
+        "wget:amd64",
+        "xsltproc:amd64",
+        "xsltproc:arm64",
+        "xz-utils:amd64",
+        "xz-utils:arm64",
+        "zip:amd64",
+        "zlib1g-dev:arm64",
+        "zlib1g-dev:armhf",
+        "zlib1g:amd64",
+        "zlib1g:arm64",
+        "zlib1g:armhf",
+        "zstd:amd64",
+        "zstd:arm64",
+        "binutils:amd64",
+        "bubblewrap:amd64",
+        "dbus-daemon:amd64",
+        "libdbus-c++-bin:amd64",
+        "redis-server:amd64",
+        "redis-server",
+        "redis-tools"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "config_engine_debian": {
+      "include_transitive": true,
+      "packages": [
+        "apt-utils:amd64",
+        "apt-utils:arm64",
+        "libboost-serialization1.83.0:amd64",
+        "libboost-serialization1.83.0:arm64",
+        "libhiredis1.1.0:amd64",
+        "libhiredis1.1.0:arm64",
+        "liblua5.1-0:amd64",
+        "liblua5.1-0:arm64",
+        "libpcre2-16-0:amd64",
+        "libpcre2-16-0:arm64",
+        "libpcre2-32-0:amd64",
+        "libpcre2-32-0:arm64",
+        "libpcre2-posix3:amd64",
+        "libpcre2-posix3:arm64",
+        "libpython3.13:amd64",
+        "libpython3.13:arm64",
+        "python3-cffi:amd64",
+        "python3-cffi:arm64",
+        "python3-redis:amd64",
+        "python3-redis:arm64",
+        "python3-yaml:amd64",
+        "python3-yaml:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dash_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libabsl20240722",
+        "libc-ares2",
+        "libgrpc++-dev (= 1.51.1-6)",
+        "libgrpc++1.51t64",
+        "libgrpc29t64",
+        "libprotobuf-dev (= 3.21.12-11+deb13u1)",
+        "libprotobuf-lite32t64",
+        "libprotobuf32t64",
+        "libre2-11",
+        "zlib1g"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dash_runtime_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libprotobuf32t64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dash_test_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libboost-filesystem-dev",
+        "libboost-system-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "eventd_deps": {
+      "include_transitive": true,
+      "packages": [
+        "liblua5.1-0-dev",
+        "redis-server"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "frr_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libc-ares-dev:amd64",
+        "libc-ares-dev:arm64",
+        "libcap-dev:amd64",
+        "libcap-dev:arm64",
+        "libcrypt-dev:amd64",
+        "libcrypt-dev:arm64",
+        "libcunit1-dev:amd64",
+        "libcunit1-dev:arm64",
+        "libelf-dev:amd64",
+        "libelf-dev:arm64",
+        "libgoogle-perftools-dev:amd64",
+        "libgoogle-perftools-dev:arm64",
+        "libjson-c-dev:amd64",
+        "libjson-c-dev:arm64",
+        "libpam0g-dev:amd64",
+        "libpam0g-dev:arm64",
+        "libpcre2-dev:amd64",
+        "libpcre2-dev:arm64",
+        "libpython3.13-dev:amd64",
+        "libpython3.13-dev:arm64",
+        "libreadline-dev:amd64",
+        "libreadline-dev:arm64",
+        "libsnmp-dev:amd64",
+        "libsnmp-dev:arm64",
+        "libunwind8-dev:amd64",
+        "libunwind8-dev:arm64",
+        "libc-ares-dev",
+        "libcap-dev",
+        "libjson-c-dev",
+        "libpam0g-dev",
+        "libpcre2-dev",
+        "libreadline-dev",
+        "libsnmp-dev",
+        "libgoogle-perftools-dev",
+        "libunwind-dev",
+        "libelf-dev",
+        "libcrypt-dev",
+        "libcunit1-dev",
+        "libcares2",
+        "libcap2",
+        "libcrypt1",
+        "libjson-c5",
+        "libpam0g",
+        "libpcre2-posix3",
+        "libreadline8t64",
+        "libgoogle-perftools4t64",
+        "libunwind8",
+        "libsnmp40t64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "gcc_cross_amd64": {
+      "include_transitive": false,
+      "packages": [
+        "binutils-aarch64-linux-gnu:amd64 (= 2.44-3)",
+        "cpp-14-aarch64-linux-gnu:amd64 (= 14.2.0-19cross1)",
+        "g++-14-aarch64-linux-gnu:amd64 (= 14.2.0-19cross1)",
+        "gcc-14-aarch64-linux-gnu-base:amd64 (= 14.2.0-19cross1)",
+        "gcc-14-aarch64-linux-gnu:amd64 (= 14.2.0-19cross1)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "gcc_native": {
+      "include_transitive": false,
+      "packages": [
+        "binutils-aarch64-linux-gnu:arm64 (= 2.44-3)",
+        "binutils-x86-64-linux-gnu:amd64 (= 2.44-3)",
+        "cpp-14-aarch64-linux-gnu:arm64 (= 14.2.0-19)",
+        "cpp-14-x86-64-linux-gnu:amd64 (= 14.2.0-19)",
+        "g++-14-aarch64-linux-gnu:arm64 (= 14.2.0-19)",
+        "g++-14-x86-64-linux-gnu:amd64 (= 14.2.0-19)",
+        "gcc-14-aarch64-linux-gnu:arm64 (= 14.2.0-19)",
+        "gcc-14-x86-64-linux-gnu:amd64 (= 14.2.0-19)",
+        "libbinutils:amd64 (= 2.44-3)",
+        "libbinutils:arm64 (= 2.44-3)",
+        "libctf-nobfd0:amd64 (= 2.44-3)",
+        "libctf-nobfd0:arm64 (= 2.44-3)",
+        "libctf0:amd64 (= 2.44-3)",
+        "libctf0:arm64 (= 2.44-3)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "gcc_runtime": {
+      "include_transitive": false,
+      "packages": [
+        "binutils-common:amd64 (= 2.44-3)",
+        "binutils-common:arm64 (= 2.44-3)",
+        "gcc-14-base:amd64 (= 14.2.0-19)",
+        "gcc-14-base:arm64 (= 14.2.0-19)",
+        "libc6:amd64 (= 2.41-12+deb13u5)",
+        "libc6:arm64 (= 2.41-12+deb13u5)",
+        "libcc1-0:amd64 (= 14.2.0-19)",
+        "libcc1-0:arm64 (= 14.2.0-19)",
+        "libgcc-s1:amd64 (= 14.2.0-19)",
+        "libgcc-s1:arm64 (= 14.2.0-19)",
+        "libgmp10:amd64 (= 2:6.3.0+dfsg-3)",
+        "libgmp10:arm64 (= 2:6.3.0+dfsg-3)",
+        "libisl23:amd64 (= 0.27-1)",
+        "libisl23:arm64 (= 0.27-1)",
+        "libjansson4:amd64 (= 2.14-2+b3)",
+        "libjansson4:arm64 (= 2.14-2+b3)",
+        "libmpc3:amd64 (= 1.3.1-1+b3)",
+        "libmpc3:arm64 (= 1.3.1-1+b3)",
+        "libmpfr6:amd64 (= 4.2.2-1)",
+        "libmpfr6:arm64 (= 4.2.2-1)",
+        "libsframe1:amd64 (= 2.44-3)",
+        "libsframe1:arm64 (= 2.44-3)",
+        "libstdc++6:amd64 (= 14.2.0-19)",
+        "libstdc++6:arm64 (= 14.2.0-19)",
+        "libzstd1:amd64 (= 1.5.7+dfsg-1+deb13u1)",
+        "libzstd1:arm64 (= 1.5.7+dfsg-1+deb13u1)",
+        "zlib1g:amd64 (= 1:1.3.dfsg+really1.3.1-1+deb13u1)",
+        "zlib1g:arm64 (= 1:1.3.dfsg+really1.3.1-1+deb13u1)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "image_tools": {
+      "include_transitive": true,
+      "packages": [
+        "squashfs-tools:amd64",
+        "squashfs-tools:arm64",
+        "qemu-utils:amd64",
+        "qemu-utils:arm64",
+        "gdisk:amd64",
+        "gdisk:arm64",
+        "dosfstools:amd64",
+        "dosfstools:arm64",
+        "mtools:amd64",
+        "mtools:arm64",
+        "tar-split:amd64",
+        "tar-split:arm64",
+        "grub-common:amd64",
+        "grub-common:arm64",
+        "grub-pc-bin:amd64",
+        "grub-efi-amd64-bin:amd64",
+        "openssl:amd64",
+        "openssl:arm64",
+        "bubblewrap:amd64",
+        "bubblewrap:arm64",
+        "zstd:amd64",
+        "zstd:arm64",
+        "kmod:amd64",
+        "kmod:arm64",
+        "e2fsprogs:amd64",
+        "e2fsprogs:arm64",
+        "coreutils:amd64",
+        "coreutils:arm64",
+        "bash:amd64",
+        "bash:arm64",
+        "dash:amd64",
+        "dash:arm64",
+        "qemu-system-x86:amd64",
+        "seabios:amd64",
+        "pigz:amd64",
+        "pigz:arm64",
+        "whois:amd64",
+        "whois:arm64",
+        "shellcheck:amd64",
+        "shellcheck:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "infra_archives": {
+      "include_transitive": true,
+      "packages": [
+        "make:amd64 (= 4.4.1-2)",
+        "make:arm64 (= 4.4.1-2)",
+        "vim-runtime:amd64 (= 2:9.1.1230-2+deb13u2)",
+        "vim-runtime:arm64 (= 2:9.1.1230-2+deb13u2)",
+        "vim:amd64 (= 2:9.1.1230-2+deb13u2)",
+        "vim:arm64 (= 2:9.1.1230-2+deb13u2)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "initramfs_runtime": {
+      "include_transitive": true,
+      "packages": [
+        "busybox:amd64 (= 1:1.37.0-6+b9)",
+        "busybox:arm64 (= 1:1.37.0-6+b9)",
+        "linux-base:amd64",
+        "linux-base:arm64",
+        "klibc-utils:amd64",
+        "klibc-utils:arm64",
+        "cpio:amd64",
+        "cpio:arm64",
+        "kmod:amd64",
+        "kmod:arm64",
+        "udev:amd64",
+        "udev:arm64",
+        "coreutils:amd64",
+        "coreutils:arm64",
+        "logsave:amd64",
+        "logsave:arm64",
+        "e2fsprogs:amd64",
+        "e2fsprogs:arm64",
+        "util-linux:amd64",
+        "util-linux:arm64",
+        "fdisk:amd64",
+        "fdisk:arm64",
+        "acl:amd64",
+        "acl:arm64",
+        "zstd:amd64",
+        "zstd:arm64",
+        "file:amd64",
+        "file:arm64",
+        "libmagic-mgc:amd64",
+        "libmagic-mgc:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "iproute2_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libatm1-dev",
+        "libatm1t64",
+        "libbpf-dev",
+        "libbpf1",
+        "libbsd-dev",
+        "libbsd0",
+        "libcap-dev",
+        "libcap2",
+        "libdb-dev",
+        "libdb5.3t64",
+        "libelf-dev",
+        "libelf1t64",
+        "libmd0",
+        "libmnl-dev",
+        "libmnl0",
+        "libnsl-dev",
+        "libnsl2",
+        "libselinux1",
+        "libselinux1-dev",
+        "libtirpc3t64",
+        "libxtables-dev",
+        "libxtables12",
+        "zlib1g",
+        "zlib1g-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "krb5_deps": {
+      "include_transitive": true,
+      "packages": [
+        "comerr-dev",
+        "libcmocka-dev",
+        "libcom-err2",
+        "libkeyutils-dev",
+        "libkeyutils1",
+        "libldap-dev",
+        "liblmdb-dev",
+        "libsasl2-dev",
+        "libverto-dev",
+        "ss-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "libnl_bookworm_system": {
+      "include_transitive": true,
+      "packages": [
+        "libc6"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates",
+        "bookworm-security"
+      ]
+    },
+    "libnl_system": {
+      "include_transitive": true,
+      "packages": [
+        "libc6"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "libteam_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libbsd0",
+        "libcap2",
+        "libcom-err2",
+        "libdaemon-dev",
+        "libdaemon0",
+        "libdbus-1-3",
+        "libdbus-1-dev",
+        "libgssapi-krb5-2",
+        "libjansson-dev",
+        "libjansson4",
+        "libk5crypto3",
+        "libkeyutils1",
+        "libkrb5-3",
+        "libkrb5support0",
+        "libmd0",
+        "libnorm1t64",
+        "libpgm-5.3-0t64",
+        "libsodium23",
+        "libssl3t64",
+        "libsystemd0",
+        "libzmq3-dev",
+        "libzmq5",
+        "libzstd1",
+        "openssl-provider-legacy",
+        "zlib1g"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "libyang_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libcmocka-dev",
+        "libpcre2-dev",
+        "libxxhash-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "libyang_system": {
+      "include_transitive": true,
+      "packages": [
+        "libpcre2-dev",
+        "libxxhash-dev",
+        "libpcre2-8-0",
+        "libxxhash0",
+        "libc6",
+        "libgcc-s1",
+        "libcmocka-dev",
+        "libcmocka0"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "libyang_system_bookworm": {
+      "include_transitive": true,
+      "packages": [
+        "libpcre2-dev",
+        "libxxhash-dev",
+        "libpcre2-8-0",
+        "libxxhash0",
+        "libc6",
+        "libgcc-s1",
+        "libcmocka-dev",
+        "libcmocka0"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates",
+        "bookworm-security"
+      ]
+    },
+    "macsec_debian": {
+      "packages": [
+        "adduser:amd64",
+        "libdbus-1-3:amd64",
+        "libpcsclite1:amd64",
+        "libreadline8t64:amd64",
+        "libtinfo6:amd64",
+        "lsb-base:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "manual_tools": {
+      "include_transitive": true,
+      "packages": [
+        "bash:amd64",
+        "bash:arm64",
+        "coreutils:amd64",
+        "coreutils:arm64",
+        "grep:amd64",
+        "grep:arm64",
+        "gzip:amd64",
+        "gzip:arm64",
+        "libc-bin:amd64",
+        "libc-bin:arm64",
+        "perl:amd64",
+        "perl:arm64",
+        "python3-sphinx:amd64",
+        "python3-sphinx:arm64",
+        "python3:amd64",
+        "python3:arm64",
+        "sed:amd64",
+        "sed:arm64",
+        "texinfo:amd64",
+        "texinfo:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "openssh_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libaudit-dev",
+        "libaudit1",
+        "libcap-ng0",
+        "libcbor-dev",
+        "libcbor0.10",
+        "libcrypt-dev",
+        "libcrypt1",
+        "libedit-dev",
+        "libedit2",
+        "libfido2-1",
+        "libfido2-dev",
+        "libkrb5-dev",
+        "libpam0g",
+        "libpam0g-dev",
+        "libselinux1",
+        "libselinux1-dev",
+        "libtinfo6",
+        "libudev-dev",
+        "libudev1",
+        "libwrap0",
+        "libwrap0-dev",
+        "libwtmpdb-dev",
+        "libwtmpdb0",
+        "zlib1g",
+        "zlib1g-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "openssl_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libzstd-dev",
+        "libzstd1",
+        "zlib1g",
+        "zlib1g-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "orchagent_debian": {
+      "include_transitive": true,
+      "packages": [
+        "arping:amd64",
+        "arping:arm64",
+        "bridge-utils:amd64",
+        "bridge-utils:arm64",
+        "conntrack:amd64",
+        "conntrack:arm64",
+        "ifupdown:amd64 (>= 0.8.44)",
+        "ifupdown:arm64 (>= 0.8.44)",
+        "iproute2:amd64",
+        "iproute2:arm64",
+        "iputils-ping:amd64",
+        "iputils-ping:arm64",
+        "libjansson4:amd64",
+        "libjansson4:arm64",
+        "libjemalloc2:amd64",
+        "libjemalloc2:arm64",
+        "libprotobuf-lite32t64:amd64",
+        "libprotobuf-lite32t64:arm64",
+        "libteam5:amd64",
+        "libteam5:arm64",
+        "libteamdctl0:amd64",
+        "libteamdctl0:arm64",
+        "libxml2:amd64",
+        "libxml2:arm64",
+        "libyaml-cpp0.8:amd64",
+        "libyaml-cpp0.8:arm64",
+        "ndisc6:amd64",
+        "ndisc6:arm64",
+        "ndppd:amd64",
+        "ndppd:arm64",
+        "pciutils:amd64",
+        "pciutils:arm64",
+        "python3-click:amd64",
+        "python3-click:arm64",
+        "python3-netifaces:amd64",
+        "python3-netifaces:arm64",
+        "python3-protobuf:amd64",
+        "python3-protobuf:arm64",
+        "tcpdump:amd64",
+        "tcpdump:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "orchagent_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64",
+        "gdb:arm64",
+        "gdbserver:amd64",
+        "gdbserver:arm64",
+        "strace:amd64",
+        "strace:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "otel_debian": {
+      "packages": [
+        "ca-certificates:amd64",
+        "curl:amd64",
+        "wget:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "p4c_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libboost-graph1.83-dev",
+        "libboost-iostreams1.83-dev",
+        "libboost-iostreams1.83.0",
+        "libboost-regex1.83.0",
+        "libboost-serialization1.83.0",
+        "libbz2-1.0",
+        "libfl-dev",
+        "libfl2",
+        "libgc-dev",
+        "libgc1",
+        "libgmp-dev",
+        "libgmp10",
+        "libgmpxx4ldbl",
+        "liblzma5",
+        "libzstd1",
+        "zlib1g",
+        "zlib1g-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "pi_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libabsl-dev",
+        "libabsl20240722",
+        "libboost-system-dev",
+        "libboost-thread-dev",
+        "libc-ares-dev",
+        "libc-ares2",
+        "libgrpc++-dev",
+        "libgrpc++1.51t64",
+        "libgrpc-dev",
+        "libgrpc29t64",
+        "libprotobuf-dev",
+        "libprotobuf32t64",
+        "libre2-11",
+        "libre2-dev",
+        "libreadline-dev",
+        "libreadline8t64",
+        "libssl-dev",
+        "libssl3t64",
+        "libtinfo6",
+        "zlib1g",
+        "zlib1g-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "python_example_runtime": {
+      "include_transitive": true,
+      "packages": [
+        "python3:amd64",
+        "python3:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "socat_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libreadline-dev",
+        "libreadline8t64",
+        "libssl-dev",
+        "libssl3t64",
+        "libtinfo6",
+        "libwrap0",
+        "libwrap0-dev",
+        "libzstd-dev",
+        "libzstd1",
+        "zlib1g",
+        "zlib1g-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "swss_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libjansson-dev",
+        "libjemalloc-dev",
+        "libteam-dev",
+        "libyaml-cpp-dev",
+        "libjansson4",
+        "libjemalloc2",
+        "libteam5",
+        "libteamdctl0",
+        "libyaml-cpp0.8"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "syncd_vs_debian": {
+      "include_transitive": true,
+      "packages": [
+        "clang:amd64",
+        "clang:arm64",
+        "cpp:amd64",
+        "cpp:arm64",
+        "iproute2:amd64",
+        "iproute2:arm64",
+        "libabsl20240722:amd64",
+        "libabsl20240722:arm64",
+        "libboost1.83-all-dev:amd64",
+        "libboost1.83-all-dev:arm64",
+        "libbpf-dev:amd64",
+        "libbpf-dev:arm64",
+        "libcap2-bin:amd64",
+        "libcap2-bin:arm64",
+        "libcares2:amd64",
+        "libcares2:arm64",
+        "libelf-dev:amd64",
+        "libelf-dev:arm64",
+        "libfl-dev:amd64",
+        "libfl-dev:arm64",
+        "libgc-dev:amd64",
+        "libgc-dev:arm64",
+        "libgc1:amd64",
+        "libgc1:arm64",
+        "libgmp-dev:amd64",
+        "libgmp-dev:arm64",
+        "libgrpc++-dev:amd64",
+        "libgrpc++-dev:arm64",
+        "libgrpc++1.51t64:amd64",
+        "libgrpc++1.51t64:arm64",
+        "libgrpc-dev:amd64",
+        "libgrpc-dev:arm64",
+        "libgrpc29t64:amd64",
+        "libgrpc29t64:arm64",
+        "libnanomsg-dev:amd64",
+        "libnanomsg-dev:arm64",
+        "libnanomsg5:amd64",
+        "libnanomsg5:arm64",
+        "libpcap-dev:amd64",
+        "libpcap-dev:arm64",
+        "libpcap0.8t64:amd64",
+        "libpcap0.8t64:arm64",
+        "libprotobuf-dev:amd64",
+        "libprotobuf-dev:arm64",
+        "libprotobuf32t64:amd64",
+        "libprotobuf32t64:arm64",
+        "libprotoc-dev:amd64",
+        "libprotoc-dev:arm64",
+        "libreadline8t64:amd64",
+        "libreadline8t64:arm64",
+        "libthrift-dev:amd64",
+        "libthrift-dev:arm64",
+        "libtool:amd64",
+        "libtool:arm64",
+        "llvm:amd64",
+        "llvm:arm64",
+        "net-tools:amd64",
+        "net-tools:arm64",
+        "pkgconf:amd64",
+        "pkgconf:arm64",
+        "protobuf-compiler-grpc:amd64",
+        "protobuf-compiler-grpc:arm64",
+        "protobuf-compiler:amd64",
+        "protobuf-compiler:arm64",
+        "python3-grpcio:amd64",
+        "python3-grpcio:arm64",
+        "python3-ply:amd64",
+        "python3-ply:arm64",
+        "python3-protobuf:amd64",
+        "python3-protobuf:arm64",
+        "python3-pyroute2:amd64",
+        "python3-pyroute2:arm64",
+        "python3-scapy:amd64",
+        "python3-scapy:arm64",
+        "python3-setuptools:amd64",
+        "python3-setuptools:arm64",
+        "python3-six:amd64",
+        "python3-six:arm64",
+        "python3-thrift:amd64",
+        "python3-thrift:arm64",
+        "tcpdump:amd64",
+        "tcpdump:arm64",
+        "thrift-compiler:amd64",
+        "thrift-compiler:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "syncd_vs_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64",
+        "gdb:arm64",
+        "gdbserver:amd64",
+        "gdbserver:arm64",
+        "libgpm2:amd64",
+        "libgpm2:arm64",
+        "sshpass:amd64",
+        "sshpass:arm64",
+        "strace:amd64",
+        "strace:arm64",
+        "vim-nox:amd64 (= 2:9.1.1230-2+deb13u2)",
+        "vim-nox:arm64 (= 2:9.1.1230-2+deb13u2)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "syncd_vs_vim_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64 (= 16.3-1)",
+        "gdbserver:amd64 (= 16.3-1)",
+        "libgpm2:amd64 (= 1.20.7-11+b2)",
+        "sshpass:amd64 (= 1.10-0.1)",
+        "strace:amd64 (= 6.13+ds-1)",
+        "vim:amd64 (= 2:9.1.1230-2+deb13u2)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "radv_runtime_debian": {
+      "include_transitive": true,
+      "packages": [
+        "radvd:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "sflow_debian": {
+      "include_transitive": true,
+      "packages": [
+        "dmidecode:amd64",
+        "libhiredis1.1.0:amd64",
+        "libmnl0:amd64",
+        "lsb-base:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "sysmgr_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libdbus-1-3:amd64 (= 1.16.2-2)",
+        "libdbus-c++-1-0v5:amd64 (= 0.9.0-15)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "sysmgr_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64 (= 16.3-1)",
+        "gdbserver:amd64 (= 16.3-1)",
+        "libaudit1:amd64 (= 1:4.0.2-2+deb13u1)",
+        "libcap-ng0:amd64 (= 0.8.5-4+b1)",
+        "libcbor0.10:amd64 (= 0.10.2-2)",
+        "libcrypt1:amd64 (= 1:4.4.38-1)",
+        "libedit2:amd64 (= 3.1-20250104-1)",
+        "libfido2-1:amd64 (= 1.15.0-1+b1)",
+        "libpam0g:amd64 (= 1.7.0-5)",
+        "libselinux1:amd64 (= 3.8.1-1)",
+        "libtinfo6:amd64 (= 6.5+20250216-2)",
+        "libudev1:amd64 (= 257.13-1~deb13u1)",
+        "libwrap0:amd64 (= 7.6.q-36)",
+        "libwtmpdb0:amd64 (= 0.73.0-3+deb13u1)",
+        "sshpass:amd64 (= 1.10-0.1)",
+        "strace:amd64 (= 6.13+ds-1)",
+        "vim:amd64 (= 2:9.1.1230-2+deb13u2)",
+        "zlib1g:amd64 (= 1:1.3.dfsg+really1.3.1-1+deb13u1)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "sysmgr_test_debian": {
+      "include_transitive": true,
+      "packages": [
+        "dbus-daemon:amd64 (= 1.16.2-2)",
+        "redis-server:amd64 (= 5:8.0.2-3+deb13u3)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "sysroot": {
+      "include_transitive": true,
+      "packages": [
+        "libc6",
+        "libc6-dev",
+        "libc6-dev:arm64",
+        "libc6-dev:armhf",
+        "libc6:arm64",
+        "libc6:armhf",
+        "libcrypt-dev:arm64",
+        "libcrypt-dev:armhf",
+        "libcrypt1:arm64",
+        "libcrypt1:armhf",
+        "libgcc-14-dev",
+        "libgcc-14-dev:arm64",
+        "libgcc-14-dev:armhf",
+        "libgcc-s1",
+        "libgcc-s1:arm64",
+        "libgcc-s1:armhf",
+        "libstdc++-14-dev",
+        "libstdc++6",
+        "linux-libc-dev",
+        "linux-libc-dev:arm64",
+        "linux-libc-dev:armhf"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "trixie": {
+      "include_transitive": true,
+      "packages": [
+        "check:amd64",
+        "check:arm64",
+        "gdb:amd64",
+        "gdb:arm64",
+        "gdbserver:amd64",
+        "gdbserver:arm64",
+        "libboost-dev:amd64",
+        "libboost-dev:arm64",
+        "libboost-serialization-dev:amd64",
+        "libboost-serialization-dev:arm64",
+        "libboost-serialization1.83.0",
+        "libcunit1-dev:amd64",
+        "libcunit1-dev:arm64",
+        "libdaemon-dev:amd64",
+        "libdaemon-dev:arm64",
+        "libdbus-1-3:amd64",
+        "libdbus-1-3:arm64",
+        "libdbus-c++-1-0v5:amd64",
+        "libdbus-c++-1-0v5:arm64",
+        "libdbus-c++-bin:amd64",
+        "libdbus-c++-bin:arm64",
+        "libdbus-c++-dev:amd64",
+        "libdbus-c++-dev:arm64",
+        "libedit2:amd64",
+        "libedit2:arm64",
+        "libfido2-1:amd64",
+        "libfido2-1:arm64",
+        "libgmock-dev:amd64",
+        "libgmock-dev:arm64",
+        "libgpm2:amd64",
+        "libgpm2:arm64",
+        "libgtest-dev:amd64",
+        "libgtest-dev:arm64",
+        "libhiredis-dev:amd64",
+        "libhiredis-dev:arm64",
+        "libhiredis1.1.0",
+        "libjansson-dev:amd64",
+        "libjansson-dev:arm64",
+        "libncurses-dev:amd64",
+        "libncurses-dev:arm64",
+        "libprotobuf32t64:amd64",
+        "libprotobuf32t64:arm64",
+        "libpython3.13",
+        "libuuid1",
+        "libyang-dev:amd64",
+        "libyang-dev:arm64",
+        "libzmq3-dev:amd64",
+        "libzmq3-dev:arm64",
+        "libzmq5",
+        "nlohmann-json3-dev:amd64",
+        "nlohmann-json3-dev:arm64",
+        "openssh-client:amd64",
+        "openssh-client:arm64",
+        "python3-dev:amd64",
+        "python3-dev:arm64",
+        "sshpass:amd64",
+        "sshpass:arm64",
+        "strace:amd64",
+        "strace:arm64",
+        "swig:amd64",
+        "swig:arm64",
+        "uuid-dev:amd64",
+        "uuid-dev:arm64",
+        "zlib1g",
+        "zlib1g-dev",
+        "binutils",
+        "coreutils",
+        "gdb",
+        "procps",
+        "redis-server",
+        "libboost-date-time1.83.0:amd64",
+        "libboost-date-time1.83-dev:amd64",
+        "libboost-filesystem1.83.0:amd64",
+        "libboost-filesystem1.83-dev:amd64",
+        "libboost-log1.83.0:amd64",
+        "libboost-log1.83-dev:amd64",
+        "libboost-program-options1.83.0:amd64",
+        "libboost-program-options1.83-dev:amd64",
+        "libboost-thread1.83.0:amd64",
+        "libboost-thread1.83-dev:amd64",
+        "libpam0g:amd64",
+        "libpam0g-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "wpa_deps": {
+      "include_transitive": true,
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ],
+      "packages": [
+        "libdbus-1-dev:amd64",
+        "libncurses-dev:amd64",
+        "libpcsclite-dev:amd64",
+        "libreadline-dev:amd64"
+      ]
+    },
+    "hsflowd_deps": {
+      "include_transitive": true,
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ],
+      "packages": [
+        "libhiredis-dev",
+        "libhiredis1.1.0"
+      ]
+    },
+    "psample_deps": {
+      "include_transitive": true,
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ],
+      "packages": [
+        "libmnl-dev",
+        "libmnl0"
+      ]
+    },
+    "nnpy_deps": {
+      "include_transitive": true,
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ],
+      "packages": [
+        "libnanomsg-dev",
+        "libnanomsg5"
+      ]
+    },
+    "lldpd_deps": {
+      "packages": [
+        "libnetsnmptrapd40t64 (= 5.9.4+dfsg-2+deb13u1) [amd64]",
+        "libsnmp-base (= 5.9.4+dfsg-2+deb13u1) [amd64]",
+        "libsnmp-dev (= 5.9.4+dfsg-2+deb13u1) [amd64]",
+        "libsnmp40t64 (= 5.9.4+dfsg-2+deb13u1) [amd64]",
+        "libssl-dev (= 3.5.9-1~deb13u1) [amd64]",
+        "libssl3t64 (= 3.5.9-1~deb13u1) [amd64]",
+        "linux-libc-dev (= 6.12.118-1) [amd64]",
+        "openssl-provider-legacy (= 3.5.9-1~deb13u1) [amd64]",
+        "check (= 0.15.2-3) [amd64]",
+        "gcc-14-base (= 14.2.0-19) [amd64]",
+        "init-system-helpers (= 1.69~deb13u1) [amd64]",
+        "libbsd-dev (= 0.12.2-2) [amd64]",
+        "libbsd0 (= 0.12.2-2) [amd64]",
+        "libbz2-1.0 (= 1.0.8-6) [amd64]",
+        "libc-dev-bin (= 2.41-12+deb13u5) [amd64]",
+        "libc6-dev (= 2.41-12+deb13u5) [amd64]",
+        "libc6 (= 2.41-12+deb13u5) [amd64]",
+        "libcap-dev (= 1:2.75-10+deb13u1+b3) [amd64]",
+        "libcap2 (= 1:2.75-10+deb13u1+b3) [amd64]",
+        "libcrypt-dev (= 1:4.4.38-1) [amd64]",
+        "libcrypt1 (= 1:4.4.38-1) [amd64]",
+        "libdb5.3t64 (= 5.3.28+dfsg2-9) [amd64]",
+        "libevent-2.1-7t64 (= 2.1.13-stable-1~deb13u1) [amd64]",
+        "libevent-core-2.1-7t64 (= 2.1.13-stable-1~deb13u1) [amd64]",
+        "libevent-dev (= 2.1.13-stable-1~deb13u1) [amd64]",
+        "libevent-extra-2.1-7t64 (= 2.1.13-stable-1~deb13u1) [amd64]",
+        "libevent-openssl-2.1-7t64 (= 2.1.13-stable-1~deb13u1) [amd64]",
+        "libevent-pthreads-2.1-7t64 (= 2.1.13-stable-1~deb13u1) [amd64]",
+        "libgcc-s1 (= 14.2.0-19) [amd64]",
+        "libgdbm-compat4t64 (= 1.24-2) [amd64]",
+        "libgdbm6t64 (= 1.24-2) [amd64]",
+        "liblzma5 (= 5.8.1-1+deb13u2) [amd64]",
+        "libmariadb3 (= 1:11.8.9+ds-0+deb13u1) [amd64]",
+        "libmd-dev (= 1.1.0-2+b1) [amd64]",
+        "libmd0 (= 1.1.0-2+b1) [amd64]",
+        "libncurses-dev (= 6.5+20250216-2) [amd64]",
+        "libncurses6 (= 6.5+20250216-2) [amd64]",
+        "libncursesw6 (= 6.5+20250216-2) [amd64]",
+        "libpci-dev (= 1:3.13.0-2) [amd64]",
+        "libpci3 (= 1:3.13.0-2) [amd64]",
+        "libperl5.40 (= 5.40.1-6+deb13u1) [amd64]",
+        "libproc2-0 (= 2:4.0.4-9) [amd64]",
+        "libreadline-dev (= 8.2-6) [amd64]",
+        "libreadline8t64 (= 8.2-6) [amd64]",
+        "libsensors-config (= 1:3.6.2-2) [amd64]",
+        "libsensors-dev (= 1:3.6.2-2) [amd64]",
+        "libsensors5 (= 1:3.6.2-2) [amd64]",
+        "libsubunit-dev (= 1.4.2-3+b1) [amd64]",
+        "libsubunit0 (= 1.4.2-3+b1) [amd64]",
+        "libsystemd0 (= 257.13-1~deb13u1) [amd64]",
+        "libtinfo6 (= 6.5+20250216-2) [amd64]",
+        "libudev-dev (= 257.13-1~deb13u1) [amd64]",
+        "libudev1 (= 257.13-1~deb13u1) [amd64]",
+        "libwrap0-dev (= 7.6.q-36) [amd64]",
+        "libwrap0 (= 7.6.q-36) [amd64]",
+        "libxml2-dev (= 2.12.7+dfsg+really2.9.14-2.1+deb13u3) [amd64]",
+        "libxml2 (= 2.12.7+dfsg+really2.9.14-2.1+deb13u3) [amd64]",
+        "libzstd1 (= 1.5.7+dfsg-1+deb13u1) [amd64]",
+        "mariadb-common (= 1:11.8.9+ds-0+deb13u1) [amd64]",
+        "mawk (= 1.3.4.20250131-1) [amd64]",
+        "mysql-common (= 5.8+1.1.1) [amd64]",
+        "pci.ids (= 0.0~2025.06.09-1) [amd64]",
+        "perl-base (= 5.40.1-6+deb13u1) [amd64]",
+        "perl-modules-5.40 (= 5.40.1-6+deb13u1) [amd64]",
+        "procps (= 2:4.0.4-9) [amd64]",
+        "readline-common (= 8.2-6) [amd64]",
+        "rpcsvc-proto (= 1.4.3-1) [amd64]",
+        "zlib1g-dev (= 1:1.3.dfsg+really1.3.1-1+deb13u1) [amd64]",
+        "zlib1g (= 1:1.3.dfsg+really1.3.1-1+deb13u1) [amd64]"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "wpa_runtime": {
+      "packages": [
+        "gcc-14-base (= 14.2.0-19) [amd64]",
+        "libc6 (= 2.41-12+deb13u5) [amd64]",
+        "libcap2 (= 1:2.75-10+deb13u1+b3) [amd64]",
+        "libdbus-1-3 (= 1.16.2-2) [amd64]",
+        "libgcc-s1 (= 14.2.0-19) [amd64]",
+        "libpcsclite1 (= 2.3.3-1) [amd64]",
+        "libreadline8t64 (= 8.2-6) [amd64]",
+        "libsystemd0 (= 257.13-1~deb13u1) [amd64]",
+        "libtinfo6 (= 6.5+20250216-2) [amd64]",
+        "readline-common (= 8.2-6) [amd64]"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "mgmt_test_deps": {
+      "packages": [
+        "libssl3t64 (= 3.5.9-1~deb13u1) [amd64]",
+        "openssl-provider-legacy (= 3.5.9-1~deb13u1) [amd64]",
+        "redis-server (= 5:8.0.2-3+deb13u3) [amd64]",
+        "redis-tools (= 5:8.0.2-3+deb13u3) [amd64]",
+        "adduser (= 3.152) [amd64]",
+        "base-passwd (= 3.6.7) [amd64]",
+        "debconf (= 1.5.91) [amd64]",
+        "gcc-14-base (= 14.2.0-19) [amd64]",
+        "init-system-helpers (= 1.69~deb13u1) [amd64]",
+        "libacl1 (= 2.3.2-2+b1) [amd64]",
+        "libatomic1 (= 14.2.0-19) [amd64]",
+        "libattr1 (= 1:2.5.2-3) [amd64]",
+        "libaudit-common (= 1:4.0.2-2+deb13u1) [amd64]",
+        "libaudit1 (= 1:4.0.2-2+deb13u1) [amd64]",
+        "libbsd0 (= 0.12.2-2) [amd64]",
+        "libbz2-1.0 (= 1.0.8-6) [amd64]",
+        "libc6 (= 2.41-12+deb13u5) [amd64]",
+        "libcap-ng0 (= 0.8.5-4+b1) [amd64]",
+        "libcap2 (= 1:2.75-10+deb13u1+b3) [amd64]",
+        "libcrypt1 (= 1:4.4.38-1) [amd64]",
+        "libdb5.3t64 (= 5.3.28+dfsg2-9) [amd64]",
+        "libdebconfclient0 (= 0.280) [amd64]",
+        "libgcc-s1 (= 14.2.0-19) [amd64]",
+        "libjemalloc2 (= 5.3.0-3) [amd64]",
+        "liblzf1 (= 3.6-4+b3) [amd64]",
+        "libmd0 (= 1.1.0-2+b1) [amd64]",
+        "libpam-modules-bin (= 1.7.0-5) [amd64]",
+        "libpam-modules (= 1.7.0-5) [amd64]",
+        "libpam0g (= 1.7.0-5) [amd64]",
+        "libpcre2-8-0 (= 10.46-1~deb13u3) [amd64]",
+        "libselinux1 (= 3.8.1-1) [amd64]",
+        "libsemanage-common (= 3.8.1-1) [amd64]",
+        "libsemanage2 (= 3.8.1-1) [amd64]",
+        "libsepol2 (= 3.8.1-1) [amd64]",
+        "libstdc++6 (= 14.2.0-19) [amd64]",
+        "libsystemd0 (= 257.13-1~deb13u1) [amd64]",
+        "libzstd1 (= 1.5.7+dfsg-1+deb13u1) [amd64]",
+        "login.defs (= 1:4.17.4-2+deb13u1) [amd64]",
+        "passwd (= 1:4.17.4-2+deb13u1) [amd64]",
+        "zlib1g (= 1:1.3.dfsg+really1.3.1-1+deb13u1) [amd64]"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "framework_cli_target_debian": {
+      "packages": [
+        "krb5-multidev (= 1.21.3-5+deb13u2) [amd64]",
+        "libcjson-dev (= 1.7.18-3.1+deb13u1) [amd64]",
+        "libcjson1 (= 1.7.18-3.1+deb13u1) [amd64]",
+        "libgnutls-dane0t64 (= 3.8.9-3+deb13u4) [amd64]",
+        "libgnutls-openssl27t64 (= 3.8.9-3+deb13u4) [amd64]",
+        "libgnutls28-dev (= 3.8.9-3+deb13u4) [amd64]",
+        "libgnutls30t64 (= 3.8.9-3+deb13u4) [amd64]",
+        "libgssapi-krb5-2 (= 1.21.3-5+deb13u2) [amd64]",
+        "libgssrpc4t64 (= 1.21.3-5+deb13u2) [amd64]",
+        "libk5crypto3 (= 1.21.3-5+deb13u2) [amd64]",
+        "libkadm5clnt-mit12 (= 1.21.3-5+deb13u2) [amd64]",
+        "libkadm5srv-mit12 (= 1.21.3-5+deb13u2) [amd64]",
+        "libkdb5-10t64 (= 1.21.3-5+deb13u2) [amd64]",
+        "libkrb5-3 (= 1.21.3-5+deb13u2) [amd64]",
+        "libkrb5-dev (= 1.21.3-5+deb13u2) [amd64]",
+        "libkrb5support0 (= 1.21.3-5+deb13u2) [amd64]",
+        "libnghttp2-14 (= 1.64.0-1.1+deb13u2) [amd64]",
+        "libnghttp2-dev (= 1.64.0-1.1+deb13u2) [amd64]",
+        "libssh2-1-dev (= 1.11.1-1+deb13u2) [amd64]",
+        "libssh2-1t64 (= 1.11.1-1+deb13u2) [amd64]",
+        "libssl-dev (= 3.5.9-1~deb13u1) [amd64]",
+        "libssl3t64 (= 3.5.9-1~deb13u1) [amd64]",
+        "libunbound8 (= 1.26.2-0+deb13u1) [amd64]",
+        "linux-libc-dev (= 6.12.118-1) [amd64]",
+        "openssl-provider-legacy (= 3.5.9-1~deb13u1) [amd64]",
+        "libpython3.13-dev (= 3.13.5-2+deb13u5) [amd64]",
+        "libpython3.13-minimal (= 3.13.5-2+deb13u5) [amd64]",
+        "libpython3.13-stdlib (= 3.13.5-2+deb13u5) [amd64]",
+        "libpython3.13 (= 3.13.5-2+deb13u5) [amd64]",
+        "comerr-dev (= 2.1-1.47.2-3+b12) [amd64]",
+        "debconf (= 1.5.91) [amd64]",
+        "gcc-14-base (= 14.2.0-19) [amd64]",
+        "libbrotli-dev (= 1.1.0-2+deb13u1) [amd64]",
+        "libbrotli1 (= 1.1.0-2+deb13u1) [amd64]",
+        "libbz2-1.0 (= 1.0.8-6) [amd64]",
+        "libc-dev-bin (= 2.41-12+deb13u5) [amd64]",
+        "libc6-dev (= 2.41-12+deb13u5) [amd64]",
+        "libc6 (= 2.41-12+deb13u5) [amd64]",
+        "libcom-err2 (= 1.47.2-3+b12) [amd64]",
+        "libcrypt-dev (= 1:4.4.38-1) [amd64]",
+        "libcrypt1 (= 1:4.4.38-1) [amd64]",
+        "libcurl4-openssl-dev (= 8.14.1-2+deb13u7) [amd64]",
+        "libcurl4t64 (= 8.14.1-2+deb13u7) [amd64]",
+        "libdb5.3t64 (= 5.3.28+dfsg2-9) [amd64]",
+        "libevent-2.1-7t64 (= 2.1.13-stable-1~deb13u1) [amd64]",
+        "libexpat1-dev (= 2.9.0-1~deb13u1) [amd64]",
+        "libexpat1 (= 2.9.0-1~deb13u1) [amd64]",
+        "libffi8 (= 3.4.8-2) [amd64]",
+        "libgcc-s1 (= 14.2.0-19) [amd64]",
+        "libgmp-dev (= 2:6.3.0+dfsg-3) [amd64]",
+        "libgmp10 (= 2:6.3.0+dfsg-3) [amd64]",
+        "libgmpxx4ldbl (= 2:6.3.0+dfsg-3) [amd64]",
+        "libhogweed6t64 (= 3.10.1-1) [amd64]",
+        "libidn2-0 (= 2.3.8-2) [amd64]",
+        "libidn2-dev (= 2.3.8-2) [amd64]",
+        "libkeyutils1 (= 1.6.3-6) [amd64]",
+        "libldap-dev (= 2.6.10+dfsg-1) [amd64]",
+        "libldap2 (= 2.6.10+dfsg-1) [amd64]",
+        "liblzma5 (= 5.8.1-1+deb13u2) [amd64]",
+        "libncursesw6 (= 6.5+20250216-2) [amd64]",
+        "libnettle8t64 (= 3.10.1-1) [amd64]",
+        "libnghttp3-9 (= 1.8.0-1) [amd64]",
+        "libnghttp3-dev (= 1.8.0-1) [amd64]",
+        "libp11-kit-dev (= 0.25.5-3) [amd64]",
+        "libp11-kit0 (= 0.25.5-3) [amd64]",
+        "libpkgconf3 (= 1.8.1-4) [amd64]",
+        "libpsl-dev (= 0.21.2-1.1+b1) [amd64]",
+        "libpsl5t64 (= 0.21.2-1.1+b1) [amd64]",
+        "libreadline8t64 (= 8.2-6) [amd64]",
+        "librtmp-dev (= 2.4+20151223.gitfa8646d.1-2+b5) [amd64]",
+        "librtmp1 (= 2.4+20151223.gitfa8646d.1-2+b5) [amd64]",
+        "libsasl2-2 (= 2.1.28+dfsg1-9) [amd64]",
+        "libsasl2-modules-db (= 2.1.28+dfsg1-9) [amd64]",
+        "libsqlite3-0 (= 3.46.1-7+deb13u2) [amd64]",
+        "libstdc++6 (= 14.2.0-19) [amd64]",
+        "libtasn1-6-dev (= 4.20.0-2+deb13u1) [amd64]",
+        "libtasn1-6 (= 4.20.0-2+deb13u1) [amd64]",
+        "libtinfo6 (= 6.5+20250216-2) [amd64]",
+        "libunistring5 (= 1.3-2) [amd64]",
+        "libuuid1 (= 2.41.5-0+deb13u1) [amd64]",
+        "libxml2-dev (= 2.12.7+dfsg+really2.9.14-2.1+deb13u3) [amd64]",
+        "libxml2 (= 2.12.7+dfsg+really2.9.14-2.1+deb13u3) [amd64]",
+        "libzstd-dev (= 1.5.7+dfsg-1+deb13u1) [amd64]",
+        "libzstd1 (= 1.5.7+dfsg-1+deb13u1) [amd64]",
+        "media-types (= 13.0.0) [amd64]",
+        "netbase (= 6.5) [amd64]",
+        "nettle-dev (= 3.10.1-1) [amd64]",
+        "pkgconf-bin (= 1.8.1-4) [amd64]",
+        "pkgconf (= 1.8.1-4) [amd64]",
+        "readline-common (= 8.2-6) [amd64]",
+        "rpcsvc-proto (= 1.4.3-1) [amd64]",
+        "tzdata (= 2026f-0+deb13u1) [amd64]",
+        "zlib1g-dev (= 1:1.3.dfsg+really1.3.1-1+deb13u1) [amd64]",
+        "zlib1g (= 1:1.3.dfsg+really1.3.1-1+deb13u1) [amd64]"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-security",
+        "trixie-updates"
+      ]
+    },
+    "frr_bookworm_deps": {
+      "include_transitive": true,
+      "packages": [
+        "libc-ares-dev",
+        "libcap-dev",
+        "libjson-c-dev",
+        "libpam0g-dev",
+        "libpcre2-dev",
+        "libreadline-dev",
+        "libgoogle-perftools-dev",
+        "libunwind-dev",
+        "libelf-dev",
+        "libcrypt-dev",
+        "libcunit1-dev"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates",
+        "bookworm-security"
+      ]
+    },
+    "net_snmp_system": {
+      "include_transitive": true,
+      "packages": [
+        "libcrypt-dev",
+        "libncurses-dev",
+        "libpcap0.8-dev",
+        "libwrap0-dev",
+        "libssl-dev",
+        "libsensors-dev",
+        "libpci-dev",
+        "default-libmysqlclient-dev",
+        "libmariadb-dev",
+        "libsystemd-dev",
+        "libperl-dev",
+        "perl-base",
+        "perl",
+        "perl-modules-5.36",
+        "perl-xs-dev",
+        "libncurses5-dev",
+        "libpcap-dev",
+        "libc6",
+        "libgcc-s1",
+        "libstdc++6",
+        "libssl3",
+        "libwrap0",
+        "libperl5.36",
+        "libcrypt1",
+        "libsensors5",
+        "libpci3",
+        "libmariadb3",
+        "libsystemd0",
+        "libncurses6",
+        "libtinfo6",
+        "libpcap0.8"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates",
+        "bookworm-security"
+      ]
+    },
+    "fib_deps": {
+      "packages": [
+        "libc6",
+        "libstdc++6",
+        "libgcc-s1",
+        "nlohmann-json3-dev"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "fib_bookworm_deps": {
+      "packages": [
+        "libc6",
+        "libstdc++6",
+        "libgcc-s1",
+        "nlohmann-json3-dev"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates",
+        "bookworm-security"
+      ]
+    },
+    "frr_image_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libcap2:amd64",
+        "libcares2:amd64",
+        "libcrypt1:amd64",
+        "libgoogle-perftools4t64:amd64",
+        "libjson-c5:amd64",
+        "libpam0g:amd64",
+        "libpcre2-posix3:amd64",
+        "libreadline8t64:amd64",
+        "libsnmp40t64:amd64",
+        "libunwind8:amd64",
+        "logrotate:amd64",
+        "lsof:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "frr_image_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64",
+        "gdbserver:amd64",
+        "libaudit1:amd64",
+        "libcap-ng0:amd64",
+        "libcbor0.10:amd64",
+        "libcrypt1:amd64",
+        "libedit2:amd64",
+        "libfido2-1:amd64",
+        "libpam0g:amd64",
+        "libselinux1:amd64",
+        "libtinfo6:amd64",
+        "libudev1:amd64",
+        "libwrap0:amd64",
+        "libwtmpdb0:amd64",
+        "sshpass:amd64",
+        "strace:amd64",
+        "vim:amd64",
+        "zlib1g:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "frr_image_test_debian": {
+      "include_transitive": true,
+      "packages": [
+        "redis-server:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "gnmi_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libpam0g:amd64",
+        "libpython3.13:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "gnmi_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64",
+        "gdbserver:amd64",
+        "libaudit1:amd64",
+        "libcap-ng0:amd64",
+        "libcbor0.10:amd64",
+        "libcrypt1:amd64",
+        "libedit2:amd64",
+        "libfido2-1:amd64",
+        "libpam0g:amd64",
+        "libselinux1:amd64",
+        "libtinfo6:amd64",
+        "libudev1:amd64",
+        "libwrap0:amd64",
+        "libwtmpdb0:amd64",
+        "sshpass:amd64",
+        "strace:amd64",
+        "vim:amd64",
+        "zlib1g:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "gnmi_test_debian": {
+      "include_transitive": true,
+      "packages": [
+        "redis-server:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "snmp_debian": {
+      "include_transitive": true,
+      "packages": [
+        "ipmitool:amd64",
+        "python3-hiredis:amd64",
+        "python3-smbus:amd64",
+        "snmp:amd64",
+        "snmpd:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "snmp_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64",
+        "gdbserver:amd64",
+        "libaudit1:amd64",
+        "libcap-ng0:amd64",
+        "libcbor0.10:amd64",
+        "libcrypt1:amd64",
+        "libedit2:amd64",
+        "libfido2-1:amd64",
+        "libpam0g:amd64",
+        "libselinux1:amd64",
+        "libtinfo6:amd64",
+        "libudev1:amd64",
+        "libwrap0:amd64",
+        "libwtmpdb0:amd64",
+        "sshpass:amd64",
+        "strace:amd64",
+        "vim:amd64",
+        "zlib1g:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "snmp_test_debian": {
+      "include_transitive": true,
+      "packages": [
+        "redis-server:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dash_ha_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libc6:amd64",
+        "libgcc-s1:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dash_ha_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64",
+        "gdbserver:amd64",
+        "libaudit1:amd64",
+        "libcap-ng0:amd64",
+        "libcbor0.10:amd64",
+        "libcrypt1:amd64",
+        "libedit2:amd64",
+        "libfido2-1:amd64",
+        "libpam0g:amd64",
+        "libselinux1:amd64",
+        "libtinfo6:amd64",
+        "libudev1:amd64",
+        "libwrap0:amd64",
+        "libwtmpdb0:amd64",
+        "sshpass:amd64",
+        "strace:amd64",
+        "vim:amd64",
+        "zlib1g:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dash_ha_test_debian": {
+      "include_transitive": true,
+      "packages": [
+        "redis-server:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dhcpmon_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libboost-system1.83-dev:amd64",
+        "libboost-system1.83-dev:arm64",
+        "libboost-thread1.83-dev:amd64",
+        "libboost-thread1.83-dev:arm64",
+        "libc6:amd64",
+        "libc6:arm64",
+        "libevent-2.1-7t64:amd64",
+        "libevent-2.1-7t64:arm64",
+        "libevent-dev:amd64",
+        "libevent-dev:arm64",
+        "libevent-pthreads-2.1-7t64:amd64",
+        "libevent-pthreads-2.1-7t64:arm64",
+        "libexplain-dev:amd64 (= 1.4.D001-16)",
+        "libexplain-dev:arm64 (= 1.4.D001-16)",
+        "libexplain51t64:amd64 (= 1.4.D001-16)",
+        "libexplain51t64:arm64 (= 1.4.D001-16)",
+        "libgcc-s1:amd64",
+        "libgcc-s1:arm64",
+        "libhiredis-dev:amd64",
+        "libhiredis-dev:arm64",
+        "libhiredis1.1.0:amd64",
+        "libhiredis1.1.0:arm64",
+        "libpcap0.8-dev:amd64",
+        "libpcap0.8-dev:arm64",
+        "libpcap0.8t64:amd64",
+        "libpcap0.8t64:arm64",
+        "libstdc++6:amd64",
+        "libstdc++6:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "p4rt_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libgmpxx4ldbl:amd64 (= 2:6.3.0+dfsg-3)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "p4rt_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64 (= 16.3-1)",
+        "gdbserver:amd64 (= 16.3-1)",
+        "libaudit1:amd64 (= 1:4.0.2-2+deb13u1)",
+        "libcap-ng0:amd64 (= 0.8.5-4+b1)",
+        "libcbor0.10:amd64 (= 0.10.2-2)",
+        "libcrypt1:amd64 (= 1:4.4.38-1)",
+        "libedit2:amd64 (= 3.1-20250104-1)",
+        "libfido2-1:amd64 (= 1.15.0-1+b1)",
+        "libpam0g:amd64 (= 1.7.0-5)",
+        "libselinux1:amd64 (= 3.8.1-1)",
+        "libtinfo6:amd64 (= 6.5+20250216-2)",
+        "libudev1:amd64 (= 257.13-1~deb13u1)",
+        "libwrap0:amd64 (= 7.6.q-36)",
+        "libwtmpdb0:amd64 (= 0.73.0-3+deb13u1)",
+        "sshpass:amd64 (= 1.10-0.1)",
+        "strace:amd64 (= 6.13+ds-1)",
+        "vim:amd64 (= 2:9.1.1230-2+deb13u2)",
+        "zlib1g:amd64 (= 1:1.3.dfsg+really1.3.1-1+deb13u1)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "p4rt_test_debian": {
+      "include_transitive": true,
+      "packages": [
+        "redis-server:amd64 (= 5:8.0.2-3+deb13u3)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dash_engine_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libabsl20240722:amd64 (= 20240722.0-4)",
+        "libboost-filesystem1.83.0:amd64 (= 1.83.0-4.2)",
+        "libboost-program-options1.83.0:amd64 (= 1.83.0-4.2)",
+        "libboost-system1.83-dev:amd64 (= 1.83.0-4.2)",
+        "libboost-thread1.83-dev:amd64 (= 1.83.0-4.2)",
+        "libboost-thread1.83.0:amd64 (= 1.83.0-4.2)",
+        "libboost1.83-dev:amd64 (= 1.83.0-4.2)",
+        "libc6:amd64 (= 2.41-12+deb13u5)",
+        "libgcc-s1:amd64 (= 14.2.0-19)",
+        "libgmp10:amd64 (= 2:6.3.0+dfsg-3)",
+        "libgrpc++-dev:amd64 (= 1.51.1-6)",
+        "libgrpc++1.51t64:amd64 (= 1.51.1-6)",
+        "libgrpc-dev:amd64 (= 1.51.1-6)",
+        "libgrpc29t64:amd64 (= 1.51.1-6)",
+        "libnanomsg5:amd64 (= 1.1.5+dfsg-1.1+b1)",
+        "libpcap0.8t64:amd64 (= 1.10.5-2)",
+        "libprotobuf-dev:amd64 (= 3.21.12-11+deb13u1)",
+        "libprotobuf32t64:amd64 (= 3.21.12-11+deb13u1)",
+        "libprotoc-dev:amd64 (= 3.21.12-11+deb13u1)",
+        "libreadline8t64:amd64 (= 8.2-6)",
+        "libstdc++6:amd64 (= 14.2.0-19)",
+        "libthrift-0.19.0t64:amd64 (= 0.19.0-4+b1)",
+        "libtool:amd64 (= 2.5.4-4)",
+        "net-tools:amd64 (= 2.10-1.3)",
+        "pkgconf:amd64 (= 1.8.1-4)",
+        "protobuf-compiler-grpc:amd64 (= 1.51.1-6)",
+        "protobuf-compiler:amd64 (= 3.21.12-11+deb13u1)",
+        "python3-cffi:amd64 (= 1.17.1-3)",
+        "python3-grpcio:amd64 (= 1.51.1-6)",
+        "python3-protobuf:amd64 (= 3.21.12-11+deb13u1)",
+        "python3-six:amd64 (= 1.17.0-1)",
+        "python3-thrift:amd64 (= 0.19.0-4+b1)",
+        "python3:amd64 (= 3.13.5-1)",
+        "rsyslog:amd64 (= 8.2504.0-1+deb13u2)",
+        "supervisor:amd64 (= 4.2.5-3)",
+        "thrift-compiler:amd64 (= 0.19.0-4+b1)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dash_engine_debug_debian": {
+      "include_transitive": true,
+      "packages": [
+        "gdb:amd64 (= 16.3-1)",
+        "gdbserver:amd64 (= 16.3-1)",
+        "libedit2:amd64 (= 3.1-20250104-1)",
+        "libfido2-1:amd64 (= 1.15.0-1+b1)",
+        "sshpass:amd64 (= 1.10-0.1)",
+        "strace:amd64 (= 6.13+ds-1)",
+        "vim:amd64 (= 2:9.1.1230-2+deb13u2)"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "p4rt_owner_tools_debian": {
+      "include_transitive": true,
+      "packages": [
+        "binutils-gold:amd64",
+        "patchelf:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "bash_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libncurses-dev:amd64",
+        "libcunit1-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "bmp_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libboost-dev:amd64",
+        "libyaml-cpp-dev:amd64",
+        "zlib1g-dev:amd64",
+        "libssl-dev:amd64",
+        "libsasl2-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "bmp_runtime_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libyaml-cpp0.8:amd64",
+        "zlib1g:amd64",
+        "libsasl2-2:amd64",
+        "libssl3t64:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dhcp_relay_runtime_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libjsoncpp-dev:amd64",
+        "libpcap0.8-dev:amd64",
+        "libevent-2.1-7t64:amd64",
+        "libevent-pthreads-2.1-7t64:amd64",
+        "libboost-thread1.83.0:amd64",
+        "libhiredis1.1.0:amd64",
+        "libexplain51t64:amd64",
+        "python3-m2crypto:amd64",
+        "python3-netifaces:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "dhcp_relay_test_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libgtest-dev:amd64",
+        "libgmock-dev:amd64",
+        "libasan8:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "isc_dhcp_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "zlib1g-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "lm_sensors_debian": {
+      "include_transitive": true,
+      "packages": [
+        "librrd-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "makedumpfile_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libbz2-dev:amd64",
+        "libdw-dev:amd64",
+        "libelf-dev:amd64",
+        "liblzo2-dev:amd64",
+        "zlib1g-dev:amd64",
+        "libzstd-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "monit_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libssl-dev:amd64",
+        "zlib1g-dev:amd64",
+        "libpam0g-dev:amd64",
+        "libcrypt-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "nat_runtime_debian": {
+      "include_transitive": true,
+      "packages": [
+        "bridge-utils:amd64",
+        "conntrack:amd64",
+        "iptables:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "pmon_runtime_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libsensors-config:amd64",
+        "ipmitool:amd64",
+        "libyaml-cpp0.8:amd64",
+        "librrd8t64:amd64",
+        "librrd-dev:amd64",
+        "rrdtool:amd64",
+        "python3-smbus:amd64",
+        "dmidecode:amd64",
+        "i2c-tools:amd64",
+        "psmisc:amd64",
+        "python3-netifaces:amd64",
+        "libpci3:amd64",
+        "iputils-ping:amd64",
+        "pciutils:amd64",
+        "nvme-cli:amd64",
+        "ethtool:amd64",
+        "xxd:amd64",
+        "python3-yaml:amd64",
+        "python3-bottle:amd64",
+        "smartmontools:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "pycairo_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libcairo2-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "radius_pam_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libcrypt-dev:amd64",
+        "libnsl-dev:amd64",
+        "libpam0g-dev:amd64",
+        "libssl-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-security",
+        "trixie-updates"
+      ]
+    },
+    "rasdaemon_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libsqlite3-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "tacacs_build_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libssl-dev:amd64",
+        "libpam0g-dev:amd64",
+        "libaudit-dev:amd64",
+        "libauparse-dev:amd64",
+        "libcunit1-dev:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "vs_host_debian": {
+      "include_transitive": true,
+      "packages": [
+        "acl:amd64",
+        "apparmor:amd64",
+        "apt:amd64",
+        "apt-transport-https:amd64",
+        "arping:amd64",
+        "auditd:amd64",
+        "base-files:amd64",
+        "base-passwd:amd64",
+        "bash-completion:amd64",
+        "bridge-utils:amd64",
+        "bsdmainutils:amd64",
+        "busybox:amd64",
+        "ca-certificates:amd64",
+        "cgroup-tools:amd64",
+        "chrony:amd64",
+        "conntrack:amd64",
+        "coreutils:amd64",
+        "cracklib-runtime:amd64",
+        "cron:amd64",
+        "curl:amd64",
+        "dash:amd64",
+        "dbus:amd64",
+        "debianutils:amd64",
+        "device-tree-compiler:amd64",
+        "diffutils:amd64",
+        "dmidecode:amd64",
+        "dpkg:amd64",
+        "e2fsprogs:amd64",
+        "ebtables:amd64",
+        "efibootmgr:amd64",
+        "efitools:amd64",
+        "ethtool:amd64",
+        "fdisk:amd64",
+        "file:amd64",
+        "findutils:amd64",
+        "freeipmi-tools:amd64",
+        "gdisk:amd64",
+        "gir1.2-glib-2.0:amd64",
+        "gpg:amd64",
+        "grep:amd64",
+        "grub2-common:amd64",
+        "gzip:amd64",
+        "haveged:amd64",
+        "hdparm:amd64",
+        "hostname:amd64",
+        "hping3:amd64",
+        "i2c-tools:amd64",
+        "ifmetric:amd64",
+        "init-system-helpers:amd64",
+        "ipmitool:amd64",
+        "iputils-ping:amd64",
+        "isc-dhcp-client:amd64",
+        "j2cli:amd64",
+        "jq:amd64",
+        "kexec-tools:amd64",
+        "ldap-utils:amd64",
+        "less:amd64",
+        "libauparse0t64:amd64",
+        "libc-bin:amd64",
+        "libdbus-1-3:amd64",
+        "libffi-dev:amd64",
+        "libgirepository-1.0-1:amd64",
+        "libnss-ldapd:amd64",
+        "libpam-ldapd:amd64",
+        "libpam-pwquality:amd64",
+        "libpam-systemd:amd64",
+        "libssl-dev:amd64",
+        "libsystemd0:amd64",
+        "libubootenv-tool:amd64",
+        "linux-base:amd64",
+        "linux-perf:amd64",
+        "linux-sysctl-defaults:amd64",
+        "locales:amd64",
+        "login:amd64",
+        "logrotate:amd64",
+        "lsof:amd64",
+        "mokutil:amd64",
+        "mount:amd64",
+        "mtd-utils:amd64",
+        "mtr-tiny:amd64",
+        "ncurses-base:amd64",
+        "ncurses-bin:amd64",
+        "ndisc6:amd64",
+        "net-tools:amd64",
+        "nvme-cli:amd64",
+        "passwd:amd64",
+        "pciutils:amd64",
+        "perl-base:amd64",
+        "picocom:amd64",
+        "pigz:amd64",
+        "psmisc:amd64",
+        "python-is-python3:amd64",
+        "python3-apt:amd64",
+        "python3-cffi:amd64",
+        "python3-click:amd64",
+        "python3-cryptography:amd64",
+        "python3-dbus:amd64",
+        "python3-enlighten:amd64",
+        "python3-gi:amd64",
+        "python3-ijson:amd64",
+        "python3-lxml:amd64",
+        "python3-m2crypto:amd64",
+        "python3-natsort:amd64",
+        "python3-netifaces:amd64",
+        "python3-paramiko:amd64",
+        "python3-pip:amd64",
+        "python3-requests:amd64",
+        "python3-scapy:amd64",
+        "python3-scp:amd64",
+        "python3-setuptools:amd64",
+        "python3-watchdog:amd64",
+        "python3-wheel:amd64",
+        "resolvconf:amd64",
+        "rsyslog:amd64",
+        "rsyslog-relp:amd64",
+        "screen:amd64",
+        "sed:amd64",
+        "smartmontools:amd64",
+        "squashfs-tools:amd64",
+        "sudo:amd64",
+        "sysfsutils:amd64",
+        "sysstat:amd64",
+        "systemd:amd64",
+        "systemd-bootchart:amd64",
+        "systemd-sysv:amd64",
+        "sysvinit-utils:amd64",
+        "tar:amd64",
+        "tcpdump:amd64",
+        "tcptraceroute:amd64",
+        "tpm2-tools:amd64",
+        "traceroute:amd64",
+        "tzdata-legacy:amd64",
+        "u-boot-tools:amd64",
+        "unzip:amd64",
+        "usbutils:amd64",
+        "util-linux:amd64",
+        "util-linux-extra:amd64",
+        "vim:amd64",
+        "wireless-regdb:amd64",
+        "xxd:amd64",
+        "zstd:amd64",
+        "grub-efi-amd64-bin:amd64",
+        "grub-pc-bin:amd64",
+        "docker-ce:amd64 (= 5:28.5.2-1~debian.13~trixie)",
+        "docker-ce-cli:amd64 (= 5:28.5.2-1~debian.13~trixie)",
+        "containerd.io:amd64 (= 1.7.28-2~debian.13~trixie)",
+        "firmware-intel-misc:amd64",
+        "firmware-linux-nonfree:amd64",
+        "python3-systemd:amd64",
+        "libcairo2:amd64",
+        "sqlite3:amd64",
+        "libdbd-sqlite3-perl:amd64",
+        "liblua5.1-0:amd64",
+        "klibc-utils:amd64",
+        "cpio:amd64",
+        "kmod:amd64",
+        "libboost-serialization1.83.0:amd64",
+        "libhiredis1.1.0:amd64",
+        "libzmq5:amd64",
+        "libfido2-1:amd64",
+        "runit-helper:amd64",
+        "libwtmpdb0:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security",
+        "docker-trixie"
+      ]
+    },
+    "bsdtar_tools_debian": {
+      "include_transitive": true,
+      "packages": [
+        "libarchive-tools:amd64",
+        "libarchive-tools:arm64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    },
+    "python_build_deps": {
+      "include_transitive": true,
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ],
+      "packages": [
+        "systemtap-sdt-dev:amd64",
+        "libbluetooth-dev:amd64",
+        "libgdbm-dev:amd64",
+        "tk-dev:amd64",
+        "blt-dev:amd64",
+        "libffi-dev:amd64",
+        "libsqlite3-dev:amd64",
+        "libbz2-dev:amd64",
+        "libexpat1-dev:amd64",
+        "liblzma-dev:amd64",
+        "systemtap-sdt-dev:arm64",
+        "libbluetooth-dev:arm64",
+        "libgdbm-dev:arm64",
+        "tk-dev:arm64",
+        "blt-dev:arm64",
+        "libffi-dev:arm64",
+        "libsqlite3-dev:arm64",
+        "libbz2-dev:arm64",
+        "libexpat1-dev:arm64",
+        "liblzma-dev:arm64"
+      ]
+    },
+    "python_build_tools_debian": {
+      "include_transitive": true,
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ],
+      "packages": [
+        "systemtap-sdt-dev:amd64",
+        "dash:amd64",
+        "coreutils:amd64",
+        "sed:amd64",
+        "grep:amd64",
+        "util-linux:amd64",
+        "locales-all:amd64",
+        "tzdata:amd64",
+        "netbase:amd64",
+        "media-types:amd64",
+        "libgpm2:amd64",
+        "net-tools:amd64",
+        "bzip2:amd64",
+        "time:amd64",
+        "python3-pip-whl:amd64",
+        "python3-setuptools-whl:amd64"
+      ]
+    }
+  },
+  "pinned_packages": [
+    {
+      "architecture": "amd64",
+      "name": "vim",
+      "sha256": "6ac5ca33102bcb285b4b3862638b723801fdf96881baad1fef85dfcb1fed3b88",
+      "suite": "trixie-security",
+      "version": "2:9.1.1230-2+deb13u2"
+    },
+    {
+      "architecture": "arm64",
+      "name": "vim",
+      "sha256": "548ef412544bfd471ede29cdc109820bbf209e453eee363014b4fc6f86dbcc57",
+      "suite": "trixie-security",
+      "version": "2:9.1.1230-2+deb13u2"
+    },
+    {
+      "architecture": "all",
+      "name": "vim-runtime",
+      "sha256": "c6d8d29948dad3ec08ff9ea48d94a62210a39953b7704c8da1cb197a0f2efb69",
+      "suite": "trixie-security",
+      "version": "2:9.1.1230-2+deb13u2"
+    },
+    {
+      "architecture": "amd64",
+      "name": "make",
+      "sha256": "70a9709e665383b06068ccd423d62ea191b65355f318a25565dbf324b254cec6",
+      "suite": "trixie",
+      "version": "4.4.1-2"
+    },
+    {
+      "architecture": "arm64",
+      "name": "make",
+      "sha256": "043219839669c431def9bb410c4a827f115ee5bf377469d55c4ed905f81f73be",
+      "suite": "trixie",
+      "version": "4.4.1-2"
+    },
+    {
+      "architecture": "amd64",
+      "name": "dbus-bin",
+      "sha256": "a7c0785f89d3763bb83e2912237135a7d1c610e06f487c39b1d6408e88d46fb5",
+      "suite": "trixie",
+      "version": "1.16.2-2"
+    },
+    {
+      "architecture": "amd64",
+      "name": "dbus-daemon",
+      "sha256": "c91558cbd019bd5ec3e9fde0084976d5f61977f4ef0a9ed1ff48fe3a129b91d4",
+      "suite": "trixie",
+      "version": "1.16.2-2"
+    },
+    {
+      "architecture": "all",
+      "name": "dbus-session-bus-common",
+      "sha256": "98bd27836c7170839ed9c84b00daad9ed7155bd3d42e3f0ec3faf497aafa5f5f",
+      "suite": "trixie",
+      "version": "1.16.2-2"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libnetsnmptrapd40t64",
+      "architecture": "amd64",
+      "version": "5.9.4+dfsg-2+deb13u1",
+      "sha256": "bbc2228cdad2e21305944193b80f6fbc599ad3c4f6cd8a6088a3aa757699c518"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libsnmp-base",
+      "architecture": "all",
+      "version": "5.9.4+dfsg-2+deb13u1",
+      "sha256": "a6221118a34ef418a77e923617ba009efae93b592abc4d7c373d46cb5daac69f"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libsnmp-dev",
+      "architecture": "amd64",
+      "version": "5.9.4+dfsg-2+deb13u1",
+      "sha256": "758dcf2441ef2b64a559a839f1d5ae865921ab1b8e1d3104c2e5ea26f4e6e553"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libsnmp40t64",
+      "architecture": "amd64",
+      "version": "5.9.4+dfsg-2+deb13u1",
+      "sha256": "4e454a4c7ca0e5a4acbd433c4d5ddf246335a508df99faf8c996842c09688fcd"
+    },
+    {
+      "suite": "trixie",
+      "name": "libssl-dev",
+      "architecture": "amd64",
+      "version": "3.5.9-1~deb13u1",
+      "sha256": "9988be213bb31bb87b07a61e6e201b1b570b500a607e4449725442add3a4d3e8"
+    },
+    {
+      "suite": "trixie",
+      "name": "libssl3t64",
+      "architecture": "amd64",
+      "version": "3.5.9-1~deb13u1",
+      "sha256": "ffefb9af363e0e4592251b2533eb06453c8e470f7772e40263c4b2129251a6d5"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "linux-libc-dev",
+      "architecture": "all",
+      "version": "6.12.118-1",
+      "sha256": "e3616a753c42c5591778df05c98a22db3b8731e7e8611aaeed4b89e14cb5271b"
+    },
+    {
+      "suite": "trixie",
+      "name": "openssl-provider-legacy",
+      "architecture": "amd64",
+      "version": "3.5.9-1~deb13u1",
+      "sha256": "67c70904c8d494b4631e136a6bdb692cbb44515757d63c55e7bd1d2016f9f09f"
+    },
+    {
+      "suite": "trixie",
+      "name": "check",
+      "architecture": "amd64",
+      "version": "0.15.2-3",
+      "sha256": "897e396f814d14aa30ef1111ca652491de1fc7799dd4e38dc1d26deb987f2c2f"
+    },
+    {
+      "suite": "trixie",
+      "name": "gcc-14-base",
+      "architecture": "amd64",
+      "version": "14.2.0-19",
+      "sha256": "5b6825de4263824b78c4c51f6476414f3b4e89c2ab63e81dc8b9b5501e867cf6"
+    },
+    {
+      "suite": "trixie",
+      "name": "init-system-helpers",
+      "architecture": "all",
+      "version": "1.69~deb13u1",
+      "sha256": "addf78073e1cbc5a5508937e11d2571055e29835e00ee8fab52a66775649378f"
+    },
+    {
+      "suite": "trixie",
+      "name": "libbsd-dev",
+      "architecture": "amd64",
+      "version": "0.12.2-2",
+      "sha256": "6cd56a2ee4f5cb0cb3c97fe92f98fe263d80ba7c27c92e935a433014f1015c1d"
+    },
+    {
+      "suite": "trixie",
+      "name": "libbsd0",
+      "architecture": "amd64",
+      "version": "0.12.2-2",
+      "sha256": "e5a85986fa6bec3307ab1bc860736b478b331882bc45e17675a7bdf88eecb43a"
+    },
+    {
+      "suite": "trixie",
+      "name": "libbz2-1.0",
+      "architecture": "amd64",
+      "version": "1.0.8-6",
+      "sha256": "cba4cda04244b5e481bb15524bc3c983a7d1b6f330013b9b381706a2fcb65310"
+    },
+    {
+      "suite": "trixie",
+      "name": "libc-dev-bin",
+      "architecture": "amd64",
+      "version": "2.41-12+deb13u5",
+      "sha256": "9546268f031bd598f32262ea3ca8f2558cd41dcaada13dd1af9ad329c3dbf30c"
+    },
+    {
+      "suite": "trixie",
+      "name": "libc6-dev",
+      "architecture": "amd64",
+      "version": "2.41-12+deb13u5",
+      "sha256": "858f4d477cc39324f3c6582cdebcf38928fb385bb17b40518c77a7dccd296428"
+    },
+    {
+      "suite": "trixie",
+      "name": "libc6",
+      "architecture": "amd64",
+      "version": "2.41-12+deb13u5",
+      "sha256": "b59b0625cd1a791375d40dab23a4d5d3d0641e3d0a773501becdc3725b7f99cf"
+    },
+    {
+      "suite": "trixie",
+      "name": "libcap-dev",
+      "architecture": "amd64",
+      "version": "1:2.75-10+deb13u1+b3",
+      "sha256": "795983cf2cbc2e12e9440383d701229966c35bc40712ccbfd03e5c93d9af619d"
+    },
+    {
+      "suite": "trixie",
+      "name": "libcap2",
+      "architecture": "amd64",
+      "version": "1:2.75-10+deb13u1+b3",
+      "sha256": "89fc4d34fc7a28ad6f0fcd0c561ab253b9dedf6f77f5a000b47c276c8295bf67"
+    },
+    {
+      "suite": "trixie",
+      "name": "libcrypt-dev",
+      "architecture": "amd64",
+      "version": "1:4.4.38-1",
+      "sha256": "98e2333aea8d64ca68f9b75c16256d3a05492fd8f9e6dba96adbc6f19e4f5a09"
+    },
+    {
+      "suite": "trixie",
+      "name": "libcrypt1",
+      "architecture": "amd64",
+      "version": "1:4.4.38-1",
+      "sha256": "0ebc144d662e3197982d1bf3a7b8b35ca845e54c68811de0328b1f0d7c67585c"
+    },
+    {
+      "suite": "trixie",
+      "name": "libdb5.3t64",
+      "architecture": "amd64",
+      "version": "5.3.28+dfsg2-9",
+      "sha256": "18d02510ee78b67e4504ba050176797a200ff24214a7cd318082ab60ad7bf3fc"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libevent-2.1-7t64",
+      "architecture": "amd64",
+      "version": "2.1.13-stable-1~deb13u1",
+      "sha256": "9a2a9a6c4ceaafe280f8f39ffa217bb50719c5e79feb75f412755c4036a76ca0"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libevent-core-2.1-7t64",
+      "architecture": "amd64",
+      "version": "2.1.13-stable-1~deb13u1",
+      "sha256": "faa7d20cc8fa05ac3b0497065fa60bc920eacd3711ff039649d43a7aa34421ce"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libevent-dev",
+      "architecture": "amd64",
+      "version": "2.1.13-stable-1~deb13u1",
+      "sha256": "1e7cffffd7488be7874510533ca929adf381d46e64cbb59f0a60df10608268f3"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libevent-extra-2.1-7t64",
+      "architecture": "amd64",
+      "version": "2.1.13-stable-1~deb13u1",
+      "sha256": "57ed9e9c63bd9f77633210d4abca21384439cac103cd1d430356f05ea3ec3278"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libevent-openssl-2.1-7t64",
+      "architecture": "amd64",
+      "version": "2.1.13-stable-1~deb13u1",
+      "sha256": "4e641a6c93c9159c69162c1366499c39b0f4b7e9cd18bb64abfa0d8f06e57c3a"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libevent-pthreads-2.1-7t64",
+      "architecture": "amd64",
+      "version": "2.1.13-stable-1~deb13u1",
+      "sha256": "58967d9d98cd88484d665ae963b4657a8a55b7c04b1c054faef6062d09c44771"
+    },
+    {
+      "suite": "trixie",
+      "name": "libgcc-s1",
+      "architecture": "amd64",
+      "version": "14.2.0-19",
+      "sha256": "3c71917b490d1a17aed43196a2787a256ecf060526cdb20216a74bedc061b150"
+    },
+    {
+      "suite": "trixie",
+      "name": "libgdbm-compat4t64",
+      "architecture": "amd64",
+      "version": "1.24-2",
+      "sha256": "2cbd43cf2dfbf57ff48188b5d79d29cf7ea8f0dedaa61ab0bcc02eceff50ea01"
+    },
+    {
+      "suite": "trixie",
+      "name": "libgdbm6t64",
+      "architecture": "amd64",
+      "version": "1.24-2",
+      "sha256": "e7b42c68c391e278733adb3c1efdacd24d660862bd7bac0efbc10a91e5696dfc"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "liblzma5",
+      "architecture": "amd64",
+      "version": "5.8.1-1+deb13u2",
+      "sha256": "b38acab30f295bf1066a6632e31cbd0a1980f2924b38040cda131d5dea5384ec"
+    },
+    {
+      "suite": "trixie",
+      "name": "libmariadb3",
+      "architecture": "amd64",
+      "version": "1:11.8.9+ds-0+deb13u1",
+      "sha256": "450b99a4f4434de071e4980c75ade41ed432392f3fd223b0d8baf97fc8eb95aa"
+    },
+    {
+      "suite": "trixie",
+      "name": "libmd-dev",
+      "architecture": "amd64",
+      "version": "1.1.0-2+b1",
+      "sha256": "94904db4c531e3a7ec42a1ad0be8a2a9a2b6d2ac8c4e3b1c1d24853ea0be49c8"
+    },
+    {
+      "suite": "trixie",
+      "name": "libmd0",
+      "architecture": "amd64",
+      "version": "1.1.0-2+b1",
+      "sha256": "7244ec3839b61fac0c1884fe08aaa040f26e8f1f35f1f5d3482eacefd30d1b44"
+    },
+    {
+      "suite": "trixie",
+      "name": "libncurses-dev",
+      "architecture": "amd64",
+      "version": "6.5+20250216-2",
+      "sha256": "6bd7804e243fc08e2a2af380c341998bb6d21dd35550588ecc430d7c488a410d"
+    },
+    {
+      "suite": "trixie",
+      "name": "libncurses6",
+      "architecture": "amd64",
+      "version": "6.5+20250216-2",
+      "sha256": "e00cbcc8c0826993f881f492c05f33ba8d79b5375dc5a2ab59c82e0c7b9179a9"
+    },
+    {
+      "suite": "trixie",
+      "name": "libncursesw6",
+      "architecture": "amd64",
+      "version": "6.5+20250216-2",
+      "sha256": "47baa2e11579583654583a066b69bd5a5d2f22423081f707ed6c0c3ba6d538b7"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpci-dev",
+      "architecture": "amd64",
+      "version": "1:3.13.0-2",
+      "sha256": "b9a16d799cf33f4f3f0c0ea7e354be1ed23e65f721d7fd83e70944293c537de8"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpci3",
+      "architecture": "amd64",
+      "version": "1:3.13.0-2",
+      "sha256": "f8f01883368fe86417b3845aa08ea3508ca59f5e1bb0983673629e227f5ac868"
+    },
+    {
+      "suite": "trixie",
+      "name": "libperl5.40",
+      "architecture": "amd64",
+      "version": "5.40.1-6+deb13u1",
+      "sha256": "e44777ff47ad248d1debd57e1f96ab5e89061a341008ae39880ba3b5fc15f273"
+    },
+    {
+      "suite": "trixie",
+      "name": "libproc2-0",
+      "architecture": "amd64",
+      "version": "2:4.0.4-9",
+      "sha256": "c9d61caab1b2ddfc3f17edb95be31b9809fcb2daf27d853dff615bc4ebd08b4b"
+    },
+    {
+      "suite": "trixie",
+      "name": "libreadline-dev",
+      "architecture": "amd64",
+      "version": "8.2-6",
+      "sha256": "7ebffb08d6874dbed13665911fd43f2f7782d1ea55dd8f5399077c44a47ab123"
+    },
+    {
+      "suite": "trixie",
+      "name": "libreadline8t64",
+      "architecture": "amd64",
+      "version": "8.2-6",
+      "sha256": "eeadf2b5e755c9f183883feea2d9b5b28560284275d5f54d3e55d0923b1d0967"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsensors-config",
+      "architecture": "all",
+      "version": "1:3.6.2-2",
+      "sha256": "3056da80c7d963af795dab480ab6f6f4b154ad4ac39f522dc52d17c834fea253"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsensors-dev",
+      "architecture": "amd64",
+      "version": "1:3.6.2-2",
+      "sha256": "34016fc62f90132e03bfb0d65a38af963af0ea0b01b0a84893c9ec5e55da475c"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsensors5",
+      "architecture": "amd64",
+      "version": "1:3.6.2-2",
+      "sha256": "f0a994a6d7cfa695dea5343d0d1ba7eed796c0ad920c7282998b95f60049c4f6"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsubunit-dev",
+      "architecture": "amd64",
+      "version": "1.4.2-3+b1",
+      "sha256": "31a4b4a24b6274148cc2ef6ba83da2058dea2b0abbe6ac1746b72fc29faabf50"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsubunit0",
+      "architecture": "amd64",
+      "version": "1.4.2-3+b1",
+      "sha256": "f8fb7fdf87fbb55a450592902c5b90139b36526ad89d0470d0fb02e232f42071"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsystemd0",
+      "architecture": "amd64",
+      "version": "257.13-1~deb13u1",
+      "sha256": "ab0d4127b5e46e6f8c015a1db15a62ba9ae274cdefa150083adf90ada0600ea1"
+    },
+    {
+      "suite": "trixie",
+      "name": "libtinfo6",
+      "architecture": "amd64",
+      "version": "6.5+20250216-2",
+      "sha256": "8b9f6a7983e9418564e48a627518de4c03917b56efe68d7f3e93bd8fffa1cc10"
+    },
+    {
+      "suite": "trixie",
+      "name": "libudev-dev",
+      "architecture": "amd64",
+      "version": "257.13-1~deb13u1",
+      "sha256": "73c3ed98a435ec420b327ef267d89ece81bf23c2c19391265bb4f261cbf5d558"
+    },
+    {
+      "suite": "trixie",
+      "name": "libudev1",
+      "architecture": "amd64",
+      "version": "257.13-1~deb13u1",
+      "sha256": "5d41c284f5a93b05bc7d648b61a02dd2bb9ff05b2261ad1a8b7d96044a0cfa88"
+    },
+    {
+      "suite": "trixie",
+      "name": "libwrap0-dev",
+      "architecture": "amd64",
+      "version": "7.6.q-36",
+      "sha256": "478a840984ab5d2b9c55d7646b97a0bc031c2cfa7b765849852738a2f606d68a"
+    },
+    {
+      "suite": "trixie",
+      "name": "libwrap0",
+      "architecture": "amd64",
+      "version": "7.6.q-36",
+      "sha256": "cde12afa15d6b1556c5e0564d22edf3b99e6b8fa94c59ccd8b8eebbb62dc19ec"
+    },
+    {
+      "suite": "trixie",
+      "name": "libxml2-dev",
+      "architecture": "amd64",
+      "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3",
+      "sha256": "2d1a5825cabb43cf4be6848a4acc4a73c50d9c3740ab0c76e2fed80a3e5c6398"
+    },
+    {
+      "suite": "trixie",
+      "name": "libxml2",
+      "architecture": "amd64",
+      "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3",
+      "sha256": "e0c6b63ce4602a036a526f60fe5e6c1586710688058d98fc1001b9b3147b7efd"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libzstd1",
+      "architecture": "amd64",
+      "version": "1.5.7+dfsg-1+deb13u1",
+      "sha256": "23a6f8a774d5dceda5f759b4ecdcdd652dfbefbf8271912e6a7ab0ee3250dc75"
+    },
+    {
+      "suite": "trixie",
+      "name": "mariadb-common",
+      "architecture": "all",
+      "version": "1:11.8.9+ds-0+deb13u1",
+      "sha256": "6e7b81b9edd56b40830e04b7fbe9711c76d7d6657199486a1ee59938cf54a2a4"
+    },
+    {
+      "suite": "trixie",
+      "name": "mawk",
+      "architecture": "amd64",
+      "version": "1.3.4.20250131-1",
+      "sha256": "ade14470c4dff8921bca6ca8b1ea20eadc0f2178b48caff3c74534b17a633292"
+    },
+    {
+      "suite": "trixie",
+      "name": "mysql-common",
+      "architecture": "all",
+      "version": "5.8+1.1.1",
+      "sha256": "a4e36be39be45d6f5267ac71b92d7eecd40a15f25d52a0bfb9c5eaca1b90e534"
+    },
+    {
+      "suite": "trixie",
+      "name": "pci.ids",
+      "architecture": "all",
+      "version": "0.0~2025.06.09-1",
+      "sha256": "132bc7520473e53939e277cbf4512261b8d73ae244d77c277f674ecaf174598c"
+    },
+    {
+      "suite": "trixie",
+      "name": "perl-base",
+      "architecture": "amd64",
+      "version": "5.40.1-6+deb13u1",
+      "sha256": "b795464137a0f4d443fc9284f4b93e883fb83883cb533adf300ac660807a352a"
+    },
+    {
+      "suite": "trixie",
+      "name": "perl-modules-5.40",
+      "architecture": "all",
+      "version": "5.40.1-6+deb13u1",
+      "sha256": "4c46cdd8f3135aa1c95f07e817f8e5d9be590687441ac1c27e3a8c49400f35ce"
+    },
+    {
+      "suite": "trixie",
+      "name": "procps",
+      "architecture": "amd64",
+      "version": "2:4.0.4-9",
+      "sha256": "4db90bb6776772fc52585d6b1fbfc52ec2a85480e1b4363b743fbb2ffa2a5375"
+    },
+    {
+      "suite": "trixie",
+      "name": "readline-common",
+      "architecture": "all",
+      "version": "8.2-6",
+      "sha256": "f77e8aa0bf0de618f11cb0b21658a4ed60f177d63b3cf26d7fc3706b6d0eaaa9"
+    },
+    {
+      "suite": "trixie",
+      "name": "rpcsvc-proto",
+      "architecture": "amd64",
+      "version": "1.4.3-1",
+      "sha256": "32ac0692694f8a34cc90c895f4fc739680fb2ef0e2d4870a68833682bf1c81a3"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "zlib1g-dev",
+      "architecture": "amd64",
+      "version": "1:1.3.dfsg+really1.3.1-1+deb13u1",
+      "sha256": "88ebb839a7a54c97dceb647e2a2bfa2451d6f440801ceef3d56f654022637eb9"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "zlib1g",
+      "architecture": "amd64",
+      "version": "1:1.3.dfsg+really1.3.1-1+deb13u1",
+      "sha256": "8c27c342230503b73dfde629642c3b352e87b554e06d60cf58772f236a305ceb"
+    },
+    {
+      "suite": "trixie",
+      "name": "libdbus-1-3",
+      "architecture": "amd64",
+      "version": "1.16.2-2",
+      "sha256": "bbcb711daff7e104b5f80f9b05475b6142674bfe65518a36a56e96a91068a3f5"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpcsclite1",
+      "architecture": "amd64",
+      "version": "2.3.3-1",
+      "sha256": "a8bc4725549060d1e696d358e32a3699d947d5381871553a290389830bebccbd"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "redis-server",
+      "architecture": "amd64",
+      "version": "5:8.0.2-3+deb13u3",
+      "sha256": "16b5435d05745503f29c8b4ced5bdce3e800ae5370d5f70e6519664d7515cb0f"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "redis-tools",
+      "architecture": "amd64",
+      "version": "5:8.0.2-3+deb13u3",
+      "sha256": "ca91969383b5e9ea7f278dde513e2bc444914961e19e7d94cda7745a95f6686a"
+    },
+    {
+      "suite": "trixie",
+      "name": "adduser",
+      "architecture": "all",
+      "version": "3.152",
+      "sha256": "e50984d2e1ef6300e3fd51303839842189a077b10cb5cadff1923df10c61c493"
+    },
+    {
+      "suite": "trixie",
+      "name": "base-passwd",
+      "architecture": "amd64",
+      "version": "3.6.7",
+      "sha256": "cf31c6956ab5f65815d9d9ea1615c4f78ecd2893c31119658248a4756cee83e7"
+    },
+    {
+      "suite": "trixie",
+      "name": "debconf",
+      "architecture": "all",
+      "version": "1.5.91",
+      "sha256": "1ddc7e6c5925f748eefb7ca811d98e049f18c158bb21fbc7e122262ce6011e49"
+    },
+    {
+      "suite": "trixie",
+      "name": "libacl1",
+      "architecture": "amd64",
+      "version": "2.3.2-2+b1",
+      "sha256": "08074f01e384bc07c0c2d79a58cf4a6523f71cf75d1808101c79617656c9a39d"
+    },
+    {
+      "suite": "trixie",
+      "name": "libatomic1",
+      "architecture": "amd64",
+      "version": "14.2.0-19",
+      "sha256": "212b399aae2f7299203d261a57e49372e09565a9a5ea971905f94a3960366c05"
+    },
+    {
+      "suite": "trixie",
+      "name": "libattr1",
+      "architecture": "amd64",
+      "version": "1:2.5.2-3",
+      "sha256": "606b5ee12ea2786be607a17f40c1fb5e65c76ceaff66665bdf8f8c6c1b71d1fb"
+    },
+    {
+      "suite": "trixie",
+      "name": "libaudit-common",
+      "architecture": "all",
+      "version": "1:4.0.2-2+deb13u1",
+      "sha256": "b9d32e5ff04fd747aacb7d6b3ebbbbf734ddefb2f1695f0b1b2a4b5e51b1052e"
+    },
+    {
+      "suite": "trixie",
+      "name": "libaudit1",
+      "architecture": "amd64",
+      "version": "1:4.0.2-2+deb13u1",
+      "sha256": "3d1dd3f031a56f01b747e2acc0e14575212580e6fa63d800c44cb0a31f1edfd7"
+    },
+    {
+      "suite": "trixie",
+      "name": "libcap-ng0",
+      "architecture": "amd64",
+      "version": "0.8.5-4+b1",
+      "sha256": "20a9e4b0619a3eb2566338223bed135dde5a601eaa2f8fdd5f20b94506addcac"
+    },
+    {
+      "suite": "trixie",
+      "name": "libdebconfclient0",
+      "architecture": "amd64",
+      "version": "0.280",
+      "sha256": "25acadc8b394bc86d05df16e70975e523f8f839a7d8d6d5e22c1cafdcef741aa"
+    },
+    {
+      "suite": "trixie",
+      "name": "libjemalloc2",
+      "architecture": "amd64",
+      "version": "5.3.0-3",
+      "sha256": "e7d64919e620e8ea46960104efe1e9c977d751e5b610a5d89b0b51aeae9530d7"
+    },
+    {
+      "suite": "trixie",
+      "name": "liblzf1",
+      "architecture": "amd64",
+      "version": "3.6-4+b3",
+      "sha256": "1f7677f1098f9f643806d64a2ed54d14bcd5954e71b63c2aa1e9bb7bcd84d783"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpam-modules-bin",
+      "architecture": "amd64",
+      "version": "1.7.0-5",
+      "sha256": "cc72066d008444317738e8e931d6131b301466b4e2dd5ef5baa75fb1a45d61a7"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpam-modules",
+      "architecture": "amd64",
+      "version": "1.7.0-5",
+      "sha256": "9679ade117f8775ac0471f48a92652ab8e8dcda4e2ff06de75158cded9cfd83c"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpam0g",
+      "architecture": "amd64",
+      "version": "1.7.0-5",
+      "sha256": "4f5bde27d8df2de6ea8990319b42d9974f56a3ba9907ce7296fd0f8964fc9fb1"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libpcre2-8-0",
+      "architecture": "amd64",
+      "version": "10.46-1~deb13u3",
+      "sha256": "e226f661d918f04daf38cdbc4806b7ed7d6ef95c7eb0ade692fc350e31970040"
+    },
+    {
+      "suite": "trixie",
+      "name": "libselinux1",
+      "architecture": "amd64",
+      "version": "3.8.1-1",
+      "sha256": "68bb8d32bd8d6d7d2f5952a169db03d1484b46ae1e52abccdec42a19dccea5d5"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsemanage-common",
+      "architecture": "all",
+      "version": "3.8.1-1",
+      "sha256": "65375d886749c236bd1da4d9990b7c2469d2fe66019a28e5614f6814376d3dcb"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsemanage2",
+      "architecture": "amd64",
+      "version": "3.8.1-1",
+      "sha256": "f97da7505d17ad3bdd8fc56302256df7e158e5e0d8b02cb766654199cbc406a9"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsepol2",
+      "architecture": "amd64",
+      "version": "3.8.1-1",
+      "sha256": "3595d2d3a6d24695e7953f4f00cdfe6974c9242d9a8dfee8998e77fbf7b2ba09"
+    },
+    {
+      "suite": "trixie",
+      "name": "libstdc++6",
+      "architecture": "amd64",
+      "version": "14.2.0-19",
+      "sha256": "ab1fa05837aa7a92aae748fd07a18a35f7d18bb4a71c4724fe2bbf0e32089de0"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "login.defs",
+      "architecture": "all",
+      "version": "1:4.17.4-2+deb13u1",
+      "sha256": "5573474d7bdfab60b27abdb6cbd5c5d4bf898e86d17fd8956eed6a4ebf1a4246"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "passwd",
+      "architecture": "amd64",
+      "version": "1:4.17.4-2+deb13u1",
+      "sha256": "e7f364ab275542ba9cfdf0c6bec9276fbac3ef6fe27d3a65674bd29ba3d32096"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "krb5-multidev",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "434f0085577ce091631fbe99e102b9c1a06f8eea5d5f621a762082c5e2972bdf"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libcjson-dev",
+      "architecture": "amd64",
+      "version": "1.7.18-3.1+deb13u1",
+      "sha256": "7ecaefc5e9182578bfeb75b8eb50d54dd4a99cbd397f65e62495e82dbbeff35f"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libcjson1",
+      "architecture": "amd64",
+      "version": "1.7.18-3.1+deb13u1",
+      "sha256": "e10b7fb966251f4f09690cb35f9e8fed6924194ec2d6973910d9e157cda82657"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libgnutls-dane0t64",
+      "architecture": "amd64",
+      "version": "3.8.9-3+deb13u4",
+      "sha256": "119a357b321614be7e17655cccbf767bd55b136d1ad722d3e80fb99d862fe2f4"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libgnutls-openssl27t64",
+      "architecture": "amd64",
+      "version": "3.8.9-3+deb13u4",
+      "sha256": "b7d1252b21d4e10bb46dcd97b5f8dd5a6412f166e945f386bc908c9b2cb82b44"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libgnutls28-dev",
+      "architecture": "amd64",
+      "version": "3.8.9-3+deb13u4",
+      "sha256": "f7048cead574f6142449a3b4089b042a42372a6b76d900324156ae97dbeb08ed"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libgnutls30t64",
+      "architecture": "amd64",
+      "version": "3.8.9-3+deb13u4",
+      "sha256": "18a8bdfd91c7e3bcb01719d55a2b56849c7160b34f1f52b1c4fdfdd41bf1352b"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libgssapi-krb5-2",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "92e4d11b61d702ae5bcb4293c9af69625ea1cd62aac0d87db9b0344217d749be"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libgssrpc4t64",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "1157e33319b3e80dc582faba0ff0f37d3a7279564793c725bc95fd956fc3458c"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libk5crypto3",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "782e113c8186a413b422ff2bf989874f9a5496002fd6f0ca05bd136eaca4b8b3"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libkadm5clnt-mit12",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "13b0cb2aca56220fe0d12a6103b6ac65af732e0a7a543921ed2b858e0d1760f4"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libkadm5srv-mit12",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "93c8525584ea29eddee06505ddf04ecbd3a1195b629717f97fc123ea1f901dba"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libkdb5-10t64",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "9a15e18d1bd4102f5391917b94f1a002ec1918ef0b62877398d8f2a65d1b565a"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libkrb5-3",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "cf58784dc2160fbab7968edbfa8a789c7149b5c81ae2e8300286f98763c4d92d"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libkrb5-dev",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "440c340c61cc2be672bbf023ce8bb935281a1b78e6675be92f76e91a27e99ee8"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libkrb5support0",
+      "architecture": "amd64",
+      "version": "1.21.3-5+deb13u2",
+      "sha256": "b4e2515f3d5ebda994498cee895d7ba3942ac9182570087acbd1638df2b8acf4"
+    },
+    {
+      "suite": "trixie",
+      "name": "libnghttp2-14",
+      "architecture": "amd64",
+      "version": "1.64.0-1.1+deb13u2",
+      "sha256": "a5c10b427f9dc625754a9f323b07f2a76932a10161888e6e040c8f9448c13f05"
+    },
+    {
+      "suite": "trixie",
+      "name": "libnghttp2-dev",
+      "architecture": "amd64",
+      "version": "1.64.0-1.1+deb13u2",
+      "sha256": "fa64365a556ef4843dc0a268b8dcdb8215ad4a5dd701f6982831fd57e763873a"
+    },
+    {
+      "suite": "trixie",
+      "name": "libssh2-1-dev",
+      "architecture": "amd64",
+      "version": "1.11.1-1+deb13u2",
+      "sha256": "d3267add3544b2ad8fc28b9f57c462e85448045a049725e97e4ba1e59922ea7b"
+    },
+    {
+      "suite": "trixie",
+      "name": "libssh2-1t64",
+      "architecture": "amd64",
+      "version": "1.11.1-1+deb13u2",
+      "sha256": "dbb1024c192d4d292b7cfa902b96076cfe81b56a5eed4fb28da36e8bf543e49a"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libunbound8",
+      "architecture": "amd64",
+      "version": "1.26.2-0+deb13u1",
+      "sha256": "5b057b041a39f40208ddf9aeff1b5581a6c3af68c9a96c784a0d6270f1943a1a"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpython3.13-dev",
+      "architecture": "amd64",
+      "version": "3.13.5-2+deb13u5",
+      "sha256": "4bd7b17ffbeb367ce1fef8b6ff02536a25f29fc07372d1bdd3ed1e1faa5b9409"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpython3.13-minimal",
+      "architecture": "amd64",
+      "version": "3.13.5-2+deb13u5",
+      "sha256": "a4aa6a9a8c77f87bfe545e1d14ec42c001d189ace90e3aa75deec882b39dee49"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpython3.13-stdlib",
+      "architecture": "amd64",
+      "version": "3.13.5-2+deb13u5",
+      "sha256": "db161322a3481d2c0c3b9a3b9a03c3ab0e2b1718f54b88755fb4a3f939165b84"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpython3.13",
+      "architecture": "amd64",
+      "version": "3.13.5-2+deb13u5",
+      "sha256": "aa4cdb7e15f5f445ab268160d428518a4daf2a086ee3e6ea30f6082785236dea"
+    },
+    {
+      "suite": "trixie",
+      "name": "comerr-dev",
+      "architecture": "amd64",
+      "version": "2.1-1.47.2-3+b12",
+      "sha256": "8edac804c86b5c0713497af4a692caae425cee95bb7931256a57b7393b4be90a"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libbrotli-dev",
+      "architecture": "amd64",
+      "version": "1.1.0-2+deb13u1",
+      "sha256": "e2caf8700d5b786049bec7eeadf57dd2d8dc8523084f957e74e2e6dbba166fee"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libbrotli1",
+      "architecture": "amd64",
+      "version": "1.1.0-2+deb13u1",
+      "sha256": "db46824c60fee46aff3cc0be3e5f736bc606cae669b1fb17516a41e8073251a9"
+    },
+    {
+      "suite": "trixie",
+      "name": "libcom-err2",
+      "architecture": "amd64",
+      "version": "1.47.2-3+b12",
+      "sha256": "bd43e020b8fed399db3eebf098111f10fba4c436fff99ccad72cc7e27c9764ec"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libcurl4-openssl-dev",
+      "architecture": "amd64",
+      "version": "8.14.1-2+deb13u7",
+      "sha256": "65f5a11aa2d8c21019ea0cc6953b5ea25585fa9fd129b1da23d376e32d642adc"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libcurl4t64",
+      "architecture": "amd64",
+      "version": "8.14.1-2+deb13u7",
+      "sha256": "4f89bd3e7a33bbd8f7422817a8a8e2233c9e194fda9c331e33bf98705f525bfc"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libexpat1-dev",
+      "architecture": "amd64",
+      "version": "2.9.0-1~deb13u1",
+      "sha256": "f1fb8aa3165e8c8f20d9e37e1d421fe17eaeb647fcf8fe3305acf3afb315c677"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libexpat1",
+      "architecture": "amd64",
+      "version": "2.9.0-1~deb13u1",
+      "sha256": "feff874772cae904ae4d24e917b35664952bec4b4ae9100a4edda5a7fa746832"
+    },
+    {
+      "suite": "trixie",
+      "name": "libffi8",
+      "architecture": "amd64",
+      "version": "3.4.8-2",
+      "sha256": "0ebdc340de33333639c3c63874cd4b15ac2e83dfa1ef3053b7eefaf4919f4f68"
+    },
+    {
+      "suite": "trixie",
+      "name": "libgmp-dev",
+      "architecture": "amd64",
+      "version": "2:6.3.0+dfsg-3",
+      "sha256": "68f392cc03f896ecc3764eb4844d2a898ff016f47dda160465f152f811152b81"
+    },
+    {
+      "suite": "trixie",
+      "name": "libgmp10",
+      "architecture": "amd64",
+      "version": "2:6.3.0+dfsg-3",
+      "sha256": "d0d0265eb01770f17afd0f7c8c0622f80479dcfbbe13653a0debeec61464e622"
+    },
+    {
+      "suite": "trixie",
+      "name": "libgmpxx4ldbl",
+      "architecture": "amd64",
+      "version": "2:6.3.0+dfsg-3",
+      "sha256": "344c4cc65d955ac1b0f0a390d8bf5ad288fb1fda9e9f31f86d43ea6098eae603"
+    },
+    {
+      "suite": "trixie",
+      "name": "libhogweed6t64",
+      "architecture": "amd64",
+      "version": "3.10.1-1",
+      "sha256": "b059ed155115ac09da295322de48ee1ed58ef5fa45edcc9e12ff0e94636ef25f"
+    },
+    {
+      "suite": "trixie",
+      "name": "libidn2-0",
+      "architecture": "amd64",
+      "version": "2.3.8-2",
+      "sha256": "90b039bcdc4578f8e1c4935adf8dbb525e36a164deefdbbb8c45bac347d48278"
+    },
+    {
+      "suite": "trixie",
+      "name": "libidn2-dev",
+      "architecture": "amd64",
+      "version": "2.3.8-2",
+      "sha256": "aeb3e0b149c7ca594065891c1f16e800689680f08f9119f90f95d1089f322a15"
+    },
+    {
+      "suite": "trixie",
+      "name": "libkeyutils1",
+      "architecture": "amd64",
+      "version": "1.6.3-6",
+      "sha256": "0b11ad17be0300b63ad4eeb4c6450fed24d34b7b740f23e5363dcb29ee6d5eba"
+    },
+    {
+      "suite": "trixie",
+      "name": "libldap-dev",
+      "architecture": "amd64",
+      "version": "2.6.10+dfsg-1",
+      "sha256": "f8543c82b923b0e137a0843e57d6fb96e3b9ca3f2e98fdb6d65e8b6d9c20e592"
+    },
+    {
+      "suite": "trixie",
+      "name": "libldap2",
+      "architecture": "amd64",
+      "version": "2.6.10+dfsg-1",
+      "sha256": "60069e4a550ca890113fa89d3001417781b18e146ec5d637d31e368dec9909bd"
+    },
+    {
+      "suite": "trixie",
+      "name": "libnettle8t64",
+      "architecture": "amd64",
+      "version": "3.10.1-1",
+      "sha256": "1b03d4a9cd9c8143ba50fe6396f36937e901a317d492d179f4596862c1731cfe"
+    },
+    {
+      "suite": "trixie",
+      "name": "libnghttp3-9",
+      "architecture": "amd64",
+      "version": "1.8.0-1",
+      "sha256": "388e4c33b72829cbf0d098afdc8539fa5ba7458eddb077f5538fdb4d5538716b"
+    },
+    {
+      "suite": "trixie",
+      "name": "libnghttp3-dev",
+      "architecture": "amd64",
+      "version": "1.8.0-1",
+      "sha256": "47089a3bfde3562ea4524ceb768186045398012a466499268b8a5fb115b81a4e"
+    },
+    {
+      "suite": "trixie",
+      "name": "libp11-kit-dev",
+      "architecture": "amd64",
+      "version": "0.25.5-3",
+      "sha256": "6a19763ae89f584085cd7333f1923ccbd9eaeccb9fd2bf32e7cedd302e720b9a"
+    },
+    {
+      "suite": "trixie",
+      "name": "libp11-kit0",
+      "architecture": "amd64",
+      "version": "0.25.5-3",
+      "sha256": "784bf2063e166c8bc851a32623b74ebd85c499043a9d57c5bbd64fa63447f45a"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpkgconf3",
+      "architecture": "amd64",
+      "version": "1.8.1-4",
+      "sha256": "85087cd04e57fd4ab7d6e816d348c335047823ab60c78878336b74f07b352ca1"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpsl-dev",
+      "architecture": "amd64",
+      "version": "0.21.2-1.1+b1",
+      "sha256": "3f609ce40be2e3a259b98dd8b7f1b0520044ca495adf7d7b9f55f5d93de5a15e"
+    },
+    {
+      "suite": "trixie",
+      "name": "libpsl5t64",
+      "architecture": "amd64",
+      "version": "0.21.2-1.1+b1",
+      "sha256": "59d42bb1f9ebc0d1776fe616efb08a7a8568b05982e00f70b03c63863db768ab"
+    },
+    {
+      "suite": "trixie",
+      "name": "librtmp-dev",
+      "architecture": "amd64",
+      "version": "2.4+20151223.gitfa8646d.1-2+b5",
+      "sha256": "a888ac5f02cc5a51668a04d1d5477b6a1f29d32288c244839094dd7a26ac889c"
+    },
+    {
+      "suite": "trixie",
+      "name": "librtmp1",
+      "architecture": "amd64",
+      "version": "2.4+20151223.gitfa8646d.1-2+b5",
+      "sha256": "93baa2004cbe6c8721b9e81beed078612540aef120970b4751305c51c6697368"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsasl2-2",
+      "architecture": "amd64",
+      "version": "2.1.28+dfsg1-9",
+      "sha256": "66e49d7ae026811b49a0050f18b0325960a2625ffd1ff60d91b7844a815fa9d2"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsasl2-modules-db",
+      "architecture": "amd64",
+      "version": "2.1.28+dfsg1-9",
+      "sha256": "a5c38659fbd62c33c6d9bfa2be43e75a572d1818531aad32dd74d0a58cc4bd19"
+    },
+    {
+      "suite": "trixie",
+      "name": "libsqlite3-0",
+      "architecture": "amd64",
+      "version": "3.46.1-7+deb13u2",
+      "sha256": "0a459adaffd901109f7811ab65f58e7a957b4907d05539cf3d1184efdcde0468"
+    },
+    {
+      "suite": "trixie",
+      "name": "libtasn1-6-dev",
+      "architecture": "amd64",
+      "version": "4.20.0-2+deb13u1",
+      "sha256": "5e00e22434b179100b94c80483eb22793029bf2d1c2fa40688825f0062395a54"
+    },
+    {
+      "suite": "trixie",
+      "name": "libtasn1-6",
+      "architecture": "amd64",
+      "version": "4.20.0-2+deb13u1",
+      "sha256": "23fec6e06583ce2bad9b2c04c9b485e90440e259b1abf8677cd80d3ce60831ad"
+    },
+    {
+      "suite": "trixie",
+      "name": "libunistring5",
+      "architecture": "amd64",
+      "version": "1.3-2",
+      "sha256": "6dd3490bef06ea1096f32d10766b7e016cf579bfae8451d1b7df15ce05b8aa46"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libuuid1",
+      "architecture": "amd64",
+      "version": "2.41.5-0+deb13u1",
+      "sha256": "c1bf4c4c3ff48c57fabf93307dfb56996b60cfa33927afc4158b5db36fb2721e"
+    },
+    {
+      "suite": "trixie-security",
+      "name": "libzstd-dev",
+      "architecture": "amd64",
+      "version": "1.5.7+dfsg-1+deb13u1",
+      "sha256": "b3830d44bc032361dd116f119f44bdfb22db138f444b775c85ae365563b5b87e"
+    },
+    {
+      "suite": "trixie",
+      "name": "media-types",
+      "architecture": "all",
+      "version": "13.0.0",
+      "sha256": "0788e4b0b72db1bcf74a19cb24c3511e7770ad0b341f0f30e361701c3072f53e"
+    },
+    {
+      "suite": "trixie",
+      "name": "netbase",
+      "architecture": "all",
+      "version": "6.5",
+      "sha256": "76bafa92947ebd37b0a6f9ec6570412041f56edebc1c66d323731216d318471e"
+    },
+    {
+      "suite": "trixie",
+      "name": "nettle-dev",
+      "architecture": "amd64",
+      "version": "3.10.1-1",
+      "sha256": "686dc13aaa2804161dbc7c916a664bf37fb7bb9a8128b6e025fa45ab06804e3a"
+    },
+    {
+      "suite": "trixie",
+      "name": "pkgconf-bin",
+      "architecture": "amd64",
+      "version": "1.8.1-4",
+      "sha256": "54efef2aef4db5fcb5e0f5b7746465000c6a779b06f3686d0ec3d2a901b20aeb"
+    },
+    {
+      "suite": "trixie",
+      "name": "pkgconf",
+      "architecture": "amd64",
+      "version": "1.8.1-4",
+      "sha256": "f1fcad470ca3ac80b4a0f4af6f03cd215089473996b07e508b3ee342bbb11af7"
+    },
+    {
+      "suite": "trixie-updates",
+      "name": "tzdata",
+      "architecture": "all",
+      "version": "2026f-0+deb13u1",
+      "sha256": "2c1c561091402883430d0d47c57a3c0aa00b44afc8a6239265065a87211a5c11"
+    }
+  ],
+  "version": 1
+}

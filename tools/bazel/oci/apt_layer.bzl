@@ -19,7 +19,7 @@ def apt_subset_lock(name, selection, dependency_set, out):
     """Expose one selected closure to the OCI selector with its original lock metadata."""
     jq(
         name = name,
-        srcs = ["@sonic_build_infra//apt:apt.lock.json"],
+        srcs = ["//tools/bazel/apt:apt.lock.json"],
         args = [
             "--sort-keys",
             "--slurpfile",

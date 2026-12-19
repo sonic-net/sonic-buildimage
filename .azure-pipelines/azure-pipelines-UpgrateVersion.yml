@@ -149,13 +149,33 @@ stages:
         git diff files/build/versions-public
       displayName: 'Freeze Versions'
     - script: |
+        set -euo pipefail
+        curl -fsSL -o /tmp/bazel https://github.com/bazelbuild/bazelisk/releases/download/v1.29.0/bazelisk-linux-amd64
+        echo "5a408715e932c0250d28bd84555f12edbf70117de42f9181691c736eacc4a992  /tmp/bazel" | sha256sum --check --strict
+        sudo install -m 0755 /tmp/bazel /usr/local/bin/bazel
+        bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
+        # On failure Make's PR still opens without the Bazel lock, and its
+        # Bazel APT lock check reports the stale snapshot.
+        # bazel mod evaluates every module extension, not only these two.
+        if python3 tools/bazel/apt/apt_lock.py update && bazel mod show_extension \
+            @rules_distroless//apt:extensions.bzl%apt \
+            @sonic_build_infra//toolchains/bookworm:apt.bzl%apt > /dev/null; then
+          git diff --stat tools/bazel/apt
+        else
+          git checkout -- MODULE.bazel tools/bazel/apt
+          git clean -fdq -- tools/bazel/apt
+          echo "##vso[task.logissue type=warning]The Bazel APT lock update or the module extension evaluation failed"
+        fi
+      displayName: 'Move the Bazel APT lock to the frozen snapshot'
+      continueOnError: true
+    - script: |
         if [ -z "$GIT_USER" ]; then
           echo "Skipped to send the pull request, GIT_USER not set."
           exit 0
         fi
-        GIT_STATUS=$(git status  --porcelain files/build/versions-public)
+        GIT_STATUS=$(git status  --porcelain files/build/versions-public tools/bazel/apt MODULE.bazel)
         if [ -z "$GIT_STATUS" ]; then
-          echo "Skipped to send the pull request, no version change in files/build/versions"
+          echo "Skipped to send the pull request, no version change in files/build/versions or tools/bazel/apt"
           exit 0
         fi
         if [ ! -d "$HOME" ]; then
@@ -173,7 +193,7 @@ stages:
 
         git config user.name $GIT_USER
         git config credential.https://github.com.username $GIT_USER
-        git add files/build/versions-public
+        git add files/build/versions-public tools/bazel/apt MODULE.bazel
         git commit -s -m "[ci/build]: Upgrade SONiC package versions"
         git checkout -b $BRANCH_NAME
         git remote add remote https://github.com/$GIT_USER/$GIT_REPO

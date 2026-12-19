@@ -1,0 +1,106 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+index 51ed1f7..0435279 100644
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -84,6 +84,18 @@ apt.import_lock(
+     sources = "//apt:sources.json",
+ )
+ 
++# The packages this module names by version (compilers, sysroots, build tools)
++# come from this module's lock in their own namespace, even when the root module
++# selects another lock for the namespaces above.
++toolchain_apt = use_extension("//toolchains:apt.bzl", "apt")
++toolchain_apt.sources_file(file = "//apt:sources.json")
++toolchain_apt.import_lock(
++    libraries = True,
++    lock = "//apt:apt.lock.json",
++    requests = "//apt:requests.json",
++    sources = "//apt:sources.json",
++)
++
+ # Registered native owners still use this historical Bookworm namespace. Bind
+ # their library views to the same production lock rather than resolving again.
+ bookworm_apt = use_extension("//toolchains/bookworm:apt.bzl", "apt")
+@@ -98,7 +110,7 @@ use_repo(bookworm_apt, "libnl_bookworm_system", "libyang_system_bookworm")
+ 
+ # Preserve historical raw-archive interfaces from the same locked packages.
+ use_repo(
+-    apt,
++    toolchain_apt,
+     build_make_amd64 = "trixie_make-amd64_4.4.1-2",
+     build_make_arm64 = "trixie_make-arm64_4.4.1-2",
+     vim_amd64 = "trixie_vim-amd64_2-9.1.1230-2",
+@@ -216,18 +228,18 @@ SYSROOT_PACKAGE_REPO_TEMPLATES = [
+ 
+ [
+     [
+-        use_repo(apt, repo_template.format(arch = arch))
++        use_repo(toolchain_apt, repo_template.format(arch = arch))
+         for repo_template in SYSROOT_PACKAGE_REPO_TEMPLATES
+     ]
+     for arch in NATIVE_ARCHITECTURES
+ ]
+ 
+-use_repo(apt, "trixie_libquadmath0-amd64_14.2.0-19")
++use_repo(toolchain_apt, "trixie_libquadmath0-amd64_14.2.0-19")
+ 
+ # Check is a development package without the conventional -dev suffix. Export
+ # its pkg-config-selected archive through //apt/check:check from the shared lock.
+ use_repo(
+-    apt,
++    toolchain_apt,
+     check_amd64 = "trixie_check-amd64_0.15.2-3",
+     check_arm64 = "trixie_check-arm64_0.15.2-3",
+ )
+@@ -261,7 +273,7 @@ GCC_RUNTIME_REPOS = {
+ }
+ 
+ [
+-    use_repo(apt, repo)
++    use_repo(toolchain_apt, repo)
+     for repos in GCC_RUNTIME_REPOS.values()
+     for name, repo in repos.items()
+     # These packages were already imported for the shared sysroot above.
+@@ -311,7 +323,7 @@ NATIVE_GCC_REPOS = {
+ }
+ 
+ [
+-    use_repo(apt, repo)
++    use_repo(toolchain_apt, repo)
+     for repos in NATIVE_GCC_REPOS.values()
+     for repo in repos
+ ]
+@@ -345,7 +357,7 @@ CROSS_GCC_REPOS = [
+     for name, version in CROSS_GCC_PACKAGES.items()
+ ]
+ 
+-[use_repo(apt, repo) for repo in CROSS_GCC_REPOS]
++[use_repo(toolchain_apt, repo) for repo in CROSS_GCC_REPOS]
+ 
+ gcc.debian_toolchain(
+     arch = "aarch64",
+@@ -472,7 +484,7 @@ use_repo(sysroot_tar, "bsd_tar_toolchains")
+ 
+ # Bookworm archives and native library exports use the same reviewed APT lock.
+ use_repo(
+-    apt,
++    toolchain_apt,
+     "bookworm-security_libgssapi-krb5-2-amd64_1.20.1-2-deb12u5",
+     "bookworm-security_libgssapi-krb5-2-arm64_1.20.1-2-deb12u5",
+     "bookworm-security_libk5crypto3-amd64_1.20.1-2-deb12u5",
+diff --git a/toolchains/apt.bzl b/toolchains/apt.bzl
+new file mode 100644
+index 0000000..719b008
+--- /dev/null
++++ b/toolchains/apt.bzl
+@@ -0,0 +1,10 @@
++"""The APT extension under a separate namespace for the packages named by version.
++
++A root module may select its own lock for the rules_distroless namespace. The
++compilers, sysroots and build tools this module names by version import this
++module's lock here, so that root lock does not need to carry those versions.
++"""
++
++load("@rules_distroless//apt:extensions.bzl", _apt = "apt")
++
++apt = _apt

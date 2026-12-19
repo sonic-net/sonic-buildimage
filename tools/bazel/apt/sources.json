@@ -1,0 +1,89 @@
+{
+  "sources": [
+    {
+      "architectures": [
+        "amd64",
+        "arm64",
+        "armhf"
+      ],
+      "components": [
+        "main",
+        "non-free-firmware"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates"
+      ],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian/20261128T000915Z"
+      ]
+    },
+    {
+      "architectures": [
+        "amd64",
+        "arm64",
+        "armhf"
+      ],
+      "components": [
+        "main"
+      ],
+      "suites": [
+        "trixie-security"
+      ],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian-security/20261128T000928Z"
+      ]
+    },
+    {
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "components": [
+        "main"
+      ],
+      "suites": [
+        "bookworm",
+        "bookworm-updates"
+      ],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian/20261128T000915Z"
+      ]
+    },
+    {
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "components": [
+        "main"
+      ],
+      "suites": [
+        "bookworm-security"
+      ],
+      "uris": [
+        "https://snapshot.debian.org/archive/debian-security/20261128T000928Z"
+      ]
+    },
+    {
+      "origin": "docker",
+      "suite_keys": {
+        "trixie": "docker-trixie"
+      },
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "components": [
+        "stable"
+      ],
+      "suites": [
+        "trixie"
+      ],
+      "uris": [
+        "https://download.docker.com/linux/debian"
+      ]
+    }
+  ],
+  "version": 1
+}

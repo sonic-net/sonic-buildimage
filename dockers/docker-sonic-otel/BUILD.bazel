@@ -17,7 +17,7 @@ package(default_visibility = ["//visibility:public"])
 
 _BASE = "//dockers/docker-config-engine-trixie:docker-config-engine-trixie"
 
-_LOCK = "@sonic_build_infra//apt:apt.lock.json"
+_LOCK = "//tools/bazel/apt:apt.lock.json"
 
 _COMPATIBLE = [
     "@platforms//cpu:x86_64",
