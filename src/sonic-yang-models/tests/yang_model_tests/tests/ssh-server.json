@@ -5,6 +5,9 @@
     "SSH_SERVER_VALID_MODIFIED": {
         "desc": "Configure modified SSH_SERVER."
     },
+    "SSH_SERVER_VALID_PORTS_MAX": {
+        "desc": "Configure maximum valid port 65535 in SSH_SERVER."
+    },
     "SSH_SERVER_PERMIT_ROOT_YES": {
         "desc": "permit_root_login: yes"
     },
@@ -31,6 +34,14 @@
     },
     "SSH_SERVER_INVALID_PORTS_2": {
         "desc": "Configure invalid port value in SSH_SERVER.",
+        "eStr": "Invalid port numbers value"
+    },
+    "SSH_SERVER_INVALID_PORTS_3": {
+        "desc": "Configure out of range port 65536 in SSH_SERVER.",
+        "eStr": "Invalid port numbers value"
+    },
+    "SSH_SERVER_INVALID_PORTS_4": {
+        "desc": "Configure out of range port 65536 in SSH_SERVER port list.",
         "eStr": "Invalid port numbers value"
     },
     "SSH_SERVER_INVALID_INACTIVITY_TIMEOUT": {
