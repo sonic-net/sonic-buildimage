@@ -1,5 +1,4 @@
 import click
-from functools import wraps
 from utilities_common.db import Db
 import fcntl
 import importlib
@@ -15,20 +14,22 @@ dhcprelay = importlib.import_module('show.plugins.dhcp-relay')
 import utilities_common.cli as clicommon
 
 
-def _pass_writer_db(function):
-    @click.pass_context
-    @wraps(function)
-    def wrapper(ctx, *args, **kwargs):
-        db = ctx.find_object(Db)
-        if db is None:
-            db = Db(
-                authenticate=True,
-                use_tcp=False,
-                local_databases=("CONFIG_DB", "STATE_DB", "COUNTERS_DB"),
-            )
-            ctx.obj = db
-        return ctx.invoke(function, db, *args, **kwargs)
-    return wrapper
+def _require_root(version_label):
+    if os.geteuid() != 0:
+        raise click.UsageError(f"Clearing {version_label} counters requires sudo privileges")
+
+
+def _get_writer_db(ctx, version_label):
+    _require_root(version_label)
+    db = ctx.find_object(Db)
+    if db is None:
+        db = Db(
+            authenticate=True,
+            use_tcp=False,
+            local_databases=("CONFIG_DB", "STATE_DB", "COUNTERS_DB"),
+        )
+        ctx.obj = db
+    return db
 
 
 # ============================================================
@@ -71,6 +72,7 @@ SUPPORTED_DHCPV6_TYPE = [
 
 def clear_dhcp_relay_ipv6_counter(interface):
     """Clear dhcp6relay STATE_DB counters."""
+    _require_root("DHCPv6")
     counter = dhcprelay.DHCPv6_Counter(use_unix_socket_path=True, authenticate=True)
     counter_intf = counter.get_interface()
     if interface:
@@ -82,6 +84,7 @@ def clear_dhcp_relay_ipv6_counter(interface):
 
 def clear_dhcp_relay_ipv4_vlan_counter(direction, pkt_type, interface):
     """Clear dhcp4relay STATE_DB per-vlan counters."""
+    _require_root("DHCPv4")
     counter = dhcprelay.DHCPv4_Counter(use_unix_socket_path=True, authenticate=True)
     counter.clear_table(direction, pkt_type, interface)
 
@@ -245,12 +248,6 @@ def clear_dhcpmon_counters(
       7. Verify dhcpmon completed the sync
     """
     ctx = click.get_current_context()
-    if os.geteuid() != 0:
-        ctx.fail(
-            "Clearing {} counters requires sudo privileges"
-            .format(version_label)
-        )
-        return
     if not is_vlan_interface_valid(interface, db.db):
         ctx.fail("{} doesn't exist".format(interface))
         return
@@ -372,9 +369,10 @@ def dhcp_relay_ipv6():
     '--type', type=click.Choice(SUPPORTED_DHCPV6_TYPE),
     required=False
 )
-@_pass_writer_db
-def clear_dhcp_relay_ipv6_counters(db, interface, dir, type):
+@click.pass_context
+def clear_dhcp_relay_ipv6_counters(ctx, interface, dir, type):
     """ Clear dhcpmon ipv6 counters (COUNTERS_DB) """
+    db = _get_writer_db(ctx, "DHCPv6")
     clear_dhcpmon_counters(
         db, interface, dir, type,
         lock_file_path=DHCPMON_CLEAR_COUNTER_LOCK_FILE,
@@ -404,9 +402,10 @@ def dhcp_relay_ipv4():
     '--type', type=click.Choice(SUPPORTED_DHCP_TYPE),
     required=False
 )
-@_pass_writer_db
-def clear_dhcp_relay_ipv4_counters(db, interface, dir, type):
+@click.pass_context
+def clear_dhcp_relay_ipv4_counters(ctx, interface, dir, type):
     """ Clear dhcpmon ipv4 counters (COUNTERS_DB) """
+    db = _get_writer_db(ctx, "DHCPv4")
     clear_dhcpmon_counters(
         db, interface, dir, type,
         lock_file_path=DHCPMON_CLEAR_COUNTER_LOCK_FILE,
