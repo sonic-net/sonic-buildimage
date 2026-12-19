@@ -1558,6 +1558,17 @@
                 "allow_insecure": "false"
             }
          },
+        "REDFISH": {
+            "certs": {
+                "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                "server_key": "/etc/sonic/credentials/redfishserver.key",
+                "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                "client_crt_cname": "bmcweb,*.example.com"
+            },
+            "config": {
+                "port": "443"
+            }
+        },
         "FABRIC_MONITOR": {
             "FABRIC_MONITOR_DATA": {
                 "monErrThreshCrcCells": "1",
