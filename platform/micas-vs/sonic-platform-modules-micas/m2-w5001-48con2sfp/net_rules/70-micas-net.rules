@@ -1,0 +1,4 @@
+SUBSYSTEM=="net", ACTION=="add", KERNELS=="0000:08:00.0", NAME="etp1"
+SUBSYSTEM=="net", ACTION=="add", KERNELS=="0000:09:00.0", NAME="etp2"
+SUBSYSTEM=="net", ACTION=="add", KERNELS=="0000:0a:00.0", NAME="etp3"
+SUBSYSTEM=="net", ACTION=="add", KERNELS=="0000:0b:00.0", NAME="etp4"

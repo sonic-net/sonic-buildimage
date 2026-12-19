@@ -27,7 +27,7 @@ def start():
     retry_count = 10
     subnet_cmds = []
     subnet_cmds.append("ip link add link eth0 name eth0.4088 type vlan id 4088")
-    subnet_cmds.append("ip addr add 240.1.1.1/30 brd 240.1.1.3 dev eth0.4088")
+    subnet_cmds.append("ip addr add 240.1.1.2/30 brd 240.1.1.3 dev eth0.4088")
     subnet_cmds.append("ip link set dev eth0.4088 up")
 
     retry = 0
