@@ -149,6 +149,7 @@ exports_files(
         "systemd/journald.conf",
         "systemd/network/99-default.link",
         "systemd/set-epoch.service",
+        "systemd/set-epoch-shutdown.service",
         "systemd/set-epoch.sh",
         "systemd/set-epoch.timer",
         "topology/topology.service",

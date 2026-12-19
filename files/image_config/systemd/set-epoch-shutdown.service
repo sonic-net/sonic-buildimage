@@ -1,0 +1,23 @@
+[Unit]
+Description=Persist the clock epoch file on orderly shutdown
+DefaultDependencies=no
+RequiresMountsFor=/host
+After=host.mount local-fs.target
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStopSec=15s
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/set-epoch.sh
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=sysinit.target
