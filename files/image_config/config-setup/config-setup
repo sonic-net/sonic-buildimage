@@ -227,6 +227,11 @@ restore_config_path()
             link_target=$(realpath -m -s "${link}${rest:+/${rest}}")
             return 0
         fi
+        # cp -a would follow a backup link used as a parent of the next source.
+        if [ -n "${rest}" ] && [ -L "${old_dir}/${entry}" ]; then
+            echo "Skipping SONiC certificate ${entry}/${rest} with backup symlink ${entry} ..."
+            return 0
+        fi
     done
 }
 
