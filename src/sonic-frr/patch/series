@@ -87,3 +87,4 @@
 0117-zebra-Allow-quick-flaps-of-interfaces-to-be-handled.patch
 0118-build-keep-tcmalloc-in-DT_NEEDED.patch
 0119-bgpd-fix-aggregate-route-counter.patch
+0120-bgpd-withdraw-stale-adj-out-entries-in-subgroup_announce_table.patch
