@@ -170,11 +170,31 @@ fi
 
 confvar="{\"HAVE_SENSORS_CONF\":$HAVE_SENSORS_CONF, \"HAVE_FANCONTROL_CONF\":$HAVE_FANCONTROL_CONF, \"API_VERSION\":$SONIC_PLATFORM_API_PYTHON_VERSION, \"IS_MODULAR_CHASSIS\":$IS_MODULAR_CHASSIS, \"IS_SWITCH_BMC\":$IS_SWITCH_BMC}"
 
+# CONFIG_DB PMON_DAEMON can choose each daemon's Python or Rust implementation
+# over the platform's use_rust_<daemon> and platform_api_<daemon>: sonic-cfggen
+# reads the selection after pmon_daemon_control.json, so its keys win. If the
+# selection fails, render with the platform's choice alone.
+PMON_DAEMON_SELECT="/usr/bin/pmon_daemon_select.py"
+PMON_DAEMON_SELECTION="/etc/supervisor/pmon_daemon_select.json"
+rm -f $PMON_DAEMON_SELECTION
+SELECTION_ARGS=""
+if python3 $PMON_DAEMON_SELECT select --control-file $PMON_DAEMON_CONTROL_FILE --output $PMON_DAEMON_SELECTION; then
+    SELECTION_ARGS="-j $PMON_DAEMON_SELECTION"
+fi
+
 if [ -e $PMON_DAEMON_CONTROL_FILE ];
 then
-    sonic-cfggen -d -j $PMON_DAEMON_CONTROL_FILE -a "$confvar" -t $SUPERVISOR_CONF_TEMPLATE > $SUPERVISOR_CONF_FILE
+    sonic-cfggen -d -j $PMON_DAEMON_CONTROL_FILE $SELECTION_ARGS -a "$confvar" -t $SUPERVISOR_CONF_TEMPLATE > $SUPERVISOR_CONF_FILE
 else
-    sonic-cfggen -d -a "$confvar" -t $SUPERVISOR_CONF_TEMPLATE > $SUPERVISOR_CONF_FILE
+    sonic-cfggen -d $SELECTION_ARGS -a "$confvar" -t $SUPERVISOR_CONF_TEMPLATE > $SUPERVISOR_CONF_FILE
+fi
+
+# Record in STATE_DB PMON_DAEMON_TABLE what each daemon will run: without a
+# selection, from supervisord.conf alone, replacing the previous start's rows.
+if [ -n "$SELECTION_ARGS" ]; then
+    python3 $PMON_DAEMON_SELECT report --selection $PMON_DAEMON_SELECTION --supervisord-conf $SUPERVISOR_CONF_FILE
+else
+    python3 $PMON_DAEMON_SELECT report --supervisord-conf $SUPERVISOR_CONF_FILE
 fi
 
 exec /usr/local/bin/supervisord
