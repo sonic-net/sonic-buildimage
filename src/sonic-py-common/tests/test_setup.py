@@ -38,9 +38,9 @@ def test_grpc_dependencies_must_be_preinstalled(monkeypatch):
     setup_args = {}
     installed = {
         "redis-dump-load": Distribution("1.0"),
-        "grpcio": Distribution("1.71.0"),
-        "grpcio-tools": Distribution("1.71.0"),
-        "protobuf": Distribution("5.29.6"),
+        "grpcio": Distribution("1.85.4"),
+        "grpcio-tools": Distribution("1.85.4"),
+        "protobuf": Distribution("7.36.2"),
     }
     monkeypatch.setenv("CONFIGURED_ARCH", "amd64")
     monkeypatch.setattr(
@@ -52,8 +52,8 @@ def test_grpc_dependencies_must_be_preinstalled(monkeypatch):
 
     runpy.run_path(os.path.join(PROJECT_ROOT, "setup.py"), run_name="__main__")
 
-    assert "grpcio>=1.71.0" in setup_args["install_requires"]
-    assert "protobuf>=5.29.6,<8" in setup_args["install_requires"]
+    assert "grpcio>=1.85.4" in setup_args["install_requires"]
+    assert "protobuf>=7.35.1,<8" in setup_args["install_requires"]
     assert not any(
         dependency.startswith(("grpcio", "protobuf"))
         for dependency in setup_args["setup_requires"]

@@ -55,6 +55,7 @@ wheel_layer(
         "pyyaml",
         "six",
         "tabulate",
+        "typing-extensions",
     ]],
 )
 

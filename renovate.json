@@ -141,12 +141,13 @@
       "separateMinorPatch": false
     },
     {
-      "description": "docker-platform-monitor installs grpcio and grpcio-tools at the version the trixie build container has, and grpcio-tools bounds protobuf there, so the three move in one pull request across both templates",
-      "matchManagers": ["custom.regex"],
+      "description": "The config-engine lock takes grpcio, protobuf and the gNOI generator grpcio-tools from sonic-py-common's requirements.in. The build containers generate the gNOI and ycabled modules with their own grpcio-tools, and those modules need grpcio and protobuf at least as new as the generator; docker-platform-monitor installs grpcio and grpcio-tools at the same version. The Dockerfile pins and the lock move in one pull request, after the pip pins group above, which would also take the pins",
       "matchDatasources": ["pypi"],
-      "matchFileNames": ["sonic-slave-trixie/Dockerfile.j2", "dockers/docker-platform-monitor/Dockerfile.j2"],
+      "matchFileNames": ["dockers/docker-platform-monitor/Dockerfile.j2", "sonic-slave-trixie/Dockerfile.j2", "sonic-slave-bookworm/Dockerfile.j2", "src/sonic-py-common/requirements.in"],
       "matchDepNames": ["grpcio", "grpcio-tools", "protobuf"],
-      "groupName": "grpcio in sonic-slave-trixie and docker-platform-monitor"
+      "groupName": "grpcio in the config-engine lock, docker-platform-monitor and the build containers",
+      "separateMajorMinor": false,
+      "separateMinorPatch": false
     },
     {
       "description": "grpcio-tools requires the grpcio of its own release and bounds protobuf, so a new grpcio often needs a protobuf major. They are not split into a minor and a major pull request, each of which would fail alone",

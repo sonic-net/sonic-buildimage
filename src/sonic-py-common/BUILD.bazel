@@ -113,8 +113,8 @@ _SOURCE_REQUIRES = [
     "natsort",
     "pyyaml",
     "redis-dump-load",
-    "grpcio>=1.71.0",
-    "protobuf>=5.29.6,<8",
+    "grpcio>=1.85.4",
+    "protobuf>=7.35.1,<8",
 ]
 
 _SOURCE_SUMMARY = "Common Python libraries for SONiC"

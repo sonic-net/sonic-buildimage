@@ -33,8 +33,8 @@ if include_sonic_grpc:
         'sonic_grpc.gnoi',
     ]
     extra_dependencies = [
-        'grpcio>=1.71.0',
-        'protobuf>=5.29.6,<8',
+        'grpcio>=1.85.4',
+        'protobuf>=7.35.1,<8',
     ]
     build_dependencies = [
         'grpcio-tools>={}'.format(GENERATOR_VERSION),

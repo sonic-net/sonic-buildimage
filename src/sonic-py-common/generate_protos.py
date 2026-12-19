@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 
 
-GENERATOR_VERSION = "1.71.0"
+GENERATOR_VERSION = "1.85.4"
 PROTO_NAMES = ("types", "common", "system", "file")
 PROJECT_ROOT = Path(__file__).resolve().parent
 PROTO_ROOT = PROJECT_ROOT / "proto"
@@ -27,13 +27,11 @@ IMPORT_REPLACEMENTS = {
 
 
 def _generated_sources(root, name):
-    # The Python plugin expands the dotted virtual root into directories;
-    # the gRPC plugin preserves it as the literal "github.com" directory.
+    # Both plugins expand the dotted virtual root into directories.
+    directory = root / "github" / "com" / "openconfig" / "gnoi" / name
     return (
-        root / "github" / "com" / "openconfig" / "gnoi" / name /
-            f"{name}_pb2.py",
-        root / "github.com" / "openconfig" / "gnoi" / name /
-            f"{name}_pb2_grpc.py",
+        directory / f"{name}_pb2.py",
+        directory / f"{name}_pb2_grpc.py",
     )
 
 
