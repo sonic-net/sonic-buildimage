@@ -109,21 +109,19 @@ config_db = ConfigDBConnector()
 #          show dhcp_relay ipv4 vlan-counters
 # ======================================================================
 
-def check_sonic_dhcpv4_relay_flag():
-    if config_db is None:
-        return
-
-    config_db.connect()
-    table = config_db.get_entry("DEVICE_METADATA", "localhost")
-    if('has_sonic_dhcpv4_relay' in table and table['has_sonic_dhcpv4_relay'] == 'True'):
-        return True
-    return False
+def check_sonic_dhcpv4_relay_flag(db):
+    table = db.get_entry("DEVICE_METADATA", "localhost")
+    return table.get('has_sonic_dhcpv4_relay', 'True') == 'True'
 
 
 def get_running_relay_type(ip_version):
     # The DHCPv6 relay always reads DHCP_RELAY; nothing reads the legacy VLAN dhcpv6_servers field
-    if ip_version == IPV6 or check_sonic_dhcpv4_relay_flag():
+    if ip_version == IPV6:
         return RELAY_TYPE_SONIC
+    if config_db is not None:
+        config_db.connect()
+        if check_sonic_dhcpv4_relay_flag(config_db):
+            return RELAY_TYPE_SONIC
     return RELAY_TYPE_LEGACY
 
 
@@ -137,12 +135,17 @@ def get_dhcp_helper_address(ctx, vlan):
     cfg, db = ctx
     vlan_dhcp_helper_data, _, _ = cfg
     vlan_config = vlan_dhcp_helper_data.get(vlan)
-    if not vlan_config:
+    if vlan_config is None:
         return ""
 
-    feature_data = db.cfgdb.get_table("FEATURE")
-    dhcp_server_enabled = is_dhcp_server_enabled(feature_data)
-    dhcp_helpers = ["N/A"] if dhcp_server_enabled else vlan_config.get('dhcp_servers', [])
+    if is_dhcp_server_enabled(db.cfgdb.get_table("FEATURE")):
+        return "N/A"
+
+    if check_sonic_dhcpv4_relay_flag(db.cfgdb):
+        relay = db.cfgdb.get_entry(DHCPV4_RELAY_TABLE, vlan)
+        dhcp_helpers = relay.get("dhcpv4_servers", [])
+    else:
+        dhcp_helpers = vlan_config.get('dhcp_servers', [])
 
     return '\n'.join(natsorted(dhcp_helpers))
 

@@ -24,6 +24,8 @@ for entry in entries.values():
 resource = 'dhcp_utilities/dhcpservd/dhcp_option.csv'
 assert (site / resource).read_bytes() == (source / resource).read_bytes()
 from dhcp_utilities.common.utils import validate_str_type
+from dhcp_utilities.dhcprelayd import migrate_helpers
+assert Path(migrate_helpers.__file__).resolve().is_relative_to(site), migrate_helpers.__file__
 assert validate_str_type('ipv4-address', '192.0.2.1')
 assert not validate_str_type('ipv4-address', 'invalid address')
 print('Installed DHCP utilities: metadata, entry points, CSV and validation passed')
