@@ -34,7 +34,25 @@ function ebtables_config()
 
 function getMountPoint()
 {
-    echo $1 | python -c "import sys, json, os; mnts = [x for x in json.load(sys.stdin)[0]['Mounts'] if x['Destination'] == '/usr/share/sonic/hwsku']; print('' if len(mnts) == 0 else os.path.abspath(mnts[0]['Source']))" 2>/dev/null
+    echo "$1" | python -c "import sys, json, os; mnts = [x for x in json.load(sys.stdin)[0]['Mounts'] if x['Destination'] == '/usr/share/sonic/hwsku']; print('' if len(mnts) == 0 else os.path.abspath(mnts[0]['Source']))" 2>/dev/null
+}
+
+# CONFIG_DB hwsku/platform are used in docker create paths; reject values that
+# would word-split. A leading dash is rejected as well so a value can never be
+# read as an option if an expansion is left unquoted at a future call site.
+# '.' and '..' pass the charset but are not device directory names: '..' walks
+# out of /usr/share/sonic/device and would mount an unintended host path.
+function isSafeHwsku()
+{
+    [[ "$1" != -* ]] && [[ "$1" != "." ]] && [[ "$1" != ".." ]] && [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]
+}
+
+function rejectUnsafePathComponent()
+{
+    if [ -n "$2" ] && ! isSafeHwsku "$2"; then
+        echo "Error: invalid $1 value; expected a directory name matching [A-Za-z0-9._-]. Refusing to run ${DOCKERNAME:-this script}." >&2
+        exit 1
+    fi
 }
 
 function getBootType()
@@ -76,12 +94,14 @@ start() {
     BOOT_TYPE=`getBootType`
 
     # Obtain our platform as we will mount directories with these names in each docker
+    # Re-validate: start() may override PLATFORM/HWSKU from CONFIG_DB after sonic-environment.
     PLATFORM=${PLATFORM:-`$SONIC_CFGGEN -H -v DEVICE_METADATA.localhost.platform`}
+    rejectUnsafePathComponent PLATFORM "$PLATFORM"
 
     # Parse the device specific asic conf file, if it exists
     ASIC_CONF=/usr/share/sonic/device/$PLATFORM/asic.conf
     if [ -f "$ASIC_CONF" ]; then
-        source $ASIC_CONF
+        source "$ASIC_CONF"
     fi
 
     # Default rsyslog target IP for single ASIC platform
@@ -92,10 +112,11 @@ start() {
 
     PLATFORM_ENV_CONF=/usr/share/sonic/device/$PLATFORM/platform_env.conf
     if [ -f "$PLATFORM_ENV_CONF" ]; then
-        source $PLATFORM_ENV_CONF
+        source "$PLATFORM_ENV_CONF"
     fi
     # Obtain our HWSKU as we will mount directories with these names in each docker
     HWSKU=${HWSKU:-`$SONIC_CFGGEN -d -v 'DEVICE_METADATA["localhost"]["hwsku"]'`}
+    rejectUnsafePathComponent HWSKU "$HWSKU"
     MOUNTPATH="/usr/share/sonic/device/$PLATFORM/$HWSKU"
     if [ "$DEV" ]; then
         MOUNTPATH="$MOUNTPATH/$DEV"
@@ -171,28 +192,28 @@ start() {
     CAP_ADD=""
     # TODO: Mellanox will remove the --tmpfs exception after SDK socket path changed in new SDK version
     docker create -t -v /var/run/redis/redis.sock:/var/run/redis/redis.sock -v /etc/sonic/credentials:/etc/sonic/credentials:ro -p=8081:8081/tcp \
-        --net=$NET \
+        --net="$NET" \
         -e RUNTIME_OWNER=local \
         --uts=host \
 	--tmpfs /var/log/supervisor:rw \
         --log-opt max-size=2M --log-opt max-file=5 \
         --tmpfs /tmp \
         -v /var/run/redis-chassis:/var/run/redis-chassis:ro \
-        -v /usr/share/sonic/device/$PLATFORM/$HWSKU/$DEV:/usr/share/sonic/hwsku:ro \
+        -v "/usr/share/sonic/device/${PLATFORM}/${HWSKU}/${DEV}":/usr/share/sonic/hwsku:ro \
         $REDIS_MNT \
         -v /etc/fips/fips_enable:/etc/fips/fips_enable:ro \
-        -v /usr/share/sonic/device/$PLATFORM:/usr/share/sonic/platform:rw \
+        -v "/usr/share/sonic/device/${PLATFORM}":/usr/share/sonic/platform:rw \
         -v /usr/share/sonic/templates/rsyslog-container.conf.j2:/usr/share/sonic/templates/rsyslog-container.conf.j2:ro \
         --tmpfs /var/tmp \
         --env "NAMESPACE_ID"="$NAMESPACE_ID" \
         --env "NAMESPACE_PREFIX"="$NAMESPACE_PREFIX" \
         --env "NAMESPACE_COUNT"="$NUM_ASIC" \
         --env "DEV"="$DEV" \
-        --env "CONTAINER_NAME"=$DOCKERNAME \
+        --env "CONTAINER_NAME"="$DOCKERNAME" \
         $CAP_ADD \
-        --env "SYSLOG_TARGET_IP"=$SYSLOG_TARGET_IP \
-        --env "PLATFORM"=$PLATFORM \
-        --name=$DOCKERNAME \
+        --env "SYSLOG_TARGET_IP"="$SYSLOG_TARGET_IP" \
+        --env "PLATFORM"="$PLATFORM" \
+        --name="$DOCKERNAME" \
         docker-sonic-restapi:latest \
         || {
             echo "Failed to docker run" >&1
@@ -224,6 +245,9 @@ kill() {
 DOCKERNAME=restapi
 OP=$1
 DEV=$2 # namespace/device number to operate on
+# Validate before DEV is concatenated into DOCKERNAME / NET_NS so stop/wait/kill
+# cannot pass a poisoned instance id into docker/container.
+rejectUnsafePathComponent DEV "$DEV"
 NAMESPACE_PREFIX="asic"
 DOCKERNAME=$DOCKERNAME$DEV
 CONTAINER_EXISTS="no"
@@ -240,6 +264,10 @@ fi
 
 # read SONiC immutable variables
 [ -f /etc/sonic/sonic-environment ] && . /etc/sonic/sonic-environment
+# Env-file PLATFORM/HWSKU are used by start() mounts and by getMountPoint
+# comparison; reject them for every op (start/wait/stop/kill).
+rejectUnsafePathComponent PLATFORM "$PLATFORM"
+rejectUnsafePathComponent HWSKU "$HWSKU"
 
 case "$1" in
     start|wait|stop|kill)

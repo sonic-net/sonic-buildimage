@@ -22,6 +22,16 @@ get_hwsku() {
     echo "${HWSKU}"
 }
 
+# PLATFORM/HWSKU come from CONFIG_DB and are expanded into the device path of a
+# script that runs as root, so reject anything that is not a single path
+# component: '/' would allow traversal and a space would split the command.
+reject_unsafe_path_component() {
+    if [ -n "$2" ] && { [[ "$2" == -* ]] || [[ "$2" == "." ]] || [[ "$2" == ".." ]] || ! [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]]; }; then
+        echo "Error: invalid $1 value; expected a directory name matching [A-Za-z0-9._-]" >&2
+        exit 1
+    fi
+}
+
 bind_ports_to_ns() {
     PLATFORM="$1"
     HWSKU="$2"
@@ -111,8 +121,10 @@ start() {
     TOPOLOGY_SCRIPT="topology.sh"
     PLATFORM=`sonic-cfggen -H -v DEVICE_METADATA.localhost.platform`
     HWSKU=`get_hwsku`
+    reject_unsafe_path_component PLATFORM "$PLATFORM"
+    reject_unsafe_path_component HWSKU "$HWSKU"
     if [[ $HWSKU == "msft_"* ]]; then
-        /usr/share/sonic/device/$PLATFORM/$HWSKU/$TOPOLOGY_SCRIPT start
+        "/usr/share/sonic/device/${PLATFORM}/${HWSKU}/${TOPOLOGY_SCRIPT}" start
     elif [[ $HWSKU != "" ]]; then
         bind_ports_to_ns "$PLATFORM" "$HWSKU" true
     else
@@ -125,8 +137,10 @@ stop() {
     TOPOLOGY_SCRIPT="topology.sh"
     PLATFORM=`sonic-cfggen -H -v DEVICE_METADATA.localhost.platform`
     HWSKU=`get_hwsku`
+    reject_unsafe_path_component PLATFORM "$PLATFORM"
+    reject_unsafe_path_component HWSKU "$HWSKU"
     if [[ $HWSKU == "msft_"* ]]; then
-        /usr/share/sonic/device/$PLATFORM/$HWSKU/$TOPOLOGY_SCRIPT stop
+        "/usr/share/sonic/device/${PLATFORM}/${HWSKU}/${TOPOLOGY_SCRIPT}" stop
     elif [[ $HWSKU != "" ]]; then
         bind_ports_to_ns "$PLATFORM" "$HWSKU" false
     else
