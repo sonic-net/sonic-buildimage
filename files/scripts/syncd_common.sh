@@ -151,10 +151,44 @@ wait() {
     /usr/bin/${SERVICE}.sh wait $DEV
 }
 
+# A warm or fast boot cannot survive the loss of this service before it is
+# finalized: while the warm/fast flags are set, swss neither flushes ASIC_DB nor
+# starts this service again, so the ASIC stays down until warmboot-finalizer
+# gives up. Abandon the warm/fast boot instead, so that the swss restart issued
+# at the end of stop() is a cold one.
+function abandon_advanced_boot_on_exit()
+{
+    ABANDONED_ADVANCED_BOOT="false"
+
+    # systemd sets EXIT_CODE for ExecStop only when the main process has
+    # already exited on its own, for example after the service crashed. A
+    # requested stop, including the one issued by warm-reboot and
+    # fast-reboot, leaves it unset. systemd runs ExecStop after such an exit
+    # only if the main process exited successfully; after a failed exit it
+    # skips ExecStop, and with it this fallback.
+    [[ -n "${EXIT_CODE}" ]] || return 0
+    [[ "$(systemctl is-active warmboot-finalizer)" == "activating" ]] || return 0
+
+    check_warm_boot
+    check_fast_boot
+    [[ x"$WARM_BOOT" == x"true" || x"$FAST_BOOT" == x"true" ]] || return 0
+
+    debug "${SERVICE}$DEV exited (${EXIT_CODE} ${EXIT_STATUS}) before warm/fast boot was finalized, falling back to cold start"
+
+    local key
+    for key in $($SONIC_DB_CLI STATE_DB keys "WARM_RESTART_ENABLE_TABLE|*"); do
+        $SONIC_DB_CLI STATE_DB hset "${key}" enable false > /dev/null
+    done
+    $SONIC_DB_CLI STATE_DB hset "FAST_RESTART_ENABLE_TABLE|system" enable false > /dev/null
+
+    ABANDONED_ADVANCED_BOOT="true"
+}
+
 stop() {
     debug "Stopping ${SERVICE}$DEV service..."
 
     lock_service_state_change
+    abandon_advanced_boot_on_exit
     check_warm_boot
     check_fast_boot
     debug "Warm boot flag: ${SERVICE}$DEV ${WARM_BOOT}."
@@ -176,4 +210,12 @@ stop() {
     stopplatform2
 
     unlock_service_state_change
+
+    # swss may have read the warm/fast flags before they were cleared and keep
+    # waiting, so restart it explicitly. --no-block: swss stops this service
+    # as part of its restart, and this stop job has not finished yet.
+    if [[ x"$ABANDONED_ADVANCED_BOOT" == x"true" ]]; then
+        debug "Restarting swss${DEV:+@$DEV} to recover ${SERVICE}$DEV with a cold start..."
+        /bin/systemctl --no-block restart "swss${DEV:+@$DEV}"
+    fi
 }
