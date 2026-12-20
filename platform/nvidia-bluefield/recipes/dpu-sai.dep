@@ -8,13 +8,17 @@ DEP_FILES := $(SONIC_COMMON_FILES_LIST) $(PLATFORM_PATH)/$(RECIPE_DIR)/dpu-sai.m
 DEP_FILES += $(SONIC_COMMON_BASE_FILES_LIST)
 DEP_FILES += $(filter-out $(SMDEP_PATHS),$(shell git ls-files -- $(SPATH) | grep -Ev ' '))
 
-$(DPU_SAI)_CACHE_MODE := GIT_CONTENT_SHA
+# The released SAI is downloaded with the build user's umask and copied into the
+# syncd image, so only cache a SAI built from source (see sdk.dep).
+DPU_SAI_CACHE_MODE := $(if $(DPU_SAI_SOURCE_BASE_URL),GIT_CONTENT_SHA,none)
+
+$(DPU_SAI)_CACHE_MODE := $(DPU_SAI_CACHE_MODE)
 $(DPU_SAI)_DEP_FLAGS := $(SONIC_COMMON_FLAGS_LIST)
 $(DPU_SAI)_DEP_FILES := $(filter-out $(SLINKS),$(DEP_FILES))
 $(DPU_SAI)_SMDEP_FILES := $(filter-out $(SLINKS),$(SMDEP_FILES))
 $(DPU_SAI)_SMDEP_PATHS := $(SMDEP_PATHS)
 
-$(DPU_SAI_DBGSYM)_CACHE_MODE := GIT_CONTENT_SHA
+$(DPU_SAI_DBGSYM)_CACHE_MODE := $(DPU_SAI_CACHE_MODE)
 $(DPU_SAI_DBGSYM)_DEP_FLAGS := $(SONIC_COMMON_FLAGS_LIST)
 $(DPU_SAI_DBGSYM)_DEP_FILES := $(filter-out $(SLINKS),$(DEP_FILES))
 $(DPU_SAI_DBGSYM)_SMDEP_FILES := $(filter-out $(SLINKS),$(SMDEP_FILES))
