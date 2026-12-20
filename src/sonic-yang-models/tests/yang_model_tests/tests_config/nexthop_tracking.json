@@ -1,0 +1,61 @@
+{
+    "NEXTHOP_TRACKING_VALID": {
+        "sonic-nexthop-tracking:sonic-nexthop-tracking": {
+            "sonic-nexthop-tracking:NEXTHOP_TRACKING": {
+                "NEXTHOP_TRACKING_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "ipv4_resolve_via_default": true,
+                        "ipv6_resolve_via_default": false
+                    }
+                ]
+            }
+        }
+    },
+    "NEXTHOP_TRACKING_USER_VRF_VALID": {
+        "sonic-vrf:sonic-vrf": {
+            "sonic-vrf:VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "Vrf_blue"
+                    }
+                ]
+            }
+        },
+        "sonic-nexthop-tracking:sonic-nexthop-tracking": {
+            "sonic-nexthop-tracking:NEXTHOP_TRACKING": {
+                "NEXTHOP_TRACKING_LIST": [
+                    {
+                        "vrf_name": "Vrf_blue",
+                        "ipv4_resolve_via_default": false,
+                        "ipv6_resolve_via_default": true
+                    }
+                ]
+            }
+        }
+    },
+    "NEXTHOP_TRACKING_VRF_NOT_EXIST": {
+        "sonic-nexthop-tracking:sonic-nexthop-tracking": {
+            "sonic-nexthop-tracking:NEXTHOP_TRACKING": {
+                "NEXTHOP_TRACKING_LIST": [
+                    {
+                        "vrf_name": "Vrf_red",
+                        "ipv4_resolve_via_default": true
+                    }
+                ]
+            }
+        }
+    },
+    "NEXTHOP_TRACKING_INVALID_BOOLEAN": {
+        "sonic-nexthop-tracking:sonic-nexthop-tracking": {
+            "sonic-nexthop-tracking:NEXTHOP_TRACKING": {
+                "NEXTHOP_TRACKING_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "ipv6_resolve_via_default": "yes"
+                    }
+                ]
+            }
+        }
+    }
+}
