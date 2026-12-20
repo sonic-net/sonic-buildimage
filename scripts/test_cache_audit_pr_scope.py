@@ -198,17 +198,34 @@ class DepFilesAliasingTest(unittest.TestCase):
                 ]
             return lines + [f"$({package})_DEP_FILES := $(DEP_FILES)", ""]
 
+        def submodule_section(package, reset_spath=True):
+            lines = []
+            if reset_spath:
+                lines += [
+                    f"SPATH := $($({package})_SRC_PATH)",
+                    "DEP_FILES := $(SONIC_COMMON_FILES_LIST)",
+                    "SMDEP_FILES := $(addprefix $(SPATH)/,"
+                    "$(shell cd $(SPATH) && git ls-files))",
+                ]
+            return lines + [
+                f"$({package})_DEP_FILES := $(DEP_FILES)",
+                f"$({package})_SMDEP_FILES := $(SMDEP_FILES)",
+                "",
+            ]
+
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "example.mk").write_text("".join(
                 f"$({package})_SRC_PATH = $(SRC_PATH)/{package.lower()}\n"
-                for package in ("A", "B", "C", "D")
+                for package in ("A", "B", "C", "D", "E", "F")
             ), encoding="utf-8")
             (root / "example.dep").write_text("\n".join(
                 section("A")
                 + section("B", rebuild=False)
                 + section("C")
                 + section("D", reset_spath=False, rebuild=False)
+                + submodule_section("E")
+                + submodule_section("F", reset_spath=False)
             ), encoding="utf-8")
             harness = """
 REPO_ROOT=$(pwd)
@@ -234,6 +251,7 @@ add_finding() { printf 'FINDING:%s\\n' "$3"; }
             {
                 "FINDING:DEP_FILES aliasing — $(B)_DEP_FILES reuses SPATH from $(A)_SRC_PATH",
                 "FINDING:DEP_FILES aliasing — $(D)_DEP_FILES reuses SPATH from $(C)_SRC_PATH",
+                "FINDING:DEP_FILES aliasing — $(F)_SMDEP_FILES reuses SPATH from $(E)_SRC_PATH",
             },
         )
 
