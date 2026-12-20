@@ -37,6 +37,7 @@
       - [5.3.8.1 Readiness-gated boot-time sequence (example: port readiness)](#5381-readiness-gated-boot-time-sequence-example-port-readiness)
       - [5.3.8.2 Non-readiness-gated boot-time sequence](#5382-non-readiness-gated-boot-time-sequence)
       - [5.3.8.3 Readiness transition wake-up](#5383-readiness-transition-wake-up)
+      - [5.3.8.4 Warm restart behavior](#5384-warm-restart-behavior)
     - [5.3.9 Notification inventory](#539-notification-inventory)
     - [5.3.10 Priority, Fairness, and Queue Policy](#5310-priority-fairness-and-queue-policy)
     - [5.3.11 Validation and Unit Test Coverage](#5311-validation-and-unit-test-coverage)
@@ -635,7 +636,8 @@ Behavior:
 - After releasing the mutex, `enqueue()` wakes the main loop with the consumer's `SelectableEvent` (eventfd), but only if the message was admitted. A message dropped by the op allowlist leaves the queue unchanged and does not wake the main loop. A dedup hit still counts as admitted.
 - `readData()` only drains the eventfd counter. Several `enqueue()` calls made before the main loop wakes collapse into one wake-up, and one `pops()` drains up to `DEFAULT_NC_POP_BATCH_SIZE` entries.
 - `enqueue()` never throws, so a failure cannot propagate into the libsairedis callback thread. On a Redis-subscribed consumer it logs and drops.
-- `getFd()`, `hasData()`, `hasCachedData()` (`size() > 1`), `pops()`, statistics, and the op allowlist are the existing members and behave the same as for a Redis consumer.
+- `getFd()`, `hasData()`, `hasCachedData()` (`size() > 1`), statistics, and the op allowlist are the existing members and behave the same as for a Redis consumer.
+- `pops()` differs in how much it returns per call. The in-process `pops()` returns at most `DEFAULT_NC_POP_BATCH_SIZE` entries. The Redis `pops()` empties its whole internal queue before it checks the batch size, and stops reading more from the socket once the batch size is reached. Entries left in an in-process queue are processed by the next `pops()` call ([Section 5.3.10](#5310-priority-fairness-and-queue-policy)).
 
 **`sonic-swss`: op-to-consumer registry and callbacks**. `orchagent/notifications.{h,cpp}` holds a small registry from SAI notification op to the in-process consumer that owns it.
 
@@ -729,6 +731,8 @@ void on_fdb_event(uint32_t count, sai_fdb_event_notification_data_t *data)
 #### 5.3.7 Main-loop Integration
 
 The in-process `NotificationConsumer` is a `Selectable` (through its eventfd). The owning orch wraps it in the same `Notifier` executor it uses for the Redis consumer, so the existing `OrchDaemon::start()` `Select` loop dispatches it like any other selectable. For the end-to-end flow, see [Section 5.3.2](#532-option-3-flow), [Section 5.3.3](#533-option-3-sequence), and [Section 5.3.4](#534-notification-dispatch-path-comparison-non-zmq-option-2-and-option-3).
+
+The in-process consumer is also serviced outside `Select`. After each executor runs, `OrchDaemon::start()` calls `doTask()` on every orch, which drains the orch's `Notifier` when its consumer has data. An in-process entry is available to this pass as soon as `enqueue()` returns. A Redis entry is available only after `Select` selects the consumer and reads the entry from the socket. This pass is skipped while the optional ring buffer (`orchagent -R`) has pending work.
 
 **Thread handoff.** In ZMQ mode, the `orchagent` libsairedis callback runs on the libsairedis ZMQ notification thread. That callback must not call Orch handler logic directly. Instead, it calls `dispatchSaiNotification()`, which `enqueue()`s into the in-process consumer for that op. If the entry is admitted, `enqueue()` wakes the main loop through the consumer's eventfd. The enqueue path is defined in [Section 5.3.6](#536-implementation-notes). After `enqueue()`, the readiness gate, `pops()`, and handler all run on the `orchagent` main thread. Three small mutexes are involved:
 
@@ -843,7 +847,7 @@ sequenceDiagram
 
 ##### 5.3.8.3 Readiness transition wake-up
 
-A consumer that holds a **single** entry queued before readiness is not re-selected once the gate starts passing, because `hasCachedData()` is `size() > 1` and `readData()` has already drained the wake-up. A notification enqueued **before** readiness can therefore remain at queue depth **1** after the gate starts passing until another wake-up occurs.
+A consumer that holds a **single** entry queued before readiness is not re-selected once the gate starts passing, because `hasCachedData()` is `size() > 1` and `readData()` has already drained the wake-up. A notification enqueued **before** readiness can therefore remain at queue depth **1** after the gate starts passing until another wake-up occurs or another executor runs and the `doTask()` pass drains it ([Section 5.3.7](#537-main-loop-integration)).
 
 The in-process path therefore needs an **explicit readiness-transition wake-up** when the owning readiness condition becomes true:
 
@@ -882,7 +886,15 @@ void wakeSaiNotificationConsumers()
 }
 ```
 
-Without this wake-up, the in-process path can stall indefinitely after boot even though `allPortsReady()` is true. New `enqueue()` calls still work because `enqueue()` also notifies the eventfd when it admits a message.
+The wake-up is a safeguard and latency optimization, not a correctness fix. Without it, the held entry is still processed the next time any executor runs, because the per-iteration `doTask()` pass drains every `Notifier` ([Section 5.3.7](#537-main-loop-integration)). The wake-up makes sure the entry is processed promptly when readiness changes, without waiting for unrelated main-loop activity. New `enqueue()` calls also wake the main loop, because `enqueue()` notifies the eventfd when it admits a message.
+
+##### 5.3.8.4 Warm restart behavior
+
+Option 3 does not change the warm restore sequence in `OrchDaemon::warmRestoreAndSyncUp()`. No step is added, removed, or reordered.
+
+The difference is when notifications that arrive during warm restore are processed. The in-process consumers are registered in the orch constructors, before warm restore starts. In ZMQ mode, a notification that SAI delivers during warm restore is enqueued directly into the owning consumer's internal queue. Warm restore runs three `doTask()` passes over all orchs before restore validation, and these passes reach that consumer through `Notifier::drain()` ([Section 5.3.7](#537-main-loop-integration)), so the owning orch can process the notification during warm restore, subject to its existing readiness gate. On the Redis path (non-ZMQ mode and Option 2), the same notification stays in the Redis socket because `Select` does not run during warm restore. It is read and processed after `OrchDaemon::start()` enters its `Select` loop.
+
+This changes timing only. The same `doTask(NotificationConsumer&)` handler and readiness gate process the notification on the Option 3 in-process path and on the Redis path. A gated notification, such as `port_state_change` or `fdb_event`, is still held until `allPortsReady()` is true. Notification consumers are not part of the pending tasks that `warmRestoreValidation()` checks, so an entry still held in an in-process queue does not affect validation.
 
 #### 5.3.9 Notification inventory
 
@@ -928,9 +940,9 @@ Each **Enqueue** or **Migrate to notification queue** row needs two changes: the
 
 #### 5.3.10 Priority, Fairness, and Queue Policy
 
-**Priority.** Every in-process consumer uses Select priority 100, the same as the Redis consumer. That ranks notification executors ahead of route consumers (priority 5) but not ahead of each other. Priority does not preempt a running executor, so a `ZmqRouteConsumer::execute()` that drains route updates until empty can still delay notification processing until it completes. This is the same on the Redis path. Per-op priority tiers are follow-on work ([Section 5.3.14](#5314-follow-on-work) item 1).
+**Priority.** Every in-process consumer uses Select priority 100, the same as the Redis consumer. That ranks notification executors ahead of route consumers (priority 5) but not ahead of each other. Priority does not preempt a running executor, so a `ZmqRouteConsumer::execute()` that drains route updates until empty can still delay notification processing until it completes. This is the same on the Redis path. Select priority applies only when `Select` dispatches the consumer. The `doTask()` pass after each executor ([Section 5.3.7](#537-main-loop-integration)) services in-process queues in `m_orchList` order without going through `Select` priority, so in-process entries can be processed slightly sooner than Redis entries, which wait for `Select`. Per-op priority tiers are follow-on work ([Section 5.3.14](#5314-follow-on-work) item 1).
 
-**Fairness.** Each consumer's `doTask()` takes at most `DEFAULT_NC_POP_BATCH_SIZE` entries per `pops()`, or one entry per `pop()`. While more than one entry remains, `hasCachedData()` keeps the consumer ready for another pass, and other ready executors of the same priority run in between. `Select` breaks ties with `last_used_time`, as it does for Redis `NotificationConsumer` executors. This avoids the route-consumer pattern of draining an entire backlog in one `execute()` call (see `ZmqRouteConsumer`).
+**Fairness.** Each in-process consumer's `doTask()` takes at most `DEFAULT_NC_POP_BATCH_SIZE` entries per `pops()`, or one entry per `pop()`. A Redis `pops()` can return more, because it empties its internal queue before it checks the batch size ([Section 5.3.6](#536-implementation-notes)). While more than one entry remains, `hasCachedData()` keeps the consumer ready for another pass, and other ready executors of the same priority run in between. `Select` breaks ties with `last_used_time`, as it does for Redis `NotificationConsumer` executors. This avoids the route-consumer pattern of draining an entire backlog in one `execute()` call (see `ZmqRouteConsumer`).
 
 **Queue policy.** The per-op policies are in the [Section 5.3.9](#539-notification-inventory) table, and the owning orch chooses each one as described in [Section 5.3.6](#536-implementation-notes). The policy follows Redis behavior: coalesce only where the Redis consumer already coalesces, and preserve arrival order where Redis uses FIFO. A per-key last-value cache is not used. It would coalesce by object key rather than by identical payload, and notifications for the same object can carry different state (for example port oper-state transitions, FDB learn versus age, and BFD session states) that the owning orch must observe.
 
@@ -964,7 +976,8 @@ Unit tests cover both repositories.
 - Compared with Option 2, avoids the Redis re-post for migrated notifications and can reduce notification latency. The JSON build and parse remain ([Section 5.3.14](#5314-follow-on-work) item 5).
 - Orch logic runs only on the `orchagent` main loop. The libsairedis callback thread only builds the message and enqueues it.
 - Reuses the existing `NotificationConsumer`, `Notifier`, `doTask(NotificationConsumer&)` handlers, and readiness gates. Each orch needs only a small change (consumer factory plus registration).
-- The same consumer class serves ZMQ and non-ZMQ mode, so topology (per-consumer queues), coalescing policy (LruDedup or FIFO), allowlist, statistics, and Select priority match Redis by construction.
+- The same consumer class serves ZMQ and non-ZMQ mode, so topology (per-consumer queues), coalescing policy (LruDedup or FIFO), allowlist, statistics, and Select priority value match Redis by construction.
+- In-process entries can also be processed by the `doTask()` pass after each executor, without waiting for `Select` ([Section 5.3.7](#537-main-loop-integration)), so they can be serviced slightly sooner than on the Redis path.
 
 #### 5.3.13 Cons
 
