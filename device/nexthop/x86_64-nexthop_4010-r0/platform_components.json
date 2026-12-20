@@ -9,7 +9,8 @@
                 "TPM": {},
                 "NVMe": {},
                 "PSU1": {},
-                "PSU2": {}
+                "PSU2": {},
+                "MGMT_SWITCH": {}
             }
         }
     }
