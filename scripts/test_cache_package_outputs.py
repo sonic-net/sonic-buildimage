@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -205,6 +206,73 @@ show:
                         self.assertEqual(enabled, "/", package)
                     elif kind == "built":
                         self.assertEqual(enabled, "enabled/enabled", package)
+
+
+class PlatformModuleSelectionTest(unittest.TestCase):
+    def test_bluefield_drivers_override_same_named_in_tree_modules(self):
+        search = os.pathsep.join((os.environ["PATH"], "/usr/sbin", "/sbin"))
+        tools = {
+            name: shutil.which(name, path=search)
+            for name in ("gcc", "depmod", "dh_installdirs")
+        }
+        missing = sorted(name for name, path in tools.items() if not path)
+        if missing:
+            self.skipTest("missing " + ", ".join(missing))
+        kversion = "6.12.0-fixture"
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            package = work / "package"
+            shutil.copytree(
+                ROOT / "platform/nvidia-bluefield/bluefield-platform-modules/debian",
+                package / "debian",
+            )
+            drivers = package / "drivers"
+            drivers.mkdir()
+            for name in ("sdhci-of-dwcmshc", "mlxbf-bootctl"):
+                modinfo = name.replace("-", "_")
+                subprocess.run(
+                    [tools["gcc"], "-c", "-x", "c", "-", "-o",
+                     str(drivers / f"{name}.ko")],
+                    input='__attribute__((section(".modinfo"), used)) static '
+                          f'const char name[] = "name={modinfo}";\n',
+                    text=True, check=True, capture_output=True,
+                )
+            subprocess.run(
+                ["make", "-s", "-f", "debian/rules", "override_dh_auto_install",
+                 f"KVERSION={kversion}"],
+                cwd=package, env=dict(os.environ, DEB_HOST_ARCH="arm64"),
+                text=True, check=True, capture_output=True,
+            )
+            installed = package / "debian/bluefield-platform-modules"
+            # depmod keeps the first equal-priority module in directory order.
+            for platform_first in (False, True):
+                with self.subTest(platform_first=platform_first):
+                    root = work / f"root-{platform_first}"
+                    modules = root / "lib/modules" / kversion
+                    in_tree = modules / "kernel/drivers/mmc/host"
+
+                    def install_in_tree():
+                        in_tree.mkdir(parents=True)
+                        shutil.copy(drivers / "sdhci-of-dwcmshc.ko", in_tree)
+
+                    def install_platform():
+                        shutil.copytree(
+                            installed / "lib/modules" / kversion / "extra",
+                            modules / "extra",
+                        )
+
+                    order = (install_in_tree, install_platform)
+                    for install in (order[::-1] if platform_first else order):
+                        install()
+                    subprocess.run(
+                        [tools["depmod"], "-b", str(root),
+                         "-C", str(installed / "lib/depmod.d"), kversion],
+                        text=True, check=True, capture_output=True,
+                    )
+                    self.assertIn(
+                        "extra/sdhci-of-dwcmshc.ko:",
+                        (modules / "modules.dep").read_text().splitlines(),
+                    )
 
 
 if __name__ == "__main__":
