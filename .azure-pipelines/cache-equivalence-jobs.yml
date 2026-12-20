@@ -14,6 +14,12 @@ parameters:
 - name: reuseFreshA
   type: object
   default: {}
+- name: reuseBuildId
+  type: number
+  default: 0
+- name: reuseABuildId
+  type: number
+  default: 0
 - name: tree
   type: string
   values: [A, B, C, compare]
@@ -81,7 +87,8 @@ jobs:
       - template: cache-equivalence-compare-steps.yml
         parameters:
           sourceVersion: ${{ parameters.sourceVersion }}
-          freshABuildId: $(freshABuildId)
+          reuseBuildId: ${{ parameters.reuseBuildId }}
+          reuseABuildId: ${{ parameters.reuseABuildId }}
     - ${{ else }}:
       - template: cache-equivalence-steps.yml
         parameters:
@@ -124,7 +131,8 @@ jobs:
       - template: cache-equivalence-compare-steps.yml
         parameters:
           sourceVersion: ${{ parameters.sourceVersion }}
-          freshABuildId: $(freshABuildId)
+          reuseBuildId: ${{ parameters.reuseBuildId }}
+          reuseABuildId: ${{ parameters.reuseABuildId }}
     - ${{ else }}:
       - template: cache-equivalence-steps.yml
         parameters:
@@ -160,7 +168,8 @@ jobs:
       - template: cache-equivalence-compare-steps.yml
         parameters:
           sourceVersion: ${{ parameters.sourceVersion }}
-          freshABuildId: $(freshABuildId)
+          reuseBuildId: ${{ parameters.reuseBuildId }}
+          reuseABuildId: ${{ parameters.reuseABuildId }}
     - ${{ else }}:
       - template: cache-equivalence-steps.yml
         parameters:

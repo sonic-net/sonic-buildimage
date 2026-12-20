@@ -32,7 +32,7 @@ parameters:
   type: number
   default: 0
 - name: reuseABuildId
-  displayName: Compare only, also reusing fresh A from this build (requires reuseBuildId)
+  displayName: Compare only the selected platforms, also reusing fresh A from this build (requires reuseBuildId)
   type: number
   default: 0
 - name: reuseSourceVersion
@@ -185,28 +185,13 @@ stages:
 - ${{ if ne(parameters.reuseABuildId, 0) }}:
   - stage: Compare
     dependsOn: []
-    variables:
-      buildPlatform: vs
-      arch: amd64
-      cacheNs: vs
     jobs:
-    - job: compare
-      pool: sonicso1ES-amd64
-      timeoutInMinutes: 180
-      workspace:
-        clean: all
-      steps:
-      - script: |
-          set -euo pipefail
-          if (( REUSED_BC_BUILD <= 0 )); then
-            echo "Comparison-only recovery requires reuseBuildId for original B/C" >&2
-            exit 1
-          fi
-        env:
-          REUSED_BC_BUILD: ${{ parameters.reuseBuildId }}
-        displayName: 'Validate comparison-only recovery selection'
-      - template: cache-equivalence-compare-steps.yml
-        parameters:
-          sourceVersion: ${{ parameters.reuseSourceVersion }}
-          reuseBuildId: ${{ parameters.reuseBuildId }}
-          reuseABuildId: ${{ parameters.reuseABuildId }}
+    - template: cache-equivalence-jobs.yml
+      parameters:
+        vsOnly: ${{ parameters.vsOnly }}
+        skipVs: ${{ parameters.skipVs }}
+        platformFilter: ${{ parameters.platformFilter }}
+        sourceVersion: ${{ parameters.reuseSourceVersion }}
+        reuseBuildId: ${{ parameters.reuseBuildId }}
+        reuseABuildId: ${{ parameters.reuseABuildId }}
+        tree: compare

@@ -432,9 +432,23 @@ else:
             step["${{ if eq(parameters.reuseABuildId, 0) }}"] for step in COMPARE
             if "${{ if eq(parameters.reuseABuildId, 0) }}" in step
         )
-        self.assertIn("eq('${{ parameters.freshABuildId }}', '0')", a[0]["condition"])
-        self.assertIn("ne('${{ parameters.freshABuildId }}', '0')", a[1]["condition"])
-        self.assertEqual(a[1]["inputs"]["pipelineId"], "${{ parameters.freshABuildId }}")
+        # A template parameter holding "$(freshABuildId)" is never expanded in
+        # conditions, which selected the specific-build download with ID 0.
+        self.assertIn("eq(variables['freshABuildId'], '0')", a[0]["condition"])
+        self.assertIn("ne(variables['freshABuildId'], '0')", a[1]["condition"])
+        self.assertEqual(a[1]["inputs"]["pipelineId"], "$(freshABuildId)")
+        for job in JOBS:
+            compare = next(
+                step["${{ if eq(parameters.tree, 'compare') }}"][0]
+                for step in job["steps"]
+                if "${{ if eq(parameters.tree, 'compare') }}" in step
+            )
+            self.assertNotIn("freshABuildId", compare["parameters"])
+        recovery = yaml.safe_load(
+            (ROOT / ".azure-pipelines/cache-equivalence-recovery.yml").read_text()
+        )
+        stages = {stage["stage"]: stage for stage in recovery["stages"]}
+        self.assertEqual(stages["Compare"]["variables"]["freshABuildId"], "0")
         self.assertEqual(
             a[1]["inputs"]["artifactName"], "cache-equivalence-treeA-$(cacheNs)",
         )
@@ -566,18 +580,36 @@ command() {
     def test_comparison_only_reuses_a_and_bc_without_any_build_stage(self):
         stages = PIPELINE["stages"][2]["${{ if ne(parameters.reuseABuildId, 0) }}"]
         self.assertEqual([stage["stage"] for stage in stages], ["Compare"])
-        job = stages[0]["jobs"][0]
-        self.assertEqual(job["workspace"]["clean"], "all")
-        steps = job["steps"]
-        script = script_named("Validate comparison-only", steps)
+        parameters = stages[0]["jobs"][0]["parameters"]
+        self.assertEqual(parameters["tree"], "compare")
+        for name in ("vsOnly", "skipVs", "platformFilter", "reuseBuildId",
+                     "reuseABuildId"):
+            self.assertEqual(parameters[name], "${{ parameters." + name + " }}")
+        self.assertEqual(
+            parameters["sourceVersion"], "${{ parameters.reuseSourceVersion }}",
+        )
+        for job in JOBS:
+            with self.subTest(job=job["job"]):
+                self.assertEqual(job["workspace"]["clean"], "all")
+                compare = next(
+                    step["${{ if eq(parameters.tree, 'compare') }}"][0]
+                    for step in job["steps"]
+                    if "${{ if eq(parameters.tree, 'compare') }}" in step
+                )
+                for name in ("reuseBuildId", "reuseABuildId"):
+                    self.assertEqual(
+                        compare["parameters"][name],
+                        "${{ parameters." + name + " }}",
+                    )
+        validation = next(
+            step["${{ if ne(parameters.reuseABuildId, 0) }}"] for step in COMPARE
+            if "${{ if ne(parameters.reuseABuildId, 0) }}" in step
+        )
+        script = script_named("Validate comparison-only", validation)
         result = self.run_script(script, REUSED_BC_BUILD="0")
         self.assertNotEqual(result.returncode, 0)
         result = self.run_script(script, REUSED_BC_BUILD="1303408")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            steps[1]["parameters"]["reuseABuildId"],
-            "${{ parameters.reuseABuildId }}",
-        )
         a = next(
             step["${{ else }}"][0]["inputs"] for step in COMPARE
             if "${{ else }}" in step

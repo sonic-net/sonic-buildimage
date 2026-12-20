@@ -242,10 +242,13 @@ Recovery does not rerun the independent audit or claim it as current-run proof.
 If all three build artifacts already exist with matching provenance, also set
 `reuseABuildId` to the run containing fresh A. This selects **comparison only**:
 no audit, image build or package build runs. `reuseBuildId` still selects B/C;
-`reuseSourceVersion` remains the original package SHA. The current pipeline
-revision supplies comparison tooling. All three original manifests and file
-hashes are verified unchanged before a new fresh A/B baseline and A/C report
-are generated. `reuseSlaveImages` is not needed when no image is rebuilt.
+`reuseSourceVersion` remains the original package SHA. Unlike A-only recovery,
+comparison only is not limited to VS: `platformFilter`, `vsOnly` and `skipVs`
+select namespaces as in a normal run, so list only namespaces the reused runs
+built. The current pipeline revision supplies comparison tooling. All three
+original manifests and file hashes are verified unchanged before a new fresh
+A/B baseline and A/C report are generated. `reuseSlaveImages` is not needed when
+no image is rebuilt.
 
 Comparison jobs check their extraction prerequisites before downloading build
 artifacts. Missing wheel, squashfs, disk-image, partition, ext filesystem and

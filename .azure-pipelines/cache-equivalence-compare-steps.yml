@@ -8,14 +8,22 @@ parameters:
 - name: reuseABuildId
   type: number
   default: 0
-- name: freshABuildId
-  type: string
-  default: '0'
 
 steps:
 - template: cache-equivalence-checkout.yml
   parameters:
     submodules: false
+
+- ${{ if ne(parameters.reuseABuildId, 0) }}:
+  - script: |
+      set -euo pipefail
+      if (( REUSED_BC_BUILD <= 0 )); then
+        echo "Comparison-only recovery requires reuseBuildId for original B/C" >&2
+        exit 1
+      fi
+    env:
+      REUSED_BC_BUILD: ${{ parameters.reuseBuildId }}
+    displayName: 'Validate comparison-only recovery selection'
 
 - script: |
     set -euo pipefail
@@ -40,18 +48,19 @@ steps:
     done
   displayName: 'Prepare and verify comparison prerequisites'
 
+# Matrix variables are not macro-expanded in conditions; read them at runtime.
 - ${{ if eq(parameters.reuseABuildId, 0) }}:
   - download: current
     artifact: cache-equivalence-treeA-$(cacheNs)
-    condition: and(succeeded(), eq('${{ parameters.freshABuildId }}', '0'))
+    condition: and(succeeded(), eq(variables['freshABuildId'], '0'))
   - task: DownloadPipelineArtifact@2
-    condition: and(succeeded(), ne('${{ parameters.freshABuildId }}', '0'))
+    condition: and(succeeded(), ne(variables['freshABuildId'], '0'))
     inputs:
       buildType: specific
       project: $(System.TeamProject)
       definition: $(System.DefinitionId)
       buildVersionToDownload: specific
-      pipelineId: ${{ parameters.freshABuildId }}
+      pipelineId: $(freshABuildId)
       allowFailedBuilds: true
       artifactName: cache-equivalence-treeA-$(cacheNs)
       targetPath: $(Pipeline.Workspace)/cache-equivalence-treeA-$(cacheNs)

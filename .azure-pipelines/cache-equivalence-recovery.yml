@@ -79,6 +79,7 @@ stages:
     buildPlatform: vs
     arch: amd64
     cacheNs: vs
+    freshABuildId: '0'
   jobs:
   - job: compare
     pool: sonicso1ES-amd64
