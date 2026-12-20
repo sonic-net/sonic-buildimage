@@ -468,10 +468,8 @@ libbson-dev==1.30.4-1+deb13u5
 libbz2-dev==1.0.8-6
 libc-ares-dev==1.34.9-1~deb13u1
 libc-ares2==1.34.9-1~deb13u1
-libc-bin==2.41-12+deb13u6
 libc-dev-bin==2.41-12+deb13u6
 libc-l10n==2.41-12+deb13u6
-libc6==2.41-12+deb13u6
 libc6-dbg==2.41-12+deb13u6
 libc6-dev==2.41-12+deb13u6
 libc6-dev-i386==2.41-12+deb13u6
@@ -1399,7 +1397,6 @@ libssh-4==0.11.5-0+deb13u1
 libssh2-1-dev==1.11.1-1+deb13u2
 libssh2-1t64==1.11.1-1+deb13u2
 libssl-dev==3.5.10-1~deb13u1
-libssl3t64==3.5.10-1~deb13u1
 libstdc++-14-dev==14.2.0-19
 libstemmer0d==2.2.0-4+b2
 libstrictures-perl==2.000006-1
@@ -1698,7 +1695,6 @@ libzmq3-dev==4.3.5-1+b3
 libzmq5==4.3.5-1+b3
 libzopfli1==1.0.3-3
 libzstd-dev==1.5.7+dfsg-1+deb13u1
-libzstd1==1.5.7+dfsg-1+deb13u1
 libzvbi-common==0.2.44-1
 libzvbi0t64==0.2.44-1
 libzzip-0-13t64==0.13.78+dfsg.1-0.1
@@ -1777,7 +1773,6 @@ openssh-client==1:10.0p1-7+deb13u4
 openssh-server==1:10.0p1-7+deb13u4
 openssh-sftp-server==1:10.0p1-7+deb13u4
 openssl==3.5.10-1~deb13u1
-openssl-provider-legacy==3.5.10-1~deb13u1
 ovmf==2025.02-8+deb13u1
 pahole==1.30-1
 pandoc==3.1.11.1+ds-2
