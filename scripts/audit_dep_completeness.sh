@@ -1850,13 +1850,13 @@ check_dep_files_structural() {
         # (a) aliasing bug: SPATH derived from package X's _SRC_PATH, but another
         #     package Y in the same .dep assigns its DEP_FILES from that shared
         #     SPATH/DEP_FILES while Y has a DIFFERENT source tree (proven below).
-        local spath_owner
-        spath_owner=$(grep -oP 'SPATH[[:space:]]*:?=[[:space:]]*\$\(\$\(\K[A-Z0-9_]+(?=\)_SRC_PATH)' "$dep_file" | head -1)
-        if [[ -n "$spath_owner" && -f "$mk_file" ]]; then
-            local owner_dir; owner_dir=$(pkg_var_src_dir "$mk_file" "$spath_owner")
-            local pv
-            while IFS= read -r pv; do
+        #     A .dep may reassign SPATH per section, so pair Y with the SPATH its
+        #     DEP_FILES were built from rather than the file's first SPATH.
+        if [[ -f "$mk_file" ]]; then
+            local pv spath_owner
+            while read -r pv spath_owner; do
                 [[ -z "$pv" || "$pv" == "$spath_owner" ]] && continue
+                local owner_dir; owner_dir=$(pkg_var_src_dir "$mk_file" "$spath_owner")
                 local y_dir; y_dir=$(pkg_var_src_dir "$mk_file" "$pv")
                 # Only flag when BOTH resolve and Y's tree is neither the owner's
                 # tree nor a subdir of it (so SPATH genuinely misses Y's source).
@@ -1867,7 +1867,20 @@ check_dep_files_structural() {
                     "Recompute git ls-files from \$($pv)_SRC_PATH for \$($pv)_DEP_FILES" \
                     "$dep_file"
                 ((found++))
-            done < <(grep -oP '^\s*\$\(\K[A-Z0-9_]+(?=\)_DEP_FILES[[:space:]]*:?=[[:space:]]*.*\$\((DEP_FILES|SPATH)\))' "$dep_file" | sort -u)
+            done < <(awk '
+                /SPATH[[:space:]]*:?=[[:space:]]*\$\(\$\([A-Z0-9_]+\)_SRC_PATH/ {
+                    spath = $0
+                    sub(/.*SPATH[[:space:]]*:?=[[:space:]]*\$\(\$\(/, "", spath)
+                    sub(/\).*/, "", spath)
+                }
+                /^[[:space:]]*DEP_FILES[[:space:]]*[:+]?=/ && /\$\(SPATH\)/ { files = spath }
+                /^[[:space:]]*\$\([A-Z0-9_]+\)_DEP_FILES[[:space:]]*:?=/ {
+                    pv = $0
+                    sub(/^[[:space:]]*\$\(/, "", pv)
+                    sub(/\).*/, "", pv)
+                    if ($0 ~ /\$\(SPATH\)/ && spath != "") print pv, spath
+                    else if ($0 ~ /\$\(DEP_FILES\)/ && files != "") print pv, files
+                }' "$dep_file" | sort -u)
         fi
 
         # (c) reassignment bug: a `DEP_FILES :=` AFTER the first whose RHS neither

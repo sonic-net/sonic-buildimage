@@ -179,5 +179,64 @@ add_finding() { printf 'FINDING:%s:%s\\n' "$1" "$2"; }
         )
 
 
+class DepFilesAliasingTest(unittest.TestCase):
+    """Check 15a: a package's DEP_FILES hashing another package's source."""
+
+    def test_package_is_paired_with_the_spath_its_dep_files_came_from(self):
+        def source_function(name):
+            body = AUDIT.split(f"\n{name}() {{", 1)[1].split("\n}\n", 1)[0]
+            return f"{name}() {{{body}\n}}\n"
+
+        def section(package, reset_spath=True, rebuild=True):
+            lines = []
+            if reset_spath:
+                lines.append(f"SPATH := $($({package})_SRC_PATH)")
+            if rebuild:
+                lines += [
+                    "DEP_FILES := $(SONIC_COMMON_FILES_LIST)",
+                    "DEP_FILES += $(shell git ls-files -- $(SPATH))",
+                ]
+            return lines + [f"$({package})_DEP_FILES := $(DEP_FILES)", ""]
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "example.mk").write_text("".join(
+                f"$({package})_SRC_PATH = $(SRC_PATH)/{package.lower()}\n"
+                for package in ("A", "B", "C", "D")
+            ), encoding="utf-8")
+            (root / "example.dep").write_text("\n".join(
+                section("A")
+                + section("B", rebuild=False)
+                + section("C")
+                + section("D", reset_spath=False, rebuild=False)
+            ), encoding="utf-8")
+            harness = """
+REPO_ROOT=$(pwd)
+FILTER_PACKAGE=
+all_dep_files() { echo "$REPO_ROOT/example.dep"; }
+is_package_dep() { true; }
+pkg_label() { echo example; }
+add_finding() { printf 'FINDING:%s\\n' "$3"; }
+"""
+            result = subprocess.run(
+                [os.environ.get("BASH", "bash")],
+                input=harness + source_function("pkg_var_src_dir")
+                + source_function("check_dep_files_structural")
+                + "\ncheck_dep_files_structural\n",
+                cwd=root, text=True, encoding="utf-8",
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            {line.split(" (", 1)[0] for line in result.stdout.splitlines()
+             if line.startswith("FINDING:DEP_FILES aliasing")},
+            {
+                "FINDING:DEP_FILES aliasing — $(B)_DEP_FILES reuses SPATH from $(A)_SRC_PATH",
+                "FINDING:DEP_FILES aliasing — $(D)_DEP_FILES reuses SPATH from $(C)_SRC_PATH",
+            },
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
