@@ -114,11 +114,12 @@ def get_machine_info():
 
     return machine_vars
 
-def get_platform(**kwargs):
+def get_platform(*, use_tcp=True, **kwargs):
     """
     Retrieve the device's platform identifier
 
     Args:
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
         config_db: a connected ConfigDBConector object.
             If explicit None provided, this function will not read ConfigDB. This is useful before SonicDBConfig initializing.
             If not provided, this function may implicitly ready ConfigDB.
@@ -155,12 +156,15 @@ def get_platform(**kwargs):
             return None
     else:
         config_db = None
-    return get_localhost_info('platform', config_db=config_db)
+    return get_localhost_info('platform', config_db=config_db, use_tcp=use_tcp)
 
 
-def get_hwsku():
+def get_hwsku(*, use_tcp=True):
     """
     Retrieve the device's hardware SKU identifier
+
+    Args:
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
 
     Returns:
         A string containing the device's hardware SKU identifier
@@ -179,7 +183,7 @@ def get_hwsku():
     # The slot is unsynchronized on purpose: racing threads may both perform the
     # read, but they store the same value, so the interleaving does not matter.
     if not hwsku_info:
-        hwsku_info = get_localhost_info('hwsku')
+        hwsku_info = get_localhost_info('hwsku', use_tcp=use_tcp)
 
     return hwsku_info
 
@@ -393,15 +397,18 @@ def get_chassis_db_conf_file_path():
     return None
 
 
-def get_path_to_platform_dir():
+def get_path_to_platform_dir(*, use_tcp=True):
     """
     Retreives the paths to the device's platform directory
+
+    Args:
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
 
     Returns:
         A string containing the path to the platform directory of the device
     """
     # Get platform
-    platform = get_platform()
+    platform = get_platform(use_tcp=use_tcp)
 
     # Determine whether we're running in a container or on the host
     platform_path_host = os.path.join(HOST_DEVICE_PATH, platform)
@@ -542,10 +549,13 @@ def get_path_to_fabric_port_config_file(hwsku=None, asic=None):
     return None
 
 
-def get_paths_to_platform_and_hwsku_dirs():
+def get_paths_to_platform_and_hwsku_dirs(*, use_tcp=True):
     """
     Retreives the paths to the device's platform and hardware SKU data
     directories
+
+    Args:
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
 
     Returns:
         A tuple of two strings, the first containing the path to the platform
@@ -554,17 +564,17 @@ def get_paths_to_platform_and_hwsku_dirs():
     """
 
     # Get Platform path first
-    platform_path = get_path_to_platform_dir()
+    platform_path = get_path_to_platform_dir(use_tcp=use_tcp)
 
     # Get hwsku
-    hwsku = get_hwsku()
+    hwsku = get_hwsku(use_tcp=use_tcp)
 
     hwsku_path = os.path.join(platform_path, hwsku)
 
     return (platform_path, hwsku_path)
 
 
-def get_path_to_port_config_file(hwsku=None, asic=None):
+def get_path_to_port_config_file(hwsku=None, asic=None, *, use_tcp=True):
     """
     Retrieves the path to the device's port configuration file
 
@@ -573,6 +583,7 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
               initial configuration on the device, the HwSKU is not yet present in ConfigDB.
         asic: a string , asic argument should be passed on multi-ASIC devices only,
               it should be omitted on single-ASIC platforms.
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
 
     Returns:
         A string containing the path the the device's port configuration file
@@ -585,15 +596,15 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
     TODO: refactor sonic-cfggen such that we can remove this check
     """
 
-    platform = get_platform()
+    platform = get_platform(use_tcp=use_tcp)
     if not platform:
         return None
 
     if hwsku:
-        platform_path = get_path_to_platform_dir()
+        platform_path = get_path_to_platform_dir(use_tcp=use_tcp)
         hwsku_path = os.path.join(platform_path, hwsku)
     else:
-        (platform_path, hwsku_path) = get_paths_to_platform_and_hwsku_dirs()
+        (platform_path, hwsku_path) = get_paths_to_platform_and_hwsku_dirs(use_tcp=use_tcp)
 
     port_config_candidates = []
 
