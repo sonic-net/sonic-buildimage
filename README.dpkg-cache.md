@@ -140,7 +140,7 @@ For targeted recovery after a platform-specific fix, set
 namespaces). It filters every A/B/C/comparison matrix, intersected with the
 VS selectors, without weakening provenance or comparison checks. An empty
 list preserves the normal matrix; invalid or empty effective selections fail
-the audit. Use a new immutable package source for code changes, not fresh-A
+the run. Use a new immutable package source for code changes, not fresh-A
 outputs from the previous source. JSON-encode the list as a string when passing
 it in Runs REST API `templateParameters`.
 
@@ -248,7 +248,7 @@ select namespaces as in a normal run, so list only namespaces the reused runs
 built. The current pipeline revision supplies comparison tooling. All three
 original manifests and file hashes are verified unchanged before a new fresh
 A/B baseline and A/C report are generated. `reuseSlaveImages` is not needed when
-no image is rebuilt.
+no image is rebuilt. Invalid or empty effective selections still fail the run.
 
 Comparison jobs check their extraction prerequisites before downloading build
 artifacts. Missing wheel, squashfs, disk-image, partition, ext filesystem and

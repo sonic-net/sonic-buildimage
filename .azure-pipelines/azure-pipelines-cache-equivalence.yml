@@ -84,35 +84,11 @@ stages:
         parameters:
           sourceVersion: ${{ parameters.buildSourceVersion }}
           fetchSource: ${{ ne(parameters.buildSourceVersion, '$(Build.SourceVersion)') }}
-      - script: |
-          python3 - <<'PY'
-          import json
-          import os
-          requested = json.loads(os.environ["PLATFORM_FILTER"])
-          supported = {
-              "vs", "broadcom", "mellanox", "vpp", "alpinevs",
-              "marvell-prestera-arm64", "nvidia-bluefield",
-              "marvell-prestera-armhf",
-          }
-          if not isinstance(requested, list) or any(
-              not isinstance(name, str) or name not in supported
-              for name in requested
-          ):
-              raise SystemExit("platformFilter must list supported cache namespaces")
-          selected = set(requested) if requested else supported
-          if os.environ["VS_ONLY"].lower() == "true":
-              selected &= {"vs"}
-          elif os.environ["SKIP_VS"].lower() == "true":
-              selected -= {"vs"}
-          if not selected:
-              raise SystemExit("Platform selectors select no cache namespaces")
-          print("Selected cache namespaces:", ", ".join(sorted(selected)))
-          PY
-        env:
-          PLATFORM_FILTER: ${{ convertToJson(parameters.platformFilter) }}
-          VS_ONLY: ${{ parameters.vsOnly }}
-          SKIP_VS: ${{ parameters.skipVs }}
-        displayName: 'Validate platform selection'
+      - template: cache-equivalence-platform-selection.yml
+        parameters:
+          vsOnly: ${{ parameters.vsOnly }}
+          skipVs: ${{ parameters.skipVs }}
+          platformFilter: ${{ parameters.platformFilter }}
       - script: |
           set -euo pipefail
           audit="$(Build.ArtifactStagingDirectory)/audit"
@@ -186,6 +162,18 @@ stages:
   - stage: Compare
     dependsOn: []
     jobs:
+    # Fail even when the selectors leave every comparison job skipped.
+    - job: validate_platform_selection
+      displayName: 'Validate platform selection'
+      pool: sonicso1ES-amd64
+      timeoutInMinutes: 10
+      steps:
+      - checkout: none
+      - template: cache-equivalence-platform-selection.yml
+        parameters:
+          vsOnly: ${{ parameters.vsOnly }}
+          skipVs: ${{ parameters.skipVs }}
+          platformFilter: ${{ parameters.platformFilter }}
     - template: cache-equivalence-jobs.yml
       parameters:
         vsOnly: ${{ parameters.vsOnly }}

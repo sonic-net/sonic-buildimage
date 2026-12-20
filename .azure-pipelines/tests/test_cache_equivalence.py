@@ -33,6 +33,9 @@ COMPARE = yaml.safe_load(
 CHECKOUT = yaml.safe_load(
     (ROOT / ".azure-pipelines/cache-equivalence-checkout.yml").read_text()
 )["steps"]
+PLATFORM_SELECTION = yaml.safe_load(
+    (ROOT / ".azure-pipelines/cache-equivalence-platform-selection.yml").read_text()
+)["steps"]
 SPEC = importlib.util.spec_from_file_location(
     "cache_equivalence_artifacts",
     ROOT / ".azure-pipelines/cache_equivalence_artifacts.py",
@@ -400,8 +403,21 @@ else:
                 )
 
     def test_platform_filter_validates_targeted_recovery_and_default_matrix(self):
-        steps = NORMAL_STAGES[0]["jobs"][0]["steps"]
-        script = script_named("Validate platform selection", steps)
+        comparison_only = PIPELINE["stages"][2][
+            "${{ if ne(parameters.reuseABuildId, 0) }}"
+        ][0]["jobs"][0]
+        self.assertNotIn("condition", comparison_only)
+        for steps in (NORMAL_STAGES[0]["jobs"][0]["steps"],
+                      comparison_only["steps"]):
+            selection = next(
+                step for step in steps
+                if step.get("template") == "cache-equivalence-platform-selection.yml"
+            )
+            for name in ("vsOnly", "skipVs", "platformFilter"):
+                self.assertEqual(
+                    selection["parameters"][name], "${{ parameters." + name + " }}",
+                )
+        script = script_named("Validate platform selection", PLATFORM_SELECTION)
         for requested, vs_only, skip_vs, succeeds in (
             ([], "false", "false", True),
             (["mellanox", "nvidia-bluefield"], "false", "true", True),
@@ -580,7 +596,7 @@ command() {
     def test_comparison_only_reuses_a_and_bc_without_any_build_stage(self):
         stages = PIPELINE["stages"][2]["${{ if ne(parameters.reuseABuildId, 0) }}"]
         self.assertEqual([stage["stage"] for stage in stages], ["Compare"])
-        parameters = stages[0]["jobs"][0]["parameters"]
+        parameters = stages[0]["jobs"][1]["parameters"]
         self.assertEqual(parameters["tree"], "compare")
         for name in ("vsOnly", "skipVs", "platformFilter", "reuseBuildId",
                      "reuseABuildId"):
