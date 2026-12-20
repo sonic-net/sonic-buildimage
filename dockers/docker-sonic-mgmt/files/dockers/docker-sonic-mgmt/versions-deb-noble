@@ -17,7 +17,7 @@ cpp==4:13.2.0-7ubuntu1
 cpp-13==13.3.0-6ubuntu2~24.04.2
 cpp-13-x86-64-linux-gnu==13.3.0-6ubuntu2~24.04.2
 cpp-x86-64-linux-gnu==4:13.2.0-7ubuntu1
-curl==8.5.0-2ubuntu10.16
+curl==8.5.0-2ubuntu10.17
 dbus==1.14.10-4ubuntu4.2
 dbus-bin==1.14.10-4ubuntu4.2
 dbus-daemon==1.14.10-4ubuntu4.2
@@ -97,8 +97,8 @@ libcrypt-dev==1:4.4.36-4build1
 libcryptsetup12==2:2.7.0-1ubuntu4.2
 libctf-nobfd0==2.42-4ubuntu2.12
 libctf0==2.42-4ubuntu2.12
-libcurl3t64-gnutls==8.5.0-2ubuntu10.16
-libcurl4t64==8.5.0-2ubuntu10.16
+libcurl3t64-gnutls==8.5.0-2ubuntu10.17
+libcurl4t64==8.5.0-2ubuntu10.17
 libdbus-1-3==1.14.10-4ubuntu4.2
 libdeflate0==1.19-1build1.1
 libdevmapper1.02.1==2:1.02.185-3ubuntu3.2
@@ -131,7 +131,7 @@ libgomp1==14.2.0-4ubuntu2~24.04.2
 libgpm2==1.20.7-11
 libgprofng0==2.42-4ubuntu2.12
 libgssapi-krb5-2==1.20.1-6ubuntu2.12
-libgstreamer1.0-0==1.24.2-1ubuntu0.2
+libgstreamer1.0-0==1.24.2-1ubuntu0.3
 libheif-plugin-aomdec==1.17.6-1ubuntu4.11
 libheif-plugin-aomenc==1.17.6-1ubuntu4.11
 libheif1==1.17.6-1ubuntu4.11
@@ -175,7 +175,7 @@ libpam-cap==1:2.66-5ubuntu2.4
 libpam-systemd==255.4-1ubuntu8.19
 libpcap0.8t64==1.10.4-4.1ubuntu3.2
 libpci3==1:3.10.0-2build1
-libperl5.38t64==5.38.2-3.2ubuntu0.8
+libperl5.38t64==5.38.2-3.2ubuntu0.9
 libpng16-16t64==1.6.43-5ubuntu0.7
 libpolkit-agent-1-0==124-2ubuntu1.24.04.4
 libpolkit-gobject-1-0==124-2ubuntu1.24.04.4
@@ -255,9 +255,9 @@ parallel==20231122+ds-1
 passwd==1:4.13+dfsg1-4ubuntu3.4
 patch==2.7.6-7ubuntu0.24.04.2
 pci.ids==0.0~2024.03.31-1ubuntu0.1
-perl==5.38.2-3.2ubuntu0.8
-perl-base==5.38.2-3.2ubuntu0.8
-perl-modules-5.38==5.38.2-3.2ubuntu0.8
+perl==5.38.2-3.2ubuntu0.9
+perl-base==5.38.2-3.2ubuntu0.9
+perl-modules-5.38==5.38.2-3.2ubuntu0.9
 pinentry-curses==1.2.1-3ubuntu5
 polkitd==124-2ubuntu1.24.04.4
 protobuf-compiler==3.21.12-8.2ubuntu0.4
