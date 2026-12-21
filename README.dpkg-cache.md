@@ -116,6 +116,204 @@ changes the affected key, and that cache restore or rebuild produces the intende
 artifact. Merely clearing the cache or building once with caching disabled does
 not fix an incomplete key.
 
+Sedutil uses a private, target-specific shell wrapper with a `0022` umask so
+directory permissions do not depend on the worker's umask. Its `.dep` tracks
+the wrapper and the configured umask value, invalidating older cached packages
+without changing shared build recipes or other packages' cache keys.
+
+NVIDIA BlueField applies the same wrapper and tracked umask to the SDK and SAI
+packages it downloads. Downloaded and cache-restored `.deb` files then have the
+same mode, while the packages stay cached and keep contributing their keys to
+dependents such as the OFED kernel modules and syncd.
+
+## Scheduled cache-equivalence validation
+
+The separate `Azure.sonic-buildimage.cache-equivalence` pipeline builds two
+uncached trees (A/B) and one cache-reading tree (C), then compares their artifacts
+using an A/B non-determinism baseline. Its default weekly run covers all eight
+platform legs. For an initial manual validation, select `vsOnly: true`; this
+runs the VS A/B/C jobs, comparison, and independent whole-tree audit.
+
+To keep a separately validated VS result and validate only the other seven
+platform legs, use `vsOnly: false` and `skipVs: true`. This excludes VS from
+all A/B/C and comparison matrices; it does not import or relabel the earlier VS
+artifacts. Record that result's original source and run separately.
+`vsOnly: true` takes precedence over `skipVs`. The default remains all eight legs.
+
+For targeted recovery after a platform-specific fix, set
+`platformFilter: [mellanox, nvidia-bluefield]` (or another list of cache
+namespaces). It filters every A/B/C/comparison matrix, intersected with the
+VS selectors, without weakening provenance or comparison checks. An empty
+list preserves the normal matrix; invalid or empty effective selections fail
+the run. Use a new immutable package source for code changes, not fresh-A
+outputs from the previous source. JSON-encode the list as a string when passing
+it in Runs REST API `templateParameters`.
+
+If some fresh A jobs have already completed, `reuseFreshA` can map their cache
+namespaces to the original build IDs. Only those A jobs are skipped; B/C consume
+the original immutable slave locks, and comparison downloads the original A
+trees directly. Both artifacts must exist. Set `buildSourceVersion` to that
+original full source SHA so new A/B/C jobs use the same package source while
+the comparison tools come from the new run. All transferred-artifact, source,
+platform, architecture and generated-input checks still apply; nothing is
+republished or relabeled. For example:
+
+```yaml
+vsOnly: false
+skipVs: true
+buildSourceVersion: <original-full-source-sha>
+reuseFreshA:
+  broadcom: <completed-build-id>
+  mellanox: <completed-build-id>
+```
+
+To produce missing A trees while retained A jobs are still running elsewhere,
+set `freshAOnly: true` and exclude those retained namespaces with `reuseFreshA`.
+This deliberately skips B/C and comparison: it is not equivalence evidence.
+Once all A trees and locks are available, run normally with the completed A
+build IDs in `reuseFreshA`. When using the Runs REST API, JSON-encode the
+`reuseFreshA` object as a string inside `templateParameters`.
+
+A, B, and C run in separate, sequential stages with a 24-hour budget per build
+and clean workspaces. This avoids spending one shared job timeout on three
+image builds, without increasing concurrent demand on the shared agent pools.
+Package concurrency retains the build system's CPU/memory-based default; inner
+Make concurrency is limited to four. A four-CPU worker therefore builds one
+package at a time rather than risking memory exhaustion with parallel packages.
+Initialization receives the selected platform and architecture as well:
+otherwise `make init` defaults to amd64 and leaves an extra amd64 mirror input
+that changes native ARM slave tags even after subsequent ARM configuration.
+
+Completed jobs transfer only comparison inputs (debs/udebs, wheels, Docker
+archives, and installers), preserving their target-relative paths. Compilation
+workspaces are not copied. The comparison job downloads artifacts from the
+current run and verifies every transferred file's SHA256, source revision,
+platform/architecture, generated slave inputs, and immutable slave image IDs.
+Input drift fails validation instead of being misclassified as cache drift.
+The actual executed revision matters: `files/build/versions` points to
+`versions-public`, so updated merge-branch version locks can change slave tags.
+Every job explicitly detaches HEAD at `Build.SourceVersion` before running
+repository scripts; build and audit jobs then initialize submodules at that
+commit's pins. This corrects agent checkouts that resolve a moving PR merge ref
+after a long queue delay. Expected, agent-selected, and pinned revisions are
+recorded in `diagnostics/checkout.txt`.
+
+Cache preflight uses the existing privileged NFS validator, matching the rootful
+Docker daemon's host-path lookup rather than requiring the non-root agent to
+traverse or read `/nfs/dpkg_cache/<namespace>`. The probe resolves automounts and
+rejects missing or non-NFS backing filesystems. It does not create cache
+directories or change their permissions; cache access inside the slave remains
+the responsibility of the existing Make cache initialization. Privileged path
+and mount diagnostics are preserved in `cache-source.txt`, including on failure.
+
+The pipeline uses `MIRROR_SNAPSHOT=y`, matching the official slave publisher's
+APT sources and computed image tags. The default non-snapshot profile computes
+different tags that the official publisher does not supply. All A/B/C builds
+use the same snapshot policy; this does not enable dpkg artifact-cache reads.
+
+The pipeline pulls matching build-slave images and sets
+`SONIC_SLAVE_REQUIRE_PREBUILT=y` to prevent memory-intensive local slave-image
+builds on its workers. The flag is opt-in; other builds retain their existing
+fallback behavior. If a required image is unavailable, build and publish its
+computed tag on a suitably provisioned publisher using the same source,
+architecture, and build options before retrying. Do not substitute an older
+slave image to bypass the prerequisite. Reusing the build environment does not
+enable dpkg artifact caching in A/B.
+
+A selects the computed slave tags once, records their registry digests and
+content-addressed image IDs, and publishes `cache-equivalence-slaves-<namespace>`.
+B/C pull those exact digests and tag the verified content IDs locally before
+configuration. Image IDs are checked again after configuration and compilation.
+This prevents a publisher replacing a tag between jobs from changing the build
+environment silently; matching Dockerfile/version hashes alone are insufficient.
+
+For manual VS recovery only, `reuseBuildId` selects a prior run's completed
+fresh B and cache-restoring C artifacts. Supply `reuseSourceVersion` (their full
+original source SHA) and `reuseSlaveImages`, an object keyed by `bookworm` and
+`trixie`; each entry contains `image` (the original computed local tag) and
+`reference` (the matching registry repository followed by `@sha256:<digest>`).
+Derive registry digests from the original pull logs and verify their image config
+IDs match the manifests; do not resolve today's mutable tags instead.
+Recovery verifies every reused file, identical B/C provenance and C cache
+evidence before building anything. It rebuilds only fresh A, at the original
+package source, with the supplied immutable images. Its generated inputs must
+match B/C before compilation starts. Pipeline tooling stays at the new pipeline
+revision; both revisions and the reused run ID are published separately.
+Compare downloads the recovered A and original B/C without rewriting manifests
+or relaxing any provenance/integrity checks, then creates new baseline/report
+artifacts. A mismatched original A cannot be reused as a valid baseline.
+Recovery does not rerun the independent audit or claim it as current-run proof.
+
+If all three build artifacts already exist with matching provenance, also set
+`reuseABuildId` to the run containing fresh A. This selects **comparison only**:
+no audit, image build or package build runs. `reuseBuildId` still selects B/C;
+`reuseSourceVersion` remains the original package SHA. Unlike A-only recovery,
+comparison only is not limited to VS: `platformFilter`, `vsOnly` and `skipVs`
+select namespaces as in a normal run, so list only namespaces the reused runs
+built. The current pipeline revision supplies comparison tooling. All three
+original manifests and file hashes are verified unchanged before a new fresh
+A/B baseline and A/C report are generated. `reuseSlaveImages` is not needed when
+no image is rebuilt. Invalid or empty effective selections still fail the run.
+
+Comparison jobs check their extraction prerequisites before downloading build
+artifacts. Missing wheel, squashfs, disk-image, partition, ext filesystem and
+ELF tools are installed using noninteractive APT, then checked again. A missing
+tool fails the job rather than generating an incomplete baseline. Baselines
+with extraction errors are not valid proof, even if a report artifact exists.
+
+Every Linux kernel build stamps its own identity into `vmlinux` and
+`System.map`, even from identical sources: the build date, a throwaway
+module-signing key generated for that build, the built-in initramfs file times
+and the build-id. A different key length also moves the two symbols that mark
+the end of the certificate list. `scripts/cache_kernel_identity.py` accepts a
+kernel difference only when every differing byte is one of these. The signing
+certificate must be a single self-signed "Build time autogenerated kernel key";
+recorded sizes and moved symbol addresses must match it. Each build must use
+one consistent date. Any other changed byte, including in code, data or debug
+information, remains a semantic difference.
+
+Installer inspection understands ONIE shell/tar/ZIP payloads and compressed
+qcow2 disks with DOS or GPT partition tables. It never executes installer code
+or mounts a filesystem. Squashfs inspection runs under `fakeroot`, retaining
+ownership, permissions, hardlinks and security xattrs without root privileges.
+All rootfs and ONIE payload members are checked, including nested archives; only
+timestamps and container compression/layout are ignored. Original manifests,
+changed member paths and extraction failures are saved under
+`installer-details/` in each report. Baselines match actual changed members,
+never just an image size or a
+count of changed files. Unreadable/partial payloads are errors, not equivalence.
+Archive decoding requires matching payload magic as well as a recognized
+filename suffix. Plain-text dpkg alternatives records ending in `.gz` are
+compared as raw bytes; recognized but corrupt compressed archives remain errors.
+Failures identify the full nested member path. Seekable ONIE/ZIP members are
+read directly rather than copying the complete ZIP payload to temporary disk.
+Embedded Docker stores are compared through validated image, ordered-layer and
+overlay references, not random storage IDs. Tar hardlink payload-member choice,
+OverlayFS work-whiteout inode names, derived layer-size accounting and Docker's
+recreated host backing-device identity are canonicalized. Payload bytes,
+permissions, owners, xattrs, hardlink groups and individual image-config fields
+remain checked. A redundant copy-up of an unlinked, raw regular file is cosmetic
+only when its complete metadata and content match the nearest visible parent
+file. Whiteouts, opaque or non-directory ancestors, xattrs, hardlink groups and
+intervening changes prevent this normalization; the original copy-up and parent
+paths remain in reference diagnostics. For dpkg checksum manifests, hashes of
+compressed documentation
+absent from the image are derived build metadata; their paths, all present-file
+checksums and all non-documentation checksums remain checked; checksum-record
+ordering is cosmetic. In dpkg `status` and `status-old`, numeric `Installed-Size`
+is derived disk accounting, matching the package comparator's policy; package
+versions, installed state, dependencies and all other fields remain checked.
+Original reference hashes and storage identities are retained in each installer's
+reference diagnostics without exposing image-config scalar values.
+
+A C build with no recorded cache restores fails rather than claiming equivalence.
+Missing comparison reports mean validation did not complete, not that the cache
+passed. Each leg publishes build logs, resource diagnostics, cache-hit evidence,
+under `cache-equivalence-diagnostics-<A|B|C>-<namespace>`. Comparison manifests
+and report availability use `cache-equivalence-diagnostics-compare-<namespace>`.
+Baseline and comparison reports are published only when generated; the
+whole-tree audit runs once in its own job.
+
 ## Leave out a dependency that the recipe does not read
 
 A target's key includes the packages in its dependency lists (`_DEPENDS`,

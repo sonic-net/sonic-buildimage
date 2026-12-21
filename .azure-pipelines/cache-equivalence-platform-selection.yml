@@ -1,0 +1,41 @@
+parameters:
+- name: vsOnly
+  type: boolean
+  default: false
+- name: skipVs
+  type: boolean
+  default: false
+- name: platformFilter
+  type: object
+  default: []
+
+steps:
+- script: |
+    python3 - <<'PY'
+    import json
+    import os
+    requested = json.loads(os.environ["PLATFORM_FILTER"])
+    supported = {
+        "vs", "broadcom", "mellanox", "vpp", "alpinevs",
+        "marvell-prestera-arm64", "nvidia-bluefield",
+        "marvell-prestera-armhf",
+    }
+    if not isinstance(requested, list) or any(
+        not isinstance(name, str) or name not in supported
+        for name in requested
+    ):
+        raise SystemExit("platformFilter must list supported cache namespaces")
+    selected = set(requested) if requested else supported
+    if os.environ["VS_ONLY"].lower() == "true":
+        selected &= {"vs"}
+    elif os.environ["SKIP_VS"].lower() == "true":
+        selected -= {"vs"}
+    if not selected:
+        raise SystemExit("Platform selectors select no cache namespaces")
+    print("Selected cache namespaces:", ", ".join(sorted(selected)))
+    PY
+  env:
+    PLATFORM_FILTER: ${{ convertToJson(parameters.platformFilter) }}
+    VS_ONLY: ${{ parameters.vsOnly }}
+    SKIP_VS: ${{ parameters.skipVs }}
+  displayName: 'Validate platform selection'

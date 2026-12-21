@@ -15,12 +15,13 @@
 # limitations under the License.
 #
 
-SDK_COMMON_FLAGS_LIST = $(SONIC_COMMON_FLAGS_LIST) $(SDK_VERSION) $(SDK_FROM_SRC)
+SDK_COMMON_FLAGS_LIST = $(SONIC_COMMON_FLAGS_LIST) $(SDK_VERSION) $(SDK_FROM_SRC) $(SDK_DOWNLOAD_UMASK)
 SDK_COMMON_FILES_LIST = $(SONIC_COMMON_BASE_FILES_LIST) \
 	$(SONIC_COMMON_FILES_LIST) \
 	$(PLATFORM_PATH)/recipes/sdk.mk \
 	$(PLATFORM_PATH)/recipes/sdk.dep \
-	$(PLATFORM_PATH)/recipes/get_sdk_package_version.sh
+	$(PLATFORM_PATH)/recipes/get_sdk_package_version.sh \
+	scripts/package_build_shell/bash
 
 # OFED
 
@@ -153,6 +154,10 @@ $(DOCA_FLOW_DEV)_DEP_FLAGS := $(SDK_COMMON_FLAGS_LIST)
 $(DOCA_FLOW_DEV)_DEP_FILES := $(DEP_FILES)
 
 # hw-streering
+
+SPATH := $($(LIB_NV_HWS)_SRC_PATH)
+DEP_FILES := $(SDK_COMMON_FILES_LIST)
+DEP_FILES += $(shell git ls-files -- $(SPATH))
 
 $(LIB_NV_HWS)_CACHE_MODE := GIT_CONTENT_SHA
 $(LIB_NV_HWS)_DEP_FLAGS := $(SDK_COMMON_FLAGS_LIST)

@@ -5,6 +5,9 @@ export INSTALL_MOD_DIR:=extra
 KVERSION   ?= $(shell uname -r)
 KERNEL_SRC := /lib/modules/$(KVERSION)
 MOD_SRC_DIR:= $(shell pwd)/drivers
+# depmod otherwise keeps whichever same-named in-tree module it scans first.
+MODULES     = $(sort $(basename $(notdir $(wildcard $(MOD_SRC_DIR)/*.ko))))
+DEPMOD_CONF := debian/bluefield-platform-modules/lib/depmod.d/bluefield-platform-modules.conf
 
 %:
 	dh $@
@@ -12,8 +15,9 @@ MOD_SRC_DIR:= $(shell pwd)/drivers
 override_dh_auto_build:
 
 override_dh_auto_install:
-	dh_installdirs -pbluefield-platform-modules $(KERNEL_SRC)/$(INSTALL_MOD_DIR);
+	dh_installdirs -pbluefield-platform-modules $(KERNEL_SRC)/$(INSTALL_MOD_DIR) lib/depmod.d;
 	cp $(MOD_SRC_DIR)/*.ko debian/bluefield-platform-modules/$(KERNEL_SRC)/$(INSTALL_MOD_DIR); 
+	printf 'override %s * $(INSTALL_MOD_DIR)\n' $(MODULES) > $(DEPMOD_CONF)
 
 override_dh_clean:
 	dh_clean

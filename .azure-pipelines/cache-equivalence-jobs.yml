@@ -1,0 +1,178 @@
+parameters:
+- name: vsOnly
+  type: boolean
+  default: false
+- name: skipVs
+  type: boolean
+  default: false
+- name: sourceVersion
+  type: string
+  default: $(Build.SourceVersion)
+- name: platformFilter
+  type: object
+  default: []
+- name: reuseFreshA
+  type: object
+  default: {}
+- name: reuseBuildId
+  type: number
+  default: 0
+- name: reuseABuildId
+  type: number
+  default: 0
+- name: tree
+  type: string
+  values: [A, B, C, compare]
+
+jobs:
+  # Job conditions run before matrix variables exist; prune reused A rows here.
+  # --- amd64 platforms -------------------------------------------------------
+  - job: equivalence_amd64
+    displayName: 'Cache equivalence (amd64)'
+    pool: sonicso1ES-amd64
+    condition: >-
+      and(succeeded(), ${{ or(
+        and(or(parameters.vsOnly, not(parameters.skipVs)), or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'vs')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.vs, 0), 0))),
+        and(not(parameters.vsOnly), or(
+          and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'broadcom')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.broadcom, 0), 0))),
+          and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'mellanox')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.mellanox, 0), 0))),
+          and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'vpp')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.vpp, 0), 0))),
+          and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'alpinevs')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.alpinevs, 0), 0)))))
+      ) }})
+    timeoutInMinutes: 1440
+    cancelTimeoutInMinutes: 10
+    workspace:
+      clean: all
+    strategy:
+      maxParallel: 3
+      matrix:
+        ${{ if and(or(parameters.vsOnly, not(parameters.skipVs)), or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'vs')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.vs, 0), 0))) }}:
+          vs:
+            buildPlatform: vs
+            arch: amd64
+            cacheNs: vs
+            freshABuildId: ${{ coalesce(parameters.reuseFreshA.vs, 0) }}
+            buildTarget: target/sonic-vs.img.gz
+        ${{ if not(parameters.vsOnly) }}:
+          ${{ if and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'broadcom')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.broadcom, 0), 0))) }}:
+            broadcom:
+              buildPlatform: broadcom
+              arch: amd64
+              cacheNs: broadcom
+              freshABuildId: ${{ coalesce(parameters.reuseFreshA.broadcom, 0) }}
+              buildTarget: target/sonic-broadcom.bin
+          ${{ if and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'mellanox')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.mellanox, 0), 0))) }}:
+            mellanox:
+              buildPlatform: mellanox
+              arch: amd64
+              cacheNs: mellanox
+              freshABuildId: ${{ coalesce(parameters.reuseFreshA.mellanox, 0) }}
+              buildTarget: target/sonic-mellanox.bin
+          ${{ if and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'vpp')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.vpp, 0), 0))) }}:
+            vpp:
+              buildPlatform: vpp
+              arch: amd64
+              cacheNs: vpp
+              freshABuildId: ${{ coalesce(parameters.reuseFreshA.vpp, 0) }}
+              buildTarget: target/sonic-vpp.img.gz
+          ${{ if and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'alpinevs')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA.alpinevs, 0), 0))) }}:
+            alpinevs:
+              buildPlatform: alpinevs
+              arch: amd64
+              cacheNs: alpinevs
+              freshABuildId: ${{ coalesce(parameters.reuseFreshA.alpinevs, 0) }}
+              buildTarget: target/sonic-alpinevs.img.gz
+    steps:
+    - ${{ if eq(parameters.tree, 'compare') }}:
+      - template: cache-equivalence-compare-steps.yml
+        parameters:
+          sourceVersion: ${{ parameters.sourceVersion }}
+          reuseBuildId: ${{ parameters.reuseBuildId }}
+          reuseABuildId: ${{ parameters.reuseABuildId }}
+    - ${{ else }}:
+      - template: cache-equivalence-steps.yml
+        parameters:
+          tree: ${{ parameters.tree }}
+          sourceVersion: ${{ parameters.sourceVersion }}
+          fetchSource: ${{ ne(parameters.sourceVersion, '$(Build.SourceVersion)') }}
+
+  # --- arm64 platforms -------------------------------------------------------
+  - job: equivalence_arm64
+    displayName: 'Cache equivalence (arm64)'
+    condition: >-
+      and(succeeded(), ${{ and(not(parameters.vsOnly), or(
+        and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'marvell-prestera-arm64')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA['marvell-prestera-arm64'], 0), 0))),
+        and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'nvidia-bluefield')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA['nvidia-bluefield'], 0), 0)))
+      )) }})
+    pool: sonicso1ES-arm64
+    timeoutInMinutes: 1440
+    cancelTimeoutInMinutes: 10
+    workspace:
+      clean: all
+    strategy:
+      maxParallel: 2
+      matrix:
+        ${{ if and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'marvell-prestera-arm64')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA['marvell-prestera-arm64'], 0), 0))) }}:
+          marvell-prestera-arm64:
+            buildPlatform: marvell-prestera
+            arch: arm64
+            cacheNs: marvell-prestera-arm64
+            freshABuildId: ${{ coalesce(parameters.reuseFreshA['marvell-prestera-arm64'], 0) }}
+            buildTarget: target/sonic-marvell-prestera-arm64.bin
+        ${{ if and(or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'nvidia-bluefield')), or(ne(parameters.tree, 'A'), eq(coalesce(parameters.reuseFreshA['nvidia-bluefield'], 0), 0))) }}:
+          nvidia-bluefield:
+            buildPlatform: nvidia-bluefield
+            arch: arm64
+            cacheNs: nvidia-bluefield
+            freshABuildId: ${{ coalesce(parameters.reuseFreshA['nvidia-bluefield'], 0) }}
+            buildTarget: target/sonic-nvidia-bluefield.bin
+    steps:
+    - ${{ if eq(parameters.tree, 'compare') }}:
+      - template: cache-equivalence-compare-steps.yml
+        parameters:
+          sourceVersion: ${{ parameters.sourceVersion }}
+          reuseBuildId: ${{ parameters.reuseBuildId }}
+          reuseABuildId: ${{ parameters.reuseABuildId }}
+    - ${{ else }}:
+      - template: cache-equivalence-steps.yml
+        parameters:
+          tree: ${{ parameters.tree }}
+          sourceVersion: ${{ parameters.sourceVersion }}
+          fetchSource: ${{ ne(parameters.sourceVersion, '$(Build.SourceVersion)') }}
+
+  # --- armhf platforms -------------------------------------------------------
+  - job: equivalence_armhf
+    displayName: 'Cache equivalence (armhf)'
+    condition: >-
+      and(succeeded(), ${{ and(not(parameters.vsOnly),
+        or(eq(length(parameters.platformFilter), 0), containsValue(parameters.platformFilter, 'marvell-prestera-armhf')), or(
+        ne(parameters.tree, 'A'),
+        eq(coalesce(parameters.reuseFreshA['marvell-prestera-armhf'], 0), 0)
+      )) }})
+    pool: sonicso1ES-armhf
+    timeoutInMinutes: 1440
+    cancelTimeoutInMinutes: 10
+    workspace:
+      clean: all
+    strategy:
+      maxParallel: 1
+      matrix:
+        marvell-prestera-armhf:
+          buildPlatform: marvell-prestera
+          arch: armhf
+          cacheNs: marvell-prestera-armhf
+          freshABuildId: ${{ coalesce(parameters.reuseFreshA['marvell-prestera-armhf'], 0) }}
+          buildTarget: target/sonic-marvell-prestera-armhf.bin
+    steps:
+    - ${{ if eq(parameters.tree, 'compare') }}:
+      - template: cache-equivalence-compare-steps.yml
+        parameters:
+          sourceVersion: ${{ parameters.sourceVersion }}
+          reuseBuildId: ${{ parameters.reuseBuildId }}
+          reuseABuildId: ${{ parameters.reuseABuildId }}
+    - ${{ else }}:
+      - template: cache-equivalence-steps.yml
+        parameters:
+          tree: ${{ parameters.tree }}
+          sourceVersion: ${{ parameters.sourceVersion }}
+          fetchSource: ${{ ne(parameters.sourceVersion, '$(Build.SourceVersion)') }}

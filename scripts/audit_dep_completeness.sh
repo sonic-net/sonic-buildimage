@@ -1848,26 +1848,48 @@ check_dep_files_structural() {
         fi
 
         # (a) aliasing bug: SPATH derived from package X's _SRC_PATH, but another
-        #     package Y in the same .dep assigns its DEP_FILES from that shared
-        #     SPATH/DEP_FILES while Y has a DIFFERENT source tree (proven below).
-        local spath_owner
-        spath_owner=$(grep -oP 'SPATH[[:space:]]*:?=[[:space:]]*\$\(\$\(\K[A-Z0-9_]+(?=\)_SRC_PATH)' "$dep_file" | head -1)
-        if [[ -n "$spath_owner" && -f "$mk_file" ]]; then
-            local owner_dir; owner_dir=$(pkg_var_src_dir "$mk_file" "$spath_owner")
-            local pv
-            while IFS= read -r pv; do
+        #     package Y in the same .dep assigns its DEP_FILES/SMDEP_FILES from
+        #     that shared SPATH/DEP_FILES/SMDEP_FILES while Y has a DIFFERENT
+        #     source tree (proven below). A .dep may reassign SPATH per section,
+        #     so pair Y with the SPATH its list was built from rather than the
+        #     file's first SPATH; a list reset without $(SPATH) has no owner.
+        if [[ -f "$mk_file" ]]; then
+            local pv spath_owner list_var
+            while read -r pv spath_owner list_var; do
                 [[ -z "$pv" || "$pv" == "$spath_owner" ]] && continue
+                local owner_dir; owner_dir=$(pkg_var_src_dir "$mk_file" "$spath_owner")
                 local y_dir; y_dir=$(pkg_var_src_dir "$mk_file" "$pv")
                 # Only flag when BOTH resolve and Y's tree is neither the owner's
                 # tree nor a subdir of it (so SPATH genuinely misses Y's source).
                 [[ -n "$owner_dir" && -n "$y_dir" ]] || continue
                 [[ "$y_dir" == "$owner_dir" || "$y_dir" == "$owner_dir"/* ]] && continue
                 add_finding "P1" "$(pkg_label "$dep_file")" \
-                    "DEP_FILES aliasing — \$($pv)_DEP_FILES reuses SPATH from \$($spath_owner)_SRC_PATH ($owner_dir), so $pv's own source ($y_dir) is never hashed" \
-                    "Recompute git ls-files from \$($pv)_SRC_PATH for \$($pv)_DEP_FILES" \
+                    "DEP_FILES aliasing — \$($pv)_$list_var reuses SPATH from \$($spath_owner)_SRC_PATH ($owner_dir), so $pv's own source ($y_dir) is never hashed" \
+                    "Recompute git ls-files from \$($pv)_SRC_PATH for \$($pv)_$list_var" \
                     "$dep_file"
                 ((found++))
-            done < <(grep -oP '^\s*\$\(\K[A-Z0-9_]+(?=\)_DEP_FILES[[:space:]]*:?=[[:space:]]*.*\$\((DEP_FILES|SPATH)\))' "$dep_file" | sort -u)
+            done < <(awk '
+                function owner(current, name) {
+                    if ($0 ~ /\$\(SPATH\)/) return spath
+                    if ($0 ~ /\+=/ || index($0, "$(" name ")")) return current
+                    return ""
+                }
+                /^[[:space:]]*SPATH[[:space:]]*:?=[[:space:]]*\$\(\$\([A-Z0-9_]+\)_SRC_PATH/ {
+                    spath = $0
+                    sub(/.*SPATH[[:space:]]*:?=[[:space:]]*\$\(\$\(/, "", spath)
+                    sub(/\).*/, "", spath)
+                }
+                /^[[:space:]]*DEP_FILES[[:space:]]*[:+?]?=/ { files = owner(files, "DEP_FILES") }
+                /^[[:space:]]*SMDEP_FILES[[:space:]]*[:+?]?=/ { smfiles = owner(smfiles, "SMDEP_FILES") }
+                /^[[:space:]]*\$\([A-Z0-9_]+\)_(SM)?DEP_FILES[[:space:]]*:?=/ {
+                    pv = $0
+                    sub(/^[[:space:]]*\$\(/, "", pv)
+                    sub(/\).*/, "", pv)
+                    list = ($0 ~ /^[[:space:]]*\$\([A-Z0-9_]+\)_SMDEP_FILES/) ? "SMDEP_FILES" : "DEP_FILES"
+                    if ($0 ~ /\$\(SPATH\)/ && spath != "") print pv, spath, list
+                    else if ($0 ~ /\$\(DEP_FILES\)/ && files != "") print pv, files, list
+                    else if ($0 ~ /\$\(SMDEP_FILES\)/ && smfiles != "") print pv, smfiles, list
+                }' "$dep_file" | sort -u)
         fi
 
         # (c) reassignment bug: a `DEP_FILES :=` AFTER the first whose RHS neither

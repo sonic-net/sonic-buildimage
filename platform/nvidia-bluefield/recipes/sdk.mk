@@ -319,6 +319,22 @@ $(eval $(foreach deb,$(SDK_SRC_TARGETS) $(SDK_ONLINE_TARGETS) $(SDK_DEBS),$(call
 SONIC_ONLINE_DEBS += $(SDK_SRC_TARGETS) $(SDK_ONLINE_TARGETS)
 endif
 
+# curl creates downloaded packages with the worker's umask and the syncd image
+# keeps their mode, so download and restore them with a fixed umask.
+# Pattern-specific exports lose this umask with GNU Make 4.4.1.
+SDK_DOWNLOAD_UMASK = 0022
+SDK_DOWNLOADED_DEBS := $(sort $(filter $(SONIC_ONLINE_DEBS),$(SDK_DEBS) $(SDK_SRC_TARGETS) $(SDK_ONLINE_TARGETS)))
+
+define sdk_download_with_fixed_umask
+$(DEBS_PATH)/$(1): private export SONIC_PACKAGE_BUILD_UMASK := $(SDK_DOWNLOAD_UMASK)
+$(DEBS_PATH)/$(1): private SHELL := $(abspath scripts/package_build_shell/bash)
+
+endef
+
+SDK_SAVED_DEFAULT_GOAL := $(.DEFAULT_GOAL)
+$(eval $(foreach deb,$(SDK_DOWNLOADED_DEBS),$(call sdk_download_with_fixed_umask,$(deb))))
+.DEFAULT_GOAL := $(SDK_SAVED_DEFAULT_GOAL)
+
 # Always build the platform modules, don't save the deb file to artifactory
 SONIC_MAKE_DEBS += $(OFED_KERNEL)
 

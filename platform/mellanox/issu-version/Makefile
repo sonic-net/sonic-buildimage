@@ -26,3 +26,4 @@ $(addprefix $(DEST)/, $(MAIN_TARGET)): $(DEST)/% :
 		rm $(DEST)/$(MAIN_TARGET)
 		exit 1
 	}
+	chmod 0644 $(DEST)/$(MAIN_TARGET)
