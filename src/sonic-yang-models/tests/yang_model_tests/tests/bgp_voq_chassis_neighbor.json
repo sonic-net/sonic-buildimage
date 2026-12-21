@@ -35,8 +35,6 @@
     },
     "BGP_VOQ_CHASSIS_VLAN_NEIGHBOR_4095": {
         "desc": "A BGP_VOQ_CHASSIS_NEIGHBOR on Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
+        "eStrKey": "Pattern"
     }
 }

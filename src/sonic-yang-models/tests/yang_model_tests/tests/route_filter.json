@@ -126,15 +126,11 @@
     },
     "ROUTE_MAP_MATCH_INTERFACE_VLAN_4095": {
         "desc": "Route map match_interface on Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
+        "eStrKey": "Pattern"
     },
     "ROUTE_MAP_MATCH_NEIGHBOR_VLAN_4095": {
         "desc": "Route map match_neighbor on Vlan4095 is refused.",
-        "eStr": [
-            "Vlan4095 is reserved"
-        ]
+        "eStrKey": "Pattern"
     }
 }
 
