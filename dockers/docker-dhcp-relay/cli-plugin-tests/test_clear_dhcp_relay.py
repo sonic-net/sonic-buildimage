@@ -200,7 +200,8 @@ def test_clear_dhcp_relay_ipv6_counters(patch_import_module, interface):
     clear_dhcp_relay = patch_import_module
     runner = CliRunner()
     args = ["--interface={}".format(interface)] if interface else []
-    with patch.object(clear_dhcp_relay, "clear_dhcpmon_counters") as mock_clear:
+    with patch.object(os, "geteuid", return_value=0), \
+         patch.object(clear_dhcp_relay, "clear_dhcpmon_counters") as mock_clear:
         result = runner.invoke(clear_dhcp_relay.dhcp_relay.commands["ipv6"].commands["counters"], args)
         assert result.exit_code == 0
         mock_clear.assert_called_once()
