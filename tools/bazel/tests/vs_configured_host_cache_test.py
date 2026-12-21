@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/bazel/ci"))
 import vs_configured_host as host
 import vs_host_pypi as pypi
+import refresh_vs_host_pypi_lock as refresh_lock
 
 
 class ConfiguredHostTest(unittest.TestCase):
@@ -81,6 +82,38 @@ mksquashfs "$root" "$2" -noappend -processors 1 >/dev/null
                                           if not line.startswith("enum34==")))
         with self.assertRaisesRegex(ValueError, "missing transient.*enum34"):
             list(pypi.archives(without_enum, constraints))
+
+    def test_lock_refresh_follows_host_pin_upgrades(self):
+        lock = self.repo / "vs_host_pypi.lock"
+        lock.write_text(pypi.LOCK.read_text())
+        pins = (ROOT / pypi.CONSTRAINTS).read_text().replace("bitarray==2.8.1", "bitarray==9.0")
+        constraints = self.repo / "versions-py3"
+        constraints.write_text(pins.replace("telnetlib3==", "unpinned-telnetlib3=="))
+        url = "https://files.pythonhosted.org/packages/aa/bitarray-9.0"
+        releases = [
+            {"filename": "bitarray-9.0.tar.gz", "packagetype": "sdist", "url": url + ".tar.gz",
+             "digests": {"sha256": "1" * 64}},
+            {"filename": "bitarray-9.0-cp313-cp313-musllinux_1_2_x86_64.whl", "packagetype": "bdist_wheel",
+             "url": url + "-musl.whl", "digests": {"sha256": "2" * 64}},
+            {"filename": "bitarray-9.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+             "packagetype": "bdist_wheel", "url": url + "-cp313-manylinux_2_17_x86_64.whl",
+             "digests": {"sha256": "3" * 64}},
+            {"filename": "bitarray-9.0-cp313-cp313-manylinux_2_99_x86_64.whl", "packagetype": "bdist_wheel",
+             "url": url + "-glibc299.whl", "digests": {"sha256": "4" * 64}},
+        ]
+        fetched = []
+
+        def fetch(name, version):
+            fetched.append(f"{name}=={version}")
+            return releases
+
+        changes = refresh_lock.refresh(lock, constraints, fetch)
+        self.assertEqual(fetched, ["bitarray==9.0"])
+        self.assertIn(f"bitarray==9.0 {'3' * 64} {url}-cp313-manylinux_2_17_x86_64.whl", lock.read_text())
+        self.assertNotIn("telnetlib3==", lock.read_text())
+        self.assertEqual(len(changes), 2)
+        self.assertEqual(refresh_lock.refresh(lock, constraints, fetch), [])
+        self.assertEqual(fetched, ["bitarray==9.0"])
 
     def test_stock_fips_and_local_containers_preserve_release_independence(self):
         env = dict(self.cfg, RFS_SPLIT_FIRST_STAGE="n", RFS_SPLIT_LAST_STAGE="y", DOCKER_LOAD_ON_BOOT="y",
