@@ -374,6 +374,7 @@ generate_onie_installer_image() {
 
     def test_real_bios_uefi_shell_flow_and_boot_or_compression_failure(self):
         # Run the production function and KVM script, replacing only external tools.
+        (self.cwd / "installer.bin").write_bytes(b"installer")
         bindir = self.cwd / "bin"
         bindir.mkdir()
         self.env["PATH"] = str(bindir) + os.pathsep + self.env["PATH"]
