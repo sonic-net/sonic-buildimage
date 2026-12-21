@@ -146,66 +146,116 @@ class PlatformOutputPermissionsTest(unittest.TestCase):
                     )
                     self.assertEqual(output.stat().st_mode & 0o777, 0o755)
 
-    def test_bluefield_downloaded_sdk_and_sai_are_never_cached(self):
-        # A cached download keeps the cache producer's umask in the syncd image.
+    def test_bluefield_downloads_keep_their_mode_through_the_cache(self):
+        # docker-syncd-bluefield copies these packages into a layer that keeps
+        # their mode, so fresh and restored packages must not depend on umask.
         cache = (ROOT / "Makefile.cache").read_text()
         rules = [
             line for line in cache.splitlines()
             if line.startswith(("RCACHE_OPTIONS :=", "WCACHE_OPTIONS :="))
         ]
-        for name in ("CHECK_RCACHE_ENABLED", "CHECK_WCACHE_ENABLED"):
+        for name in (
+            "SHOW_WHY", "LOAD_CACHE", "SAVE_CACHE", "LOAD_FROM_CACHE",
+            "SAVE_INTO_CACHE", "CHECK_RCACHE_ENABLED", "CHECK_WCACHE_ENABLED",
+        ):
             start = cache.index(f"define {name}\n")
             rules.append(cache[start:cache.index("\nendef", start) + len("\nendef")])
-        for sources in (False, True):
-            with self.subTest(built_from_source=sources), \
+        marker = "$(addprefix $(DEBS_PATH)/, $(SONIC_ONLINE_DEBS)) :"
+        recipe = marker + (ROOT / "slave.mk").read_text().split(marker, 1)[1].split(
+            "\nSONIC_TARGET_LIST +=", 1)[0]
+        tools = {
+            "wget": "exit 0\n",
+            "sudo": 'exec "$@"\n',
+            # Like curl, create the output file with the caller's umask.
+            "curl": (
+                'while [ "$#" -gt 1 ]; do\n'
+                '    [ "$1" != -o ] || output=$2\n'
+                '    shift\n'
+                'done\n'
+                'printf "%s\\n" "${output##*/}" > "$output"\n'
+                'printf "%s\\n" "${output##*/}" >> "$DOWNLOADS"\n'
+            ),
+        }
+        for producer, consumer in ((0o002, 0o022), (0o022, 0o077)):
+            with self.subTest(producer=oct(producer), consumer=oct(consumer)), \
                     tempfile.TemporaryDirectory() as tmp:
                 work = Path(tmp)
-                wget = work / "wget"
-                wget.write_text("#!/bin/sh\nexit 0\n")
-                wget.chmod(0o755)
-                makefile = work / "Makefile"
-                makefile.write_text(f"""
+                debs = work / "target/debs"
+                for directory in (debs, work / "cache", work / "bin",
+                                  work / "scripts/package_build_shell"):
+                    directory.mkdir(parents=True)
+                shutil.copy2(ROOT / "scripts/package_build_shell/bash",
+                             work / "scripts/package_build_shell/bash")
+                (work / ".platform").touch()
+                for name, body in tools.items():
+                    (work / "bin" / name).write_text("#!/bin/sh\n" + body)
+                    (work / "bin" / name).chmod(0o755)
+                (work / "Makefile").write_text(f"""
+.ONESHELL:
+.SECONDEXPANSION:
+SHELL := /bin/bash
+.SHELLFLAGS := -ec
 CONFIGURED_ARCH := arm64
+DEBS_PATH := target/debs
 PLATFORM_PATH := {ROOT / 'platform/nvidia-bluefield'}
 RECIPE_DIR := recipes
 include {ROOT / 'rules/functions'}
+# The build-log wrappers need a full build tree.
+HEADER :=
+FOOTER :=
+LOG :=
 include $(PLATFORM_PATH)/recipes/dpu-sai.mk
 include $(PLATFORM_PATH)/recipes/sdk.mk
 include $(PLATFORM_PATH)/recipes/sdk.dep
 include $(PLATFORM_PATH)/recipes/dpu-sai.dep
 {os.linesep.join(rules)}
 SONIC_DPKG_CACHE_METHOD := rwcache
-PACKAGES := $(sort $(OFED_KERNEL) $(SDK_SRC_TARGETS) $(SDK_ONLINE_TARGETS) \\
-	$(SDK_DEBS) $(DPU_SAI))
-.PHONY: show
-show:
-\t@$(foreach p,$(PACKAGES),printf '%s %s %s\\n' '$(p)' \\
-\t\t'$(if $(filter $(p),$(SONIC_ONLINE_DEBS)),online,$(if $(filter $(p),$(SONIC_MAKE_DEBS)),built,derived))' \\
-\t\t'$(call CHECK_RCACHE_ENABLED,$(p))/$(call CHECK_WCACHE_ENABLED,$(p))';)
+SONIC_DPKG_CACHE_DIR := cache
+SONIC_DPKG_LOCAL_CACHE_DIR := cache
+$(foreach deb,$(SONIC_ONLINE_DEBS),$(eval $(deb)_DST_PATH := $(DEBS_PATH)) \\
+	$(eval $(deb)_BASE_PATH := $(CURDIR))$(eval $(deb)_CACHE_DIR := cache) \\
+	$(eval $(deb)_DEP_MOD_SHA := fixturedep)$(eval $(deb)_MOD_HASH := fixturesource))
+.PHONY: list online
+list:
+\t@printf '%s\\n' $(sort $(foreach deb,$(SONIC_ONLINE_DEBS),$(deb) $($(deb)_DERIVED_DEBS)))
+online: $(addprefix $(DEBS_PATH)/,$(SONIC_ONLINE_DEBS))
+{recipe}
 """)
-                arguments = ["make", "--no-print-directory", "-s", "-f",
-                             str(makefile), f"SDK_VERSIONS_FILE={work / 'VERSIONS'}"]
-                if sources:
-                    arguments += [
-                        "SDK_SOURCE_BASE_URL=https://sdk.invalid",
-                        "DPU_SAI_SOURCE_BASE_URL=https://sai.invalid",
-                    ]
-                packages = [
-                    line.split() for line in subprocess.run(
-                        arguments + ["show"], cwd=ROOT, text=True, check=True,
-                        env=dict(os.environ,
-                                 PATH=f"{work}:{os.environ['PATH']}"),
+
+                def make(target, mask):
+                    downloads = work / "downloads"
+                    downloads.write_text("")
+                    result = subprocess.run(
+                        ["make", "--no-print-directory", "-s", target,
+                         f"SDK_VERSIONS_FILE={work / 'VERSIONS'}"],
+                        cwd=work, umask=mask, text=True,
+                        env=dict(os.environ, DOWNLOADS=str(downloads),
+                                 PATH=f"{work / 'bin'}:{os.environ['PATH']}"),
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    ).stdout.splitlines()
-                ]
-                kinds = {kind for _, kind, _ in packages}
-                self.assertIn("built", kinds)
-                self.assertEqual("online" in kinds, not sources)
-                for package, kind, enabled in packages:
-                    if kind == "online":
-                        self.assertEqual(enabled, "/", package)
-                    elif kind == "built":
-                        self.assertEqual(enabled, "enabled/enabled", package)
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr[-3000:])
+                    return result.stdout, set(downloads.read_text().split())
+
+                expected = set(make("list", producer)[0].split())
+
+                def packages():
+                    found = {path.name: path for path in debs.glob("*.deb")}
+                    self.assertEqual(set(found), expected)
+                    for name, path in found.items():
+                        self.assertEqual(path.read_text(), name + "\n")
+                        self.assertEqual(path.stat().st_mode & 0o777, 0o644, name)
+                    return found.values()
+
+                self.assertEqual(make("online", producer)[1], expected)
+                for path in packages():
+                    path.unlink()
+                restored = expected - make("online", consumer)[1]
+                packages()
+                # Dependents' cache keys include these packages' own keys.
+                for prefix in ("mlnx-sai_", "mlnx-sai-dbgsym_",
+                               "mlnx-ofed-kernel-dkms_", "mlnx-dpdk-dev_"):
+                    self.assertTrue(any(name.startswith(prefix) for name in restored),
+                                    prefix)
 
 
 class PlatformModuleSelectionTest(unittest.TestCase):

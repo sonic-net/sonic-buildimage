@@ -20,6 +20,8 @@ DPU_SAI_VERSION = SAIBuild0.0.58.0
 # Place here URL where SAI sources exist
 DPU_SAI_SOURCE_BASE_URL=
 
+DPU_SAI_DOWNLOAD_UMASK = 0022
+
 export DPU_SAI_VERSION DPU_SAI_SOURCE_BASE_URL
 
 define make_url_sai
@@ -40,6 +42,13 @@ SONIC_MAKE_DEBS += $(DPU_SAI)
 else
 $(eval $(foreach deb,$(DPU_SAI) $(DPU_SAI_DBGSYM),$(call make_url_sai,$(deb))))
 SONIC_ONLINE_DEBS += $(DPU_SAI)
+
+# Like the SDK packages, keep the downloaded SAI's mode independent of the
+# worker's umask (see sdk.mk). This also covers the dbgsym download.
+DPU_SAI_SAVED_DEFAULT_GOAL := $(.DEFAULT_GOAL)
+$(DEBS_PATH)/$(DPU_SAI): private export SONIC_PACKAGE_BUILD_UMASK := $(DPU_SAI_DOWNLOAD_UMASK)
+$(DEBS_PATH)/$(DPU_SAI): private SHELL := $(abspath scripts/package_build_shell/bash)
+.DEFAULT_GOAL := $(DPU_SAI_SAVED_DEFAULT_GOAL)
 endif
 
 

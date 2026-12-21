@@ -121,6 +121,11 @@ directory permissions do not depend on the worker's umask. Its `.dep` tracks
 the wrapper and the configured umask value, invalidating older cached packages
 without changing shared build recipes or other packages' cache keys.
 
+NVIDIA BlueField applies the same wrapper and tracked umask to the SDK and SAI
+packages it downloads. Downloaded and cache-restored `.deb` files then have the
+same mode, while the packages stay cached and keep contributing their keys to
+dependents such as the OFED kernel modules and syncd.
+
 ## Scheduled cache-equivalence validation
 
 The separate `Azure.sonic-buildimage.cache-equivalence` pipeline builds two
