@@ -1,0 +1,47 @@
+From fb32b1f70a04ced4258bb48a5fd39e83db1746a7 Mon Sep 17 00:00:00 2001
+From: Nageswara Soma <nsoma@cisco.com>
+Date: Mon, 20 Jul 2026 23:10:46 -0700
+Subject: [PATCH] zebra: fix ES-present transition uninstall in
+ remote_macip_add
+
+es_mac_ref() ran before the ES-present transition uninstall, so the
+uninstall could use the wrong delete key while the kernel binding did
+not match the new ES state yet. Derive new_es_present from the incoming
+ESI, uninstall while mac->es still reflects the old binding, then attach
+the new ES.
+
+Only perform the pre-ref uninstall when the existing MAC is remote.
+During a local-to-remote move, fwd_info still contains local interface
+fields; treating that union as r_vtep_ip would enqueue a remote FDB
+delete with a bogus VTEP. Remote entries still uninstall before
+transitions between an ES/NHG and a single VTEP.
+
+Signed-off-by: Nageswara Soma <nsoma@cisco.com>
+---
+ zebra/zebra_evpn_mac.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/zebra/zebra_evpn_mac.c b/zebra/zebra_evpn_mac.c
+index fd4583d84d8b717044f71ac39e0e04d8e9788130..1d5712e62698c60b79e5da9aec10a511608a68c5 100644
+--- a/zebra/zebra_evpn_mac.c
++++ b/zebra/zebra_evpn_mac.c
+@@ -2147,15 +2147,16 @@ int zebra_evpn_mac_remote_macip_add(struct zebra_evpn *zevpn, struct zebra_vrf *
+ 				return -1;
+ 
+ 			old_es_present = !!mac->es;
+-			zebra_evpn_es_mac_ref(mac, esi);
+-			new_es_present = !!mac->es;
++			new_es_present = !!memcmp(esi, zero_esi, sizeof(esi_t));
+ 			/* XXX - dataplane is currently not able to handle a MAC
+ 			 * replace if the destination changes from L2-NHG to
+ 			 * single VTEP and vice-versa. So delete the old entry
+ 			 * and re-install
+ 			 */
+-			if (old_es_present != new_es_present)
++			if (old_es_present != new_es_present &&
++			    CHECK_FLAG(mac->flags, ZEBRA_MAC_REMOTE))
+ 				zebra_evpn_rem_mac_uninstall(zevpn, mac, false);
++			zebra_evpn_es_mac_ref(mac, esi);
+ 		}
+ 
+ 		/* Check MAC's current state is local (this is the case
