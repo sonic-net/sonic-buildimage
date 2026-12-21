@@ -17,6 +17,8 @@ from tools.bazel.ci import vs_host_pypi as pypi
 from tools.bazel.ci.https_download import open_https
 
 PYTHON = (3, 13)
+# CPython shipped by Debian Trixie, used to evaluate Requires-Python.
+PYTHON_VERSION = (3, 13, 5)
 GLIBC = (2, 41)
 LEGACY_MANYLINUX = {"manylinux1": (2, 5), "manylinux2010": (2, 12), "manylinux2014": (2, 17)}
 HEADER = (
@@ -50,24 +52,79 @@ def supported_tags():
     return {tag: rank for rank, tag in enumerate(tags)}
 
 
+def _release(version):
+    match = re.match(r"\d+(?:\.\d+)*", version)
+    if not match:
+        raise ValueError(f"unsupported version in Requires-Python: {version}")
+    return tuple(int(part) for part in match.group().split("."))
+
+
+def _compare(left, right):
+    width = max(len(left), len(right))
+    left, right = (value + (0,) * (width - len(value)) for value in (left, right))
+    return (left > right) - (left < right)
+
+
+def python_supported(requires_python, version=PYTHON_VERSION):
+    """Evaluate a Requires-Python specifier set against the host interpreter."""
+    for clause in (requires_python or "").split(","):
+        clause = clause.strip()
+        if not clause:
+            continue
+        match = re.fullmatch(r"(~=|===|==|!=|<=|>=|<|>)\s*(\S+)", clause)
+        if not match:
+            raise ValueError(f"unsupported Requires-Python clause: {clause}")
+        operator, target = match.groups()
+        if operator in ("==", "!=") and target.endswith(".*"):
+            prefix = _release(target[:-2])
+            matched = version[:len(prefix)] == prefix
+            satisfied = matched if operator == "==" else not matched
+        elif operator == "~=":
+            release = _release(target)
+            if len(release) < 2:
+                raise ValueError(f"unsupported Requires-Python clause: {clause}")
+            satisfied = _compare(version, release) >= 0 and version[:len(release) - 1] == release[:-1]
+        elif operator == "===":
+            satisfied = target == ".".join(map(str, version))
+        else:
+            order = _compare(version, _release(target))
+            satisfied = {"==": order == 0, "!=": order != 0, "<=": order <= 0,
+                         ">=": order >= 0, "<": order < 0, ">": order > 0}[operator]
+        if not satisfied:
+            return False
+    return True
+
+
 def wheel_rank(filename, ranks):
+    """Return (compatibility rank, build tag) for a wheel, or None if it cannot install."""
     parts = filename[:-len(".whl")].split("-")
     if len(parts) not in (5, 6):
         return None
     pythons, abis, platforms = (part.split(".") for part in parts[-3:])
     matches = [ranks[(python, abi, platform)] for python in pythons for abi in abis for platform in platforms
                if (python, abi, platform) in ranks]
-    return min(matches, default=None)
+    if not matches:
+        return None
+    build = ()
+    if len(parts) == 6:
+        tag = re.fullmatch(r"(\d+)(.*)", parts[2])
+        if not tag:
+            return None
+        build = (int(tag.group(1)), tag.group(2))
+    return min(matches), build
 
 
 def select_archive(files, ranks):
-    """Pick the best compatible wheel, falling back to the source archive."""
-    candidates = [item for item in files if not item.get("yanked")]
+    """Pick the archive pip would install: best wheel, falling back to the source archive."""
+    candidates = [item for item in files
+                  if not item.get("yanked") and python_supported(item.get("requires_python"))]
     wheels = [(wheel_rank(item["filename"], ranks), item) for item in candidates
               if item["filename"].endswith(".whl")]
-    wheels = [(rank, item) for rank, item in wheels if rank is not None]
+    wheels = [(key, item) for key, item in wheels if key is not None]
     if wheels:
-        return min(wheels, key=lambda pair: pair[0])[1]
+        # pip prefers the most specific tag, then the highest build tag.
+        best = min(key[0] for key, _ in wheels)
+        return max((pair for pair in wheels if pair[0][0] == best), key=lambda pair: pair[0][1])[1]
     for suffix in (".tar.gz", ".zip"):
         sources = [item for item in candidates if item["packagetype"] == "sdist" and item["filename"].endswith(suffix)]
         if sources:

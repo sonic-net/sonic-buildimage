@@ -119,6 +119,23 @@ mksquashfs "$root" "$2" -noappend -processors 1 >/dev/null
         self.assertEqual(refresh_lock.refresh(lock, constraints, fetch), [])
         self.assertEqual(fetched, ["bitarray==9.0"])
 
+    def test_lock_refresh_selects_archives_like_pip(self):
+        ranks = refresh_lock.supported_tags()
+
+        def archive(filename, requires_python=None):
+            return {"filename": filename, "requires_python": requires_python, "url": filename,
+                    "packagetype": "sdist" if filename.endswith(".tar.gz") else "bdist_wheel"}
+
+        newer_python = [archive("pkg-1.0-py3-none-any.whl", ">=3.14"), archive("pkg-1.0.tar.gz", ">=3.8, <4")]
+        self.assertEqual(refresh_lock.select_archive(newer_python, ranks)["filename"], "pkg-1.0.tar.gz")
+        self.assertIsNone(refresh_lock.select_archive([archive("pkg-1.0.tar.gz", "~=3.14.0")], ranks))
+        rebuilt = [archive(f"pkg-1.0{build}-cp313-cp313-manylinux_2_17_x86_64.whl") for build in ("-2", "", "-10")]
+        self.assertEqual(refresh_lock.select_archive(rebuilt, ranks)["filename"],
+                         "pkg-1.0-10-cp313-cp313-manylinux_2_17_x86_64.whl")
+        for spec, supported in (("!=3.13.*", False), ("==3.*", True), (">3.13", True), ("<=3.13.4", False)):
+            with self.subTest(spec=spec):
+                self.assertEqual(refresh_lock.python_supported(spec), supported)
+
     def test_stock_fips_and_local_containers_preserve_release_independence(self):
         env = dict(self.cfg, RFS_SPLIT_FIRST_STAGE="n", RFS_SPLIT_LAST_STAGE="y", DOCKER_LOAD_ON_BOOT="y",
                    INCLUDE_FIPS="y", enable_organization_extensions="y", SONIC_IMAGE_VERSION="A", PASSWORD="secret",
