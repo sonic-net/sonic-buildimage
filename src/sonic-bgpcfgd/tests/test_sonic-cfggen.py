@@ -146,6 +146,14 @@ def test_zebra_interfaces_public_cloudtype():
              "zebra/interfaces_public.json",
              "zebra/interfaces_public.conf")
 
+def test_zebra_interfaces_nexthop_tracking():
+    """NEXTHOP_TRACKING overrides the default VRF lines and adds a block per VRF
+    for the fields that are set."""
+    run_test("zebra.interfaces.conf.j2 (NEXTHOP_TRACKING)",
+             "zebra/zebra.interfaces.conf.j2",
+             "zebra/interfaces_nht.json",
+             "zebra/interfaces_nht.conf")
+
 def test_zebra_set_src():
     run_test("zebra.set_src.conf.j2",
              "zebra/zebra.set_src.conf.j2",
