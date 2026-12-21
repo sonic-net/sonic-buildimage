@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/bazel/ci"))
@@ -88,6 +89,18 @@ echo base-files=1 > target/versions/host-base-image/versions-deb-trixie-amd64
             BUILD_PACKAGES_URL="https://packages.trafficmanager.net/packages",
             TRUSTED_GPG_URLS="https://packages.microsoft.com/keys/microsoft.asc",
         )
+
+    def test_native_failure_shows_the_end_of_the_producer_log(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            log = Path(temporary) / "native.log"
+            log.write_text("".join(f"line {number}\n" for number in range(1, 6)))
+            with tempfile.TemporaryFile() as stderr, unittest.mock.patch.object(sys, "stderr", open(stderr.fileno(), "w", closefd=False)):
+                error = host.native_failure(log, "producer failed", lines=2)
+                stderr.seek(0)
+                shown = stderr.read().decode()
+        self.assertEqual(str(error), "producer failed")
+        self.assertIn("line 4\nline 5\n", shown)
+        self.assertNotIn("line 3", shown)
 
     def test_identity_tracks_host_inputs_across_commits(self):
         def identity():

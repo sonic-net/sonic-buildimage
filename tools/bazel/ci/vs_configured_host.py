@@ -16,7 +16,7 @@ import tempfile
 import time
 
 from vs_host_base import IMAGE as BASE, MARKER as BASE_MARKER, RECEIPT as BASE_RECEIPT
-from vs_host_base import bazel_binary, check, data_bytes, fingerprint, private_dir, run_private_action, stage_options
+from vs_host_base import bazel_binary, check, data_bytes, fingerprint, native_failure, private_dir, run_private_action, stage_options
 
 
 IMAGE = Path("target/sonic-vs.configured-host.squashfs")
@@ -192,7 +192,8 @@ def cached_build(repo, cache, binary, inputs, prerequisites):
             out, hit = run_private_action(work, binary, cache / key, "//:host", "SonicVsConfiguredHost")
         except (ValueError, OSError, subprocess.CalledProcessError) as error:
             if (work / "started").is_file():
-                raise RuntimeError("VS configured host producer failed; see target/vs-configured-host-native.log") from error
+                raise native_failure(repo / "target/vs-configured-host-native.log",
+                                     "VS configured host producer failed; see target/vs-configured-host-native.log") from error
             raise
         materialize_start = time.monotonic()
         manifest = json.loads((out / "configured-host.json").read_bytes())
