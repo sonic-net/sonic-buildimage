@@ -48,6 +48,11 @@ module sonic-bgp-common {
     description
         "SONIC BGP common YANG attributes for Neighbors and Peer group";
 
+    revision 2026-12-15 {
+        description
+            "Drop the per-leaf Vlan4095 check; VLAN.name refuses Vlan4095.";
+    }
+
     revision 2026-11-19 {
         description
             "local_addr names a VLAN by leafref to VLAN, so it cannot name a VLAN that does not
@@ -225,9 +230,6 @@ module sonic-bgp-common {
         }
 
         leaf local_addr {
-            must "current() != 'Vlan4095'" {
-                error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
-            }
             type union {
                 type inet:ip-address;
                 type leafref {
