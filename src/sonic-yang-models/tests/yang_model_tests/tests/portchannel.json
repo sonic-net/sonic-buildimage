@@ -34,6 +34,28 @@
         "eStrKey" : "Pattern",
         "eStr": ["false|true|False|True"]
     },
+    "PORT_CHANNEL_VALID_ACTIVE_PASSIVE": {
+        "desc": "Configure PortChannel in LACP passive mode."
+    },
+    "PORT_CHANNEL_INVALID_ACTIVE": {
+        "desc": "INCORRECT PORTCHANNEL ACTIVE IN PORT_CHANNEL TABLE.",
+        "eStrKey" : "Pattern",
+        "eStr": ["false|true|False|True"]
+    },
+    "PORT_CHANNEL_VALID_FALLBACK_TIMEOUT": {
+        "desc": "Configure PortChannel with a valid LACP fallback_timeout."
+    },
+    "PORT_CHANNEL_OUT_OF_RANGE_FALLBACK_TIMEOUT": {
+        "desc": "Configure PortChannel with out-of-range LACP fallback_timeout.",
+        "eStrKey": "Range"
+    },
+    "PORT_CHANNEL_FALLBACK_TIMEOUT_WITH_FALLBACK_DISABLED": {
+        "desc": "Configure fallback_timeout when LACP fallback is disabled."
+    },
+    "PORT_CHANNEL_FALLBACK_TIMEOUT_WITHOUT_FALLBACK": {
+        "desc": "Configure fallback_timeout without configuring fallback.",
+        "eStr": "fallback_timeout requires fallback to be configured."
+    },
     "PORTCHANNEL_INTERFACE_IP_ADDR_TEST": {
         "desc": "Configure IP address on PORTCHANNEL_INTERFACE table."
     },

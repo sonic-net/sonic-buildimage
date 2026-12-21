@@ -2614,12 +2614,19 @@ name as object key and member list as attribute.
         "mtu": "9100",
         "fallback": "false",
         "fast_rate": "true",
+        "active": "false",
         "system_mac": "aa:bb:cc:dd:ee:ff",
         "lag_type": "LACP"
     }
   }
 }
 ```
+
+The optional **active** field sets the LACP activity mode for the PortChannel. `true` (the default when unset) runs LACP in active mode; `false` runs it in passive mode, where LACPDUs are sent only after the partner sends them. The value is applied when the PortChannel is created.
+
+The LACP fields **min_links**, **fallback**, **fallback_timeout**, **fast_rate** and **active** can be changed on an existing PortChannel. teammgrd applies the new value to the running teamd instance without recreating the PortChannel, so member ports are not removed and the LAG does not flap because of the update itself. Removing one of these fields restores its default value. If teamd cannot apply a change (for example because it is no longer running), teammgrd recreates the PortChannel with the new values and re-adds its members; a failed **active** change is retried instead.
+
+The optional **fallback_timeout** field (1 to 300 seconds, default 90) requires **fallback** to be configured. It may stay configured while **fallback** is `false`; the value is used again when fallback is re-enabled.
 
 The optional **system_mac** field overrides the LACP actor system MAC for the PortChannel. When unset, the device system MAC is used. EVPN multihoming deployments can set this field when peer devices must advertise a shared LACP system identifier.
 
