@@ -119,6 +119,9 @@
 #   - ZIP extra field timestamps in .whl files
 #   - Embedded .whl in platform .debs (ZIP timestamps; .py source compared)
 #   - Date-only differences in man pages and info files (.gz content)
+#   - Linux kernel vmlinux/System.map per-build identity (build date, throwaway
+#     module-signing key, built-in initramfs mtimes, build-id); every differing
+#     byte must be accounted for by scripts/cache_kernel_identity.py
 #
 # ═══════════════════════════════════════════════════════════════════════════════
 # PREREQUISITES
@@ -736,6 +739,19 @@ elf_code_sections_identical() {
     $found_section
 }
 
+# Accept a Linux kernel vmlinux or System.map difference only when every
+# differing byte is accounted for by per-build identity: the UTS build date,
+# the throwaway module-signing certificate generated for each kernel build,
+# the built-in initramfs mtimes, the GNU build-id and the certificate-end
+# symbols shifted by a different certificate length.
+kernel_build_identity_only() {
+    local mode="$1" file_a="$2" file_b="$3" rel_path="$4"
+    local reason
+    has_tool python3 || return 1
+    reason=$(python3 "$SCRIPT_DIR/cache_kernel_identity.py" "$mode" "$file_a" "$file_b" 2>/dev/null) || return 1
+    log_info "  kernel build identity only ($reason): $rel_path"
+}
+
 # Recursively compare an embedded .deb/.udeb payload.
 embedded_deb_is_cosmetic() {
     local deb_a="$1" deb_b="$2"
@@ -999,7 +1015,10 @@ _compare_deb_deep_impl() {
             if ! cmp -s "$fa" "$fb"; then
                 # Check if it's an ELF binary — strip debug and compare
                 if file "$fa" | grep -q "ELF"; then
-                    if has_tool objcopy; then
+                    if [[ "$file" == */boot/vmlinux-* ]] && \
+                        kernel_build_identity_only vmlinux "$fa" "$fb" "$file"; then
+                        all_diff_files="$all_diff_files  [KERNEL-BUILD-IDENTITY] $file\n"
+                    elif has_tool objcopy; then
                         local stripped_a stripped_b
                         stripped_a=$(mktemp)
                         stripped_b=$(mktemp)
@@ -1261,6 +1280,14 @@ is_cosmetic_diff() {
         fi
         return 1
     fi
+
+    case "$rel_path" in
+        */boot/System.map-*|boot/System.map-*)
+            if kernel_build_identity_only system-map "$file_a" "$file_b" "$rel_path"; then
+                return 0
+            fi
+            ;;
+    esac
 
     # .pyc files — timestamp in header
     if [[ "$rel_path" == *.pyc ]]; then
