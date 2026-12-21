@@ -163,11 +163,11 @@ function preStartAction()
         systemctl stop watchdog-control.service
     fi
 {%- elif docker_container_name in ["snmp", "gnmi"] %}
-    # gnmi.service runs as the admin user; decode-syseeprom needs root.
+    # The gNMI launcher runs as admin. The EEPROM and Redis writer secret need root.
     local serial
     if serial=$(sudo -n decode-syseeprom -s 2>/dev/null) && [ -n "$serial" ] && [[ "$serial" != None && "$serial" != Failed* ]]; then
-        $SONIC_DB_CLI --authenticate -s STATE_DB HSET 'DEVICE_METADATA|localhost' chassis_serial_number "$serial"
-    elif [ "$($SONIC_DB_CLI --authenticate -s STATE_DB HSETNX 'DEVICE_METADATA|localhost' chassis_serial_number "N/A")" = "1" ]; then
+        {% if docker_container_name == "gnmi" %}sudo -n {% endif %}$SONIC_DB_CLI --authenticate -s STATE_DB HSET 'DEVICE_METADATA|localhost' chassis_serial_number "$serial"
+    elif [ "$({% if docker_container_name == "gnmi" %}sudo -n {% endif %}$SONIC_DB_CLI --authenticate -s STATE_DB HSETNX 'DEVICE_METADATA|localhost' chassis_serial_number "N/A")" = "1" ]; then
         echo "Cannot fetch system eeprom information. Set chassis serial number to N/A."
     else
         echo "Cannot fetch system eeprom information. Keeping existing chassis serial number."
@@ -348,8 +348,17 @@ function postStartAction()
         # database will try to access to all other instance database-config.json. If other instance
         # database-config.json files are not ready yet, it will generate the sonic-db-cli core files.
 	waitForAllInstanceDatabaseConfigJsonFilesReady
-        until [[ ($(docker exec -i database$DEV pgrep -x -c supervisord) -gt 0) && ($($SONIC_DB_CLI -s PING | grep -c PONG) -gt 0) &&
-                 ($(docker exec -i database$DEV sonic-db-cli -s PING | grep -c PONG) -gt 0) ]]; do
+        local -a host_db_ping_options=(-s) db_ping_options=(-s)
+        # A DPU device can publish TCP-only remote databases to both views.
+        if [[ "$IS_DPU_DEVICE" == "true" ]]; then
+            host_db_ping_options=()
+            db_ping_options=()
+        elif [[ "$DATABASE_TYPE" == "dpudb" ]]; then
+            # On a SmartSwitch host, only the DPU container probe uses TCP.
+            db_ping_options=()
+        fi
+        until [[ ($(docker exec -i database$DEV pgrep -x -c supervisord) -gt 0) && ($($SONIC_DB_CLI "${host_db_ping_options[@]}" PING | grep -c PONG) -gt 0) &&
+                 ($(docker exec -i database$DEV sonic-db-cli "${db_ping_options[@]}" PING | grep -c PONG) -gt 0) ]]; do
           sleep 1;
         done
 
@@ -525,10 +534,8 @@ start() {
     {%- if docker_container_name == "database" %}
     if [ "$DATABASE_TYPE" == "chassisdb" ]; then
         REDIS_AUTH_MODE=legacy
-    elif [ "$EUID" -eq 0 ]; then
-        REDIS_AUTH_MODE=$(/usr/bin/redis_auth_startup.py --check) || exit 1
     else
-        REDIS_AUTH_MODE=$(sudo -n /usr/bin/redis_auth_startup.py --check) || exit 1
+        REDIS_AUTH_MODE=$(/usr/bin/redis_auth_startup.py --check) || exit 1
     fi
     {%- else %}
     REDIS_AUTH_MODE=$(/usr/bin/redis_auth_startup.py --mode) || exit 1
@@ -541,12 +548,6 @@ start() {
         fi
         {%- endif %}
         REDIS_AUTH_MNT=(-v /run/redis-auth:/run/redis-auth:ro --env REDIS_AUTH_REQUIRED=1)
-        {%- if docker_container_name in ["snmp", "gnmi"] %}
-        # These host-side pre-start hooks write chassis serial metadata.
-        if [ "$EUID" -ne 0 ]; then
-            SONIC_DB_CLI="sudo -n $SONIC_DB_CLI"
-        fi
-        {%- endif %}
     fi
 
     {%- if sonic_asic_platform == "broadcom" %}
@@ -626,7 +627,7 @@ start() {
     fi
 
     if [ -n "$RUNTIME_VARS_JSON" ]; then
-        $SONIC_CFGGEN -j "$RUNTIME_VARS_JSON" --write-to-db --redis-unix-socket
+        $SONIC_CFGGEN -j "$RUNTIME_VARS_JSON" --write-to-db
     fi
     {%- endif %}
 

@@ -122,8 +122,8 @@ function wait_for_database_service()
 {
     debug "Wait for database to become ready..."
 
-    # Wait for redis server start before database clean
-    until [[ $(sonic-db-cli -s -n "$NETNS" PING | grep -c PONG) -gt 0 ]]; do
+    # Wait for local ConfigDB. A TCP-only DPU database is not part of this check.
+    until [[ $(sonic-db-cli -s -n "$NETNS" CONFIG_DB PING) == True ]]; do
       sleep 1;
     done
 
@@ -171,15 +171,15 @@ function remove_stale_counters()
 
     candidates=$(
         for db in COUNTERS_DB FLEX_COUNTER_DB; do
-            sonic-db-cli -n "$NETNS" "$db" KEYS '*oid:0x*' | sed "s/^/$db /"
+            sonic-db-cli -s -n "$NETNS" "$db" KEYS '*oid:0x*' | sed "s/^/$db /"
         done
-        for map in $(sonic-db-cli -n "$NETNS" COUNTERS_DB KEYS 'COUNTERS_*_MAP'); do
-            sonic-db-cli -n "$NETNS" COUNTERS_DB HKEYS "$map" | grep '^oid:0x' | sed "s/^/COUNTERS_DB $map /"
+        for map in $(sonic-db-cli -s -n "$NETNS" COUNTERS_DB KEYS 'COUNTERS_*_MAP'); do
+            sonic-db-cli -s -n "$NETNS" COUNTERS_DB HKEYS "$map" | grep '^oid:0x' | sed "s/^/COUNTERS_DB $map /"
         done
     )
 
     # VIDTORID must be read after listing candidates, so objects created in between are never seen as stale.
-    live=$(sonic-db-cli -n "$NETNS" ASIC_DB HKEYS VIDTORID)
+    live=$(sonic-db-cli -s -n "$NETNS" ASIC_DB HKEYS VIDTORID)
     if [[ -z "$live" ]]; then
         debug "No VIDs in ASIC_DB, skipping stale counter cleanup"
         return
@@ -198,10 +198,10 @@ function remove_stale_counters()
 
     for db in COUNTERS_DB FLEX_COUNTER_DB; do
         awk -v db="$db" '$1 == db && NF == 2 { print $2 }' <<< "$stale" |
-            xargs -r -n 500 sonic-db-cli -n "$NETNS" "$db" DEL > /dev/null
+            xargs -r -n 500 sonic-db-cli -s --authenticate -n "$NETNS" "$db" DEL > /dev/null
     done
     awk 'NF == 3 { print $2, $3 }' <<< "$stale" | while read -r map field; do
-        sonic-db-cli -n "$NETNS" COUNTERS_DB HDEL "$map" "$field" > /dev/null
+        sonic-db-cli -s --authenticate -n "$NETNS" COUNTERS_DB HDEL "$map" "$field" > /dev/null
     done
 
     debug "Removed $(wc -l <<< "$stale") stale counter entries"

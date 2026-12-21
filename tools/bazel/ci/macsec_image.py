@@ -218,7 +218,8 @@ def validate_images(directory):
             "archive": archive}, indent=2) + "\n")
     runtime, debug = (inventories[name] for name in IMAGES)
     runtime_groups, debug_groups = (group_rows[name] for name in IMAGES)
-    # The MACsec account layer pins the netdev group added by WPA.
+    # Keep GID 102 from existing Bazel MACsec images when Redis moves to 400.
+    # Make lets WPA's postinst allocate netdev and can pick the freed GID 101.
     netdev = [row for row in parent_groups if row.startswith("netdev:")]
     if not netdev:
         netdev = ["netdev:x:102:"]

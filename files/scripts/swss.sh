@@ -84,8 +84,8 @@ function validate_restore_count()
 
 function wait_for_database_service()
 {
-    # Wait for redis server start before database clean
-    until [[ $($SONIC_DB_CLI -s PING | grep -c PONG) -gt 0 ]]; do
+    # The database service checks all instances. Wait for this namespace's ConfigDB.
+    until [[ $($SONIC_DB_CLI -s CONFIG_DB PING) == True ]]; do
       sleep 1;
     done
 
