@@ -573,6 +573,7 @@ go_patches = use_extension("@bazel_gazelle//:extensions.bzl", "go_deps", dev_dep
     "github.com/openconfig/gnmi",
     "github.com/openconfig/gnoi",
     "github.com/openconfig/gnsi",
+    "github.com/openconfig/grpctunnel",
 ]]
 
 # These are the existing Make/vendor patches, applied to isolated dependency
