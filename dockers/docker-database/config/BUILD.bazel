@@ -45,6 +45,10 @@ _CONFIGS = {
         "usr/local/bin/docker-database-init.sh",
         "0755",
     ],
+    "//dockers/docker-database:redis_auth_configure.py": [
+        "usr/local/bin/redis_auth_configure.py",
+        "0755",
+    ],
     "//files/scripts:update_chassisdb_config": [
         "usr/local/bin/update_chassisdb_config",
         "0755",

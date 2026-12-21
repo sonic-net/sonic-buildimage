@@ -107,11 +107,11 @@ class DaemonBase(Logger):
             self.log_warning("DaemonBase: Caught unhandled signal '{}'".format(sig))
 
     # Loads platform specific platform module from source
-    def load_platform_util(self, module_name, class_name):
+    def load_platform_util(self, module_name, class_name, *, use_tcp=True):
         platform_util = None
 
-        # Get path to platform and hwsku
-        (platform_path, hwsku_path) = device_info.get_paths_to_platform_and_hwsku_dirs()
+        # Resolve the platform path and populate the HWSKU cache for platform plugins.
+        platform_path, _ = device_info.get_paths_to_platform_and_hwsku_dirs(use_tcp=use_tcp)
 
         try:
             module_file = "/".join([platform_path, "plugins", module_name + ".py"])

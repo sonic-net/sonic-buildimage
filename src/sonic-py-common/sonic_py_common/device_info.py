@@ -114,11 +114,12 @@ def get_machine_info():
 
     return machine_vars
 
-def get_platform(**kwargs):
+def get_platform(*, use_tcp=True, **kwargs):
     """
     Retrieve the device's platform identifier
 
     Args:
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
         config_db: a connected ConfigDBConector object.
             If explicit None provided, this function will not read ConfigDB. This is useful before SonicDBConfig initializing.
             If not provided, this function may implicitly ready ConfigDB.
@@ -155,12 +156,15 @@ def get_platform(**kwargs):
             return None
     else:
         config_db = None
-    return get_localhost_info('platform', config_db=config_db)
+    return get_localhost_info('platform', config_db=config_db, use_tcp=use_tcp)
 
 
-def get_hwsku():
+def get_hwsku(*, use_tcp=True):
     """
     Retrieve the device's hardware SKU identifier
+
+    Args:
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
 
     Returns:
         A string containing the device's hardware SKU identifier
@@ -179,7 +183,7 @@ def get_hwsku():
     # The slot is unsynchronized on purpose: racing threads may both perform the
     # read, but they store the same value, so the interleaving does not matter.
     if not hwsku_info:
-        hwsku_info = get_localhost_info('hwsku')
+        hwsku_info = get_localhost_info('hwsku', use_tcp=use_tcp)
 
     return hwsku_info
 
@@ -393,15 +397,18 @@ def get_chassis_db_conf_file_path():
     return None
 
 
-def get_path_to_platform_dir():
+def get_path_to_platform_dir(*, use_tcp=True):
     """
     Retreives the paths to the device's platform directory
+
+    Args:
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
 
     Returns:
         A string containing the path to the platform directory of the device
     """
     # Get platform
-    platform = get_platform()
+    platform = get_platform(use_tcp=use_tcp)
 
     # Determine whether we're running in a container or on the host
     platform_path_host = os.path.join(HOST_DEVICE_PATH, platform)
@@ -542,10 +549,13 @@ def get_path_to_fabric_port_config_file(hwsku=None, asic=None):
     return None
 
 
-def get_paths_to_platform_and_hwsku_dirs():
+def get_paths_to_platform_and_hwsku_dirs(*, use_tcp=True):
     """
     Retreives the paths to the device's platform and hardware SKU data
     directories
+
+    Args:
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
 
     Returns:
         A tuple of two strings, the first containing the path to the platform
@@ -554,17 +564,17 @@ def get_paths_to_platform_and_hwsku_dirs():
     """
 
     # Get Platform path first
-    platform_path = get_path_to_platform_dir()
+    platform_path = get_path_to_platform_dir(use_tcp=use_tcp)
 
     # Get hwsku
-    hwsku = get_hwsku()
+    hwsku = get_hwsku(use_tcp=use_tcp)
 
     hwsku_path = os.path.join(platform_path, hwsku)
 
     return (platform_path, hwsku_path)
 
 
-def get_path_to_port_config_file(hwsku=None, asic=None):
+def get_path_to_port_config_file(hwsku=None, asic=None, *, use_tcp=True):
     """
     Retrieves the path to the device's port configuration file
 
@@ -573,6 +583,7 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
               initial configuration on the device, the HwSKU is not yet present in ConfigDB.
         asic: a string , asic argument should be passed on multi-ASIC devices only,
               it should be omitted on single-ASIC platforms.
+        use_tcp: use TCP for CONFIG_DB reads. Set to False for the local Unix socket.
 
     Returns:
         A string containing the path the the device's port configuration file
@@ -585,20 +596,23 @@ def get_path_to_port_config_file(hwsku=None, asic=None):
     TODO: refactor sonic-cfggen such that we can remove this check
     """
 
-    platform = get_platform()
+    platform = get_platform(use_tcp=use_tcp)
     if not platform:
         return None
 
     if hwsku:
-        platform_path = get_path_to_platform_dir()
+        platform_path = get_path_to_platform_dir(use_tcp=use_tcp)
         hwsku_path = os.path.join(platform_path, hwsku)
     else:
-        (platform_path, hwsku_path) = get_paths_to_platform_and_hwsku_dirs()
+        (platform_path, hwsku_path) = get_paths_to_platform_and_hwsku_dirs(use_tcp=use_tcp)
 
     port_config_candidates = []
 
     hwsku_json_file = os.path.join(hwsku_path, HWSKU_JSON_FILE)
     if asic:
+        asic_hwsku_json_file = os.path.join(hwsku_path, asic, HWSKU_JSON_FILE)
+        if os.path.isfile(asic_hwsku_json_file):
+            hwsku_json_file = asic_hwsku_json_file
         port_config_file = os.path.join(hwsku_path, asic, PORT_CONFIG_FILE)
     else:
         port_config_file = os.path.join(hwsku_path, PORT_CONFIG_FILE)
@@ -805,15 +819,21 @@ def is_chassis_config_absent():
     return False
 
 
-def is_voq_chassis():
-    switch_type = get_localhost_info('switch_type')
+def _get_chassis_metadata_field(field, localhost_metadata):
+    if localhost_metadata is None:
+        return get_localhost_info(field)
+    return localhost_metadata.get(field)
+
+
+def is_voq_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
     single_voq = is_chassis_config_absent()
 
     return bool(switch_type and (switch_type == 'voq' or switch_type == 'fabric') and not single_voq)
 
 
-def is_packet_chassis():
-    switch_type = get_localhost_info('switch_type')
+def is_packet_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
     return True if switch_type and switch_type == 'chassis-packet' else False
 
 
@@ -833,9 +853,9 @@ def is_disaggregated_chassis():
         return False
 
 
-def is_virtual_chassis():
-    switch_type = get_localhost_info('switch_type')
-    asic_type = get_platform_info().get('asic_type')
+def is_virtual_chassis(localhost_metadata=None):
+    switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
+    asic_type = (get_sonic_version_info() or {}).get('asic_type')
     # A single-asic "pizza box" VOQ vlab has switch_type=voq but no chassis_db
     # config (chassisdb.conf absent), so it is not a virtual chassis.
     single_asic = is_chassis_config_absent()
@@ -845,10 +865,11 @@ def is_virtual_chassis():
         return False
 
 
-def is_chassis():
-    if get_localhost_info('type') == 'SpineRouter':
+def is_chassis(localhost_metadata=None):
+    if _get_chassis_metadata_field('type', localhost_metadata) == 'SpineRouter':
         return True
-    return (is_voq_chassis() and not is_disaggregated_chassis()) or is_packet_chassis() or is_virtual_chassis()
+    return ((is_voq_chassis(localhost_metadata) and not is_disaggregated_chassis())
+            or is_packet_chassis(localhost_metadata) or is_virtual_chassis(localhost_metadata))
 
 
 def is_smartswitch():
@@ -1020,13 +1041,21 @@ def get_smartswitch_midplane_ip():
     return None
 
 
-def get_device_runtime_metadata():
-    chassis_metadata = {}
-    if is_chassis():
-        chassis_metadata = {'CHASSIS_METADATA': {'module_type' : 'supervisor' if is_supervisor() else 'linecard',
-                                                'chassis_type': 'voq' if is_voq_chassis() else 'packet'}}
+def get_device_runtime_metadata(hwsku=None, localhost_metadata=None):
+    chassis_options = {}
+    if localhost_metadata is not None:
+        chassis_options['localhost_metadata'] = localhost_metadata
+        hwsku = hwsku or localhost_metadata.get('hwsku')
 
-    port_metadata = {'ETHERNET_PORTS_PRESENT': True if get_path_to_port_config_file(hwsku=None, asic="0" if is_multi_npu() else None) else False}
+    chassis_metadata = {}
+    if is_chassis(**chassis_options):
+        chassis_metadata = {'CHASSIS_METADATA': {'module_type' : 'supervisor' if is_supervisor() else 'linecard',
+                                                'chassis_type': 'voq' if is_voq_chassis(**chassis_options) else 'packet'}}
+
+    has_ports = False
+    if hwsku or localhost_metadata is None:
+        has_ports = bool(get_path_to_port_config_file(hwsku=hwsku, asic="0" if is_multi_npu() else None))
+    port_metadata = {'ETHERNET_PORTS_PRESENT': has_ports}
     macsec_support_metadata = {'MACSEC_SUPPORTED': True if is_macsec_supported() else False}
     runtime_metadata = {}
     runtime_metadata.update(chassis_metadata)

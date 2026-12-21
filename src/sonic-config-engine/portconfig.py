@@ -37,7 +37,7 @@ PORT_STR = "Ethernet"
 BRKOUT_MODE = "default_brkout_mode"
 CUR_BRKOUT_MODE = "brkout_mode"
 INTF_KEY = "interfaces"
-OPTIONAL_HWSKU_ATTRIBUTES = ["fec", "autoneg", "role"]
+OPTIONAL_HWSKU_ATTRIBUTES = ["fec", "autoneg", "link_training", "role"]
 
 BRKOUT_PATTERN = r'(\d{1,6})x(\d{1,6}G?)((\[(?:\s*\d{1,6}G?\s*,?)*\s*\])+)?(\((\d{1,6})\))?'
 BRKOUT_PATTERN_GROUPS = 6
@@ -87,19 +87,22 @@ def db_connect_configdb(namespace=None):
         config_db = None
     return config_db
 
-def get_hwsku_file_name(hwsku=None, platform=None, include_platform_root=True):
-    hwsku_candidates_Json = []
-    hwsku_candidates_Json.append(os.path.join(HWSKU_ROOT_PATH, HWSKU_JSON))
+def get_hwsku_file_name(hwsku=None, platform=None, asic=None, include_platform_root=True):
+    hwsku_dirs = []
     if hwsku:
         if platform:
-            hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH, platform, hwsku, HWSKU_JSON))
-        hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, hwsku, HWSKU_JSON))
-        hwsku_candidates_Json.append(os.path.join(SONIC_ROOT_PATH, hwsku, HWSKU_JSON))
+            hwsku_dirs.append(os.path.join(PLATFORM_ROOT_PATH, platform, hwsku))
+        hwsku_dirs.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, hwsku))
+        hwsku_dirs.append(os.path.join(SONIC_ROOT_PATH, hwsku))
+    hwsku_candidates = []
+    if asic:
+        hwsku_candidates.extend(os.path.join(directory, asic, HWSKU_JSON) for directory in hwsku_dirs)
+    hwsku_candidates.extend(os.path.join(directory, HWSKU_JSON) for directory in [HWSKU_ROOT_PATH] + hwsku_dirs)
     if include_platform_root:
         if platform:
-            hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH, platform, HWSKU_JSON))
-        hwsku_candidates_Json.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, HWSKU_JSON))
-    for candidate in hwsku_candidates_Json:
+            hwsku_candidates.append(os.path.join(PLATFORM_ROOT_PATH, platform, HWSKU_JSON))
+        hwsku_candidates.append(os.path.join(PLATFORM_ROOT_PATH_DOCKER, HWSKU_JSON))
+    for candidate in hwsku_candidates:
         if os.path.isfile(candidate):
             return candidate
     return None
@@ -201,7 +204,7 @@ def get_port_config_source(hwsku=None, platform=None, port_config_file=None, hws
     if str(port_config_file).endswith('.json'):
         if platform is None and hwsku_config_file is None:
             platform = device_info.get_platform()
-        hwsku_json_file = hwsku_config_file or get_hwsku_file_name(hwsku, platform)
+        hwsku_json_file = hwsku_config_file or get_hwsku_file_name(hwsku, platform, asic_id)
     return None, port_config_file, hwsku_json_file
 
 
@@ -547,8 +550,7 @@ class BreakoutCfg(object):
                 }
                 
                 # If the lane speed is greater than 50G, enable FEC
-                if entry.default_speed // lanes_per_port >= 50000 and \
-                        (device_info.get_sonic_version_info() or {}).get('asic_type') != 'mellanox':
+                if entry.default_speed // lanes_per_port >= 50000:
                     port_config['fec'] = 'rs'
 
                 ports[interface_name] = port_config
@@ -621,13 +623,13 @@ def parse_platform_json_file(hwsku_json_file, platform_json_file):
     return (ports, port_alias_map, port_alias_asic_map)
 
 
-def get_breakout_mode(hwsku=None, platform=None, port_config_file=None):
+def get_breakout_mode(hwsku=None, platform=None, port_config_file=None, asic=None, hwsku_config_file=None):
     if not port_config_file:
-        port_config_file = device_info.get_path_to_port_config_file(hwsku)
+        port_config_file = device_info.get_path_to_port_config_file(hwsku, asic)
         if not port_config_file:
             return None
     if str(port_config_file).endswith('.json'):
-        hwsku_json_file = get_hwsku_file_name(hwsku, platform, include_platform_root=False)
+        hwsku_json_file = hwsku_config_file or get_hwsku_file_name(hwsku, platform, asic, include_platform_root=False)
         # Minimum and platform-root generation write PORT only.
         if not hwsku_json_file:
             return None

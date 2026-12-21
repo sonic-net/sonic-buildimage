@@ -35,6 +35,15 @@ def test_library_round_trip_preserves_persistent_keys(legacy_redis, pretty):
     assert client.ttl('persistent') == -1
 
 
+def test_pretty_dump_to_file_uses_unix_socket(legacy_redis):
+    path, client = legacy_redis
+    assert client.info('server')['tcp_port'] == 0
+    client.set('k', 'v')
+    output = io.StringIO()
+    redisdl.dump(output, host='127.0.0.1', port=0, unix_socket_path=path, pretty=True)
+    assert json.loads(output.getvalue())['k']['value'] == 'v'
+
+
 @pytest.mark.parametrize('streaming', [False, True])
 @pytest.mark.parametrize('use_expireat', [False, True])
 def test_library_restores_legacy_persistent_keys(legacy_redis, monkeypatch, streaming, use_expireat):
