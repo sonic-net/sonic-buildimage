@@ -66,6 +66,7 @@
   * [NTP Global Configuration](#ntp-global-configuration)
   * [NTP Servers](#ntp-servers)
   * [Peer Switch](#peer-switch)
+  * [PFC_WD](#pfc_wd)
   * [PMON Daemon](#pmon-daemon)
   * [Policer](#policer)
   * [Port](#port)
@@ -2415,6 +2416,31 @@ Below is an exmaple of the peer switch table configuration.
     "PEER_SWITCH": {
         "vlab-05": {
             "address_ipv4":  "10.1.0.33"
+        }
+    }
+}
+```
+
+### PFC_WD
+
+Use a port entry to enable the PFC watchdog on that port. With GLOBAL hardware offload,
+all enabled ports share the detection time, restoration time and action from the GLOBAL entry.
+Configure the two GLOBAL timers together. The detection range is 20 to 7500 ms.
+The restoration range is 20 to 60000 ms. The GLOBAL action accepts `drop` or `forward`.
+Port entries use the same YANG ranges as GLOBAL. The port CLI and the software PFC watchdog accept
+detection times of 100 to 5000 ms and restoration times of 100 to 60000 ms.
+
+```json
+{
+    "PFC_WD": {
+        "GLOBAL": {
+            "detection_time": "200",
+            "restoration_time": "400",
+            "action": "drop"
+        },
+        "Ethernet0": {
+            "detection_time": "200",
+            "action": "drop"
         }
     }
 }
