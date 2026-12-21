@@ -65,6 +65,13 @@
         "desc": "Configure a non existent Vrf in PORTCHANNEL_INTERFACE table.",
         "eStrKey": "LeafRef"
     },
+    "PORTCHANNEL_INTERFACE_VALID_VNET_NAME": {
+        "desc": "Bind a PortChannel interface to an existing VNET."
+    },
+    "PORTCHANNEL_INTERFACE_INVALID_VNET_NAME": {
+        "desc": "Reject a PortChannel interface bound to a missing VNET.",
+        "eStrKey": "LeafRef"
+    },
     "PORTCHANNEL_INTERFACE_WRONG_NAT_ZONE_RANGE": {
         "desc": "Configure wrong value for nat zone.",
         "eStr" : "Invalid nat zone for the portchannel interface."

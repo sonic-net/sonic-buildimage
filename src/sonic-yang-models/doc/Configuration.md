@@ -1912,6 +1912,7 @@ required patterns:
 
 These tables have a number of shared attributes as described below:
  * `vrf_name`: Valid VRF name from the `VRF` table.  Default: `default`
+ * `vnet_name`: Name of an existing VNET in the `VNET` table to which the interface is bound.
  * `nat_zone`: NAT Zone for this interface. `0..3`
  * `mpls`: Enable/disable MPLS routing for the interface. `enable` or `disable`. Default `disable`.
  * `ipv6_use_link_local_only`: Enable/Disable IPv6 link local address on interface. `enable` or `disable`. Default `disable`.

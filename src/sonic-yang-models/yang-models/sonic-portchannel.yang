@@ -22,7 +22,15 @@ module sonic-portchannel {
         prefix vrf;
     }
 
+    import sonic-vnet {
+        prefix svnet;
+    }
+
     description "Link Aggregation Group (LAG/PortChannel) configuration using LACP";
+
+    revision 2026-12-21 {
+        description "Add vnet_name to PORTCHANNEL_INTERFACE.";
+    }
 
     revision 2025-06-24 {
         description "Add LACP System MAC address";
@@ -202,6 +210,13 @@ module sonic-portchannel {
                     description "VRF instance to which this PortChannel interface is bound";
                     type leafref {
                         path "/vrf:sonic-vrf/vrf:VRF/vrf:VRF_LIST/vrf:name";
+                    }
+                }
+
+                leaf vnet_name {
+                    description "VNET to which this PortChannel interface is bound";
+                    type leafref {
+                        path "/svnet:sonic-vnet/svnet:VNET/svnet:VNET_LIST/svnet:name";
                     }
                 }
 
