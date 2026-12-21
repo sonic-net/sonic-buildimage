@@ -20,11 +20,11 @@ diff --git a/Cargo.toml b/Cargo.toml
 diff --git a/Cargo.lock b/Cargo.lock
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -635,7 +635,6 @@
+@@ -657,7 +657,6 @@
  [[package]]
  name = "swss-common"
  version = "0.1.0"
--source = "git+https://github.com/sonic-net/sonic-swss-common?branch=master#4b86a770d3ad8a091b2a59aa3b981f938f1298d3"
+-source = "git+https://github.com/sonic-net/sonic-swss-common?branch=master#db99fe5ebe000229c37033e8fde3096a9ecad3c4"
  dependencies = [
   "bindgen",
   "getset",
