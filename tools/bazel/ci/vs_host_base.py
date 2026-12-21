@@ -39,6 +39,7 @@ PERSONAL_SETTINGS = ("PASSWORD", "DEFAULT_PASSWORD", "CHANGE_DEFAULT_PASSWORD", 
 
 SOURCE_PATHS = (
     "build_debian.sh", "functions.sh", "onie-image.conf", ".platform", ".arch",
+    "dockers/docker-base-trixie/reserve-redis-identity.sh",
     "scripts/vs_host_base_state.sh", "scripts/build_debian_base_system.sh",
     "scripts/prepare_debian_image_buildinfo.sh", "scripts/build_mirror_config.sh", "scripts/versions_manager.py",
     "files/initramfs-tools", "files/apt/apt.conf.d", "files/apt/sources.list.j2", "files/apt/apt-retries-count.j2",

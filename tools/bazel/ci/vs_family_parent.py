@@ -72,9 +72,7 @@ def check_accounts(directory, family, variant, parent, files):
                           for k in ("kind", "mode", "uid", "gid")), "Gearbox group metadata changed")
         return
     if family == "macsec" and not any(row.startswith("netdev:") for row in before):
-        gids = {int(row.split(":")[2]) for row in before}
-        gid = next(i for i in range(100, 1000) if i not in gids)
-        before.append(f"netdev:x:{gid}:")
+        before.append("netdev:x:102:")
     if family == "otel":
         before.append("otelcol-contrib:!:999:")
         passwd = account_rows(directory, variant, "passwd", files)
