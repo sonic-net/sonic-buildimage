@@ -60,7 +60,7 @@ psutil==7.2.2
 ptyprocess==0.7.0
 pyang==2.7.1
 pyangbind==0.8.7
-pycairo==1.26.1
+pycairo==1.29.2
 pycparser==2.22
 pygments==2.21.0
 pygobject==3.50.0
