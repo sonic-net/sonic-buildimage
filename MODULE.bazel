@@ -116,7 +116,7 @@ local_path_override(module_name = "sonic-swss-common", path = "src/sonic-swss-co
 bazel_dep(name = "hsflowd", version = "2.1.26.sonic.2")
 bazel_dep(name = "sflowtool", version = "6.11.0.sonic.4")
 bazel_dep(name = "libpsample", version = "1.1.0.sonic.3")
-bazel_dep(name = "scapy", version = "2.6.1.sonic.3")
+bazel_dep(name = "scapy", version = "2.6.1.sonic.4")
 bazel_dep(
     name = "sonic-yang-mgmt",
     version = "1.0.0-9ab452d22773c41783092ae3bd6c206d6c257c8d",
@@ -750,7 +750,10 @@ otel_runtime_deps.zip_lock(file = "@otelcol_contrib//bazel:collector-go-zip-lock
 otel_runtime_deps.from_file(go_mod = "@otelcol_contrib//distributions/otelcol-contrib:go.mod")
 otel_runtime_deps.archive_override(
     path = "go.opentelemetry.io/obi",
-    patches = ["@otelcol_contrib//bazel:0003-obi-replacement-metadata.patch"],
+    patches = [
+        "@otelcol_contrib//bazel:0003-obi-replacement-metadata.patch",
+        "//tools/bazel/registry:obi-store-demo-brotli.patch",
+    ],
     patch_strip = 1,
     sha256 = "d3cbec602e3ab7b357d2f4a57b29e502365f9098808418e8b4d96dec8fa9281f",
     strip_prefix = "obi-v0.15.2-source-generated",
