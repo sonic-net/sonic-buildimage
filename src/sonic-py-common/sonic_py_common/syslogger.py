@@ -52,7 +52,7 @@ class SysLogger:
         from swsscommon import swsscommon
         try:
             config_db = swsscommon.SonicV2Connector(use_unix_socket_path=True, authenticate=True)
-            config_db.connect(CONFIG_DB)
+            config_db.connect(CONFIG_DB, retry_on=False)
             log_level_in_db = config_db.get(CONFIG_DB, f'{swsscommon.CFG_LOGGER_TABLE_NAME}|{self.log_identifier}', FIELD_LOG_LEVEL)
             if log_level_in_db:
                 self.set_min_log_priority(self.log_priority_from_str(log_level_in_db))
