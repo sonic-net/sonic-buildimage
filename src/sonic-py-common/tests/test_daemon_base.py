@@ -49,6 +49,29 @@ class TestDaemonBase:
             "STATE_DB", daemon_base.REDIS_TIMEOUT_MSECS, False, "asic0")
         inner.SonicDBConfig.getDbPort.assert_not_called()
 
+    def test_db_connect_authenticated_unix(self):
+        outer, inner = self._make_swss_mock()
+        with mock.patch.dict("sys.modules",
+                             {"swsscommon": outer,
+                              "swsscommon.swsscommon": inner}):
+            connector = daemon_base.db_connect("STATE_DB", "asic0", use_tcp=False, authenticate=True)
+        inner.DBConnector.assert_called_once_with("STATE_DB", daemon_base.REDIS_TIMEOUT_MSECS, False, "asic0", True)
+        assert connector is inner.DBConnector.return_value
+
+    @pytest.mark.parametrize("kwargs,expected_transport", [({}, True), ({"use_tcp": False}, False)])
+    def test_load_platform_util_transport(self, tmp_path, kwargs, expected_transport):
+        plugin_dir = tmp_path / "plugins"
+        plugin_dir.mkdir()
+        (plugin_dir / "test_platform_util.py").write_text("class PlatformUtil:\n    pass\n")
+
+        with mock.patch.object(daemon_base.device_info, "get_paths_to_platform_and_hwsku_dirs",
+                               return_value=(str(tmp_path), str(tmp_path / "sku"))) as get_paths:
+            platform_util = daemon_base.DaemonBase("test").load_platform_util(
+                "test_platform_util", "PlatformUtil", **kwargs)
+
+        get_paths.assert_called_once_with(use_tcp=expected_transport)
+        assert type(platform_util).__name__ == "PlatformUtil"
+
     def test_db_connect_remote(self):
         """db_connect_remote uses DBConnector(db_id, host, port, timeout)."""
         outer, inner = self._make_swss_mock()

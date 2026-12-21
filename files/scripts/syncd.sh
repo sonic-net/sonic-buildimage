@@ -66,8 +66,8 @@ function startplatform() {
             export FAST_BOOT=1
         fi
 
-        # Clear container's temporary directory before starting
-        rm -rf /tmp/nv-syncd-shared/$DEV/* 2>/dev/null
+        # Clear the shared runtime directory before starting
+        rm -rf "/run/nv-syncd-shared/${DEV}"/* 2>/dev/null
 
         local fw_upgrade_args="--status=all"
         if [[ $DEV != "" ]]; then
@@ -118,14 +118,6 @@ function startplatform() {
                     debug "started SDK opennsl-modules"
                 fi
             fi
-        fi
-    fi
-
-    if [[ x"$sonic_asic_platform" == x"barefoot" ]]; then
-        is_usb0=$(ls /sys/class/net | grep usb0)
-        if [[ "$is_usb0" == "usb0" ]]; then
-            /usr/bin/ip link set usb0 down
-            /usr/bin/ip link set usb0 up
         fi
     fi
 

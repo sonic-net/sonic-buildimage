@@ -1,4 +1,4 @@
-apt-utils==2.6.1
+apt-utils==2.6.2
 binutils==2.40-2
 binutils-aarch64-linux-gnu==2.40-2
 binutils-common==2.40-2
@@ -63,9 +63,9 @@ libyaml-0-2==0.2.5-1
 libyang==1.0.73
 libyang-cpp==1.0.73
 libyang3==3.12.2-1
-linux-libc-dev==6.1.190-1
+linux-libc-dev==6.1.192-3
 make==4.3-4.1
-patch==2.7.6-7
+patch==2.7.6-7+deb12u1
 python3-cffi==1.15.1-5
 python3-cffi-backend==1.15.1-5+b1
 python3-libyang==3.1.0-1
@@ -76,6 +76,7 @@ python3-yaml==6.0-3+b2
 python3-yang==1.0.73
 python3.11-dev==3.11.2-6+deb12u9
 rpcsvc-proto==1.4.3-1
+sonic-containercfgd-rs==1.0.0
 sonic-db-cli==1.0.0
 sonic-eventd==1.0.0-0
 sonic-supervisord-utilities-rs==1.0.0

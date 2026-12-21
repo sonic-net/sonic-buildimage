@@ -1,0 +1,2 @@
+# The Dockerfile installs click for the database CLI; the lock records its version.
+click

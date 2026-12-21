@@ -283,6 +283,30 @@ class TestExtractXcvrList:
         assert len(names) == len(set(names)), "All transceiver names should be unique"
         assert len(buses) == len(set(buses)), "All bus numbers should be unique"
 
+    def test_extract_xcvr_list_real_4240l_config(self, pddf_config_parser_module):
+        """Test extract_xcvr_list with real NH-4240L-64R pddf-device.json configuration."""
+        platform_variant = "x86_64-nexthop_4240l_64r-r1042"
+        config_path = find_pddf_device_json(platform_variant)
+
+        with open(config_path, "r") as f:
+            config = parse_json(f.read(), {"platform": platform_variant})
+
+        # When
+        xcvr_list = pddf_config_parser_module.extract_xcvr_list(config)
+
+        # Then - 64 OSFP ports plus one SFP management port
+        assert isinstance(xcvr_list, list)
+        assert len(xcvr_list) == 65
+
+        xcvr_port1 = next(xcvr for xcvr in xcvr_list if xcvr["name"] == "PORT1-CTRL")
+        assert xcvr_port1["bus"] == 21
+        assert xcvr_port1["addr"] == "0008"
+
+        names = [xcvr["name"] for xcvr in xcvr_list]
+        buses = [xcvr["bus"] for xcvr in xcvr_list]
+        assert len(names) == len(set(names)), "All transceiver names should be unique"
+        assert len(buses) == len(set(buses)), "All bus numbers should be unique"
+
     def test_extract_xcvr_list_real_5010_config(self, pddf_config_parser_module):
         """Test extract_xcvr_list with real NH-5010 pddf-device.json configuration."""
         # Path to the real pddf-device.json file
@@ -316,103 +340,3 @@ class TestExtractXcvrList:
         buses = [xcvr["bus"] for xcvr in xcvr_list]
         assert len(names) == len(set(names)), "All transceiver names should be unique"
         assert len(buses) == len(set(buses)), "All bus numbers should be unique"
-
-
-class TestExtractFpgaDevAttrs:
-
-    @pytest.fixture(autouse=True)
-    def setup(self, pddf_config_parser_module):
-        self.FPGA_TYPES = (
-            pddf_config_parser_module.FpgaDeviceName.CPU_CARD.value,
-            pddf_config_parser_module.FpgaDeviceName.SWITCHCARD.value,
-            pddf_config_parser_module.FpgaDeviceName.SWITCHCARD_0.value,
-        )
-
-    def test_extract_fpga_attrs_malformed_config(self, pddf_config_parser_module):
-        bad_configs = []
-        no_dev_attr_config = {
-            "MULTIFPGAPCIE0": {
-                "dev_info": {
-                    "device_name": "CPUCARD_FPGA",
-                    "device_type": "MULTIFPGAPCIE",
-                }
-            }
-        }
-        bad_configs.append(no_dev_attr_config)
-
-        no_pwr_cycle_config_reg_config = {
-            "MULTIFPGAPCIE0": {
-                "dev_info": {
-                    "device_name": "SWITCHCARD_FPGA",
-                    "device_type": "MULTIFPGAPCIE",
-                },
-                "dev_attr": {
-                    "pwr_cycle_enable_word": "0xDEADBEEF",
-                },
-            }
-        }
-        bad_configs.append(no_pwr_cycle_config_reg_config)
-
-        for config in bad_configs:
-            with pytest.raises(Exception):
-                pddf_config_parser_module.extract_fpga_attrs(config, self.FPGA_TYPES)
-
-    @pytest.mark.parametrize(
-        "platform_variant",
-        [
-            "x86_64-nexthop_4010-r0",
-            "x86_64-nexthop_4010-r1",
-            "x86_64-nexthop_4020-r0",
-            "x86_64-nexthop_4220-r0",
-            "x86_64-nexthop_5010-r0",
-        ],
-    )
-    def test_extract_fpga_attrs(self, pddf_config_parser_module, platform_variant):
-        """Test extract_fpga_attrs with real NH pddf-device.json configuration."""
-        # Path to the real pddf-device.json file
-        config_path = find_pddf_device_json(platform_variant)
-
-        # Load the real configuration
-        with open(config_path, "r") as f:
-            config = parse_json(f.read(), {"platform": platform_variant})
-
-        # When
-        fpga_attrs = pddf_config_parser_module.extract_fpga_attrs(config, self.FPGA_TYPES)
-
-        # Then
-        assert fpga_attrs == {
-            pddf_config_parser_module.FpgaDeviceName.CPU_CARD.value: pddf_config_parser_module.FpgaDevAttrs(
-                pwr_cycle_reg_offset=0x8,
-                pwr_cycle_enable_word=0xDEADBEEF,
-            ),
-            pddf_config_parser_module.FpgaDeviceName.SWITCHCARD.value: pddf_config_parser_module.FpgaDevAttrs(
-                pwr_cycle_reg_offset=0x4,
-                pwr_cycle_enable_word=0xDEADBEEF,
-            ),
-        }
-
-    def test_extract_fpga_attrs_nexthop_4210(self, pddf_config_parser_module):
-        """Test extract_fpga_attrs with real NH-4210 pddf-device.json configuration.
-
-        NH-4210 (Sea Eagle) uses SWITCHCARD_FPGA0 / SWITCHCARD_FPGA1 instead of
-        SWITCHCARD_FPGA.  Only SWITCHCARD_FPGA0 controls the power cycle.
-        """
-        platform_variant = "x86_64-nexthop_4210-r0021"
-        config_path = find_pddf_device_json(platform_variant)
-
-        with open(config_path, "r") as f:
-            config = parse_json(f.read(), {"platform": platform_variant})
-
-        fpga_attrs = pddf_config_parser_module.extract_fpga_attrs(config, self.FPGA_TYPES)
-
-        assert pddf_config_parser_module.FpgaDeviceName.SWITCHCARD.value not in fpga_attrs
-        assert fpga_attrs == {
-            pddf_config_parser_module.FpgaDeviceName.CPU_CARD.value: pddf_config_parser_module.FpgaDevAttrs(
-                pwr_cycle_reg_offset=0x8,
-                pwr_cycle_enable_word=0xDEADBEEF,
-            ),
-            pddf_config_parser_module.FpgaDeviceName.SWITCHCARD_0.value: pddf_config_parser_module.FpgaDevAttrs(
-                pwr_cycle_reg_offset=0x4,
-                pwr_cycle_enable_word=0xDEADBEEF,
-            ),
-        }

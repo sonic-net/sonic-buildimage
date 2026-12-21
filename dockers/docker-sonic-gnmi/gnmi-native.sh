@@ -6,6 +6,7 @@ INVALID_LISTENER_MODE=3
 SOCKET_DIRECTORY_ERROR=4
 INVALID_TLS_CONFIGURATION=5
 TELEMETRY_VARS_FILE=/usr/share/sonic/templates/telemetry_vars.j2
+PATHS_BLACKLIST_FILE=/etc/telemetry/paths_blacklist.txt
 ESCAPE_QUOTE="'\''"
 
 extract_field() {
@@ -89,15 +90,13 @@ else
     NO_TLS_FALLBACK=true
 fi
 
-# If no configuration entry exists for TELEMETRY, create one default port
-if [ -z "$GNMI" ]; then
+# Use the default port if GNMI|gnmi or its port field is missing or empty
+PORT=$(extract_field "$GNMI" '.port // empty')
+if [ -z "$PORT" ]; then
     PORT=8080
-else
-    PORT=$(extract_field "$GNMI" '.port')
-    if ! [[ $PORT =~ ^[0-9]+$ ]]; then
-        echo "Incorrect port value ${PORT}, expecting positive integers" >&2
-        exit $INCORRECT_TELEMETRY_VALUE
-    fi
+elif ! [[ $PORT =~ ^[0-9]+$ ]]; then
+    echo "Incorrect port value ${PORT}, expecting positive integers" >&2
+    exit $INCORRECT_TELEMETRY_VALUE
 fi
 
 case "${GNMI_LISTENER_MODE-config}" in
@@ -131,10 +130,19 @@ else
     TELEMETRY_ARGS+=" -v=2"
 fi
 
-# Enable ZMQ for SmartSwitch
+# Save-on-set is off unless GNMI|gnmi save_on_set is set.
+SAVE_ON_SET=$(extract_field "$GNMI" '.save_on_set // empty')
+if [ -n "$SAVE_ON_SET" ]; then
+    TELEMETRY_ARGS+=" --with-save-on-set=$SAVE_ON_SET"
+fi
+
+# Enable ZMQ and preserve the larger DASH message limits for SmartSwitch.
 LOCALHOST_SUBTYPE=`sonic-db-cli CONFIG_DB hget "DEVICE_METADATA|localhost" "subtype"`
 if [[ x"${LOCALHOST_SUBTYPE}" == x"SmartSwitch" ]]; then
     TELEMETRY_ARGS+=" -zmq_port=8100 -max_recv_msg_size=$((32*1024*1024)) -max_send_msg_size=$((32*1024*1024))"
+else
+    # Full-table COUNTERS_DB polls may exceed the default 4 MiB send limit.
+    TELEMETRY_ARGS+=" -max_send_msg_size=$((8*1024*1024)) -max_recv_msg_size=$((8*1024*1024))"
 fi
 
 GNMI_VRF=$(extract_field "$GNMI" '.vrf')
@@ -201,6 +209,11 @@ if [ -n "$USER_AUTH" ] && [ "$USER_AUTH" != "null" ]; then
             TELEMETRY_ARGS+=" --crl_expire_duration $CRL_EXPIRE_DURATION"
         fi
     fi
+fi
+
+# Reject requests for paths listed in the blacklist, when one is installed
+if [ -f "$PATHS_BLACKLIST_FILE" ]; then
+    TELEMETRY_ARGS+=" --paths_blacklist $PATHS_BLACKLIST_FILE"
 fi
 
 echo "gnmi args: $TELEMETRY_ARGS"

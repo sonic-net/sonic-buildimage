@@ -1,0 +1,8 @@
+# Model preparation renders the YANG templates with Jinja2 (and MarkupSafe);
+# pytest-runner, setuptools and wheel build the wheel. The lock records their
+# versions.
+jinja2
+markupsafe
+pytest-runner
+setuptools
+wheel
