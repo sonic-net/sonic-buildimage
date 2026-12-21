@@ -179,7 +179,7 @@ jobs:
             make $BUILD_OPTIONS target/docker-sonic-vs.gz target/sonic-vs.img.gz
             make $BUILD_OPTIONS target/docker-ptf.gz
             if [ $(secure_boot_enabled) == yes ]; then
-              virt-fw-vars --inplace target/sonic-vs-uefi_sb-vars.fd -d KEK --set-pk 8c7f3d10-9b67-4e17-8d8a-73e6f9725b1d target/secure-boot-certs/PK.crt --add-kek 8c7f3d10-9b67-4e17-8d8a-73e6f9725b1d target/secure-boot-certs/KEK.crt
+              virt-fw-vars --inplace target/sonic-vs-uefi_sb-vars.fd -d KEK --set-pk 00000000-0000-0000-0000-000000000000 target/secure-boot-certs/PK.crt --add-kek 00000000-0000-0000-0000-000000000000 target/secure-boot-certs/KEK.crt
             fi
             if [ $(Build.Reason) != 'PullRequest' ];then
               gzip -kd target/sonic-vs.img.gz
