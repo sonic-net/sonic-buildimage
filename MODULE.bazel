@@ -929,7 +929,7 @@ bazel_dep(name = "ifupdown2", version = "3.0.0.sonic.3", repo_name = "ifupdown2"
 bazel_dep(name = "monit", version = "5.34.3.sonic.3", repo_name = "monit")
 bazel_dep(name = "makedumpfile", version = "1.7.7.sonic.2", repo_name = "makedumpfile")
 bazel_dep(name = "kdump-tools", version = "1.10.7.sonic.2", repo_name = "kdump_tools")
-bazel_dep(name = "pycairo", version = "1.26.1.sonic.2")
+bazel_dep(name = "pycairo", version = "1.29.2.sonic.1")
 bazel_dep(name = "blkinfo", version = "0.2.0.sonic.2", repo_name = "blkinfo")
 bazel_dep(name = "bitarray", version = "2.8.5.sonic.1", repo_name = "bitarray")
 bazel_dep(name = "rasdaemon", version = "0.6.8.sonic.2", repo_name = "rasdaemon")
