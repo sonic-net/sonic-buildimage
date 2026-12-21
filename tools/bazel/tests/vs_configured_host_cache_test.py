@@ -84,11 +84,15 @@ mksquashfs "$root" "$2" -noappend -processors 1 >/dev/null
             list(pypi.archives(without_enum, constraints))
 
     def test_lock_refresh_follows_host_pin_upgrades(self):
+        files = "https://files.pythonhosted.org/packages/00"
         lock = self.repo / "vs_host_pypi.lock"
-        lock.write_text(pypi.LOCK.read_text())
-        pins = (ROOT / pypi.CONSTRAINTS).read_text().replace("bitarray==2.8.1", "bitarray==9.0")
+        lock.write_text(refresh_lock.HEADER + "".join(
+            f"{requirement} {digest * 64} {files}/{filename}\n" for requirement, digest, filename in (
+                ("bitarray==1.0", "a", "bitarray-1.0.tar.gz"),
+                ("enum34==1.1.10", "b", "enum34-1.1.10-py3-none-any.whl"),
+                ("telnetlib3==1.0", "c", "telnetlib3-1.0-py3-none-any.whl"))))
         constraints = self.repo / "versions-py3"
-        constraints.write_text(pins.replace("telnetlib3==", "unpinned-telnetlib3=="))
+        constraints.write_text("bitarray==9.0\nsix==1.17.0\n")
         url = "https://files.pythonhosted.org/packages/aa/bitarray-9.0"
         releases = [
             {"filename": "bitarray-9.0.tar.gz", "packagetype": "sdist", "url": url + ".tar.gz",
