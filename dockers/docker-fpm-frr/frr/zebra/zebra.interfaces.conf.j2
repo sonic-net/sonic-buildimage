@@ -11,15 +11,42 @@ exit
 {% endblock vrf %}
 !
 {% block interfaces %}
-{% if (DEVICE_METADATA is defined and 'localhost' in DEVICE_METADATA and (DEVICE_METADATA['localhost'].get('cloudtype') or '').lower() == 'public') %}
+{% set nht = NEXTHOP_TRACKING if NEXTHOP_TRACKING is defined else {} %}
+{% set nht_v4 = nht.get('default', {}).get('ipv4_resolve_via_default') %}
+{% set nht_v6 = nht.get('default', {}).get('ipv6_resolve_via_default') %}
+{% if nht_v4 == 'true' %}
+! Enable nht through default route (NEXTHOP_TRACKING)
+ip nht resolve-via-default
+{% elif nht_v4 == 'false' %}
+! Disable nht through default route (NEXTHOP_TRACKING)
+no ip nht resolve-via-default
+{% elif (DEVICE_METADATA is defined and 'localhost' in DEVICE_METADATA and (DEVICE_METADATA['localhost'].get('cloudtype') or '').lower() == 'public') %}
 ! Disable nht through default route for public cloudtype devices
 no ip nht resolve-via-default
 {% else %}
 ! Enable nht through default route
 ip nht resolve-via-default
 {% endif %}
+{% if nht_v6 == 'true' %}
+! Enable ipv6 nht through default route (NEXTHOP_TRACKING)
+ipv6 nht resolve-via-default
+{% else %}
 ! Disable ipv6 nht through default route
 no ipv6 nht resolve-via-default
+{% endif %}
+{% for vrf, nht_vrf in nht.items()|sort if vrf != 'default' %}
+{%   if nht_vrf.get('ipv4_resolve_via_default') in ['true', 'false'] or nht_vrf.get('ipv6_resolve_via_default') in ['true', 'false'] %}
+vrf {{ vrf }}
+{%     if nht_vrf.get('ipv4_resolve_via_default') in ['true', 'false'] %}
+ {{ 'no ' if nht_vrf['ipv4_resolve_via_default'] == 'false' else '' }}ip nht resolve-via-default
+{%     endif %}
+{%     if nht_vrf.get('ipv6_resolve_via_default') in ['true', 'false'] %}
+ {{ 'no ' if nht_vrf['ipv6_resolve_via_default'] == 'false' else '' }}ipv6 nht resolve-via-default
+{%     endif %}
+exit-vrf
+!
+{%   endif %}
+{% endfor %}
 ! Enable link-detect (default disabled)
 {% for (name, prefix) in INTERFACE|pfx_filter %}
 interface {{ name }}

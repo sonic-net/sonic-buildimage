@@ -26,8 +26,7 @@ import urllib.request
 from tools.bazel.kernel import cache_facts
 
 
-SONIC_REGISTRY = "https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/"
-UPSTREAM_REGISTRY = "https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main"
+SONIC_REGISTRY = "https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/"
 BCR = "https://bcr.bazel.build"
 MAX_LOCK_BYTES = 128 * 1024 * 1024
 MAX_REGISTRY_FILE_BYTES = 4 * 1024 * 1024
@@ -140,7 +139,6 @@ def _template(workspace, source):
         raise CacheUnverifiable("cannot verify the kernel consumer template") from error
     allowed = {
         ("common", "--registry=" + SONIC_REGISTRY + "main"),
-        ("common", "--registry=" + UPSTREAM_REGISTRY),
         ("common", "--registry=" + BCR),
         ("common", "--lockfile_mode=update"),
         ("common", "--downloader_config=debian_mirrors.cfg"),
@@ -150,7 +148,7 @@ def _template(workspace, source):
     actual = [tuple(line) for line in lines if line]
     registries = [row[1] for row in actual if len(row) == 2 and row[1].startswith("--registry=")]
     require(set(actual) == allowed and len(actual) == len(allowed)
-            and registries == ["--registry=" + url for url in (SONIC_REGISTRY + "main", UPSTREAM_REGISTRY, BCR)],
+            and registries == ["--registry=" + url for url in (SONIC_REGISTRY + "main", BCR)],
             "kernel consumer has an unbound Bazel option or import")
 
 
@@ -233,7 +231,7 @@ def _fetch(url):
 
 def _registry_path(url, registry):
     require(isinstance(url, str), "invalid registry URL in kernel lock")
-    for origin in (registry, UPSTREAM_REGISTRY, BCR):
+    for origin in (registry, BCR):
         if url.startswith(origin + "/"):
             relative = url[len(origin) + 1:]
             require(_relative(relative) and not any(char in relative for char in "?#%"),
@@ -307,6 +305,17 @@ def kernel_source_repository(version):
     return "https://github.com/sonic-net/sonic-linux-kernel"
 
 
+def verify_kernel_recipe(recipe, source_bytes, module_digest):
+    """Match the registered resolution and installed MODULE to the reviewed packaging."""
+    import base64
+    metadata = _json(source_bytes)
+    digest = recipe["module_sha256"]
+    integrity = "sha256-" + base64.b64encode(bytes.fromhex(digest)).decode()
+    require(hashlib.sha256(source_bytes).hexdigest() == recipe["source_json_sha256"]
+            and module_digest == digest and metadata.get("overlay", {}).get("MODULE.bazel") == integrity,
+            "registered kernel recipe differs from the reviewed MODULE or source metadata")
+
+
 def _module_sources(inputs, registry, source):
     modules = {}
     for url, data in inputs.items():
@@ -329,16 +338,15 @@ def _module_sources(inputs, registry, source):
         modules.setdefault(match[1], []).append((match[2], metadata, url))
     for name, version in source["modules"].items():
         prefix = "/modules/" + name + "/" + version + "/"
-        preferred_module = registry + prefix + "MODULE.bazel"
-        origin = UPSTREAM_REGISTRY if preferred_module in inputs and inputs[preferred_module] is None else registry
-        url = origin + prefix + "source.json"
-        module_url = origin + prefix + "MODULE.bazel"
+        url = registry + prefix + "source.json"
+        module_url = registry + prefix + "MODULE.bazel"
         require(inputs.get(url) is not None and inputs.get(module_url) is not None,
                 "kernel lock omitted a direct producer module")
         metadata = _json(inputs[url])
         commit = source["kernel_gitlink"] if name == "sonic-linux-kernel" else version.rsplit("-", 1)[1]
-        repository = (kernel_source_repository(version) if name == "sonic-linux-kernel"
-                      else "https://github.com/securely1g/" + name)
+        if name == "sonic-linux-kernel" and "kernel_recipe" in source:
+            verify_kernel_recipe(source["kernel_recipe"], inputs[url], hashlib.sha256(inputs[module_url]).hexdigest())
+        repository = "https://github.com/sonic-net/" + name
         require(metadata.get("url") == repository + "/archive/" + commit + ".tar.gz"
                 and metadata.get("strip_prefix") == name + "-" + commit,
                 "kernel lock selected a different source producer")

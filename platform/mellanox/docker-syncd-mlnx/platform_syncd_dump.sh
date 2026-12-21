@@ -27,14 +27,14 @@ sai_dump_name="sai_sdk_dump_$(date +"%m_%d_%Y_%I_%M_%S_%p")"
 sai_dump_path="${DUMPDIR}/$sai_dump_name"
 mkdir -p $sai_dump_path
 sai_dump_file="${sai_dump_path}/$sai_dump_name"
-saisdkdump -f $sai_dump_file
+SAI_PROFILE=/run/nv-syncd-shared/sai.profile
+saisdkdump -f "$sai_dump_file" -p "$SAI_PROFILE"
 cd "${DUMPDIR}"
 tar -cvf "$sai_dump_name".tar $sai_dump_name
 gzip "$sai_dump_name".tar
 rm -rf $sai_dump_name
 
 # Update max failure dumps
-if grep -q SAI_DUMP_STORE_AMOUNT /tmp/sai.profile; then
-    SAI_MAX_FAILURE_DUMPS=$(grep SAI_DUMP_STORE_AMOUNT /tmp/sai.profile | cut -d '=' -f2)
+if grep -q SAI_DUMP_STORE_AMOUNT "$SAI_PROFILE"; then
+    SAI_MAX_FAILURE_DUMPS=$(grep SAI_DUMP_STORE_AMOUNT "$SAI_PROFILE" | cut -d '=' -f2)
 fi
-

@@ -7,6 +7,10 @@ for a separate `docker-sysmgr` integration. The selected native
 configuration is AMD64 on Debian Trixie, without sanitizers. Existing Make,
 Debian packaging and sanitizer recipes remain available.
 
+The standalone workspace uses the SWSS Common gitlink and YANG packages from
+the same sonic-buildimage checkout. From the repository root, run
+`bash tools/bazel/ci/prepare_image_submodules.sh` before building SysMgr.
+
 ## Build the current review branch
 
 Initialize the owner's protobuf inputs from the repository root:
@@ -21,7 +25,7 @@ immutable review registry followed by Bazel Central Registry:
 
 ```sh
 bazel --nosystem_rc --noworkspace_rc build \
-  --registry=https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/main \
+  --registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main \
   --registry=https://bcr.bazel.build/ \
   --platforms=@sonic_build_infra//platforms:x86_64_trixie \
   --compilation_mode=opt \
@@ -62,7 +66,7 @@ From that environment, run the same driver from the repository root:
 
 ```sh
 python3 -B src/sonic-sysmgr/bazel/ci.py \
-  --registry=https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/main \
+  --registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/main \
   --artifacts artifacts/sysmgr
 ```
 

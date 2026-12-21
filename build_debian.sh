@@ -55,8 +55,8 @@ run_organization_build_hook()
 CONFIGURED_ARCH=$([ -f .arch ] && cat .arch || echo amd64)
 
 ## docker engine version (with platform)
-DOCKER_VERSION=5:28.5.2-1~debian.13~$IMAGE_DISTRO
-CONTAINERD_IO_VERSION=1.7.28-2~debian.13~$IMAGE_DISTRO
+DOCKER_VERSION=5:29.10.1-1~debian.13~$IMAGE_DISTRO
+CONTAINERD_IO_VERSION=2.4.2-4~debian.13~$IMAGE_DISTRO
 LINUX_KERNEL_VERSION=6.12.94+deb13
 
 ## Working directory to prepare the file system
@@ -291,6 +291,10 @@ sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-premount/fsck-ro
 sudo cp files/initramfs-tools/union-mount $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/union-mount
 sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/union-mount
 sudo cp files/initramfs-tools/varlog $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/varlog
+if [ "${enable_ram2disk}" = "y" ]; then
+    # ram2disk needs the disk image even when /var/log is stored in memory.
+    sudo sed -i '/^\$logs_inram && exit 0$/d' $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/varlog
+fi
 sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/varlog
 sudo cp files/initramfs-tools/swi2bin $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/swi2bin
 sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/swi2bin
@@ -895,10 +899,16 @@ if [[ $SECURE_UPGRADE_MODE == 'dev' || $SECURE_UPGRADE_MODE == "prod" ]]; then
                                          -o $OUTPUT_SEC_BOOT_DIR \
                                          $SECURE_UPGRADE_PROD_TOOL_ARGS
 
-        # verifying all EFI files and kernel modules in $OUTPUT_SEC_BOOT_DIR
+        # verifying all EFI files and kernel modules in $OUTPUT_SEC_BOOT_DIR; optionally also the
+        # modules in the platform packages, and that they're signed by a key the kernel was built to trust
+        verify_module_args=()
+        if [[ $SECURE_UPGRADE_VERIFY_MODULE_SIGNATURES == y ]]; then
+            verify_module_args=(-d "${FILESYSTEM_ROOT}/${PLATFORM_DIR}" -m "$SECURE_UPGRADE_KERNEL_CAFILE")
+        fi
         sudo ./scripts/secure_boot_signature_verification.sh -e $OUTPUT_SEC_BOOT_DIR \
                                                              -c $SECURE_UPGRADE_SIGNING_CERT \
-                                                             -k ${FILESYSTEM_ROOT}/usr/lib/modules
+                                                             -k ${FILESYSTEM_ROOT}/usr/lib/modules \
+                                                             "${verify_module_args[@]}"
 
         # verifying vmlinuz file.
         sudo ./scripts/secure_boot_signature_verification.sh -e $FILESYSTEM_ROOT/boot/vmlinuz-${LINUX_KERNEL_VERSION}-sonic-${CONFIGURED_ARCH} \

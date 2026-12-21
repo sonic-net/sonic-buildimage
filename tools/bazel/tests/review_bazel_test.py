@@ -11,6 +11,7 @@ import unittest
 
 from tools.bazel.build_container_batch import EXPORT_POLICY
 from tools.bazel.ci import review_bazel_rc as rc
+from tools.bazel.ci.check_registry_sources import SONIC, check_config
 
 ROOT = Path(__file__).resolve().parents[3]
 WRAPPER = ROOT / 'tools/bazel/ci/review_bazel.sh'
@@ -69,8 +70,8 @@ sys.exit(int(os.environ.get('REVIEW_TEST_EXIT','0')))
                     self.assertEqual(command_args.pop(), '--remote_upload_local_results=false')
                 self.assertEqual(command_args[-len(arguments):], arguments)
                 self.assertEqual([x for x in actual if x.startswith('--registry=')], [
-                    '--registry=https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/' + REVISION,
-                    '--registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/54c01a5262ad4910f1fb6683152ea4123596df14',
+                    '--registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/' + REVISION,
+
                     '--registry=https://bcr.bazel.build'])
                 self.assertEqual(actual[actual.index(command)-1], '--bazelrc=' + record['rc_path'])
                 self.assertIn('--nohome_rc', actual)
@@ -92,12 +93,10 @@ sys.exit(int(os.environ.get('REVIEW_TEST_EXIT','0')))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 arguments = json.loads(self.record.read_text())['arguments']
                 self.assertIn(EXPORT_POLICY, arguments[:arguments.index('build')])
-                self.assertEqual([arg for arg in arguments if arg.startswith('--registry=')], [
-                    '--registry=https://raw.githubusercontent.com/securely1g/sonic-bazel-registry/' +
-                    (base_revision or 'main'),
-                    '--registry=https://raw.githubusercontent.com/sonic-net/sonic-bazel-registry/' +
-                    ('54c01a5262ad4910f1fb6683152ea4123596df14' if base_revision else 'main'),
-                    '--registry=https://bcr.bazel.build'])
+                expected = ([f'{SONIC}/{base_revision}', 'https://bcr.bazel.build']
+                            if base_revision else check_config(ROOT / '.bazelrc'))
+                self.assertEqual([arg for arg in arguments if arg.startswith('--registry=')],
+                                 ['--registry=' + url for url in expected])
 
     def test_read_only_flag_precedes_end_of_options(self):
         result = self.invoke(['build', '--remote_upload_local_results=true', '--', '//owner:runtime'])
@@ -178,7 +177,7 @@ try-import /not-imported
                             ['common', local_option + '=/verified mirrors/source.cfg']])
                         self.assertNotIn('example.invalid', record['configuration'])
                         self.assertEqual(len([arg for arg in record['arguments']
-                                              if arg.startswith('--registry=')]), 3)
+                                              if arg.startswith('--registry=')]), 2)
         for option in spellings:
             with self.subTest(missing_value=option):
                 (self.workspace / '.bazelrc.user').write_text('common ' + option + '\n')

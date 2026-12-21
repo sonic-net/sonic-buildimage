@@ -116,6 +116,7 @@ $(SONIC_ONE_IMAGE)_LAZY_INSTALLS += \
                                $(UFISPACE_S9321_64EO_PLATFORM_MODULE) \
                                $(NEXTHOP_COMMON_PLATFORM_MODULE) \
                                $(NEXTHOP_KOMODO_PLATFORM_MODULE) \
+                               $(NEXTHOP_CF2_PLATFORM_MODULE) \
                                $(NEXTHOP_4010_PLATFORM_MODULE) \
                                $(NEXTHOP_4010_R0_PLATFORM_MODULE) \
                                $(NEXTHOP_4010_R1_PLATFORM_MODULE) \
@@ -125,6 +126,8 @@ $(SONIC_ONE_IMAGE)_LAZY_INSTALLS += \
                                $(NEXTHOP_4210_R1032_PLATFORM_MODULE) \
                                $(NEXTHOP_4220_PLATFORM_MODULE) \
                                $(NEXTHOP_4220_R0_PLATFORM_MODULE) \
+                               $(NEXTHOP_4240L_PLATFORM_MODULE) \
+                               $(NEXTHOP_4240L_64R_R1042_PLATFORM_MODULE) \
                                $(NEXTHOP_5010_PLATFORM_MODULE) \
                                $(NEXTHOP_5010_R0_PLATFORM_MODULE) \
                                $(MICAS_M2_W6510_48V8C_PLATFORM_MODULE) \
