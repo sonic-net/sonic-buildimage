@@ -42,6 +42,7 @@ def main():
     parser.add_argument("--models", type=Path)
     parser.add_argument("--yang-config", type=Path)
     parser.add_argument("--cfggen", type=Path)
+    parser.add_argument("--resolvconf-data", type=Path)
     parser.add_argument("--sibling-setup", type=Path, action="append", default=[])
     parser.add_argument("--dependency-wheel", type=Path, action="append", default=[])
     args = parser.parse_args()
@@ -65,6 +66,8 @@ def main():
         os.environ["PATH"] = str(commands) + os.pathsep + os.environ.get("PATH", "")
     if models:
         os.environ["SONIC_TEST_YANG_MODELS"] = str(models)
+    if args.resolvconf_data:
+        os.environ["SONIC_TEST_RESOLVCONF_DATA"] = str(args.resolvconf_data.absolute())
     if args.yang_config:
         os.environ["SONIC_TEST_YANG_CONFIG"] = str(args.yang_config.absolute())
     if cfggen:

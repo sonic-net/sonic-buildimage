@@ -537,6 +537,9 @@ py_test(
         "--component-setup=$(rootpath //src/sonic-config-engine:setup.py)",
         "--models=$(rootpath @sonic_yang_models//:test_models)",
         "--cfggen=$(rootpath //src/sonic-config-engine:sonic_cfggen)",
+        # This architecture-independent package contains shell scripts. Use the
+        # pinned VS package directly on both AMD64 and ARM64.
+        "--resolvconf-data=$(rootpath @vs_host_debian//resolvconf/amd64:data)",
     ],
     data = [
         "//device:config_engine_test_data",
@@ -547,6 +550,7 @@ py_test(
         "//src/sonic-config-engine:sonic_cfggen",
         "//src/sonic-config-engine:test_sources",
         "@sonic_yang_models//:test_models",
+        "@vs_host_debian//resolvconf/amd64:data",
     ],
     legacy_create_init = False,
     main = "integration/component_pytest_runner.py",

@@ -1,0 +1,5 @@
+# Debian's libc updater inherits the caller's umask when replacing resolv.conf.
+# Keep the published file readable without rewriting it after the merge.
+case "$0" in
+    */update.d/libc) umask 022 ;;
+esac

@@ -688,6 +688,9 @@ sudo cp $IMAGE_CONFIGS/resolv-config/resolv.conf.j2 $FILESYSTEM_ROOT_USR_SHARE_S
 echo "resolv-config.service" | sudo tee -a $GENERATED_SERVICE_FILE
 sudo LANG=C chroot $FILESYSTEM_ROOT systemctl disable resolvconf.service
 sudo mkdir -p $FILESYSTEM_ROOT/etc/resolvconf/update-libc.d/
+# Match configured DNS suffixes before any DHCP records, preserving package order.
+sudo sed -i '1i mgmt.search' "$FILESYSTEM_ROOT/etc/resolvconf/interface-order"
+sudo install -m 644 $IMAGE_CONFIGS/resolv-config/resolvconf-default "$FILESYSTEM_ROOT/etc/default/resolvconf"
 sudo cp $IMAGE_CONFIGS/resolv-config/update-containers $FILESYSTEM_ROOT/etc/resolvconf/update-libc.d/
 
 # Copy initial interfaces configuration file, will be overwritten on first boot

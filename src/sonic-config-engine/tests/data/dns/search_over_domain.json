@@ -1,0 +1,14 @@
+{
+    "DNS_NAMESERVER": {
+        "1.1.1.1": {}
+    },
+    "DNS_OPTIONS": {
+        "GLOBAL": {
+            "domain": "example.com",
+            "search": [ "d1.example.com", "d2.example.com" ],
+            "ndots": "0",
+            "timeout": "1",
+            "attempts": "2"
+        }
+    }
+}

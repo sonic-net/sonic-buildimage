@@ -1,0 +1,10 @@
+{
+    "DNS_NAMESERVER": {
+        "1.1.1.1": {}
+    },
+    "DNS_OPTIONS": {
+        "GLOBAL": {
+            "search": "d1.example.com, d2.example.com, "
+        }
+    }
+}
