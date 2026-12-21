@@ -328,6 +328,56 @@
         }
     },
 
+    "PORTCHANNEL_INTERFACE_VALID_VNET_NAME": {
+        "sonic-vxlan:sonic-vxlan": {
+            "sonic-vxlan:VXLAN_TUNNEL": {
+                "VXLAN_TUNNEL_LIST": [{
+                    "name": "vtep1",
+                    "src_ip": "10.1.0.1"
+                }]
+            }
+        },
+        "sonic-vnet:sonic-vnet": {
+            "sonic-vnet:VNET": {
+                "VNET_LIST": [{
+                    "name": "VnetFE",
+                    "vxlan_tunnel": "vtep1",
+                    "vni": "8000"
+                }]
+            }
+        },
+        "sonic-portchannel:sonic-portchannel": {
+            "sonic-portchannel:PORTCHANNEL": {
+                "PORTCHANNEL_LIST": [{
+                    "name": "PortChannel0",
+                    "admin_status": "up"
+                }]
+            },
+            "sonic-portchannel:PORTCHANNEL_INTERFACE": {
+                "PORTCHANNEL_INTERFACE_LIST": [{
+                    "name": "PortChannel0",
+                    "vnet_name": "VnetFE"
+                }]
+            }
+        }
+    },
+    "PORTCHANNEL_INTERFACE_INVALID_VNET_NAME": {
+        "sonic-portchannel:sonic-portchannel": {
+            "sonic-portchannel:PORTCHANNEL": {
+                "PORTCHANNEL_LIST": [{
+                    "name": "PortChannel0",
+                    "admin_status": "up"
+                }]
+            },
+            "sonic-portchannel:PORTCHANNEL_INTERFACE": {
+                "PORTCHANNEL_INTERFACE_LIST": [{
+                    "name": "PortChannel0",
+                    "vnet_name": "VnetFE"
+                }]
+            }
+        }
+    },
+
     "PORTCHANNEL_INTERFACE_WRONG_NAT_ZONE_RANGE": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
