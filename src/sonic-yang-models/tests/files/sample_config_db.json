@@ -6,12 +6,12 @@
             }
         },
         "VRF": {
-                "Vrf_blue": {
-                    "vni" : "100"
-                },
-                "default": {
-                    "vni" : "200"
-                }
+            "Vrf_blue": {
+                "vni": "100"
+            },
+            "default": {
+                "vni": "200"
+            }
         },
         "SUBNET_DECAP": {
             "AZURE": {
@@ -22,7 +22,6 @@
         },
         "DHCP_SERVER": {
             "192.0.0.8": {},
-            "192.0.0.8": {},
             "2603:10e1:0:6f4::1": {}
         },
         "DNS_NAMESERVER": {
@@ -31,7 +30,11 @@
         },
         "DNS_OPTIONS": {
             "GLOBAL": {
-                "search": [ "d1.example.com", "d2.example.com", "d3.example.com" ],
+                "search": [
+                    "d1.example.com",
+                    "d2.example.com",
+                    "d3.example.com"
+                ],
                 "ndots": "0",
                 "timeout": "1",
                 "attempts": "2"
@@ -39,21 +42,21 @@
         },
         "BUFFER_POOL": {
             "ingress_lossy_pool": {
-               "mode": "static",
-               "size": "33004032",
-               "type": "ingress"
+                "mode": "static",
+                "size": "33004032",
+                "type": "ingress"
             },
             "ingress_lossless_pool": {
-               "mode": "static",
-               "size": "33004032",
-               "xoff": "196608",
-               "type": "ingress"
+                "mode": "static",
+                "size": "33004032",
+                "xoff": "196608",
+                "type": "ingress"
             },
             "egress_lossless_pool": {
-               "mode": "static",
-               "size": "33004032",
-               "xoff": "196608",
-               "type": "egress"
+                "mode": "static",
+                "size": "33004032",
+                "xoff": "196608",
+                "type": "egress"
             },
             "egress_lossy_pool": {
                 "size": "12766208",
@@ -76,19 +79,19 @@
                 "xon_offset": "3584"
             },
             "ingress_lossy_profile": {
-                "pool":"ingress_lossy_pool",
-                "size":"1518",
-                "dynamic_th":"3"
+                "pool": "ingress_lossy_pool",
+                "size": "1518",
+                "dynamic_th": "3"
             },
             "egress_lossless_profile": {
-                "pool":"egress_lossless_pool",
-                "size":"1518",
-                "dynamic_th":"3"
+                "pool": "egress_lossless_pool",
+                "size": "1518",
+                "dynamic_th": "3"
             },
             "egress_lossy_profile": {
-                "pool":"egress_lossy_pool",
-                "size":"1518",
-                "dynamic_th":"3"
+                "pool": "egress_lossy_pool",
+                "size": "1518",
+                "dynamic_th": "3"
             }
         },
         "BUFFER_PG": {
@@ -118,7 +121,7 @@
                 "tpid": "0x8100",
                 "mtu": "9100",
                 "lacp_key": "auto",
-                "mode":"trunk",
+                "mode": "trunk",
                 "system_mac": "02:26:9b:73:c1:1a",
                 "lag_type": "LACP"
             },
@@ -128,7 +131,7 @@
                 "tpid": "0x9200",
                 "mtu": "9100",
                 "lacp_key": "auto",
-                "mode":"routed",
+                "mode": "routed",
                 "lag_type": "LACP"
             },
             "PortChannel2": {
@@ -137,7 +140,7 @@
                 "tpid": "0x9200",
                 "mtu": "9100",
                 "lacp_key": "auto",
-                "mode":"trunk",
+                "mode": "trunk",
                 "lag_type": "LACP"
             },
             "PortChannel42": {
@@ -146,28 +149,30 @@
                 "mtu": "9100",
                 "tpid": "0x8100",
                 "fast_rate": "false",
-                "fallback" : "true",
-                "mode":"routed",
+                "fallback": "true",
+                "mode": "routed",
                 "system_mac": "aa:bb:cc:dd:ee:ff",
                 "lag_type": "LACP"
             }
         },
         "PORTCHANNEL_INTERFACE": {
-                "PortChannel0003": {
-                    "nat_zone": "1",
-                    "loopback_action": "drop",
-                    "ipv6_use_link_local_only": "enable",
-                    "mac_addr": "02:26:9b:73:c1:1a"
-                },
-                "PortChannel0004": {"vrf_name": "Vrf_blue"},
-                "PortChannel42": {
-                    "nd_suppress_ra": "false",
-                    "nd_ra_interval": "30",
-                    "nd_ra_lifetime": "0",
-                    "nd_managed_config_flag": "true"
-                },
-                "PortChannel42|10.1.0.1/31": {},
-                "PortChannel42|2603:10e2:400:1::2/126": {}
+            "PortChannel0003": {
+                "nat_zone": "1",
+                "loopback_action": "drop",
+                "ipv6_use_link_local_only": "enable",
+                "mac_addr": "02:26:9b:73:c1:1a"
+            },
+            "PortChannel0004": {
+                "vrf_name": "Vrf_blue"
+            },
+            "PortChannel42": {
+                "nd_suppress_ra": "false",
+                "nd_ra_interval": "30",
+                "nd_ra_lifetime": "0",
+                "nd_managed_config_flag": "true"
+            },
+            "PortChannel42|10.1.0.1/31": {},
+            "PortChannel42|2603:10e2:400:1::2/126": {}
         },
         "PORTCHANNEL_MEMBER": {
             "PortChannel0003|Ethernet1": {},
@@ -185,7 +190,8 @@
                 "mac_addr": "02:ab:cd:ef:12:34",
                 "nd_managed_config_flag": "true",
                 "nd_other_config_flag": "false",
-                "nd_suppress_ra": "false"
+                "nd_suppress_ra": "false",
+                "send_redirects": "false"
             },
             "Vlan777": {},
             "Vlan12": {},
@@ -381,9 +387,9 @@
             },
             "DATAACL|RULE0": {
                 "PRIORITY": "999",
-                "PACKET_ACTION": "DROP",
-                "IP_TYPE": "IPv4ANY",
-                "SRC_IP": "1.1.1.1/32"
+                "PACKET_ACTION": "FORWARD",
+                "TUNNEL_TERM": "true",
+                "DST_IP": "1.1.1.1/32"
             },
             "DATAACL|RULE1": {
                 "PRIORITY": "999",
@@ -392,12 +398,6 @@
                 "SRC_IP": "1.1.1.1/32",
                 "BTH_OPCODE": "0x11/0xbf",
                 "AETH_SYNDROME": "0x60/0x60"
-            },
-            "DATAACL|RULE0": {
-                "PRIORITY": "999",
-                "PACKET_ACTION": "FORWARD",
-                "TUNNEL_TERM": "true",
-                "DST_IP": "1.1.1.1/32"
             },
             "SRC-MAC-REWRITE-TABLE|RULE0": {
                 "PRIORITY": "960",
@@ -460,7 +460,6 @@
                 "hostname": "asw.dc",
                 "bgp_asn": "64850",
                 "hwsku": "Stone",
-                "buffer_model": "dynamic",
                 "cloudtype": "Public",
                 "region": "usfoo",
                 "asic_name": "Asic0",
@@ -525,7 +524,6 @@
                 "description": "dhcpv4 relay",
                 "vlanid": "222"
             }
-
         },
         "DEVICE_NEIGHBOR": {
             "Ethernet112": {
@@ -627,7 +625,7 @@
                 "resolve_as": "2001:aa:aa::aa"
             }
         },
-        "SYSLOG_SERVER" : {
+        "SYSLOG_SERVER": {
             "10.13.14.17": {
                 "source": "1.1.1.1",
                 "port": "514",
@@ -652,7 +650,7 @@
                 "vrf": "default"
             }
         },
-        "SYSLOG_CONFIG" : {
+        "SYSLOG_CONFIG": {
             "GLOBAL": {
                 "rate_limit_interval": "5",
                 "rate_limit_burst": "100",
@@ -661,7 +659,7 @@
                 "severity": "info"
             }
         },
-        "SYSLOG_CONFIG_FEATURE" : {
+        "SYSLOG_CONFIG_FEATURE": {
             "swss": {
                 "rate_limit_interval": "5",
                 "rate_limit_burst": "100"
@@ -695,7 +693,7 @@
                 "link_training": "off",
                 "laser_freq": "191600",
                 "tx_power": "-26.6",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet1": {
@@ -714,7 +712,7 @@
                 "link_training": "on",
                 "laser_freq": "191300",
                 "tx_power": "-27.3",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet2": {
@@ -731,9 +729,9 @@
                 "autoneg": "on",
                 "adv_speeds": "all",
                 "adv_interface_types": "all",
-                "subport" : "0",
-                "mode":"trunk",
-                "dom_polling":"enabled",
+                "subport": "0",
+                "mode": "trunk",
+                "dom_polling": "enabled",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet3": {
@@ -744,7 +742,7 @@
                 "tpid": "0x88A8",
                 "admin_status": "up",
                 "subport": "1",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet4": {
@@ -755,8 +753,8 @@
                 "tpid": "0x9100",
                 "admin_status": "up",
                 "subport": "2",
-                "mode":"trunk",
-                "dom_polling":"enabled",
+                "mode": "trunk",
+                "dom_polling": "enabled",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet5": {
@@ -767,7 +765,7 @@
                 "tpid": "0x9200",
                 "admin_status": "up",
                 "subport": "3",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet6": {
@@ -778,7 +776,7 @@
                 "tpid": "0x8100",
                 "admin_status": "up",
                 "subport": "4",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet7": {
@@ -789,7 +787,7 @@
                 "tpid": "0x8100",
                 "admin_status": "up",
                 "subport": "5",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet8": {
@@ -800,7 +798,7 @@
                 "tpid": "0x8100",
                 "admin_status": "up",
                 "subport": "6",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet9": {
@@ -811,7 +809,7 @@
                 "tpid": "0x8100",
                 "admin_status": "up",
                 "subport": "7",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet10": {
@@ -822,7 +820,7 @@
                 "tpid": "0x8100",
                 "admin_status": "up",
                 "subport": "8",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet11": {
@@ -832,7 +830,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet12": {
@@ -842,7 +840,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet13": {
@@ -852,7 +850,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet14": {
@@ -862,7 +860,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet15": {
@@ -872,7 +870,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet16": {
@@ -882,7 +880,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet17": {
@@ -892,7 +890,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet18": {
@@ -902,7 +900,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet19": {
@@ -912,7 +910,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet20": {
@@ -922,7 +920,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet21": {
@@ -932,7 +930,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet22": {
@@ -942,7 +940,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet23": {
@@ -952,7 +950,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet24": {
@@ -962,7 +960,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet25": {
@@ -972,7 +970,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet26": {
@@ -982,7 +980,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet27": {
@@ -992,7 +990,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet28": {
@@ -1002,7 +1000,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet29": {
@@ -1012,7 +1010,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet30": {
@@ -1022,7 +1020,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet31": {
@@ -1032,7 +1030,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet32": {
@@ -1042,7 +1040,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet33": {
@@ -1052,7 +1050,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet34": {
@@ -1062,7 +1060,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet35": {
@@ -1072,7 +1070,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet36": {
@@ -1082,7 +1080,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"trunk",
+                "mode": "trunk",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet112": {
@@ -1093,7 +1091,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet120": {
@@ -1104,7 +1102,7 @@
                 "speed": "11100",
                 "tpid": "0x8100",
                 "admin_status": "up",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet-BP0": {
@@ -1119,7 +1117,7 @@
                 "role": "Int",
                 "speed": "40000",
                 "tpid": "0x8100",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             },
             "Ethernet-BP4": {
@@ -1134,7 +1132,7 @@
                 "role": "Int",
                 "speed": "40000",
                 "tpid": "0x8100",
-                "mode":"routed",
+                "mode": "routed",
                 "dhcp_rate_limit": "300"
             }
         },
@@ -1162,7 +1160,10 @@
                     "Ethernet24"
                 ],
                 "stage": "INGRESS",
-                "services": ["SNMP", "SSH"]
+                "services": [
+                    "SNMP",
+                    "SSH"
+                ]
             },
             "V6-ACL-TBLE": {
                 "type": "L3V6",
@@ -1325,7 +1326,8 @@
                 "nd_router_preference": "high",
                 "nd_mtu": "1500",
                 "nd_adv_interval_option": "true",
-                "nd_ra_fast_retrans": "false"
+                "nd_ra_fast_retrans": "false",
+                "send_redirects": "true"
             },
             "Ethernet112|2a04:5555:40:a709::2/126": {
                 "scope": "global",
@@ -1366,7 +1368,8 @@
                 "loopback_action": "drop",
                 "ipv6_use_link_local_only": "enable",
                 "nd_suppress_ra": "false",
-                "nd_ra_interval": "600"
+                "nd_ra_interval": "600",
+                "send_redirects": "true"
             },
             "Ethernet12.10|10.0.1.56/31": {},
             "Ethernet12.10|fc00::1:71/126": {},
@@ -1435,8 +1438,9 @@
         },
         "LOOPBACK_INTERFACE": {
             "Loopback0": {
-               "nat_zone": "2",
-               "admin_status": "up"
+                "nat_zone": "2",
+                "admin_status": "up",
+                "description": "sample loopback"
             },
             "Loopback0|2a04:5555:40:4::4e9/128": {
                 "scope": "global",
@@ -1526,12 +1530,12 @@
         "GNMI_CLIENT_CERT": {
             "testcert1": {
                 "role": [
-                        "RW"
+                    "RW"
                 ]
             },
             "testcert2": {
                 "role": [
-                        "RO"
+                    "RO"
                 ]
             }
         },
@@ -1573,12 +1577,12 @@
                 "server_crt": "/etc/sonic/credentials/restapiserver.crt",
                 "client_crt_cname": "client.sonic.net"
             },
-	    "config": {
+            "config": {
                 "client_auth": "true",
                 "log_level": "trace",
                 "allow_insecure": "false"
             }
-         },
+        },
         "FABRIC_MONITOR": {
             "FABRIC_MONITOR_DATA": {
                 "monErrThreshCrcCells": "1",
@@ -1717,14 +1721,6 @@
             }
         },
         "PFC_WD": {
-            "Ethernet9": {
-               "action": "drop",
-               "detection_time": "100",
-               "restoration_time": "400",
-               "pfc_stat_history": "enable"
-            }
-        },
-        "PFC_WD": {
             "GLOBAL": {
                 "POLL_INTERVAL": "100"
             }
@@ -1739,7 +1735,6 @@
                 "collector_vrf": "mgmt"
             }
         },
-
         "SFLOW_SESSION": {
             "Ethernet0": {
                 "admin_state": "down",
@@ -1750,8 +1745,7 @@
                 "sample_rate": "32768"
             }
         },
-
-        "SFLOW" : {
+        "SFLOW": {
             "global": {
                 "admin_state": "up",
                 "polling_interval": "20",
@@ -1936,7 +1930,11 @@
         "BGP_GLOBALS": {
             "default": {
                 "router_id": "5.5.5.5",
-                "local_asn": "65001"
+                "local_asn": "65001",
+                "graceful_restart_enable": "true",
+                "gr_restart_time": "120",
+                "gr_stale_routes_time": "360",
+                "gr_disable_end_of_rib_marker": "true"
             },
             "Vrf_blue": {
                 "local_asn": "65001"
@@ -1945,11 +1943,14 @@
         "BGP_GLOBALS_AF": {
             "default|ipv4_unicast": {
                 "max_ebgp_paths": "2",
-                "max_ibgp_paths": "2"
+                "max_ibgp_paths": "2",
+                "redistribute_connected": "true"
             },
             "default|ipv6_unicast": {
                 "max_ebgp_paths": "2",
-                "max_ibgp_paths": "2"
+                "max_ibgp_paths": "2",
+                "redistribute_connected": "true",
+                "redistribute_static_rmap": "map1"
             },
             "default|l2vpn_evpn": {
                 "advertise-all-vni": "true",
@@ -1967,27 +1968,36 @@
                 "dad-max-moves": "5",
                 "dad-time": "180",
                 "dad-freeze": "60",
-                "import-rts": ["10.0.0.1:200", "65001:300"],
-                "export-rts": ["10.0.0.1:200", "65001:300"]
+                "import-rts": [
+                    "10.0.0.1:200",
+                    "65001:300"
+                ],
+                "export-rts": [
+                    "10.0.0.1:200",
+                    "65001:300"
+                ]
             },
             "Vrf_blue|l2vpn_evpn": {
                 "route-distinguisher": "10.0.0.2:100"
             }
         },
         "BGP_GLOBALS_AF_AGGREGATE_ADDR": {
-            "default|ipv4_unicast|21.0.0.0/8": {
-            }
+            "default|ipv4_unicast|21.0.0.0/8": {}
         },
         "BGP_GLOBALS_AF_NETWORK": {
-            "default|ipv4_unicast|21.0.0.0/8": {
-            }
+            "default|ipv4_unicast|21.0.0.0/8": {}
         },
         "BGP_GLOBALS_EVPN_VNI": {
             "default|l2vpn_evpn|100": {
                 "advertise-default-gw": "true",
                 "route-distinguisher": "10.0.0.1:100",
-                "import-rts": ["10.0.0.1:100", "65001:100"],
-                "export-rts": ["10.0.0.1:100"]
+                "import-rts": [
+                    "10.0.0.1:100",
+                    "65001:100"
+                ],
+                "export-rts": [
+                    "10.0.0.1:100"
+                ]
             }
         },
         "BGP_GLOBALS_EVPN_RT": {
@@ -2081,16 +2091,23 @@
                 "holdtime": "180",
                 "keepalive": "60",
                 "local_addr": "10.0.0.2",
-                "name":"PEER1",
-                "nhopself":"0",
-                "rrclient":"0",
-                "admin_status":"up"
+                "name": "PEER1",
+                "nhopself": "0",
+                "rrclient": "0",
+                "admin_status": "up"
             },
             "default|192.168.1.1": {
                 "local_asn": "65200",
                 "asn": "65100",
                 "name": "bgp peer 65100",
-                "ebgp_multihop_ttl": "3"
+                "ebgp_multihop_ttl": "3",
+                "ebgp_multihop": "true",
+                "bfd": "true",
+                "bfd_strict_mode": "true",
+                "desired_minimum_tx_interval": "300",
+                "required_minimum_receive": "300",
+                "detection_multiplier": "3",
+                "tcp_mss": "1360"
             },
             "Vnet55|10.0.0.0": {
                 "asn": "65300",
@@ -2100,8 +2117,12 @@
         },
         "BGP_NEIGHBOR_AF": {
             "default|192.168.1.1|ipv4_unicast": {
-                "route_map_in": [ "map1" ],
-                "route_map_out": [ "map1" ]
+                "route_map_in": [
+                    "map1"
+                ],
+                "route_map_out": [
+                    "map1"
+                ]
             },
             "Vnet55|10.0.0.0|ipv4_unicast": {
                 "admin_status": "up",
@@ -2110,12 +2131,22 @@
         },
         "BGP_PEER_GROUP": {
             "default|PG1": {
+                "bfd": "true",
+                "bfd_strict_mode": "false",
+                "graceful_restart_enable": "true",
+                "desired_minimum_tx_interval": "300",
+                "required_minimum_receive": "300",
+                "detection_multiplier": "3"
             }
         },
         "BGP_PEER_GROUP_AF": {
             "default|PG1|ipv4_unicast": {
-                "route_map_in": [ "map1" ],
-                "route_map_out": [ "map1" ]
+                "route_map_in": [
+                    "map1"
+                ],
+                "route_map_out": [
+                    "map1"
+                ]
             }
         },
         "BGP_GLOBALS_LISTEN_PREFIX": {
@@ -2123,7 +2154,7 @@
                 "peer_group": "PG1"
             }
         },
-        "BGP_ALLOWED_PREFIXES" :{
+        "BGP_ALLOWED_PREFIXES": {
             "DEPLOYMENT_ID|4|123:123": {
                 "default_action": "permit"
             },
@@ -2132,29 +2163,26 @@
             }
         },
         "ROUTE_MAP_SET": {
-            "map1": {
-            }
+            "map1": {}
         },
         "ROUTE_MAP": {
             "map1|1": {
-                "match_med" : "100"
+                "match_med": "100",
+                "description": "sample route-map statement"
             }
         },
         "ROUTE_REDISTRIBUTE": {
-            "default|connected|bgp|ipv4": {
-            }
+            "default|connected|bgp|ipv4": {}
         },
         "PREFIX_SET": {
             "prefix1": {
+                "description": "sample prefix set"
             },
-            "prefix2": {
-            }
+            "prefix2": {}
         },
         "PREFIX": {
-            "prefix1|1|10.0.0.0/8|8..16": {
-            },
-            "prefix2|10.0.0.0/8|exact": {
-            }
+            "prefix1|1|10.0.0.0/8|8..16": {},
+            "prefix2|10.0.0.0/8|exact": {}
         },
         "CHASSIS_MODULE": {
             "LINE-CARD0": {
@@ -2183,13 +2211,13 @@
         "COPP_GROUP": {
             "queue1_group1": {
                 "queue": "1",
-                "trap_priority":"1",
-                "trap_action":"trap",
-                "meter_type":"packets",
-                "mode":"sr_tcm",
-                "cir":"6000",
-                "cbs":"6000",
-                "red_action":"drop"
+                "trap_priority": "1",
+                "trap_action": "trap",
+                "meter_type": "packets",
+                "mode": "sr_tcm",
+                "cir": "6000",
+                "cbs": "6000",
+                "red_action": "drop"
             }
         },
         "COPP_TRAP": {
@@ -2198,32 +2226,31 @@
                 "trap_group": "queue1_group1"
             }
         },
-
         "AUTO_TECHSUPPORT": {
             "GLOBAL": {
-                "state" : "enabled",
-                "rate_limit_interval" : "180",
-                "max_techsupport_limit" : "10.0",
-                "max_core_limit" : "0.0",
-                "since" : "2 days ago"
+                "state": "enabled",
+                "rate_limit_interval": "180",
+                "max_techsupport_limit": "10.0",
+                "max_core_limit": "0.0",
+                "since": "2 days ago"
             }
         },
         "AUTO_TECHSUPPORT_FEATURE": {
-            "bgp" :{
-                "state" : "disabled",
-                "rate_limit_interval" : "600"
+            "bgp": {
+                "state": "disabled",
+                "rate_limit_interval": "600"
             },
-            "swss" : {
-                "state" : "enabled",
-                "rate_limit_interval" : "600"
+            "swss": {
+                "state": "enabled",
+                "rate_limit_interval": "600"
             },
-            "snmp" : {
-                "state" : "enabled",
-                "rate_limit_interval" : "500"
+            "snmp": {
+                "state": "enabled",
+                "rate_limit_interval": "500"
             },
-            "dhcp_relay" : {
-                "state" : "disabled",
-                "rate_limit_interval" : "1000"
+            "dhcp_relay": {
+                "state": "disabled",
+                "rate_limit_interval": "1000"
             }
         },
         "LLDP": {
@@ -2441,7 +2468,6 @@
                 "type": "DWRR",
                 "weight": "20"
             },
-
             "scheduler.1": {
                 "cbs": "1024",
                 "cir": "1280000",
@@ -2459,8 +2485,7 @@
                 "type": "DWRR",
                 "weight": "10"
             }
-	},
-
+        },
         "WRED_PROFILE": {
             "Wred1": {
                 "ecn": "ecn_all",
@@ -2478,13 +2503,11 @@
                 "wred_red_enable": "true"
             }
         },
-
         "DEBUG_DROP_MONITOR": {
             "CONFIG": {
                 "status": "disabled"
             }
         },
-
         "QUEUE": {
             "Ethernet0|0": {
                 "scheduler": "TEST@0",
@@ -2501,114 +2524,104 @@
                 "scheduler": "scheduler.1"
             }
         },
-
         "DSCP_TO_FC_MAP": {
             "Dscp_to_fc_map1": {
-               "1": "1",
-               "2": "2"
+                "1": "1",
+                "2": "2"
             },
             "Dscp_to_fc_map2": {
-               "3": "3",
-               "4": "4"
-             }
+                "3": "3",
+                "4": "4"
+            }
         },
-
         "EXP_TO_FC_MAP": {
             "Exp_to_fc_map1": {
-               "1": "1",
-               "2": "2"
+                "1": "1",
+                "2": "2"
             },
             "Exp_to_fc_map2": {
-               "3": "3",
-               "4": "4"
-             }
+                "3": "3",
+                "4": "4"
+            }
         },
-
         "DSCP_TO_TC_MAP": {
-           "Dscp_to_tc_map1": {
-              "1": "1",
-              "2": "2"
+            "Dscp_to_tc_map1": {
+                "1": "1",
+                "2": "2"
             },
-           "Dscp_to_tc_map2": {
-              "3": "3",
-              "4": "4"
+            "Dscp_to_tc_map2": {
+                "3": "3",
+                "4": "4"
             }
         },
-
         "MPLS_TC_TO_TC_MAP": {
-           "Mpls_tc_to_tc_map1": {
-              "1": "1",
-              "3":  "2"
+            "Mpls_tc_to_tc_map1": {
+                "1": "1",
+                "3": "2"
             },
-           "Mpls_tc_to_tc_map2": {
-              "2": "3",
-              "4": "4"
+            "Mpls_tc_to_tc_map2": {
+                "2": "3",
+                "4": "4"
             }
         },
-
         "DOT1P_TO_TC_MAP": {
-           "Dot1p_to_tc_map1": {
-              "1": "1",
-              "2": "2"
+            "Dot1p_to_tc_map1": {
+                "1": "1",
+                "2": "2"
             },
-           "Dot1p_to_tc_map2": {
-              "3": "3",
-              "4": "4"
+            "Dot1p_to_tc_map2": {
+                "3": "3",
+                "4": "4"
             }
         },
-
         "TC_TO_PRIORITY_GROUP_MAP": {
-           "tc_to_pg_map1": {
-              "1": "1",
-              "2": "2"
+            "tc_to_pg_map1": {
+                "1": "1",
+                "2": "2"
             },
-           "tc_to_pg_map2": {
-              "3": "3",
-              "4": "4"
+            "tc_to_pg_map2": {
+                "3": "3",
+                "4": "4"
             }
         },
-
         "TC_TO_QUEUE_MAP": {
-           "tc_to_q_map1": {
-              "1": "1",
-              "2": "2"
+            "tc_to_q_map1": {
+                "1": "1",
+                "2": "2"
             },
-           "tc_to_q_map2": {
-              "3": "3",
-              "4": "4"
+            "tc_to_q_map2": {
+                "3": "3",
+                "4": "4"
             }
         },
-
         "TC_TO_DSCP_MAP": {
-           "tc_to_dscp_map1": {
-              "1": "1",
-              "2": "2"
+            "tc_to_dscp_map1": {
+                "1": "1",
+                "2": "2"
             },
-           "tc_to_dscp_map2": {
-              "3": "3",
-              "4": "4"
+            "tc_to_dscp_map2": {
+                "3": "3",
+                "4": "4"
             }
         },
-
         "MAP_PFC_PRIORITY_TO_QUEUE": {
-           "pfc_prio_to_q_map1": {
-              "1": "1",
-              "2": "2"
-           },
-           "pfc_prio_to_q_map2": {
-              "3": "3",
-              "4": "4"
+            "pfc_prio_to_q_map1": {
+                "1": "1",
+                "2": "2"
+            },
+            "pfc_prio_to_q_map2": {
+                "3": "3",
+                "4": "4"
             }
         },
-
         "PFC_PRIORITY_TO_PRIORITY_GROUP_MAP": {
-           "pfc_prio_to_pg_map1": {
-              "1": "1",
-              "2": "2"
+            "pfc_prio_to_pg_map1": {
+                "1": "1",
+                "2": "2"
             },
             "pfc_prio_to_pg_map2": {
-              "3": "3",
-              "4": "4"
+                "3": "3",
+                "4": "4"
             }
         },
         "VXLAN_TUNNEL": {
@@ -2623,7 +2636,7 @@
         },
         "VXLAN_TUNNEL_MAP": {
             "vtep1|map_100_Vlan100": {
-                "vni" : "100",
+                "vni": "100",
                 "vlan": "Vlan100"
             }
         },
@@ -2655,8 +2668,8 @@
                 "ifname": "Ethernet3"
             }
         },
-        "VNET_ROUTE_TUNNEL" : {
-            "vnet1|10.0.0.0/24" : {
+        "VNET_ROUTE_TUNNEL": {
+            "vnet1|10.0.0.0/24": {
                 "endpoint": "192.168.1.1,192.168.1.2",
                 "mac_address": "f9:22:83:99:22:a1,f9:22:83:99:22:a2",
                 "vni": "10011,10012",
@@ -2664,38 +2677,37 @@
                 "metric": "0",
                 "install_on_kernel": "true"
             },
-            "vnet1|fc00:1::/64" : {
+            "vnet1|fc00:1::/64": {
                 "endpoint": "2001:db8::1",
                 "mac_address": "f9:22:83:99:22:a3",
                 "vni": "10013"
             }
         },
         "PORT_QOS_MAP": {
-           "Ethernet0": {
-               "dot1p_to_tc_map" : "Dot1p_to_tc_map1",
-               "dscp_to_tc_map": "Dscp_to_tc_map1",
-               "tc_to_dscp_map": "tc_to_dscp_map1",
-               "tc_to_queue_map": "tc_to_q_map1",
-               "tc_to_pg_map": "tc_to_pg_map1",
-               "pfc_to_queue_map": "pfc_prio_to_q_map1",
-               "pfc_to_pg_map"   : "pfc_prio_to_pg_map1",
-               "pfc_enable"      : "3,4",
-               "pfcwd_sw_enable" : "3,4",
-               "scheduler"       : "port_scheduler"
+            "Ethernet0": {
+                "dot1p_to_tc_map": "Dot1p_to_tc_map1",
+                "dscp_to_tc_map": "Dscp_to_tc_map1",
+                "tc_to_dscp_map": "tc_to_dscp_map1",
+                "tc_to_queue_map": "tc_to_q_map1",
+                "tc_to_pg_map": "tc_to_pg_map1",
+                "pfc_to_queue_map": "pfc_prio_to_q_map1",
+                "pfc_to_pg_map": "pfc_prio_to_pg_map1",
+                "pfc_enable": "3,4",
+                "pfcwd_sw_enable": "3,4",
+                "scheduler": "port_scheduler"
             },
             "Ethernet4": {
-              "dot1p_to_tc_map" : "Dot1p_to_tc_map2",
-              "dscp_to_tc_map": "Dscp_to_tc_map2",
-              "tc_to_dscp_map": "tc_to_dscp_map2",
-              "tc_to_queue_map": "tc_to_q_map2",
-              "tc_to_pg_map": "tc_to_pg_map2",
-              "pfc_to_queue_map": "pfc_prio_to_q_map2",
-              "pfc_to_pg_map"   : "pfc_prio_to_pg_map2",
-              "pfc_enable"      : "3,4",
-              "pfcwd_sw_enable" : "3,4"
+                "dot1p_to_tc_map": "Dot1p_to_tc_map2",
+                "dscp_to_tc_map": "Dscp_to_tc_map2",
+                "tc_to_dscp_map": "tc_to_dscp_map2",
+                "tc_to_queue_map": "tc_to_q_map2",
+                "tc_to_pg_map": "tc_to_pg_map2",
+                "pfc_to_queue_map": "pfc_prio_to_q_map2",
+                "pfc_to_pg_map": "pfc_prio_to_pg_map2",
+                "pfc_enable": "3,4",
+                "pfcwd_sw_enable": "3,4"
             }
         },
-
         "STP": {
             "GLOBAL": {
                 "mode": "pvst",
@@ -2734,8 +2746,6 @@
                 "uplink_fast": "false"
             }
         },
-
-
         "MCLAG_DOMAIN": {
             "123": {
                 "source_ip": "12.1.1.1",
@@ -2755,8 +2765,6 @@
                 "unique_ip": "enable"
             }
         },
-
-
         "MIRROR_SESSION": {
             "erspan": {
                 "dscp": "10",
@@ -2775,13 +2783,11 @@
                 "src_port": "Ethernet3,Ethernet4"
             }
         },
-
         "PEER_SWITCH": {
             "vlab-05": {
-                "address_ipv4":  "10.1.0.33"
+                "address_ipv4": "10.1.0.33"
             }
         },
-
         "MUX_CABLE": {
             "Ethernet4": {
                 "cable_type": "active-active",
@@ -2798,7 +2804,6 @@
                 "state": "auto"
             }
         },
-
         "MUX_LINKMGR": {
             "LINK_PROBER": {
                 "interval_v4": "100",
@@ -2820,7 +2825,6 @@
                 "kill_radv": "False"
             }
         },
-
         "NEXTHOP_TRACKING": {
             "default": {
                 "ipv4_resolve_via_default": "true",
@@ -2836,7 +2840,6 @@
                 "family": "IPv4"
             }
         },
-
         "POLICER": {
             "everflow_static_policer": {
                 "meter_type": "bytes",
@@ -2847,8 +2850,6 @@
                 "red_packet_action": "drop"
             }
         },
-
-
         "NVGRE_TUNNEL": {
             "tunnel_1": {
                 "src_ip": "10.0.0.1"
@@ -2860,7 +2861,6 @@
                 "vsid": "5000"
             }
         },
-
         "BGP_VOQ_CHASSIS_NEIGHBOR": {
             "10.0.0.1": {
                 "asn": "64850",
@@ -2883,15 +2883,13 @@
                 "admin_status": "up"
             }
         },
-
         "VOQ_INBAND_INTERFACE": {
             "Ethernet-IB0": {
-               "inband_type": "port"
+                "inband_type": "port"
             },
             "Ethernet-IB0|3.3.3.1/32": {},
             "Ethernet-IB0|3333::3:5/128": {}
         },
-
         "PASSW_HARDENING": {
             "POLICIES": {
                 "state": "enabled",
@@ -2906,9 +2904,8 @@
                 "upper_class": "true"
             }
         },
-
         "SSH_SERVER": {
-            "POLICIES":{
+            "POLICIES": {
                 "authentication_retries": "6",
                 "login_timeout": "120",
                 "ports": "22",
@@ -2916,19 +2913,27 @@
                 "max_sessions": "0",
                 "permit_root_login": "no",
                 "password_authentication": "true",
-                "ciphers": [ "chacha20-poly1305@openssh.com", "aes256-gcm@openssh.com" ],
-                "kex_algorithms": [ "sntrup761x25519-sha512", "curve25519-sha256", "ecdh-sha2-nistp521" ],
-                "macs": [ "hmac-sha2-512-etm@openssh.com", "hmac-sha2-512" ]
+                "ciphers": [
+                    "chacha20-poly1305@openssh.com",
+                    "aes256-gcm@openssh.com"
+                ],
+                "kex_algorithms": [
+                    "sntrup761x25519-sha512",
+                    "curve25519-sha256",
+                    "ecdh-sha2-nistp521"
+                ],
+                "macs": [
+                    "hmac-sha2-512-etm@openssh.com",
+                    "hmac-sha2-512"
+                ]
             }
         },
-
         "SERIAL_CONSOLE": {
-            "POLICIES":{
+            "POLICIES": {
                 "inactivity_timeout": "15",
                 "sysrq_capabilities": "disabled"
             }
         },
-
         "MAC_MOVE_GUARD": {
             "GLOBAL": {
                 "enabled": "true",
@@ -2938,7 +2943,6 @@
                 "action": "DISABLE_PORT"
             }
         },
-
         "MACSEC_PROFILE": {
             "test": {
                 "priority": "64",
@@ -2954,7 +2958,6 @@
                 "rekey_period": "3600"
             }
         },
-
         "BGP_INTERNAL_NEIGHBOR": {
             "10.1.0.0": {
                 "asn": "64850",
@@ -2977,33 +2980,32 @@
                 "admin_status": "up"
             }
         },
-
         "KDUMP": {
             "config": {
                 "enabled": "true",
                 "num_dumps": "3",
                 "memory": "0M-2G:256M,2G-4G:256M,4G-8G:384M,8G-:448M"
-             }
-         },
-         "ACL_TABLE_TYPE": {
-             "CUSTOM_L3": {
-                 "MATCHES": [
-                     "IN_PORTS",
-                     "OUT_PORTS",
-                     "SRC_IP",
-                     "BTH_OPCODE",
-                     "AETH_SYNDROME"
-                 ],
-                 "ACTIONS": [
-                     "PACKET_ACTION",
-                     "MIRROR_INGRESS_ACTION"
-                 ],
-                 "BIND_POINTS": [
-                     "PORT",
-                     "PORTCHANNEL"
-                 ]
-             },
-             "INNER_SRC_MAC_REWRITE_TABLE_TYPE": {
+            }
+        },
+        "ACL_TABLE_TYPE": {
+            "CUSTOM_L3": {
+                "MATCHES": [
+                    "IN_PORTS",
+                    "OUT_PORTS",
+                    "SRC_IP",
+                    "BTH_OPCODE",
+                    "AETH_SYNDROME"
+                ],
+                "ACTIONS": [
+                    "PACKET_ACTION",
+                    "MIRROR_INGRESS_ACTION"
+                ],
+                "BIND_POINTS": [
+                    "PORT",
+                    "PORTCHANNEL"
+                ]
+            },
+            "INNER_SRC_MAC_REWRITE_TABLE_TYPE": {
                 "ACTIONS": [
                     "INNER_SRC_MAC_REWRITE_ACTION"
                 ],
@@ -3039,7 +3041,6 @@
                 ]
             }
         },
-
         "SNMP": {
             "CONTACT": {
                 "Contact": "testuser@contoso.com"
@@ -3081,11 +3082,13 @@
                 "SNMP_USER_ENCRYPTION_TYPE": "",
                 "SNMP_USER_ENCRYPTION_PASSWORD": ""
             }
-
         },
         "SUPPRESS_ASIC_SDK_HEALTH_EVENT": {
             "notice": {
-                "categories": ["firmware", "asic_hw"],
+                "categories": [
+                    "firmware",
+                    "asic_hw"
+                ],
                 "max_events": "1024"
             }
         },
@@ -3101,25 +3104,22 @@
             "ip_decap": {
                 "status": "enabled"
             },
-            "mux_tunnel_egress_acl":
-            {
+            "mux_tunnel_egress_acl": {
                 "status": "enabled"
             }
-         },
+        },
         "LOSSLESS_TRAFFIC_PATTERN": {
             "AZURE": {
                 "mtu": "1024",
                 "small_packet_percentage": "100"
             }
         },
-
         "DEFAULT_LOSSLESS_BUFFER_PARAMETER": {
             "AZURE": {
                 "default_dynamic_th": "0",
                 "over_subscribe_ratio": "0"
             }
         },
-
         "CONSOLE_PORT": {
             "1": {
                 "baud_rate": "115200",
@@ -3139,13 +3139,15 @@
                 "enabled": "yes"
             }
         },
-	"STATIC_ROUTE": {
+        "STATIC_ROUTE": {
             "default|20.20.20.0/24": {
                 "blackhole": "false",
                 "distance": "1",
                 "ifname": "Ethernet14",
                 "nexthop": "10.184.229.212",
-                "nexthop-vrf": "default"
+                "nexthop-vrf": "default",
+                "bfd": "true",
+                "tag": "100"
             },
             "30.30.30.0/24": {
                 "blackhole": "false,false",
@@ -3166,9 +3168,9 @@
         },
         "DASH_VNET": {
             "Vnet1": {
-               "vni": "10",
-               "guid":"guid-vnet1"
-             }
+                "vni": "10",
+                "guid": "guid-vnet1"
+            }
         },
         "FG_NHG": {
             "nhg1": {
@@ -3196,7 +3198,7 @@
                 "FG_NHG": "nhg3"
             }
         },
-        "FIPS":{
+        "FIPS": {
             "global": {
                 "enable": "true",
                 "enforce": "true"
@@ -3225,7 +3227,7 @@
             }
         },
         "MID_PLANE_BRIDGE": {
-            "GLOBAL" : {
+            "GLOBAL": {
                 "bridge": "bridge-midplane",
                 "ip_prefix": "169.254.200.254/24"
             }
@@ -3323,12 +3325,12 @@
                 "dpu_bfd_probe_multiplier": "3"
             }
         },
-	"XCVRD_LOG": {
-	    "Y_CABLE": {
-		"log_verbosity": "notice"
-	    }
-	},
-	"GRPCCLIENT": {
+        "XCVRD_LOG": {
+            "Y_CABLE": {
+                "log_verbosity": "notice"
+            }
+        },
+        "GRPCCLIENT": {
             "config": {
                 "type": "secure",
                 "auth_level": "server",
@@ -3340,7 +3342,7 @@
                 "ca_crt": "root.pem",
                 "grpc_ssl_credential": "azureclient.ms"
             }
-	},
+        },
         "BANNER_MESSAGE": {
             "global": {
                 "state": "enabled",
@@ -3384,8 +3386,8 @@
             }
         },
         "PREFIX_LIST": {
-            "ANCHOR_PREFIX|10.0.0.0/8" : {},
-            "ANCHOR_PREFIX|FC00::/48" : {},
+            "ANCHOR_PREFIX|10.0.0.0/8": {},
+            "ANCHOR_PREFIX|FC00::/48": {},
             "BGP_ALLOWED_IPV4|172.16.0.0/12": {
                 "action": "permit",
                 "seq": "200",
@@ -3444,8 +3446,8 @@
         },
         "STORMOND_CONFIG": {
             "INTERVALS": {
-                "daemon_polling_interval" : "3600",
-                "fsstats_sync_interval"   : "86400"
+                "daemon_polling_interval": "3600",
+                "fsstats_sync_interval": "86400"
             }
         },
         "PMON_DAEMON": {
@@ -3462,19 +3464,19 @@
         },
         "HEARTBEAT": {
             "orchagent": {
-                "heartbeat_interval"   : "10000",
-                "alert_interval"       : "60000"
+                "heartbeat_interval": "10000",
+                "alert_interval": "60000"
             }
         },
-        "ZTP" : {
-            "mode" : {
-                "profile" : "active",
-                "inband" : "true",
-                "out-of-band" : "true",
-                "ipv4" : "true",
-                "ipv6" : "true",
-                "product-name" : "product name",
-                "serial-no" : "1234-5678-91A"
+        "ZTP": {
+            "mode": {
+                "profile": "active",
+                "inband": "true",
+                "out-of-band": "true",
+                "ipv4": "true",
+                "ipv6": "true",
+                "product-name": "product name",
+                "serial-no": "1234-5678-91A"
             }
         },
         "SWITCH_FAST_LINKUP": {
@@ -3492,15 +3494,20 @@
             }
         },
         "EVPN_MH_GLOBAL": {
-            "default" : {
+            "default": {
                 "startup_delay": "1800",
                 "mac_holdtime": "1000",
-                "neigh_holdtime": "600"
+                "neigh_holdtime": "600",
+                "redirect_off": "true"
             }
         },
         "VLAN_INTERFACE_ND_PREFIX": {
-            "Vlan111|2001:db8::/64": {"disable_autoconfiguration": "true"},
-            "Vlan777|2001:db8:1::/64": {"disable_autoconfiguration": "false"}
+            "Vlan111|2001:db8::/64": {
+                "disable_autoconfiguration": "true"
+            },
+            "Vlan777|2001:db8:1::/64": {
+                "disable_autoconfiguration": "false"
+            }
         },
         "INTERFACE_ND_PREFIX": {
             "Ethernet18|2001:db8:a::/64": {
@@ -3510,21 +3517,38 @@
                 "nd_prefix_off_link": "true",
                 "disable_autoconfiguration": "true"
             },
-            "Ethernet18|2001:db8:b::/64": {"nd_prefix_no_advertise": "true"}
+            "Ethernet18|2001:db8:b::/64": {
+                "nd_prefix_no_advertise": "true"
+            }
         },
         "PORTCHANNEL_INTERFACE_ND_PREFIX": {
             "PortChannel42|2001:db8:c::/64": {
                 "nd_prefix_valid_lifetime": "7200",
                 "nd_prefix_preferred_lifetime": "3600"
             },
-            "PortChannel42|2001:db8:d::/64": {"nd_prefix_no_advertise": "true"}
+            "PortChannel42|2001:db8:d::/64": {
+                "nd_prefix_no_advertise": "true"
+            }
         },
         "VLAN_SUB_INTERFACE_ND_PREFIX": {
             "Ethernet12.10|2001:db8:e::/64": {
                 "nd_prefix_valid_lifetime": "3600",
                 "nd_prefix_preferred_lifetime": "1800"
             },
-            "Eth120.10|2001:db8:f::/64": {"nd_prefix_no_advertise": "true"}
+            "Eth120.10|2001:db8:f::/64": {
+                "nd_prefix_no_advertise": "true"
+            }
+        },
+        "EVPN_MH_INTERFACE": {
+            "Ethernet1": {
+                "mh_uplink": "true"
+            },
+            "Ethernet2": {
+                "bypass": "true"
+            },
+            "PortChannel42": {
+                "mh_uplink": "true"
+            }
         }
     },
     "SAMPLE_CONFIG_DB_UNKNOWN": {
@@ -3534,8 +3558,7 @@
     },
     "SAMPLE_CONFIG_DB_SPECIAL_CASE": {
         "TACPLUS": {
-            "global": {
-            }
+            "global": {}
         }
     }
 }

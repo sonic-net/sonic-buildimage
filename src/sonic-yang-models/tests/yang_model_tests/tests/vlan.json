@@ -4,53 +4,59 @@
     },
     "VLAN_INTERFACE_IPPREFIX_MUST_CONDITION_FALSE": {
         "desc": "Vlan Interface Ip-prefix must condition failure.",
-        "eStrKey" : "Must"
+        "eStrKey": "Must"
     },
     "INCORRECT_VLAN_NAME": {
         "desc": "INCORRECT VLAN_NAME FIELD IN VLAN TABLE.",
-        "eStrKey" : "Pattern",
-        "eStr": ["Vlan"]
+        "eStrKey": "Pattern",
+        "eStr": [
+            "Vlan"
+        ]
     },
     "INVALID_LONG_VLAN_NAME": {
         "desc": "INVALID VLAN_NAME FIELD IN VLAN TABLE.",
-        "eStrKey" : "Pattern"
+        "eStrKey": "Pattern"
     },
     "WRONG_FAMILY_WITH_IP_PREFIX": {
         "desc": "Configure Wrong family with ip-prefix for VLAN_Interface Table",
-        "eStrKey" : "Must"
+        "eStrKey": "Must"
     },
     "DHCP_SERVER_INCORRECT_FORMAT": {
         "desc": "Add dhcp_server which is not in correct ip-prefix format.",
-        "eStrKey" : "InvalidValue",
-        "eStr": ["dhcp_servers"]
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "dhcp_servers"
+        ]
     },
     "DHCPV6_SERVER_INCORRECT_FORMAT": {
         "desc": "Add dhcpv6_server which is not in correct ipv6-address format.",
-        "eStrKey" : "Pattern"
+        "eStrKey": "Pattern"
     },
     "VLAN_WITH_NON_EXIST_PORT": {
         "desc": "Configure a member port in VLAN_MEMBER table which does not exist.",
-        "eStrKey" : "InvalidValue"
+        "eStrKey": "InvalidValue"
     },
     "VLAN_WITH_PORTCHANNEL_MEMBER": {
         "desc": "Configure a PortChannel as a member of Vlan."
     },
     "VLAN_WITH_NON_EXIST_PORTCHANNEL_MEMBER": {
         "desc": "Configure a non existent PortChannel as a member of Vlan.",
-        "eStrKey" : "InvalidValue"
+        "eStrKey": "InvalidValue"
     },
     "VLAN_MEMEBER_WITH_NON_EXIST_VLAN": {
         "desc": "Configure vlan-id in VLAN_MEMBER table which does not exist in VLAN  table.",
-        "eStrKey" : "LeafRef"
+        "eStrKey": "LeafRef"
     },
     "TAGGING_MODE_WRONG_VALUE": {
         "desc": "Configure wrong value for tagging_mode.",
-        "eStrKey" : "InvalidValue",
-        "eStr": ["tagging_mode"]
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "tagging_mode"
+        ]
     },
     "VLAN_INTERFACE_WRONG_NAT_ZONE_RANGE": {
         "desc": "Configure wrong value for nat zone.",
-        "eStr" : "Invalid nat zone for the vlan interface."
+        "eStr": "Invalid nat zone for the vlan interface."
     },
     "VLAN_INTERFACE_VALID_NAT_ZONE_RANGE": {
         "desc": "Configure valid value for nat zone."
@@ -60,7 +66,9 @@
     },
     "VLAN_INTERFACE_INVALID_STATIC_ANYCAST_GATEWAY_MISSING_SAG": {
         "desc": "Configure static anycast gateway without SAG GLOBAL gateway_mac",
-        "eStr": ["static_anycast_gateway requires SAG GLOBAL gateway_mac to be configured"]
+        "eStr": [
+            "static_anycast_gateway requires SAG GLOBAL gateway_mac to be configured"
+        ]
     },
     "VLAN_INTERFACE_INVALID_STATIC_ANYCAST_GATEWAY": {
         "desc": "Configure invalid value for static anycast gateway",
@@ -92,8 +100,10 @@
     },
     "VLAN_INTERFACE_INVALID_LOOPBACK_ACTION": {
         "desc": "INCORRECT LOOPBACK ACTION IN VLAN_INTERFACE TABLE.",
-        "eStrKey" : "Pattern",
-        "eStr": ["drop|forward"]
+        "eStrKey": "Pattern",
+        "eStr": [
+            "drop|forward"
+        ]
     },
     "VLAN_INTERFACE_ENABLE_IPV6_LINK_LOCAL": {
         "desc": "Enable the ipv6 link-local."
@@ -112,7 +122,7 @@
         "desc": "Set invalid interface mac address.",
         "eStrKey": "Pattern"
     },
-    "VLAN_MEMBERS_WITHOUT_CREATING_VLAN":{
+    "VLAN_MEMBERS_WITHOUT_CREATING_VLAN": {
         "desc": "Vlan members without Creating Vlan",
         "eStrKey": "LeafRef"
     },
@@ -134,15 +144,21 @@
     },
     "VLAN_ADD_PORT_THAT_IS_UNTAGGED": {
         "desc": "Add port that is already untagged",
-        "eStr": ["Port can be untagged or priority-tagged in at most one VLAN"]
+        "eStr": [
+            "Port can be untagged or priority-tagged in at most one VLAN"
+        ]
     },
     "VLAN_ADD_PORT_THAT_IS_PRIORITY_TAGGED": {
         "desc": "Add port that is already priority-tagged, as priority-tagged",
-        "eStr": ["Port can be untagged or priority-tagged in at most one VLAN"]
+        "eStr": [
+            "Port can be untagged or priority-tagged in at most one VLAN"
+        ]
     },
     "VLAN_ADD_PRIORITY_TAGGED_PORT_THAT_IS_UNTAGGED": {
         "desc": "Add port that is already untagged, as priority-tagged",
-        "eStr": ["Port can be untagged or priority-tagged in at most one VLAN"]
+        "eStr": [
+            "Port can be untagged or priority-tagged in at most one VLAN"
+        ]
     },
     "VLAN_PORT_PRIORITY_TAGGED_AND_TAGGED": {
         "desc": "Port priority-tagged in one VLAN and tagged in another"
@@ -152,7 +168,9 @@
     },
     "VLAN_ADD_PRIORITY_TAGGED_PORTCHANNEL_THAT_IS_UNTAGGED": {
         "desc": "Add PortChannel that is already untagged, as priority-tagged",
-        "eStr": ["Port can be untagged or priority-tagged in at most one VLAN"]
+        "eStr": [
+            "Port can be untagged or priority-tagged in at most one VLAN"
+        ]
     },
     "VLAN_ADD_PORT_THAT_IS_ROUTER_INTERFACE": {
         "desc": "Add to Vlan port that is router interface",
@@ -259,5 +277,8 @@
         "eStr": [
             "nd_prefix_preferred_lifetime must be configured when nd_prefix_valid_lifetime is set."
         ]
+    },
+    "VLAN_INTERFACE_SEND_REDIRECTS_VALID": {
+        "desc": "Configure send_redirects on VLAN interface."
     }
 }

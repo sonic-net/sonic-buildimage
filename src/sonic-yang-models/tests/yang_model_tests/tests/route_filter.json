@@ -2,15 +2,13 @@
     "ROUTE_REDISTRIBUTE_VALID": {
         "desc": "Configure route redistribution table."
     },
-
     "ROUTE_REDISTRIBUTE_INVALID_RT_MAP_CNT": {
         "desc": "Referring 2 route map, when 1 allowed",
-        "eStrKey" : "LeafRef"
+        "eStrKey": "LeafRef"
     },
-
     "ROUTE_REDISTRIBUTE_NON_EXIST_RT_MAP": {
         "desc": "Referring non-existing ROUTE_MAP table",
-        "eStrKey" : "LeafRef"
+        "eStrKey": "LeafRef"
     },
     "ROUTE_MAP_VALID": {
         "desc": "Configure route map table."
@@ -25,12 +23,16 @@
     "ROUTE_MAP_INVALID_OPERATION_TYPE": {
         "desc": "Configure route map table with invalid route operation type.",
         "eStrKey": "InvalidValue",
-        "eStr": ["route_operation"]
+        "eStr": [
+            "route_operation"
+        ]
     },
     "ROUTE_MAP_INVALID_MATCH_INTF": {
         "desc": "Configure route map table with invalid match interface name.",
         "eStrKey": "InvalidValue",
-        "eStr": ["match_interface"]
+        "eStr": [
+            "match_interface"
+        ]
     },
     "ROUTE_MAP_INVALID_MATCH_PREFIX": {
         "desc": "Configure route map table with non-existent match prefix set name.",
@@ -39,12 +41,16 @@
     "ROUTE_MAP_INVALID_MATCH_SRC_VRF": {
         "desc": "Configure route map table with non-existent match source VRF name.",
         "eStrKey": "InvalidValue",
-        "eStr": ["match_src_vrf"]
+        "eStr": [
+            "match_src_vrf"
+        ]
     },
     "ROUTE_MAP_INVALID_MATCH_NEIGHBOR": {
         "desc": "Configure route map table with invalid match neighbor.",
         "eStrKey": "InvalidValue",
-        "eStr": ["match_neighbor"]
+        "eStr": [
+            "match_neighbor"
+        ]
     },
     "ROUTE_MAP_MATCH_NEIGHBOR_MUST_COND_FALSE": {
         "desc": "Configure route map table with more than one match neighbor in list.",
@@ -65,7 +71,9 @@
     "ROUTE_MAP_INVALID_SET_METRIC_ACTION": {
         "desc": "Configure route map table with invalid set metric action type.",
         "eStrKey": "InvalidValue",
-        "eStr": ["set_metric_action"]
+        "eStr": [
+            "set_metric_action"
+        ]
     },
     "ROUTE_MAP_INVALID_SET_EXT_COMMUNITY": {
         "desc": "Configure route map table with non-existent set extended community set name.",
@@ -135,6 +143,36 @@
         "eStr": [
             "Vlan4095 is reserved"
         ]
+    },
+    "ROUTE_MAP_MATCH_INTERFACE_VLAN_SUB_INTF": {
+        "desc": "Allow match on VLAN sub-interface"
+    },
+    "ROUTE_MAP_INVALID_MATCH_INTF_VLAN_SUB_INTF": {
+        "desc": "Configure route map table with non-existing VLAN sub-interface for match_interface.",
+        "eStrKey": "LeafRef"
+    },
+    "PREFIX_SET_DESCRIPTION_VALID": {
+        "desc": "Configure description on prefix set."
+    },
+    "ROUTE_MAP_INVALID_MATCH_EVPN_ROUTE_TYPE": {
+        "desc": "Invalid EVPN route type enum value.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "match_evpn_route_type"
+        ]
+    },
+    "ROUTE_MAP_INVALID_SET_EVPN_RMAC": {
+        "desc": "Invalid set_evpn_rmac enum value.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "set_evpn_rmac"
+        ]
+    },
+    "ROUTE_MAP_INVALID_SET_NEXT_HOP_UNCHANGED": {
+        "desc": "Invalid boolean value for set_next_hop_unchanged.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "set_next_hop_unchanged"
+        ]
     }
 }
-

@@ -28,7 +28,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     },
                     {
                         "admin_status": "up",
@@ -38,7 +38,7 @@
                         "mtu": 9000,
                         "name": "Ethernet9",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -74,7 +74,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -108,7 +108,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -145,7 +145,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -182,7 +182,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -211,7 +211,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -240,7 +240,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -269,7 +269,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -298,7 +298,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -327,7 +327,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -456,7 +456,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -485,7 +485,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -514,7 +514,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -553,7 +553,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -590,7 +590,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -626,7 +626,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -703,7 +703,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -719,7 +719,8 @@
                     }
                 ]
             }
-        },        "sonic-port:sonic-port": {
+        },
+        "sonic-port:sonic-port": {
             "sonic-port:PORT": {
                 "PORT_LIST": [
                     {
@@ -731,7 +732,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -760,7 +761,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -789,7 +790,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -830,7 +831,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -869,7 +870,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -908,7 +909,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -946,7 +947,7 @@
                         "mtu": 9000,
                         "name": "Ethernet8",
                         "speed": 25000,
-                        "mode":"trunk"
+                        "mode": "trunk"
                     }
                 ]
             }
@@ -1385,6 +1386,33 @@
                         "nd_prefix_router_address": false,
                         "nd_prefix_off_link": false,
                         "disable_autoconfiguration": false
+                    }
+                ]
+            }
+        }
+    },
+    "INTERFACE_SEND_REDIRECTS_VALID": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet8",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-interface:sonic-interface": {
+            "sonic-interface:INTERFACE": {
+                "INTERFACE_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "send_redirects": true
                     }
                 ]
             }

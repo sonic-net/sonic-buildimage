@@ -1,35 +1,41 @@
 {
     "INTERFACE_IP_PREFIX_EMPTY_STRING": {
-	"desc": "Configure empty string as ip-prefix in INTERFACE table.",
-	"eStrKey": "InvalidValue",
-	"eStr": ["ip-prefix"]
+        "desc": "Configure empty string as ip-prefix in INTERFACE table.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "ip-prefix"
+        ]
     },
     "INTERFACE_IPPREFIX_PORT_MUST_CONDITION_FALSE": {
-	"desc": "Interface Ip-prefix port-name must condition failure.",
-	"eStrKey": "Must"
+        "desc": "Interface Ip-prefix port-name must condition failure.",
+        "eStrKey": "Must"
     },
     "INTERFACE_IPPREFIX_PORT_MUST_CONDITION_TRUE": {
-	"desc": "Interface Ip-prefix port-name must condition pass."
+        "desc": "Interface Ip-prefix port-name must condition pass."
     },
     "INTERFACE_WRONG_NAT_ZONE_RANGE": {
         "desc": "Configure wrong value for nat zone.",
-        "eStr" : "Invalid nat zone for the interface."
+        "eStr": "Invalid nat zone for the interface."
     },
     "INTERFACE_VALID_NAT_ZONE_RANGE": {
         "desc": "Configure valid value for nat zone."
     },
     "INTERFACE_INVALID_LOOPBACK_ACTION": {
         "desc": "INCORRECT LOOPBACK ACTION IN INTERFACE TABLE.",
-        "eStrKey" : "Pattern",
-        "eStr": ["drop|forward"]
+        "eStrKey": "Pattern",
+        "eStr": [
+            "drop|forward"
+        ]
     },
     "INTERFACE_VALID_PROXY_ARP": {
         "desc": "Configure valid proxy_arp value in INTERFACE table."
     },
     "INTERFACE_INVALID_PROXY_ARP": {
         "desc": "Configure invalid proxy_arp value in INTERFACE table.",
-        "eStrKey" : "Pattern",
-        "eStr": ["enabled|disabled"]
+        "eStrKey": "Pattern",
+        "eStr": [
+            "enabled|disabled"
+        ]
     },
     "INTERFACE_ENABLE_IPV6_LINK_LOCAL": {
         "desc": "Enable the ipv6 link-local."
@@ -168,5 +174,8 @@
     },
     "INTERFACE_VALID_IPV6_RA_PREFIX_FALSE_FLAGS_WITH_NO_ADVERTISE": {
         "desc": "Prefix flags set to false are valid with nd_prefix_no_advertise."
+    },
+    "INTERFACE_SEND_REDIRECTS_VALID": {
+        "desc": "Configure send_redirects on interface."
     }
 }

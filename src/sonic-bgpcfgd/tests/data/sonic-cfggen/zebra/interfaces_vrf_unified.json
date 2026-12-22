@@ -1,0 +1,16 @@
+{
+    "DEVICE_METADATA": {
+        "localhost": {
+            "frr_mgmt_framework_config": "true",
+            "docker_routing_config_mode": "unified"
+        }
+    },
+    "VRF": {
+        "Vrf_red": {
+            "vni": "10100"
+        }
+    },
+    "INTERFACE": {
+        "Ethernet0|10.0.0.0/31": {}
+    }
+}
