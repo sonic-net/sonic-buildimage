@@ -110,5 +110,18 @@
     "PORTCHANNEL_INVALID_LAG_TYPE": {
         "desc": "Verify rejection of invalid lag_type enumeration.",
         "eStrKey": "InvalidValue"
+    },
+    "PORTCHANNEL_INTERFACE_VALID_PROXY_ARP_ENABLED": {
+        "desc": "Configure proxy_arp enabled in PORTCHANNEL_INTERFACE table."
+    },
+    "PORTCHANNEL_INTERFACE_VALID_PROXY_ARP_DISABLED": {
+        "desc": "Configure proxy_arp disabled in PORTCHANNEL_INTERFACE table."
+    },
+    "PORTCHANNEL_INTERFACE_INVALID_PROXY_ARP": {
+        "desc": "Configure proxy_arp true in PORTCHANNEL_INTERFACE table.",
+        "eStrKey": "InvalidValue",
+        "eStr": [
+            "proxy_arp"
+        ]
     }
 }

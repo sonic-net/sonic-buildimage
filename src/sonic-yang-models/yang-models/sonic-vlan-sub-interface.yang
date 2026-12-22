@@ -28,6 +28,10 @@ module sonic-vlan-sub-interface {
 
     description "VLAN sub-interface configuration for dot1q encapsulated sub-ports on physical or PortChannel interfaces";
 
+    revision 2026-12-03 {
+        description "Add proxy ARP configuration for VLAN subinterfaces.";
+    }
+
     revision 2026-07-20 {
         description "Add leaf ipv6_use_link_local_only";
     }
@@ -94,6 +98,11 @@ module sonic-vlan-sub-interface {
                     type leafref {
                         path "/svnet:sonic-vnet/svnet:VNET/svnet:VNET_LIST/svnet:name";
                     }   
+                }
+
+                leaf proxy_arp {
+                    description "Enable or disable proxy ARP on the VLAN sub-interface";
+                    type stypes:admin_mode;
                 }
 
                 leaf ipv6_use_link_local_only {
