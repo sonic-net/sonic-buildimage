@@ -55,6 +55,37 @@ function rejectUnsafePathComponent()
     fi
 }
 
+# Validate the complete environment file before sourcing it. It can persist
+# across an upgrade from an image whose installer did not validate its output.
+function sourceSonicEnvironment()
+{
+    local env_file="$1"
+    if [ -f "$env_file" ]; then
+        if ! python3 -I - "$env_file" <<'PY'
+import sys
+from utilities_common.helper import get_sonic_environment_keys, is_sonic_environment_safe
+
+env_path = sys.argv[1]
+template_path = "/usr/share/sonic/templates/sonic-environment.j2"
+try:
+    with open(env_path, encoding="ascii") as env_file:
+        rendered = env_file.read()
+    allowed_keys = get_sonic_environment_keys(template_path)
+except (OSError, UnicodeError):
+    sys.exit(1)
+sys.exit(0 if is_sonic_environment_safe(rendered, allowed_keys) else 1)
+PY
+        then
+            # start() obtains PLATFORM/HWSKU from CONFIG_DB as a fallback.
+            # Ignore a legacy unsafe file rather than executing it.
+            echo "Warning: ignoring unsafe SONiC environment file: $env_file" >&2
+        else
+            . "$env_file"
+        fi
+    fi
+    return 0
+}
+
 function getBootType()
 {
     # same code snippet in files/scripts/syncd.sh
@@ -268,8 +299,10 @@ if [[ "$DEV" && $DATABASE_TYPE != "dpudb" ]]; then
     SONIC_DB_CLI="sonic-db-cli"
 fi
 
-# read SONiC immutable variables
-[ -f /etc/sonic/sonic-environment ] && . /etc/sonic/sonic-environment
+# Read SONiC immutable variables only after validating the complete file.
+if ! sourceSonicEnvironment /etc/sonic/sonic-environment; then
+    exit 1
+fi
 # Env-file PLATFORM/HWSKU are used by start() mounts and by getMountPoint
 # comparison; reject them for every op (start/wait/stop/kill).
 rejectUnsafePathComponent PLATFORM "$PLATFORM"
