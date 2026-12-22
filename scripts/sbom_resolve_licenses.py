@@ -35,12 +35,10 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
-from collections import OrderedDict
 from typing import Optional
 
 
@@ -156,7 +154,7 @@ def _split(expr: str, op: str) -> list:
 def _join(op: str, exprs: list) -> str:
     """``exprs`` joined by AND / OR, without repeats."""
     other = "OR" if op == "AND" else "AND"
-    terms: "OrderedDict[str, None]" = OrderedDict()
+    terms: dict = {}
     for e in exprs:
         mixed = len(_split(e, other)) > 1
         terms.update(dict.fromkeys([f"({e})"] if mixed else _split(e, op)))
@@ -171,32 +169,31 @@ def spdx_expression(names: str, lmap: LicenseMap) -> str:
 
     "and" binds tighter than "or" unless a comma comes first: "A or B,
     and C" is (A or B) and C. A bare comma lists licenses that all apply,
-    or the choices of the "or" that ends the list.
+    or the choices of the "or" that ends the list. DEP-5 has no
+    parentheses, so a choice written with them is not offered as one.
     """
     mapped = lmap.lookup(names)
     if mapped:
         return mapped
+    names = re.sub(r"\s+or\s+(any\s+)?later(\s+version)?\b", "+", names,
+                   flags=re.IGNORECASE).replace("and/or", "and")
+    if "(" in names:
+        names = re.sub(r"\s+or\s+", " and ", re.sub(r"[()]", " ", names),
+                       flags=re.IGNORECASE)
     pieces = []
-    for piece in re.split(r"\s*,(?:\s+|$)", names.replace("and/or", "and")):
+    for piece in re.split(r"(?:\s*,)+\s+", names.strip(", ")):
         lead = re.match(r"(and|or)\s+", piece, re.IGNORECASE)
-        body = piece[lead.end():] if lead else piece
-        if not body:
-            continue
         choices = [
             _join("AND", [_license_id(n, lmap) for n in
                           re.split(r"\s+and\s+", c, flags=re.IGNORECASE)])
-            for c in re.split(r"\s+or\s+", body, flags=re.IGNORECASE)
+            for c in re.split(r"\s+or\s+", piece[lead.end():] if lead
+                              else piece, flags=re.IGNORECASE)
         ]
         pieces.append((lead.group(1).upper() if lead else "",
                        _join("OR", choices), len(choices) > 1))
-    if not pieces:
-        return "LicenseRef-unnamed"
     ops = {op for op, _, _ in pieces if op}
-    last_op, _, last_is_choice = pieces[-1]
-    if ops == {"OR"} or (not ops and last_is_choice):
+    if ops == {"OR"} or (not ops and pieces[-1][2]):
         return _join("OR", [e for _, e, _ in pieces])
-    if ops != {"AND", "OR"}:
-        return _join("AND", [e for _, e, _ in pieces])
     out = pieces[0][1]
     for op, e, _ in pieces[1:]:
         out = _join(op or "AND", [out, e])
@@ -215,8 +212,8 @@ def parse_dep5(text: str, lmap: LicenseMap) -> Optional[str]:
             continue
         # Take just the first line of the License: field — it's the
         # short identifier. The rest is the license text body.
-        licenses.append(spdx_expression(
-            normalize_license_key(fields["License"].partition("\n")[0]), lmap))
+        licenses.append(
+            spdx_expression(fields["License"].partition("\n")[0], lmap))
     return _join("AND", licenses) if licenses else None
 
 
@@ -225,15 +222,12 @@ def parse_dep5(text: str, lmap: LicenseMap) -> Optional[str]:
 # ---------------------------------------------------------------------------
 
 
-def _have_licensecheck() -> bool:
-    return shutil.which("licensecheck") is not None
-
-
 def _run_licensecheck(path: str) -> Optional[str]:
     """The licenses licensecheck names ('GPL-2+ and/or Zlib'), or None."""
     try:
         r = subprocess.run(
-            ["licensecheck", "--shortname-scheme=debian,spdx", path],
+            ["licensecheck", "--shortname-scheme=debian,spdx",
+             "--lines=0", path],
             capture_output=True, text=True, timeout=15, check=False,
         )
     except Exception:
@@ -254,13 +248,15 @@ def parse_licensecheck(path: str, lmap: LicenseMap) -> Optional[str]:
     raw = _run_licensecheck(path)
     if not raw:
         return None
+    # An exception after a list does not say which license it modifies.
+    raw = re.sub(r"^\((.*)\) with \S+ exception$", r"\1", raw)
     return spdx_expression(raw, lmap)
 
 
 def resolve_copyright(text: str, lmap: LicenseMap) -> Optional[str]:
     """SPDX for the text of a copyright file, or None."""
     spdx = parse_dep5(text, lmap)
-    if spdx or not _have_licensecheck():
+    if spdx:
         return spdx
     with tempfile.NamedTemporaryFile("w", prefix="sbom-cp-",
                                      suffix=".txt") as f:

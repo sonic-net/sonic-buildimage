@@ -115,5 +115,17 @@
   "TCL": "TCL",
   "Vim": "Vim",
   "Sleepycat": "Sleepycat",
-  "Ruby": "Ruby"
+  "Ruby": "Ruby",
+
+  "BSD-4-Clause-UC": "BSD-4-Clause-UC",
+  "CNRI-Python": "CNRI-Python",
+  "CNRI-Python-GPL-Compatible": "CNRI-Python-GPL-Compatible",
+  "HPND-sell-variant": "HPND-sell-variant",
+  "MIT-open-group": "MIT-open-group",
+  "NCSA": "NCSA",
+  "NTP": "NTP",
+  "OLDAP-2.8": "OLDAP-2.8",
+  "PSF-2.0": "PSF-2.0",
+  "PostgreSQL": "PostgreSQL",
+  "WordNet": "WordNet"
 }
