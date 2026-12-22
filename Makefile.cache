@@ -478,6 +478,8 @@ INSTALLER_SBOM_SCRIPTS := scripts/build_sbom.sh scripts/build_sbom.py \
 	scripts/sbom_kernel_deb.py scripts/install_sbom_tool.sh \
 	scripts/sbom_fragment.py scripts/sbom_cve_refs.py \
 	scripts/sbom_purl.py scripts/sbom_parse_lockfiles.py \
+	scripts/sbom_resolve_licenses.py scripts/sbom_license_map.json \
+	scripts/sbom_license_lookup.py \
 	scripts/sbom_extract_vex_from_patches.py
 sonic-vs.bin_INSTALLER_SCRIPTS := scripts/image_timing.py
 sonic-vs.img.gz_INSTALLER_SCRIPTS := scripts/image_timing.py scripts/build_kvm_image.sh

@@ -73,6 +73,7 @@ from urllib.parse import unquote, urlsplit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import sbom_os_release  # noqa: E402  (needs the path set above)
+import sbom_license_lookup  # noqa: E402  (needs the path set above)
 import sbom_purl  # noqa: E402  (needs the path set above)
 
 
@@ -666,52 +667,121 @@ def _license_by_source(license_map: dict, sources: dict) -> dict:
 
 
 def apply_licenses(components: list, license_map: dict,
-                   sources: Optional[dict] = None) -> tuple:
-    """Attach licenses[] to debs that lack one.
+                   sources: dict) -> None:
+    """License the debs whose copyright file was resolved.
 
     ``license_map`` is keyed by Debian package, so a crate or module that
     shares a name (hostname, zstd) takes nothing from it.
     ``sources`` maps a Debian binary package to its source package; a deb
     with no copyright of its own then takes its source's.
-    Returns (with_license_count, noassertion_count)."""
-    sources = sources or {}
+    The scanner lists a deb's licenses without saying "and" or "or", so
+    its list is replaced; a recipe's expression or a vendor's terms are not.
+    """
     by_source = _license_by_source(license_map, sources)
-    resolved = 0
-    noassertion = 0
     for c in components:
-        if c.get("licenses"):
-            resolved += 1
+        if _purl_type(c.get("purl")) != "deb" or \
+                _property(c, "sonic:supplier_source") == "vendor_url" or \
+                any("expression" in e for e in c.get("licenses") or []):
             continue
-        name = (c.get("name") or "").lower()
-        if not name:
-            continue
-        if _purl_type(c.get("purl")) != "deb":
-            noassertion += 1
-            continue
+        name = c["name"].lower()
         spdx = license_map.get(name)
         if not spdx or spdx == "NOASSERTION":
             # A .deb found as a file has no dpkg row, but its purl's
             # `upstream=` names the source package too.
             upstream = sbom_purl.qualifiers_of(c.get("purl")).get(
                 "upstream", "").split("@", 1)[0]
-            source = sources.get(name) or upstream
-            spdx = by_source.get(source) or spdx
-        if not spdx:
-            noassertion += 1
-            continue
-        if spdx == "NOASSERTION":
-            # Emit nothing, the same as the unresolved branch above.
-            # `license.id` is an SPDX enum in the CycloneDX schema and
-            # NOASSERTION is not one of its values, so writing it there
-            # invalidates the whole document — and validation is fatal
-            # under the default SBOM_STRICT=y, so one unresolved license
-            # fails the build. An absent licenses[] already means the
-            # document makes no claim.
-            noassertion += 1
-        else:
+            spdx = by_source.get(sources.get(name) or upstream)
+        # NOASSERTION is not a license id in the CycloneDX schema, so
+        # writing it would fail validation.
+        if spdx:
             c["licenses"] = [{"expression": spdx}]
-            resolved += 1
-    return resolved, noassertion
+
+
+def inherit_licenses(components: list) -> None:
+    """License what SONiC builds that has no license file of its own.
+
+    A .deb takes the license of another built from the same source package
+    by the same recipe (libnl-3-dev from libnl-3-200), else the one in its
+    source tree. A crate or Go module that comes from the source tree takes
+    that of the .debs shipping it, if they agree.
+    """
+    groups: dict = {}
+    by_file: dict = {}
+    for c in components:
+        fn = _property(c, "sonic:artifact_filename")
+        by_file[fn] = c
+        source = _property(c, "sonic:source_package")
+        if source:
+            groups.setdefault(
+                (source, _property(c, "sonic:parent_artifact") or fn),
+                []).append(c)
+    for debs in groups.values():
+        own = [e["expression"]
+               for c in sorted(debs, key=lambda c: c.get("name", ""))
+               for e in c.get("licenses") or [] if "expression" in e]
+        tree = {_property(c, "sonic:source_license") for c in debs} - {"", None}
+        spdx = own[0] if own else tree.pop() if len(tree) == 1 else ""
+        for c in debs:
+            if spdx and not c.get("licenses"):
+                c["licenses"] = [{"expression": spdx}]
+    for c in components:
+        if c.get("licenses"):
+            continue
+        if _is_local_code(c):
+            found = {e["expression"]
+                     for fn in _multi_values(c, "sonic:source_deb")
+                     for e in by_file.get(fn, {}).get("licenses") or []
+                     if "expression" in e}
+            spdx = found.pop() if len(found) == 1 else ""
+        else:
+            spdx = _property(c, "sonic:source_license")
+        if spdx:
+            c["licenses"] = [{"expression": spdx}]
+
+
+def _is_local_code(c: dict) -> bool:
+    """Whether a crate or Go module was built from a source tree, not
+    fetched from a registry."""
+    kind = _purl_type(c.get("purl"))
+    if kind == "golang":
+        return (c.get("version") in ("", "(devel)", "UNKNOWN", None)
+                or c["name"].startswith("/"))
+    return kind == "cargo" and _property(c, "sonic:source") == "local"
+
+
+def look_up_licenses(components: list) -> None:
+    """License published Rust, Go and Python packages from deps.dev."""
+    wanted: dict = {}
+    for c in components:
+        kind = _purl_type(c.get("purl"))
+        if kind in sbom_license_lookup.SYSTEMS and c.get("version") and \
+                not c.get("licenses") and not _is_local_code(c) and \
+                _property(c, "sonic:fragment_kind") != "recipe-emit":
+            wanted.setdefault((kind, c["name"], c["version"]), []).append(c)
+    found, error = sbom_license_lookup.lookup(
+        list(wanted), os.path.join(_license_cache_dir(), "deps.dev.json"))
+    if error:
+        warn(f"license lookup failed, so some Rust, Go and Python packages "
+             f"have no license: {error}")
+    for package, spdx in found.items():
+        for c in wanted[package]:
+            c["licenses"] = [{"expression": spdx}]
+
+
+def license_components(components: list, target_path: str) -> None:
+    """Attach a license to every component one can be found for."""
+    if os.environ.get("SBOM_INCLUDE_LICENSES", "y") != "y":
+        return
+    apply_licenses(components, resolve_licenses(target_path),
+                   read_deb_sources(target_path))
+    inherit_licenses(components)
+    if os.environ.get("SBOM_LICENSE_LOOKUP", "y") == "y":
+        look_up_licenses(components)
+    total = len(components)
+    resolved = sum(1 for c in components if c.get("licenses"))
+    pct = (100.0 * resolved / total) if total else 0.0
+    info(f"License resolution: {resolved}/{total} resolved ({pct:.1f}%); "
+         f"{total - resolved} NOASSERTION")
 
 
 def _strip_epoch(version: str) -> str:
@@ -2698,16 +2768,7 @@ def _container_main(container_filename: str) -> int:
 
     # License resolution (per-scope copyrights tarball + fallback to
     # the full set if the per-scope tarball is missing).
-    if os.environ.get("SBOM_INCLUDE_LICENSES", "y") == "y":
-        license_map = resolve_licenses(target_path)
-        if license_map:
-            resolved, noassertion = apply_licenses(
-                all_components, license_map, read_deb_sources(target_path),
-            )
-            total = len(all_components)
-            pct = (100.0 * resolved / total) if total else 0.0
-            info(f"License resolution: {resolved}/{total} resolved "
-                 f"({pct:.1f}%); {noassertion} NOASSERTION")
+    license_components(all_components, target_path)
 
     # What built this is not what it contains. Split before the graph is
     # built, so no edge points at something the document no longer lists.
@@ -3056,17 +3117,7 @@ def main() -> int:
     info(f"Final merged: {len(all_components)} unique components")
 
     # ---- License resolution ----
-    if os.environ.get("SBOM_INCLUDE_LICENSES", "y") == "y":
-        license_map = resolve_licenses(target_path)
-        if license_map:
-            resolved, noassertion = apply_licenses(
-                all_components, license_map, read_deb_sources(target_path))
-            total = len(all_components)
-            pct = (100.0 * resolved / total) if total else 0.0
-            info(f"License resolution: {resolved}/{total} "
-                 f"resolved ({pct:.1f}%); {noassertion} NOASSERTION")
-        else:
-            info("License resolution: no copyrights tarballs found")
+    license_components(all_components, target_path)
 
     # ---- Build the final BOM ----
     # What built this is not what it contains. Split before the graph is

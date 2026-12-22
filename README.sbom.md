@@ -53,9 +53,10 @@ SHA-256 verified, and cached with the scan and license caches in
 | `SBOM_FORMAT` | `both` | `cyclonedx`, `spdx` or `both`. The SPDX conversion has no dependency graph and no `formulation`. |
 | `SBOM_SCAN_TOOL` | `syft` | Binary scanner. `trivy` is a placeholder: it works only if trivy is already installed. |
 | `SBOM_INCLUDE_LICENSES` | `y` | Resolve SPDX licenses. |
+| `SBOM_LICENSE_LOOKUP` | `y` | Look up Rust, Go and Python licenses on [deps.dev](https://deps.dev), which sends it package names and versions. |
 | `SBOM_STRICT` | `y` | Fail the build on a missing input (host rootfs, a shipped container, the scanner, a shipped `.deb`'s fragment), a fragment that cannot be written, a schema failure or an unresolved dependency edge. `n` warns instead. SPDX, provenance and license failures only warn either way, so check those files exist. |
 
-All five appear in the `Build Configuration` dump at the start of a build.
+These appear in the `Build Configuration` dump at the start of a build.
 
 ## What the SBOM covers
 
@@ -128,16 +129,29 @@ edges. See the [kernel package handoff](tools/bazel/kernel/README.md).
 
 In priority order:
 
-1. `$(<artifact>)_LICENSE = "<SPDX expression>"` in the recipe.
+1. `$(<artifact>)_LICENSE = <SPDX expression>` in the recipe, unquoted.
 2. DEP-5 `debian/copyright` files, mapped to SPDX through
    `scripts/sbom_license_map.json`. A package with no copyright file
    of its own (kmod) takes its source package's license from a
    sibling (libkmod2).
 3. `licensecheck` for other copyright files. It reports several licenses
    as "and/or" without saying which, so they are joined with `AND`.
+4. The scanner's list, which does not say "and" or "or".
 
-2 and 3 are keyed by Debian package and apply only to `.deb`s. A license
-with no entry in the map becomes a `LicenseRef-`.
+A license with no entry in the map becomes a `LicenseRef-`.
+
+A `.deb` SONiC builds takes the license of its own `copyright` file, else
+of another `.deb` from the same source package and recipe (`-dbgsym` and
+`-dev` packages), else of the nearest `debian/copyright` or `LICENSE`
+above its source, up to the top of the submodule. The `LICENSE` at the
+root of this repository is not used, because many directories here only
+package someone else's source. To fix one that has none or the wrong one,
+add a license file to its source or set `_LICENSE` in its recipe.
+
+Rust crates, Go modules and Python packages take the license deps.dev
+has for that version. Those built from SONiC source take the license of
+the `.deb` that ships them. If deps.dev cannot be reached the build warns
+and carries on without them.
 
 A vendor's `.deb` gets the license its own `copyright` file resolves to.
 Otherwise its license is a name: `<vendor>: terms in <path>` when the
@@ -269,6 +283,7 @@ jq '.components[] | select((.licenses // []) == []) | .name' $SBOM
 | `scripts/sbom_fragment.py` | Writes one recipe's fragment. |
 | `scripts/sbom_purl.py`, `scripts/sbom_os_release.py`, `scripts/sbom_cve_refs.py` | Shared helpers: package URLs, distro, patches and their CVEs. |
 | `scripts/sbom_resolve_licenses.py`, `scripts/sbom_license_map.json` | License resolution and the SPDX map. |
+| `scripts/sbom_license_lookup.py` | Rust, Go and Python licenses from deps.dev. |
 | `scripts/sbom_parse_lockfiles.py` | Lockfile parsing. |
 | `scripts/sbom_emit_provenance.py` | Provenance document. |
 | `scripts/install_sbom_tool.sh` | Fetches syft, grype and cyclonedx-cli, SHA-256 verified, into `target/sbom-tools/`. |
