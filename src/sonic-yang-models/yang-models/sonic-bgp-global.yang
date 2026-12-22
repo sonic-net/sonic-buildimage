@@ -34,7 +34,7 @@ module sonic-bgp-global {
 
     revision 2026-12-22 {
         description
-            "Require advertise-all-vni when EVPN duplicate-address detection is disabled.";
+            "Require advertise-all-vni whenever dad-enabled is set, and add advertise-svi-ip to BGP_GLOBALS_EVPN_VNI.";
     }
 
     revision 2026-12-08 {
