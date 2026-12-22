@@ -161,7 +161,7 @@ void PacAuthClientOperTblCleanup(void)
 {
    vector<string> keys;
    Fp->m_PacAuthClientOperTbl.getKeys(keys);
-   for (const auto key : keys)
+   for (const auto &key : keys)
    {
       Fp->m_PacAuthClientOperTbl.del(key);
    }
@@ -183,7 +183,7 @@ void PacGlobalOperTblCleanup(void)
 {
    vector<string> keys;
    Fp->m_PacGlobalOperTbl.getKeys(keys);
-   for (const auto key : keys)
+   for (const auto &key : keys)
    {
       Fp->m_PacGlobalOperTbl.del(key);
    }
@@ -258,7 +258,7 @@ void PacPortOperTblCleanup(void)
 {
    vector<string> keys;
    Fp->m_PacPortOperTbl.getKeys(keys);
-   for (const auto key : keys)
+   for (const auto &key : keys)
    {
       Fp->m_PacPortOperTbl.del(key);
    }

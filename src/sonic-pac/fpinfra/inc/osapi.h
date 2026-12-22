@@ -22,6 +22,8 @@
 #include <stdlib.h>
 #include <sys/socket.h>
 
+#include "datatypes.h"
+
 #define sysapiPrintf printf
 #define sysapiVaPrintf vprintf
 #define sysapiFprintf fprintf
