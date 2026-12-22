@@ -230,7 +230,10 @@ def generate_t1_smartswitch_sample_config(data):
     return generate_t1_smartswitch_switch_sample_config(data, ss_config)
 
 def generate_empty_config(data):
-    new_data = {'DEVICE_METADATA': data['DEVICE_METADATA']}
+    new_data = {
+        'DEVICE_METADATA': data['DEVICE_METADATA'],
+        'MGMT_PORT': data['MGMT_PORT']
+    }
     if 'hostname' not in new_data['DEVICE_METADATA']['localhost']:
         new_data['DEVICE_METADATA']['localhost']['hostname'] = 'sonic'
     if 'type' not in new_data['DEVICE_METADATA']['localhost']:
