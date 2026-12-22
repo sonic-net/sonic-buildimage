@@ -6,7 +6,13 @@ MAIN_TARGET = $(FRR)
 DERIVED_TARGET = $(FRR_PYTHONTOOLS) $(FRR_DBG) $(FRR_SNMP) $(FRR_SNMP_DBG)
 STG_PATCHED_BRANCH = $(FRR_TAG)-patched
 PATCHSET_SHA_FILE = ../.sonic-frr-patch-$(STG_PATCHED_BRANCH).sha1
-DPLANE_FPM_SONIC_MODULE = dplane_fpm_sonic/dplane_fpm_sonic.c
+SONIC_FRR_MODULE_FILES = \
+	dplane_fpm_sonic/dplane_fpm_sonic.c \
+	dplane_fpm_sonic/fpm_mac.c \
+	dplane_fpm_sonic/fpm_mac.h
+SONIC_FRR_TEST_FILES = \
+	dplane_fpm_sonic/tests/fpm_mac_test.c \
+	dplane_fpm_sonic/tests/fpm_mac_test.py
 
 # DEBEMAIL required by gpb dch
 export DEBEMAIL := sonicproject@googlegroups.com
@@ -44,8 +50,9 @@ endif
 		git checkout $(STG_PATCHED_BRANCH)
 	fi
 
-	# Copy the sonic dplane module source file.
-	cp ../$(DPLANE_FPM_SONIC_MODULE) zebra/
+	# Copy the SONiC FRR module source files.
+	cp $(addprefix ../,$(SONIC_FRR_MODULE_FILES)) zebra/
+	cp $(addprefix ../,$(SONIC_FRR_TEST_FILES)) tests/zebra/
 
 	# Clean artifacts in frr/debian directory from previous run.
 	fakeroot debian/rules clean
@@ -57,10 +64,16 @@ endif
 
 	# Build the package.
 
+	FRR_BUILD_PROFILES="pkg.frr.nortrlib"
+ifeq ($(ENABLE_FRR_TCMALLOC), y)
+	FRR_BUILD_PROFILES="$${FRR_BUILD_PROFILES},pkg.frr.tcmalloc"
+endif
+
 ifeq ($(CROSS_BUILD_ENVIRON), y)
-	CFLAGS="-I $$CROSS_PERL_CORE_PATH" dpkg-buildpackage -rfakeroot -b -d -us -uc -Ppkg.frr.nortrlib -a$(CONFIGURED_ARCH) -Pcross,nocheck -j$(SONIC_CONFIG_MAKE_JOBS) --admindir $(SONIC_DPKG_ADMINDIR)
+	FRR_BUILD_PROFILES="$${FRR_BUILD_PROFILES},cross,nocheck"
+	CFLAGS="-I $$CROSS_PERL_CORE_PATH" dpkg-buildpackage -rfakeroot -b -d -us -uc -P$${FRR_BUILD_PROFILES} -a$(CONFIGURED_ARCH) -j$(SONIC_CONFIG_MAKE_JOBS) --admindir $(SONIC_DPKG_ADMINDIR)
 else
-	dpkg-buildpackage -rfakeroot -b -us -uc -Ppkg.frr.nortrlib -j$(SONIC_CONFIG_MAKE_JOBS) --admindir $(SONIC_DPKG_ADMINDIR)
+	dpkg-buildpackage -rfakeroot -b -us -uc -P$${FRR_BUILD_PROFILES} -j$(SONIC_CONFIG_MAKE_JOBS) --admindir $(SONIC_DPKG_ADMINDIR)
 endif
 
 	popd

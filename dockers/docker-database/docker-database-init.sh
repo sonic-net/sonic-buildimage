@@ -41,10 +41,6 @@ then
     fi
 fi
 
-if [[ $IS_BMC_DEVICE == "true" ]]
-then
-    export DATABASE_TYPE="bmcdb"
-fi
 
 export BMP_DB_PORT=6400
 
@@ -52,14 +48,36 @@ REDIS_DIR=/var/run/redis$NAMESPACE_ID
 mkdir -p $REDIS_DIR/sonic-db
 mkdir -p /etc/supervisor/conf.d/
 
-if [ -f /etc/sonic/database_config$NAMESPACE_ID.json ]; then
-    cp /etc/sonic/database_config$NAMESPACE_ID.json $REDIS_DIR/sonic-db/database_config.json
+db_cfg_file="/var/run/redis/sonic-db/database_config.json"
+db_cfg_file_tmp="$db_cfg_file.tmp"
+local_db_cfg_file="$REDIS_DIR/sonic-db/database_config.json"
+database_override="/etc/sonic/database_config$NAMESPACE_ID.json"
+redis_auth_required=${REDIS_AUTH_REQUIRED:-0}
+config_output=""
+if [[ "$redis_auth_required" == "1" ]]; then
+    db_cfg_file_tmp=$(mktemp "${db_cfg_file}.XXXXXX") || exit 1
+    trap 'rm -f -- "$db_cfg_file_tmp"' EXIT
+    config_output="$db_cfg_file_tmp"
+fi
+
+if [ -f "$database_override" ]; then
+    config_output=${config_output:-"$local_db_cfg_file.new"}
+    cp "$database_override" "$config_output" || [[ "$redis_auth_required" != "1" ]] || exit 1
 else
+    config_output=${config_output:-"$local_db_cfg_file.tmp"}
+    database_template=database_config.json.j2
     if [ -f /etc/sonic/enable_multidb ]; then
-        HOST_IP=$host_ip REDIS_PORT=$redis_port DATABASE_TYPE=$DATABASE_TYPE BMP_DB_PORT=$BMP_DB_PORT jinjanate /usr/share/sonic/templates/multi_database_config.json.j2 > $REDIS_DIR/sonic-db/database_config.json
-    else
-        HOST_IP=$host_ip REDIS_PORT=$redis_port DATABASE_TYPE=$DATABASE_TYPE BMP_DB_PORT=$BMP_DB_PORT jinjanate /usr/share/sonic/templates/database_config.json.j2 > $REDIS_DIR/sonic-db/database_config.json
+        database_template=multi_database_config.json.j2
     fi
+    HOST_IP=$host_ip REDIS_PORT=$redis_port DATABASE_TYPE=$DATABASE_TYPE BMP_DB_PORT=$BMP_DB_PORT \
+        include_system_eventd=$INCLUDE_SYSTEM_EVENTD jinjanate "/usr/share/sonic/templates/$database_template" > "$config_output" \
+        || [[ "$redis_auth_required" != "1" ]] || exit 1
+fi
+
+# Legacy chassis startup still needs its original map. Publish the enforced
+# map only after validating it and rendering the corresponding server config.
+if [[ "$redis_auth_required" != "1" ]]; then
+    mv "$config_output" "$local_db_cfg_file"
 fi
 
 # on VoQ system, we only publish redis_chassis instance and CHASSIS_APP_DB when
@@ -76,12 +94,16 @@ chassis_db_address=""
 chassis_db_port=""
 chassisdb_config="/usr/share/sonic/platform/chassisdb.conf"
 [ -f $chassisdb_config ] && source $chassisdb_config
+chassisdb_address_file="/etc/sonic/chassisdb_address"
+# source the chassisdb_address_file, if the file exists
+[ -f $chassisdb_address_file ] && source $chassisdb_address_file
 
-db_cfg_file="/var/run/redis/sonic-db/database_config.json"
-db_cfg_file_tmp="/var/run/redis/sonic-db/database_config.json.tmp"
-cp $db_cfg_file $db_cfg_file_tmp
+if [[ "$redis_auth_required" != "1" ]]; then
+    cp "$db_cfg_file" "$db_cfg_file_tmp"
+fi
 
 if [[ $DATABASE_TYPE == "chassisdb" ]]; then
+    [[ "$redis_auth_required" != "1" ]] || exit 1
     # Docker init for database-chassis
     echo "Init docker-database-chassis..."
     VAR_LIB_REDIS_CHASSIS_DIR="/var/lib/redis_chassis"
@@ -106,27 +128,68 @@ then
     if [ -f /etc/sonic/database_global.json ]; then
         cp /etc/sonic/database_global.json $REDIS_DIR/sonic-db/database_global.json
     else
-        jinjanate /usr/share/sonic/templates/database_global.json.j2 > $REDIS_DIR/sonic-db/database_global.json
+        # Render into a temp file first and atomically move it into place, so that any
+        # process racing to read database_global.json never observes a truncated file.
+        jinjanate /usr/share/sonic/templates/database_global.json.j2 > $REDIS_DIR/sonic-db/database_global.json.tmp
+        mv $REDIS_DIR/sonic-db/database_global.json.tmp $REDIS_DIR/sonic-db/database_global.json
     fi
 fi
 # delete chassisdb config to generate supervisord config
 update_chassisdb_config -j $db_cfg_file_tmp -d
-# Set protected mode based on the hostname
-additional_data_json=$(jq -c '{INSTANCES: .INSTANCES | map_values({is_protected_mode: (.hostname == "127.0.0.1")})}' "$db_cfg_file_tmp")
+
+# On Switch-BMC systems, bind the BMC-side 'redis' instance to the bmc-link IP in addition to loopback.
+# This is used by Switch-Host to push data into BMC-side DB (e.g. thermalctld publishing thermals).
+bmc_link_ip=""
+bmc_link_if=""
+if [ -f /usr/share/sonic/platform/platform_env.conf ] && \
+   grep -q '^switch_bmc=1' /usr/share/sonic/platform/platform_env.conf 2>/dev/null && \
+   [ -f /etc/sonic/bmc.json ]; then
+    bmc_link_ip=$(jq -r '.bmc_addr // empty' /etc/sonic/bmc.json)
+    bmc_link_if=$(jq -r '.bmc_if_name // empty' /etc/sonic/bmc.json)
+fi
+
+# Set protected mode based on the hostname; if bmc_link_ip is set, disable protected-mode on the main 'redis' instance
+# and inject the extra bind IP / iface name so the supervisord template emits them on the --bind line and the
+# pre-exec interface-ready wait-loop.
+if [ -n "$bmc_link_ip" ] && [ -n "$bmc_link_if" ]; then
+    additional_data_json=$(jq -c --arg bmc "$bmc_link_ip" --arg bmcif "$bmc_link_if" \
+        '{INSTANCES: .INSTANCES | with_entries(
+            if .key == "redis"
+            then .value += {is_protected_mode: false, bmc_link_ip: $bmc, bmc_link_if: $bmcif}
+            else .value += {is_protected_mode: (.value.hostname == "127.0.0.1")}
+            end)}' \
+        "$db_cfg_file_tmp")
+else
+    additional_data_json=$(jq -c '{INSTANCES: .INSTANCES | map_values({is_protected_mode: (.hostname == "127.0.0.1")})}' "$db_cfg_file_tmp")
+fi
 # For Linecard databases, disable Redis protected mode to expose them to the midplane.
 if [ -f "$chassisdb_config" ] && [[ "$start_chassis_db" != "1" ]]; then
     additional_data_json=$(jq -c '{INSTANCES: .INSTANCES | map_values({is_protected_mode: false})}' "$db_cfg_file_tmp")
 fi
-sonic-cfggen -j "$db_cfg_file_tmp" -a "$additional_data_json" \
--t /usr/share/sonic/templates/supervisord.conf.j2,/etc/supervisor/conf.d/supervisord.conf \
--t /usr/share/sonic/templates/critical_processes.j2,/etc/supervisor/critical_processes
+if [[ "$redis_auth_required" == "1" ]]; then
+    if [[ "$start_chassis_db" == "1" || -n "$chassis_db_address" ]]; then
+        echo "Redis enforcement requires the local database layout" >&2
+        exit 1
+    fi
+    additional_data_json=$(/usr/local/bin/redis_auth_configure.py "$db_cfg_file_tmp" "$additional_data_json" "$host_ip") || exit 1
+fi
+if ! sonic-cfggen -j "$db_cfg_file_tmp" -a "$additional_data_json" \
+    -t /usr/share/sonic/templates/supervisord.conf.j2,/etc/supervisor/conf.d/supervisord.conf \
+    -t /usr/share/sonic/templates/critical_processes.j2,/etc/supervisor/critical_processes; then
+    [[ "$redis_auth_required" != "1" ]] || exit 1
+fi
 
 if [[ "$start_chassis_db" != "1" ]] && [[ -z "$chassis_db_address" ]]; then
-     cp $db_cfg_file_tmp $db_cfg_file
+     # $db_cfg_file is already visible to readers on the host, so rename onto it instead
+     # of copying, which would leave it truncated for the duration of the copy.
+     if [[ "$redis_auth_required" == "1" ]]; then
+         chmod 0644 "$db_cfg_file_tmp" || exit 1
+     fi
+     mv "$db_cfg_file_tmp" "$db_cfg_file" || [[ "$redis_auth_required" != "1" ]] || exit 1
 else
      update_chassisdb_config -j $db_cfg_file -p $chassis_db_port
 fi
-rm $db_cfg_file_tmp
+rm -f $db_cfg_file_tmp
 
 # copy dump.rdb file to each instance for restoration
 DUMPFILE=/var/lib/redis/dump.rdb

@@ -28,6 +28,7 @@ import logging.handlers
 import fcntl
 import subprocess
 from contextlib import contextmanager
+from typing import Optional
 import click
 from .fw_manager import create_firmware_manager, EXIT_SUCCESS, EXIT_FAILURE, FW_UPGRADE_IS_REQUIRED, FirmwareManagerError, FirmwareUpgradeError, FirmwareUpgradePartialError
 from .firmware_coordinator import FirmwareCoordinator
@@ -108,6 +109,15 @@ def _lock_state_change():
                 logger.warning(f"Failed to unlock: {e}")
 
 
+def _get_vmod_status(manager) -> Optional[str]:
+    """The OE status line. It is report only, so a failure never changes the exit code."""
+    try:
+        return manager.get_vmod_status()
+    except Exception as e:
+        logger.warning(f"ASIC {manager.asic_index}: OE firmware status unavailable: {e}")
+        return "unknown, status unavailable"
+
+
 def handle_status(asic_id_arg: str, verbose: bool, upgrade: bool) -> int:
     """
     Handle firmware status check - reports if firmware version matches.
@@ -163,6 +173,9 @@ def handle_status(asic_id_arg: str, verbose: bool, upgrade: bool) -> int:
                 else:
                     up_to_date_asics.append(manager.asic_index)
                     print(f"ASIC {manager.asic_index}: Up to date")
+                vmod_status = _get_vmod_status(manager)
+                if vmod_status:
+                    print(f"  OE: {vmod_status}")
             except Exception as e:
                 error_asics.append(manager.asic_index)
                 print(f"ASIC {manager.asic_index}: Error checking status - {e}")
@@ -213,21 +226,25 @@ def handle_dry_run(verbose: bool, upgrade: bool) -> int:
     """
     try:
         fw_coordinator = FirmwareCoordinator(verbose=verbose, from_image=upgrade)
-        if fw_coordinator.check_upgrade_required():
-            print("Firmware upgrade is required.")
+        upgrade_required = fw_coordinator.check_upgrade_required()
+        print("Firmware upgrade is required." if upgrade_required else "Firmware is up to date.")
+        for manager in fw_coordinator.managers:
+            vmod_status = _get_vmod_status(manager)
+            if vmod_status:
+                print(f"  ASIC {manager.asic_index} OE: {vmod_status}")
+        if upgrade_required:
             logger.info(f"Dry-run check: upgrade required, exiting with {FW_UPGRADE_IS_REQUIRED}")
             return FW_UPGRADE_IS_REQUIRED
-        else:
-            print("Firmware is up to date.")
-            logger.info(f"Dry-run check: up to date, exiting with {EXIT_SUCCESS}")
-            return EXIT_SUCCESS
+        logger.info(f"Dry-run check: up to date, exiting with {EXIT_SUCCESS}")
+        return EXIT_SUCCESS
     except Exception as e:
         print(f"Firmware check failed: {e}")
         logger.error(f"Dry-run check failed, exiting with {EXIT_FAILURE}")
         return EXIT_FAILURE
 
 
-def handle_upgrade(verbose: bool, upgrade: bool, clear_semaphore: bool) -> int:
+def handle_upgrade(verbose: bool, upgrade: bool, clear_semaphore: bool,
+                   ignore_mst_start_failure: bool = False) -> int:
     """
     Handle firmware upgrade operation.
 
@@ -235,6 +252,7 @@ def handle_upgrade(verbose: bool, upgrade: bool, clear_semaphore: bool) -> int:
         verbose: Enable verbose logging
         upgrade: Use firmware from next SONiC image
         clear_semaphore: Clear hardware semaphore before upgrade
+        ignore_mst_start_failure: Continue upgrade even if MST driver fails to start
 
     Returns:
         Exit code
@@ -243,7 +261,8 @@ def handle_upgrade(verbose: bool, upgrade: bool, clear_semaphore: bool) -> int:
         fw_coordinator = FirmwareCoordinator(
             verbose=verbose,
             from_image=upgrade,
-            clear_semaphore=clear_semaphore
+            clear_semaphore=clear_semaphore,
+            ignore_mst_start_failure=ignore_mst_start_failure
         )
 
         if not fw_coordinator.check_upgrade_required():
@@ -278,11 +297,14 @@ def handle_upgrade(verbose: bool, upgrade: bool, clear_semaphore: bool) -> int:
               help='Clear hw semaphore before firmware upgrade')
 @click.option('-r', '--reset', is_flag=True,
               help='Reset firmware configuration (NVIDIA BlueField platform only)')
+@click.option('-m', '--ignore-mst-start-failure', is_flag=True,
+              help='Continue firmware upgrade even if MST driver fails to start '
+                   '(useful on SmartSwitch when DPUs are powered off)')
 @click.option('--nosyslog', is_flag=True,
               help='Disable syslog and log to console only')
 @click.option('--status', 'status', type=str, default=None, is_flag=False, flag_value='__flag__', metavar='[ASIC_ID|all]',
               help='Show firmware version status. Single-ASIC: use as flag. Multi-ASIC: specify ASIC ID or "all".')
-def main(upgrade, verbose, dry_run, clear_semaphore, reset, nosyslog, status):
+def main(upgrade, verbose, dry_run, clear_semaphore, reset, ignore_mst_start_failure, nosyslog, status):
     """
     Mellanox Firmware Manager
 
@@ -333,7 +355,7 @@ def main(upgrade, verbose, dry_run, clear_semaphore, reset, nosyslog, status):
         elif dry_run:
             exit_code = handle_dry_run(verbose, upgrade)
         else:
-            exit_code = handle_upgrade(verbose, upgrade, clear_semaphore)
+            exit_code = handle_upgrade(verbose, upgrade, clear_semaphore, ignore_mst_start_failure)
 
     logger.info(f"Mellanox Firmware Manager finished with exit code {exit_code}")
     sys.exit(exit_code)

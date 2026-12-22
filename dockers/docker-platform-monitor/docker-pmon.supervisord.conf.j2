@@ -13,7 +13,7 @@ events=PROCESS_STATE
 buffer_size=1024
 
 [eventlistener:supervisor-proc-exit-listener]
-command=/usr/bin/supervisor-proc-exit-listener-rs --container-name pmon
+command=/usr/bin/supervisor-proc-exit-listener-rs --container-name pmon --use-unix-socket-path
 events=PROCESS_STATE_EXITED,PROCESS_STATE_RUNNING
 autostart=true
 autorestart=unexpected
@@ -29,6 +29,23 @@ stdout_syslog=true
 stderr_logfile=NONE
 stderr_syslog=true
 dependent_startup=true
+
+
+{% if IS_SWITCH_BMC == 1 %}
+[program:bmcctld]
+command=/usr/local/bin/bmcctld
+priority=2
+autostart=false
+autorestart=unexpected
+stdout_logfile=NONE
+stdout_syslog=true
+stderr_logfile=NONE
+stderr_syslog=true
+startsecs=10
+startretries=50
+dependent_startup=true
+dependent_startup_wait_for=rsyslogd:running
+{% endif %}
 
 
 {% if delay_non_critical_daemon %}

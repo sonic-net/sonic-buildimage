@@ -14,6 +14,9 @@
 {%- endif %}
         "hooks-libraries": [
             {
+                "library": "{{ hook_lib_path | replace('libdhcp_run_script.so', 'libdhcp_lease_cmds.so') }}"
+            },
+            {
                 "library": "{{ hook_lib_path }}",
                 "parameters": {
                     "name": "{{ lease_update_script_path }}",
@@ -94,7 +97,7 @@
                 "name": "kea-dhcp4",
                 "output_options": [
                     {
-                        "output": "/var/log/kea-dhcp.log",
+                        "output": "/var/log/kea/kea-dhcp4.log",
                         "pattern": "%-5p %m\n"
                     }
                 ],

@@ -7,6 +7,7 @@ import abc
 import re
 import threading
 import time
+from datetime import UTC, datetime
 
 from nexthop import fpga_lib
 from sonic_platform_base.thermal_base import ThermalBase
@@ -18,8 +19,9 @@ from sonic_platform.syslog import SYSLOG_IDENTIFIER_THERMAL
 
 # Nexthop FPGA thermal sensor value to Celsius conversion
 TYPE_TO_CELSIUS_LAMBDA_DICT = {
-  'th5': lambda field_val:  0.158851 * (3000 - field_val),
-  'th6': lambda field_val:  -0.25968 * (field_val/2 - 1) + 378.85
+    "th5-320": lambda field_val: 0.158851 * (3000 - field_val),
+    "th5-512": lambda field_val: 0.164679 * (3063 - field_val),
+    "th6": lambda field_val: -0.25968 * (field_val / 2 - 1) + 378.85,
 }
 
 thermal_syslogger = syslogger.SysLogger(SYSLOG_IDENTIFIER_THERMAL)
@@ -325,6 +327,8 @@ class NexthopFpgaAsicThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
 class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
     """SFP thermal interface class"""
     THRESHOLDS_CACHE_INTERVAL_SEC = 5
+    TEMP_CACHE_INTERVAL_SEC = 1
+    TEMP_STALE_SEC = 30
     MIN_VALID_SETPOINT = 30.0
     DEFAULT_SETPOINT = 62.0
 
@@ -334,8 +338,12 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
         self._max_temperature = None
         self._threshold_info = {}
         self._threshold_info_time = 0
+        self._intf_name = None
+        self._temp = None
+        self._temp_read_time = 0
         self._invalid_setpoint_logged = False
         self._state_db = None
+        self._db_lock = threading.Lock()
         ThermalBase.__init__(self)
         MinMaxTempMixin.__init__(self)
         PidThermalMixin.__init__(self, pddf_data.data["PLATFORM"],
@@ -380,10 +388,63 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
     def is_replaceable(self):
         return True
 
+    def _resolve_intf_name(self):
+        if self._intf_name:
+            return self._intf_name
+        self._intf_name = PortIndexMapper().get_interface_name(
+            self._sfp.get_position_in_parent()
+        )
+        return self._intf_name
+
     def get_temperature(self):
         if not self.get_presence():
+            self._intf_name = None
             return None
-        temp = self._sfp.get_temperature()
+
+        if time.monotonic() - self._temp_read_time < self.TEMP_CACHE_INTERVAL_SEC:
+            self._update_min_max_temp(self._temp)
+            return self._temp
+
+        intf_name = self._resolve_intf_name()
+        if not intf_name:
+            thermal_syslogger.log_warning(
+                f"Failed to get interface name for port {self._sfp.get_position_in_parent()}; "
+                f"temperature will not be available."
+            )
+            return None
+
+        data = self._get_all(f"TRANSCEIVER_DOM_TEMPERATURE|{intf_name}") or {}
+
+        temp_str = data.get("temperature")
+        try:
+            temp = float(temp_str) if temp_str not in (None, "", "N/A") else None
+        except (TypeError, ValueError):
+            temp = None
+
+        last_update = data.get("last_update_time")
+        if temp is not None and last_update:
+            try:
+                # xcvrd writes last_update_time in UTC
+                updated = datetime.strptime(last_update, "%a %b %d %H:%M:%S %Y").replace(tzinfo=UTC)
+                age = (datetime.now(UTC) - updated).total_seconds()
+                if age > self.TEMP_STALE_SEC:
+                    thermal_syslogger.log_warning(
+                        f"Stale TRANSCEIVER_DOM_TEMPERATURE for {intf_name} "
+                        f"(age={age:.0f}s); ignoring"
+                    )
+                    temp = None
+            except ValueError:
+                thermal_syslogger.log_error(
+                    f"Failed to parse last_update_time '{last_update}' for {intf_name}"
+                )
+        elif temp is not None:
+            thermal_syslogger.log_warning(
+                f"TRANSCEIVER_DOM_TEMPERATURE for {intf_name} missing last_update_time; "
+                f"accepting without staleness check"
+            )
+
+        self._temp = temp
+        self._temp_read_time = time.monotonic()
         self._update_min_max_temp(temp)
         return temp
 
@@ -394,6 +455,12 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
             self._state_db.connect(self._state_db.STATE_DB)
         return self._state_db
 
+    def _get_all(self, key):
+        """STATE_DB get_all on this thermal's connector, holding _db_lock for the connect and the read."""
+        with self._db_lock:
+            db = self._get_state_db()
+            return db.get_all(db.STATE_DB, key)
+
     def maybe_update_threshold_info(self):
         time_elapsed = time.monotonic() - self._threshold_info_time
         if time_elapsed < self.THRESHOLDS_CACHE_INTERVAL_SEC:
@@ -402,7 +469,6 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
         if not self.get_presence():
             return
 
-        self._state_db = self._get_state_db()
         port_mapper = PortIndexMapper()
         intf_name = port_mapper.get_interface_name(self._sfp.get_position_in_parent())
         if not intf_name:
@@ -411,7 +477,7 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
             return
 
         threshold_key = f"TRANSCEIVER_DOM_THRESHOLD|{intf_name}"
-        threshold_data = self._state_db.get_all(self._state_db.STATE_DB, threshold_key)
+        threshold_data = self._get_all(threshold_key)
 
         if threshold_data:
             # Convert string values to float, handle "N/A" and invalid values

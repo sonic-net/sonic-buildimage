@@ -7,7 +7,7 @@ set -e
 # Configuration
 GADGET_NAME="g1"
 FUNCTION_TYPE="ncm"
-INTERFACE_NAME="usb0"
+INTERFACE_NAME="bmc0"
 VENDOR_ID="0x1d6b"    # Linux Foundation
 PRODUCT_ID="0x0104"   # Multifunction Composite Gadget
 SERIAL_NUMBER="0123456789"
@@ -27,16 +27,27 @@ fi
 # Step 2: Create gadget configuration
 GADGET_DIR="/sys/kernel/config/usb_gadget/${GADGET_NAME}"
 
-# Remove existing gadget if present
+# Remove existing gadget if present. configfs cannot be removed with "rm -rf":
+# entries must go in reverse creation order (unbind the UDC, unlink the
+# function from the config, rmdir the leaves, then the gadget directory),
+# otherwise the removal fails silently and the gadget is never recreated.
 if [ -d "${GADGET_DIR}" ]; then
     logger -t usb-network "Removing existing gadget configuration..."
     # Disable gadget first
     if [ -f "${GADGET_DIR}/UDC" ]; then
         echo "" > "${GADGET_DIR}/UDC" 2>/dev/null || true
     fi
-    # Remove gadget directory and all contents
-    rm -rf "${GADGET_DIR}" 2>/dev/null || true
+    rm -f "${GADGET_DIR}/configs/c.1/${FUNCTION_TYPE}.${INTERFACE_NAME}"
+    rmdir "${GADGET_DIR}/configs/c.1/strings/0x409" "${GADGET_DIR}/configs/c.1" \
+          "${GADGET_DIR}/functions/${FUNCTION_TYPE}.${INTERFACE_NAME}" \
+          "${GADGET_DIR}/strings/0x409" 2>/dev/null || true
+    rmdir "${GADGET_DIR}" || true
 fi
+
+# Removing the gadget deletes the interface, and systemd then stops
+# ifup@bmc0.service (it is bound to the device unit). Wait for that ifdown
+# to finish so it does not hit the interface created below. No-op at boot.
+systemctl stop "ifup@${INTERFACE_NAME}.service" 2>/dev/null || true
 
 # Create new gadget
 logger -t usb-network "Creating USB gadget configuration..."
@@ -71,8 +82,8 @@ ln -s "functions/${FUNCTION_TYPE}.${INTERFACE_NAME}" configs/c.1/
 logger -t usb-network "Gadget '${GADGET_NAME}' created with ${FUNCTION_TYPE^^} function"
 
 # Step 4: Enable the gadget
-# Find the first available UDC (USB Device Controller)
-UDC_NAME=$(ls /sys/class/udc 2>/dev/null | head -n1)
+# Use the specific UDC port for AST2700 USB virtual hub
+UDC_NAME="12021000.usb-vhub:p1"
 
 if [ -z "${UDC_NAME}" ]; then
     logger -t usb-network "ERROR: No UDC (USB Device Controller) found!"
@@ -101,13 +112,21 @@ fi
 
 # Step 6: Configure network interface
 logger -t usb-network "Configuring network interface..."
-ip addr flush dev "${INTERFACE_NAME}" 2>/dev/null || true
 
 # Bring interface up (required for IPv6)
 ip link set "${INTERFACE_NAME}" up
 
 # Enable IPv6 on the interface
 sysctl -w net.ipv6.conf.${INTERFACE_NAME}.disable_ipv6=0 2>/dev/null || true
+
+# Step 6b: IP address configuration handled by /etc/network/interfaces
+# The interface configuration is managed through sonic-cfggen and interfaces.j2 template
+# which reads from bmc.json (DEVICE_METADATA['bmc']) and generates /etc/network/interfaces
+# This approach ensures consistent network configuration management across SONiC.
+# The address is applied by networking.service (ifup -a) at boot and by
+# ifup@bmc0.service, pulled in by the udev rule in 70-usb-network.rules, whenever
+# the interface re-enumerates.
+logger -t usb-network "IP configuration will be applied by networking.service or ifup@${INTERFACE_NAME}.service from /etc/network/interfaces"
 
 # Wait a moment for interface to stabilize
 sleep 1
@@ -122,10 +141,9 @@ logger -t usb-network "Interface: ${INTERFACE_NAME} (MAC: ${DEV_MAC}), State: ${
 # Provide guidance on next steps
 if [ "${LINK_STATE}" = "DOWN" ]; then
     logger -t usb-network "Interface is DOWN - waiting for USB host connection"
-    logger -t usb-network "To bring switch CPU out of reset, run: switch_cpu_utils.sh reset-out"
+    logger -t usb-network "Link comes up once the switch CPU is out of reset"
     echo "USB network interface '${INTERFACE_NAME}' is ready but link is DOWN (no host connected)"
-    echo "To bring switch CPU out of reset and establish USB connection, run:"
-    echo "  switch_cpu_utils.sh reset-out"
+    echo "The link will come up once the switch CPU is out of reset"
 else
     # Link is UP - show IPv6 address
     IPV6_ADDR=$(ip -6 addr show dev "${INTERFACE_NAME}" scope link | grep -oP 'fe80::[0-9a-f:]+' | head -n1)

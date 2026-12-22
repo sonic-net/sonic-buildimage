@@ -1,0 +1,36 @@
+{
+    "chassis": {
+        "name": "NVIDIA-AST2700-BMC",
+        "model": "NVIDIA AST2700 BMC",
+        "thermal_manager": false,
+        "liquid_cooled": true,
+        "components": [
+            {
+                "name": "BMC"
+            },
+            {
+                "name": "CPLD1"
+            },
+            {
+                "name": "CPLD2"
+            },
+            {
+                "name": "CPLD3"
+            },
+            {
+                "name": "CPLD4"
+            }
+        ],
+        "fans": [],
+        "psus": [],
+        "thermals": [{
+            "name": "BMC Ambient"
+        }],
+        "sfps": []
+    },
+    "interfaces": {},
+    "watchdog": {
+        "boot_arm": true,
+        "shutdown_protect": true
+    }
+}

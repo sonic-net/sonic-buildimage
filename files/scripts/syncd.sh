@@ -66,8 +66,8 @@ function startplatform() {
             export FAST_BOOT=1
         fi
 
-        # Clear container's temporary directory before starting
-        rm -rf /tmp/nv-syncd-shared/$DEV/* 2>/dev/null
+        # Clear the shared runtime directory before starting
+        rm -rf "/run/nv-syncd-shared/${DEV}"/* 2>/dev/null
 
         local fw_upgrade_args="--status=all"
         if [[ $DEV != "" ]]; then
@@ -77,6 +77,18 @@ function startplatform() {
         if [[ $? != "0" ]]; then
             debug "ASIC$DEV firmware upgrade status check failed. Please check the firmware upgrade status manually."
             exit 1
+        fi
+
+        # If BOOT_TYPE from /proc/cmdline is "fastfast" but warm boot flag for this namespace is not enabled,
+        # this indicates ASIC$DEV failed to enter warm boot mode, likely due to shutdown issues and requires cold booting.
+        # Create a restart flag so ASIC$DEV will be properly reset on this boot.
+        if [[ x"$BOOT_TYPE" == x"fastfast" ]]; then
+            if [[ x"$WARM_BOOT" != x"true" ]]; then
+                debug "Boot type is fastfast but warm boot is not enabled for syncd$DEV, will reset ASIC$DEV"
+                if ! echo "mlx_sx_core_restart_required" > /var/run/mlx_sx_core_restart_required$DEV 2>/dev/null; then
+                    debug "Warning: Could not create restart flag file"
+                fi
+            fi
         fi
 
         reset_mellanox_drivers
@@ -109,14 +121,6 @@ function startplatform() {
         fi
     fi
 
-    if [[ x"$sonic_asic_platform" == x"barefoot" ]]; then
-        is_usb0=$(ls /sys/class/net | grep usb0)
-        if [[ "$is_usb0" == "usb0" ]]; then
-            /usr/bin/ip link set usb0 down
-            /usr/bin/ip link set usb0 up
-        fi
-    fi
-
     if [[ x"$sonic_asic_platform" == x"nvidia-bluefield" ]]; then
         /usr/bin/bfnet.sh start
         if [[ $? != "0" ]]; then
@@ -143,11 +147,6 @@ function waitplatform() {
 }
 
 function stopplatform1() {
-    if [[ x$sonic_asic_platform == x"mellanox" ]]; then
-        local mlx_dev=$(get_mellanox_dev)
-        echo "health_check_trigger del_dev 1" > $mlx_dev
-    fi
-
     if [[ x$sonic_asic_platform != x"mellanox" ]] || [[ x$TYPE != x"cold" ]]; then
         # Invoke platform specific pre shutdown routine.
         PLATFORM=`$SONIC_DB_CLI CONFIG_DB hget 'DEVICE_METADATA|localhost' platform`
@@ -198,10 +197,10 @@ LOCKFILE="/tmp/swss-syncd-lock$DEV"
 NAMESPACE_PREFIX="asic"
 if [ "$DEV" ]; then
     NET_NS="$NAMESPACE_PREFIX$DEV" #name of the network namespace
-    SONIC_DB_CLI="sonic-db-cli -n $NET_NS"
+    SONIC_DB_CLI="sonic-db-cli -s -n $NET_NS"
 else
     NET_NS=""
-    SONIC_DB_CLI="sonic-db-cli"
+    SONIC_DB_CLI="sonic-db-cli -s"
 fi
 
 case "$1" in

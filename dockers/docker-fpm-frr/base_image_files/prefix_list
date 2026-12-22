@@ -32,23 +32,48 @@ check_root_privileges() {
     fi
 }
 
-# Function to check if the device is supported device with type spine routers and subtype UpstreamLC
-check_spine_router() {
-    type=$(sonic-cfggen -d -v DEVICE_METADATA.localhost.type)
-    subtype=$(sonic-cfggen -d -v DEVICE_METADATA.localhost.subtype)
+# Function to check if the device is a supported device type
+DEVICE_TYPE=""
+DEVICE_SUBTYPE=""
 
-    # only supported on UpstreamLC or UpperSpineRouter
-    if [[ ("$type" == "SpineRouter" && "$subtype" == "UpstreamLC") || "$type" == "UpperSpineRouter" ]]; then
-        return
+read_device_metadata() {
+    if [[ -z "$DEVICE_TYPE" ]]; then
+        DEVICE_TYPE=$(sonic-cfggen "${cfggen_read_options[@]}" -v DEVICE_METADATA.localhost.type)
+        DEVICE_SUBTYPE=$(sonic-cfggen "${cfggen_read_options[@]}" -v DEVICE_METADATA.localhost.subtype)
     fi
+}
 
-    echo "Operation is only supported on Upstream SpineRouter." >&2
+declare -A prefix_type_devices
+prefix_type_devices=(
+    ["ANCHOR_PREFIX"]="SpineRouter:UpstreamLC UpperSpineRouter UpperRegionalHub"
+    ["SUPPRESS_PREFIX"]=""
+)
+
+validate_device_for_type() {
+    local prefix_type=$1
+    local allowed="${prefix_type_devices[$prefix_type]}"
+    [[ -z "$allowed" ]] && return
+    read_device_metadata
+    local device_id="$DEVICE_TYPE:$DEVICE_SUBTYPE"
+    for entry in $allowed; do
+        if [[ "$entry" == *":"* ]]; then
+            [[ "$device_id" == "$entry" ]] && return
+        else
+            [[ "$DEVICE_TYPE" == "$entry" ]] && return
+        fi
+    done
+    echo "Prefix type '$prefix_type' is not supported on device type '$DEVICE_TYPE' (subtype: '$DEVICE_SUBTYPE')." >&2
     exit 1
 }
 
 # Function to skip operation on chassis supervisor
 skip_chassis_supervisor() {
-    if [ -f /etc/sonic/chassisdb.conf ]; then
+    local PLATFORM supervisor
+    PLATFORM="$(sonic-cfggen "${cfggen_read_options[@]}" -v DEVICE_METADATA.localhost.platform)"
+    [ -f "/usr/share/sonic/device/$PLATFORM/platform_env.conf" ] && \
+        . "/usr/share/sonic/device/$PLATFORM/platform_env.conf"
+
+    if [ "$supervisor" = "1" ]; then
         echo "Skipping Operation on chassis supervisor"
         exit 0
     fi
@@ -108,7 +133,7 @@ handle_prefix_list_asic() {
 
     if [ $operation == 'status' ] ; then
         echo "BGP$asic: Current prefix lists:"
-        sonic-cfggen -d -v PREFIX_LIST -n $namespace_prefix$asic
+        sonic-cfggen "${cfggen_read_options[@]}" -v PREFIX_LIST -n $namespace_prefix$asic
     else
         if [ $operation == 'add' ]; then
             local prefix_list_entry="{\"PREFIX_LIST\":{\"$PREFIX_TYPE|$network\":{}}}"
@@ -116,7 +141,7 @@ handle_prefix_list_asic() {
             logger -t $operation -p user.info "Added prefix list: $PREFIX_TYPE with network: $network"
             echo "BGP$asic: Added prefix list: $PREFIX_TYPE with network: $network"
         elif [ $operation == 'remove' ]; then
-            sonic-db-cli -n $namespace_prefix$asic CONFIG_DB DEL "PREFIX_LIST|$PREFIX_TYPE|$network"
+            sonic-db-cli -s --authenticate -n $namespace_prefix$asic CONFIG_DB DEL "PREFIX_LIST|$PREFIX_TYPE|$network"
             logger -t $operation -p user.info "Removed prefix list: $PREFIX_TYPE with network: $network"
             echo "BGP$asic: Removed prefix list: $PREFIX_TYPE with network: $network"
         fi
@@ -131,7 +156,7 @@ handle_prefix_list_single() {
 
     if [ $operation == 'status' ] ; then
         echo "Current prefix lists:"
-        sonic-cfggen -d -v PREFIX_LIST
+        sonic-cfggen "${cfggen_read_options[@]}" -v PREFIX_LIST
     else
         if [ $operation == 'add' ]; then
             local prefix_list_entry="{\"PREFIX_LIST\":{\"$PREFIX_TYPE|$network\":{}}}"
@@ -139,7 +164,7 @@ handle_prefix_list_single() {
             logger -t $operation -p user.info "Added prefix list: $PREFIX_TYPE with network: $network"
             echo "Added prefix list: $PREFIX_TYPE with network: $network"
         elif [ $operation == 'remove' ]; then
-            sonic-db-cli CONFIG_DB DEL "PREFIX_LIST|$PREFIX_TYPE|$network"
+            sonic-db-cli -s --authenticate CONFIG_DB DEL "PREFIX_LIST|$PREFIX_TYPE|$network"
             logger -t $operation -p user.info "Removed prefix list: $PREFIX_TYPE with network: $network"
             echo "Removed prefix list: $PREFIX_TYPE with network: $network"
         fi
@@ -147,19 +172,25 @@ handle_prefix_list_single() {
 }
 
 prefix_list_operations=("add" "remove" "status")
-supported_prefix_types=("ANCHOR_PREFIX")
+supported_prefix_types=("ANCHOR_PREFIX" "SUPPRESS_PREFIX")
 # Main script execution
 if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     display_help
 fi
 
+cfggen_read_options=(-d --redis-unix-socket)
 if [ "$1" != "status" ]; then
     check_root_privileges
+elif [[ "$EUID" -ne 0 && " $(id -Gn) " != *" redis "* ]]; then
+    # Keep cfggen's legacy transport for status callers outside the redis group.
+    cfggen_read_options=(-d)
 fi
-check_spine_router
 skip_chassis_supervisor
 
 validate_operation $1 $2
+if [[ "$1" == "add" || "$1" == "remove" ]]; then
+    validate_device_for_type "$2"
+fi
 
 # Read SONiC immutable variables
 [ -f /etc/sonic/sonic-environment ] && . /etc/sonic/sonic-environment
@@ -174,7 +205,7 @@ if [[ ($NUM_ASIC -gt 1) ]]; then
     asic=0
     while [ $asic -lt $NUM_ASIC ]
     do
-        sub_role=`sonic-cfggen -d -v "DEVICE_METADATA['localhost']['sub_role']" -n asic$asic`
+        sub_role=`sonic-cfggen "${cfggen_read_options[@]}" -v "DEVICE_METADATA['localhost']['sub_role']" -n asic$asic`
         if [ $sub_role == 'FrontEnd' ]; then
             handle_prefix_list_asic $asic $1 $2 $3
         fi
