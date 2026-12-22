@@ -7,4 +7,5 @@ libsaimetadata==1.0.0
 libsairedis==1.0.0
 libteam5==1.31-1
 libteamdctl0==1.31-1
+libyaml-cpp0.7==0.7.0+dfsg-8+b1
 swss==1.0.0
