@@ -430,7 +430,8 @@ def deb_sources(target_path: str, scopes: list, arch: str) -> tuple:
             fn = unquote(u.path).rsplit("/", 1)[-1]
             if fn.endswith(".deb") and u.hostname == "github.com":
                 name, ver = (fn[:-4].split("_") + [""])[:2]
-                downloads[(name, _strip_epoch(ver))] = (
+                # GitHub stores a "~" in a file name as ".".
+                downloads[(name, _strip_epoch(ver).replace("~", "."))] = (
                     u.path.split("/")[1], url, "")
     return listed, downloads
 
@@ -840,17 +841,15 @@ def deb_origin(origins: Optional[dict], name: str, version: str,
     (missing file, or deleted apt lists as in docker-base-trixie); else
     the distro's namespace with no supplier.
     """
-    key = (name, _strip_epoch(version))
-    none = ("", "", "")
-    origin, url, dist = (origins or {}).get(name, none)
-    if not origin:
-        origin, url, dist = downloads.get(key, none)
-    if not origin:
-        if origins or key in (built or ()):
-            return "sonic", "", "", ""
-        origin, url, dist = listed.get(key, none)
-        if not origin:
-            return distro_ns, "", "", ""
+    ver = _strip_epoch(version)
+    found = (origins or {}).get(name) or downloads.get(
+        (name, ver.replace("~", ".")))
+    if not found and (origins or (name, ver) in (built or ())):
+        return "sonic", "", "", ""
+    found = found or listed.get((name, ver))
+    if not found:
+        return distro_ns, "", "", ""
+    origin, url, dist = found
     if origin.lower().startswith(distro_ns.lower()):
         # Debian, Debian Backports, Debian-Security ...
         return distro_ns, distro_supplier, "", ""
@@ -898,7 +897,7 @@ def observation_components_for_scope(
             # real filesystem. sonic:arch still records what the build was
             # configured for.
             ns, who, url, dist = deb_origin(origins, name, ver, deb_ns,
-                                      deb_supplier, built, downloads, listed)
+                                            deb_supplier, built, downloads, listed)
             deb_purl = sbom_purl.build(
                 "deb", name, ver, namespace=ns,
                 qualifiers={"distro": deb_distro},
