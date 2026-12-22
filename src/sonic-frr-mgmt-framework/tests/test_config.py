@@ -309,7 +309,7 @@ bgp_globals_data = [
         CmdMapTestInfo('BGP_GLOBALS_AF', 'default|ipv6_unicast', {'advertise-svi-ip': 'true'},
                        conf_bgp_af_cmd('default', 100, 'ipv6') + ['{}advertise-svi-ip']),
         CmdMapTestInfo('BGP_GLOBALS_AF', 'default|l2vpn_evpn', {'dad-enabled': 'false'},
-                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['{}dup-addr-detection'], False,
+                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['no dup-addr-detection'], False,
                        conf_bgp_af_cmd('default', 100, 'l2vpn') + ['dup-addr-detection']),
         CmdMapTestInfo('BGP_GLOBALS', 'Vrf_red', {'local_asn': 200},
                        conf_bgp_dft_cmd('Vrf_red', 200), False, conf_no_bgp_cmd('Vrf_red', 200), None, None, None),
