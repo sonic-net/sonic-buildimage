@@ -1,5 +1,5 @@
 pexpect==4.9.0
 ptyprocess==0.7.0
-pyroute2==0.9.7
+pyroute2==0.9.8
 scapy==2.8.0
 scp==0.14.5
