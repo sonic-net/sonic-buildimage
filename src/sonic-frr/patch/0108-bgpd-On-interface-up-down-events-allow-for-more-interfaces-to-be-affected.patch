@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Donald Sharp <sharpd@nvidia.com>
+Date: Thu, 15 Jan 2026 09:45:49 -0500
+Subject: [PATCH] bgpd: On interface up/down events allow for more
+ interfaces to be affected
+
+Current code in BGP only examines the bnc->ifindex_ipv6_ll to decide if
+evaluate_paths should be used.  Let's broaden this scope a tiny bit
+to allow for matches where the number of nexthops is 1 and the
+nexthop->ifindex is the same as the interfaces ifindex for the
+up/down event.
+
+Signed-off-by: Donald Sharp <sharpd@nvidia.com>
+(cherry picked from commit d1252ec2a6a8a7878447166db94cd316b3de52c1)
+---
+ bgpd/bgp_nht.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/bgpd/bgp_nht.c b/bgpd/bgp_nht.c
+index 4d31bed..6358cf2 100644
+--- a/bgpd/bgp_nht.c
++++ b/bgpd/bgp_nht.c
+@@ -767,7 +767,9 @@ static void bgp_nht_ifp_table_handle(struct bgp *bgp,
+ 	}
+ 
+ 	frr_each (bgp_nexthop_cache, table, bnc) {
+-		if (bnc->ifindex_ipv6_ll != ifp->ifindex)
++		if ((bnc->nexthop_num == 1 && bnc->nexthop &&
++		     bnc->nexthop->ifindex != ifp->ifindex) &&
++		    (bnc->ifindex_ipv6_ll != ifp->ifindex))
+ 			continue;
+ 
+ 		bnc->last_update = monotime(NULL);
+-- 
+2.34.1
+
