@@ -1,0 +1,50 @@
+{
+    "VRF": {
+        "default": {},
+        "Vrf_red": {
+            "vni": "10100"
+        },
+        "Vrf_blue": {
+            "vni": "0"
+        },
+        "Vrf_green": {}
+    },
+    "INTERFACE": {
+        "Ethernet0": {},
+        "Ethernet0|2001:db8:0:1::1/64": {},
+        "Ethernet4": {},
+        "Ethernet4|10.0.0.4/31": {}
+    },
+    "PORTCHANNEL": {
+        "PortChannel10": {},
+        "PortChannel20": {
+            "system_mac": "00:11:22:33:44:55"
+        },
+        "PortChannel30": {}
+    },
+    "PORTCHANNEL_INTERFACE": {
+        "PortChannel10": {},
+        "PortChannel10|2001:db8:0:10::1/64": {}
+    },
+    "EVPN_ETHERNET_SEGMENT": {
+        "Ethernet4": {
+            "type": "TYPE_0_OPERATOR_CONFIGURED",
+            "esi": "00:01:02:03:04:05:06:07:08:09",
+            "df_pref": "200"
+        },
+        "PortChannel10": {
+            "type": "TYPE_0_OPERATOR_CONFIGURED",
+            "esi": "00:11:22:33:44:55:66:77:88:99",
+            "df_pref": "50000"
+        },
+        "PortChannel20": {
+            "type": "TYPE_3_MAC_BASED",
+            "esi": "AUTO",
+            "df_pref": "100"
+        },
+        "PortChannel30": {
+            "type": "TYPE_0_OPERATOR_CONFIGURED",
+            "esi": "00:aa:bb:cc:dd:ee:ff:00:11:22"
+        }
+    }
+}

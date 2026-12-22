@@ -8,6 +8,16 @@ exit
 !
 {%   endfor %}
 {%  endif %}
+{%  if VRF is defined and not (DEVICE_METADATA is defined and 'localhost' in DEVICE_METADATA and DEVICE_METADATA['localhost'].get('frr_mgmt_framework_config') == 'true' and DEVICE_METADATA['localhost'].get('docker_routing_config_mode') == 'unified') %}
+{%   for vrf_name, vrf_val in VRF.items() %}
+{%     if vrf_name != 'default' and 'vni' in vrf_val and vrf_val['vni']|string != '0' %}
+vrf {{ vrf_name }}
+ vni {{ vrf_val['vni'] }}
+exit-vrf
+!
+{%     endif %}
+{%   endfor %}
+{%  endif %}
 {% endblock vrf %}
 !
 {% block interfaces %}
@@ -48,15 +58,46 @@ exit-vrf
 {%   endif %}
 {% endfor %}
 ! Enable link-detect (default disabled)
+{# TYPE_3_MAC_BASED segments are programmed by frrcfgd at startup. #}
+{% macro evpn_es_frr_config(intf_name) %}
+{% set es = EVPN_ETHERNET_SEGMENT[intf_name] %}
+{% if es['type'] == 'TYPE_0_OPERATOR_CONFIGURED' %}
+ evpn mh es-id {{ es['esi'] }}
+{% if es['df_pref'] %}
+ evpn mh es-df-pref {{ es['df_pref'] }}
+{% endif %}
+{% endif %}
+{% endmacro %}
 {% for (name, prefix) in INTERFACE|pfx_filter %}
 interface {{ name }}
+{% if name in EVPN_ETHERNET_SEGMENT %}
+{{ evpn_es_frr_config(name) -}}
+{% endif %}
 link-detect
 !
 {% endfor %}
 {% for pc in PORTCHANNEL %}
 interface {{ pc }}
+{% if pc in EVPN_ETHERNET_SEGMENT %}
+{{ evpn_es_frr_config(pc) -}}
+{% endif %}
 link-detect
 !
+{% endfor %}
+{# Type-0 ES rows can exist without an INTERFACE prefix row. Render those
+   ports separately; ports covered by the loop above are already configured. #}
+{% set ns = namespace(interface_names=[]) %}
+{% for name, prefix in INTERFACE|pfx_filter %}
+{% if name not in ns.interface_names %}
+{% set _ = ns.interface_names.append(name) %}
+{% endif %}
+{% endfor %}
+{% for es_name, es in EVPN_ETHERNET_SEGMENT.items() %}
+{% if es_name not in ns.interface_names and es['type'] == 'TYPE_0_OPERATOR_CONFIGURED' %}
+interface {{ es_name }}
+{{ evpn_es_frr_config(es_name) -}}
+!
+{% endif %}
 {% endfor %}
 {% from "zebra/zebra.nd.macros.j2" import render_nd_interfaces %}
 {{ render_nd_interfaces(INTERFACE | default({}), INTERFACE_ND_PREFIX | default({})) -}}
