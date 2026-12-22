@@ -66,7 +66,7 @@ from utilities_common.helper import get_sonic_environment_keys, is_sonic_environ
 env_path = sys.argv[1]
 template_path = "/usr/share/sonic/templates/sonic-environment.j2"
 try:
-    with open(env_path, encoding="ascii") as env_file:
+    with open(env_path, encoding="ascii", newline="") as env_file:
         rendered = env_file.read()
     allowed_keys = get_sonic_environment_keys(template_path)
 except (OSError, UnicodeError):
