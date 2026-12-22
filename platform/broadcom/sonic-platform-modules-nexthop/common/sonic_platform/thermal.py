@@ -7,6 +7,7 @@ import abc
 import re
 import threading
 import time
+from datetime import UTC, datetime
 
 from nexthop import fpga_lib
 from sonic_platform_base.thermal_base import ThermalBase
@@ -18,8 +19,9 @@ from sonic_platform.syslog import SYSLOG_IDENTIFIER_THERMAL
 
 # Nexthop FPGA thermal sensor value to Celsius conversion
 TYPE_TO_CELSIUS_LAMBDA_DICT = {
-  'th5': lambda field_val:  0.158851 * (3000 - field_val),
-  'th6': lambda field_val:  -0.25968 * (field_val/2 - 1) + 378.85
+    "th5-320": lambda field_val: 0.158851 * (3000 - field_val),
+    "th5-512": lambda field_val: 0.164679 * (3063 - field_val),
+    "th6": lambda field_val: -0.25968 * (field_val / 2 - 1) + 378.85,
 }
 
 thermal_syslogger = syslogger.SysLogger(SYSLOG_IDENTIFIER_THERMAL)
@@ -341,6 +343,7 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
         self._temp_read_time = 0
         self._invalid_setpoint_logged = False
         self._state_db = None
+        self._db_lock = threading.Lock()
         ThermalBase.__init__(self)
         MinMaxTempMixin.__init__(self)
         PidThermalMixin.__init__(self, pddf_data.data["PLATFORM"],
@@ -410,9 +413,7 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
             )
             return None
 
-        db = self._get_state_db()
-        key = f"TRANSCEIVER_DOM_TEMPERATURE|{intf_name}"
-        data = db.get_all(db.STATE_DB, key) or {}
+        data = self._get_all(f"TRANSCEIVER_DOM_TEMPERATURE|{intf_name}") or {}
 
         temp_str = data.get("temperature")
         try:
@@ -423,7 +424,9 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
         last_update = data.get("last_update_time")
         if temp is not None and last_update:
             try:
-                age = time.time() - time.mktime(time.strptime(last_update, "%a %b %d %H:%M:%S %Y"))
+                # xcvrd writes last_update_time in UTC
+                updated = datetime.strptime(last_update, "%a %b %d %H:%M:%S %Y").replace(tzinfo=UTC)
+                age = (datetime.now(UTC) - updated).total_seconds()
                 if age > self.TEMP_STALE_SEC:
                     thermal_syslogger.log_warning(
                         f"Stale TRANSCEIVER_DOM_TEMPERATURE for {intf_name} "
@@ -452,6 +455,12 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
             self._state_db.connect(self._state_db.STATE_DB)
         return self._state_db
 
+    def _get_all(self, key):
+        """STATE_DB get_all on this thermal's connector, holding _db_lock for the connect and the read."""
+        with self._db_lock:
+            db = self._get_state_db()
+            return db.get_all(db.STATE_DB, key)
+
     def maybe_update_threshold_info(self):
         time_elapsed = time.monotonic() - self._threshold_info_time
         if time_elapsed < self.THRESHOLDS_CACHE_INTERVAL_SEC:
@@ -460,7 +469,6 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
         if not self.get_presence():
             return
 
-        self._state_db = self._get_state_db()
         port_mapper = PortIndexMapper()
         intf_name = port_mapper.get_interface_name(self._sfp.get_position_in_parent())
         if not intf_name:
@@ -469,7 +477,7 @@ class SfpThermal(ThermalBase, MinMaxTempMixin, PidThermalMixin):
             return
 
         threshold_key = f"TRANSCEIVER_DOM_THRESHOLD|{intf_name}"
-        threshold_data = self._state_db.get_all(self._state_db.STATE_DB, threshold_key)
+        threshold_data = self._get_all(threshold_key)
 
         if threshold_data:
             # Convert string values to float, handle "N/A" and invalid values

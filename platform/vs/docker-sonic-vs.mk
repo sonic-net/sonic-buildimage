@@ -21,6 +21,7 @@ $(DOCKER_SONIC_VS)_INCLUDE_DOCKER += $(DOCKER_TEAMD)
 $(DOCKER_SONIC_VS)_INCLUDE_DOCKER += $(DOCKER_NAT)
 $(DOCKER_SONIC_VS)_INCLUDE_DOCKER += $(DOCKER_SFLOW)
 $(DOCKER_SONIC_VS)_INCLUDE_DOCKER += $(DOCKER_ORCHAGENT)
+$(DOCKER_SONIC_VS)_INCLUDE_DOCKER += $(DOCKER_SNMP)
 $(DOCKER_SONIC_VS)_INCLUDE_DOCKER += $(DOCKER_DATABASE)
 
 $(DOCKER_SONIC_VS)_PYTHON_WHEELS += $(SONIC_PY_COMMON_PY3) \
@@ -38,11 +39,7 @@ $(DOCKER_SONIC_VS)_DEPENDS += $(LIBSWSSCOMMON_DBG) \
                               $(SYSMGR_DBG)
 endif
 
-ifeq ($(SONIC_ROUTING_STACK), frr)
 $(DOCKER_SONIC_VS)_DEPENDS += $(FRR)
-else
-$(DOCKER_SONIC_VS)_DEPENDS += $(GOBGP)
-endif
 
 ifeq ($(INCLUDE_FIPS), y)
 $(DOCKER_SONIC_VS)_DEPENDS += $(FIPS_KRB5_ALL)
@@ -62,10 +59,12 @@ SONIC_DOCKER_IMAGES += $(DOCKER_SONIC_VS)
 
 SONIC_BOOKWORM_DOCKERS += $(DOCKER_SONIC_VS)
 
-# constants.yml is still needed in the build context for bgpcfgd
+# constants.yml is still needed in the build context for bgpcfgd.
+# Render it from the shared template (files/build_templates/constants.yml.j2),
+# which is the same source used to generate /etc/sonic/constants.yml for real
+# images (see files/build_templates/sonic_debian_extension.j2).
 DOCKER_SONIC_VS_CONSTANTS = $(PLATFORM_PATH)/docker-sonic-vs/constants.yml
-$(DOCKER_SONIC_VS_CONSTANTS): files/image_config/constants/constants.yml
-	cp -f $< $@
+$(DOCKER_SONIC_VS_CONSTANTS): files/build_templates/constants.yml.j2
+	ENABLE_FRR_SNMP_AGENT="$(ENABLE_FRR_SNMP_AGENT)" j2 $< > $@
 
 $(TARGET_PATH)/docker-sonic-vs.gz : $(DOCKER_SONIC_VS_CONSTANTS)
-

@@ -83,6 +83,8 @@ class MonitorSystemBusTask(ThreadTaskBase):
     def __init__(self, myQ, subscription_ready=None):
         ThreadTaskBase.__init__(self)
         self.task_queue = myQ
+        self.loop = None
+        self.GLib = None
         self._subscription_ready = subscription_ready
 
     def on_job_removed(self, id, job, unit, result):
@@ -98,6 +100,7 @@ class MonitorSystemBusTask(ThreadTaskBase):
         from gi.repository import GLib
         from dbus.mainloop.glib import DBusGMainLoop
 
+        self.GLib = GLib
         DBusGMainLoop(set_as_default=True)
         bus = dbus.SystemBus()
         systemd = bus.get_object('org.freedesktop.systemd1', '/org/freedesktop/systemd1')
@@ -107,8 +110,8 @@ class MonitorSystemBusTask(ThreadTaskBase):
         if self._subscription_ready is not None:
             self._subscription_ready.set()
 
-        loop = GLib.MainLoop()
-        loop.run()
+        self.loop = GLib.MainLoop()
+        self.loop.run()
 
     def task_worker(self):
         if self.task_stopping_event.is_set():
@@ -120,8 +123,14 @@ class MonitorSystemBusTask(ThreadTaskBase):
         # Signal the thread to stop
         self.task_stopping_event.set()
         
-        # Note: GLib.MainLoop() doesn't respond to thread stopping event gracefully
-        # The thread will be daemon-like and terminate when main program exits
+        # Stop GLib.MainLoop to unblock the thread
+        if self.loop is not None and self.GLib is not None:
+            self.GLib.idle_add(self.loop.quit)
+
+        # Wait for the thread to exit
+        if self._task_thread is not None:
+            self._task_thread.join(TASK_STOP_TIMEOUT)
+
         return True
 
     def task_notify(self, msg):
@@ -139,6 +148,7 @@ class Sysmonitor(ThreadTaskBase):
         self.dnsrvs_name = set()
         self.state_db = None
         self.config_db = None
+        self._last_hwsku = None
         self.config = Config()
         self.myQ = queue.Queue()
 
@@ -242,17 +252,28 @@ class Sysmonitor(ThreadTaskBase):
                 feature_table = self.config_db.get_table("FEATURE")
                 device_config = {}
                 device_config['DEVICE_METADATA'] = self.config_db.get_table('DEVICE_METADATA')
-                device_config.update(device_info.get_device_runtime_metadata())
-                for srv, fields in feature_table.items():
-                    if 'state' not in fields:
-                        success = False
-                        logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
-                        break
-                    state = self.get_render_value_for_field(fields["state"], device_config, ['enabled', 'disabled', 'always_enabled', 'always_disabled'])
-                    if state not in ["disabled", "always_disabled"]:
-                        srvext = srv + ".service"
-                        if srvext not in dir_list:
-                            dir_list.append(srvext)
+                localhost_metadata = device_config['DEVICE_METADATA'].get('localhost', {})
+                if not localhost_metadata and not self._last_hwsku:
+                    success = False
+                    logger.log_warning("DEVICE_METADATA|localhost is not ready, retrying FEATURE rendering")
+                else:
+                    # CONFIG_DB can briefly omit the HWSKU during a config reload.
+                    self._last_hwsku = localhost_metadata.get('hwsku') or self._last_hwsku
+                    device_config.update(device_info.get_device_runtime_metadata(
+                        hwsku=self._last_hwsku, localhost_metadata=localhost_metadata
+                    ))
+                    for srv, fields in feature_table.items():
+                        if 'state' not in fields:
+                            success = False
+                            logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
+                            break
+                        state = self.get_render_value_for_field(
+                            fields["state"], device_config, ['enabled', 'disabled', 'always_enabled', 'always_disabled']
+                        )
+                        if state not in ["disabled", "always_disabled"]:
+                            srvext = srv + ".service"
+                            if srvext not in dir_list:
+                                dir_list.append(srvext)
             except:
                 success = False
             if not success:
@@ -305,7 +326,13 @@ class Sysmonitor(ThreadTaskBase):
 
     #Gets the service properties
     def run_systemctl_show(self, service):
-        command = ('systemctl show {} --property=Id,LoadState,UnitFileState,Type,ActiveState,SubState,Result,ConditionResult'.format(service))
+        command = [
+            'systemctl',
+            'show',
+            '--property=Id,LoadState,UnitFileState,Type,ActiveState,SubState,Result,ConditionResult,ConditionTimestampMonotonic',
+            '--',
+            service
+        ]
         output = utils.run_command(command)
         srv_properties = output.split('\n')
         prop_dict = {}
@@ -382,14 +409,19 @@ class Sysmonitor(ThreadTaskBase):
                         service_up_status = "Stopping"
                     elif active_state == "inactive":
                         condition_result = sysctl_show.get('ConditionResult', 'yes')
+                        condition_ts = sysctl_show.get('ConditionTimestampMonotonic', '0')
+                        # Require a nonzero timestamp: ConditionResult=no alone can't tell a real
+                        # condition-skip from a GC'd/reloaded stopped static service (ts stays 0).
+                        condition_unmet = (condition_result == "no"
+                                and condition_ts not in ("0", "", None))
                         is_known_non_blocking = (srv_type == "oneshot"
                                 or service_name in spl_srv_list
                                 or fail_reason in NON_BLOCKING_INACTIVE_REASONS)
-                        if is_known_non_blocking or condition_result == "no":
+                        if is_known_non_blocking or condition_unmet:
                             service_status = "OK"
                             service_up_status = "OK"
                             unit_status = "OK"
-                            if not is_known_non_blocking and condition_result == "no":
+                            if not is_known_non_blocking and condition_unmet:
                                 fail_reason = "condition-unmet"
                         else:
                             unit_status = "NOT OK"
@@ -427,8 +459,18 @@ class Sysmonitor(ThreadTaskBase):
 
     #Displays the system ready status message on console
     def print_console_message(self, message):
-        with open('/dev/console', 'w') as console:
-            console.write("\n{} {}\n".format(datetime.now().strftime("%b %d %H:%M:%S.%f"), message))
+        # /dev/console is a best-effort, out-of-band notification: on some
+        # platforms (e.g. a virtual/simulated serial console) a write
+        # can transiently fail with OSError/IOError (such as EIO) even
+        # though the system status itself was already published via
+        # syslog and STATE_DB above. Do not let that surface as an ERR in
+        # the main event loop; fall back to a syslog NOTICE with the same
+        # message so it is not lost when the console write fails.
+        try:
+            with open('/dev/console', 'w') as console:
+                console.write("\n{} {}\n".format(datetime.now().strftime("%b %d %H:%M:%S.%f"), message))
+        except (OSError, IOError):
+            logger.log_notice("\n{} {}\n".format(datetime.now().strftime("%b %d %H:%M:%S.%f"), message))
 
     #Publish the system ready status message on logger,console and state db
     def publish_system_status(self, astate):

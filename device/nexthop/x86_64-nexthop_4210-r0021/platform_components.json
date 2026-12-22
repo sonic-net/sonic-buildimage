@@ -9,12 +9,16 @@
                 "ONIE": {},
                 "TPM": {},
                 "NVMe": {},
+                "ASIC_PCIE": {},
+                "MGMT_SWITCH": {},
                 "PSU1": {},
                 "PSU2": {},
                 "PSU3": {},
                 "PSU4": {},
                 "DPM1": {},
                 "DPM2": {},
+                "DPM3": {},
+                "DCDC0": {},
                 "DCDC1": {},
                 "DCDC2": {},
                 "DCDC3": {},
@@ -26,7 +30,7 @@
                 "DCDC9": {},
                 "DCDC10": {},
                 "DCDC11": {},
-                "DCDC12": {}
+                "DCDC20": {}
             }
         }
     }

@@ -142,7 +142,7 @@ fi
 
 /usr/bin/configdb-load.sh
 
-if [ "$HWSKU" = "brcm_gearbox_vs" ]; then
+if [ "$HWSKU" = "brcm_gearbox_vs" ] || [ "$HWSKU" = "brcm_gearbox_breakout_vs" ]; then
     supervisorctl start gbsyncd
     supervisorctl start gearsyncd
 fi
@@ -184,7 +184,7 @@ supervisorctl start fabricmgrd
 supervisorctl start rebootbackend
 
 # Start arp_update when VLAN exists
-VLAN=`sonic-cfggen -d -v 'VLAN.keys() | join(" ") if VLAN'`
+VLAN=`sonic-cfggen -d --redis-unix-socket -v 'VLAN.keys() | join(" ") if VLAN'`
 if [ "$VLAN" != "" ]; then
     supervisorctl start arp_update
 fi

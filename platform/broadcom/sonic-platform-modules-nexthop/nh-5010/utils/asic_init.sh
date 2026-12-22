@@ -41,6 +41,11 @@ komodo_fpga_read() {
   fi
 }
 
+function cleanup() {
+  /usr/bin/flock -u ${LOCKFD}
+  logger -t $LOG_TAG "Released ${LOCKFILE}"
+}
+
 function acquire_lock() {
   if [[ ! -f $LOCKFILE ]]; then
     touch $LOCKFILE
@@ -50,14 +55,9 @@ function acquire_lock() {
 
   exec {LOCKFD}>${LOCKFILE}
   /usr/bin/flock -x ${LOCKFD}
-  trap "/usr/bin/flock -u ${LOCKFD}" EXIT
+  trap cleanup EXIT
 
   logger -t $LOG_TAG "Acquired ${LOCKFILE}"
-}
-
-function release_lock() {
-  /usr/bin/flock -u ${LOCKFD}
-  logger -t $LOG_TAG "Released ${LOCKFILE}"
 }
 
 function enable_phy() {
@@ -179,6 +179,7 @@ check_fan_status
 
 acquire_lock
 
+
 if [ "$IS_OPENNSL_INITIALLY_LOADED" -eq 0 ]; then
   logger -t $LOG_TAG -p $LOG_PRIO "Removing ASIC modules"
   /etc/init.d/opennsl-modules stop
@@ -207,12 +208,8 @@ fpga write32 "$FPGA_BDF" 0x8 0x1 --bits "10:10"
 
 enable_phy
 
-if [ "$IS_OPENNSL_INITIALLY_LOADED" -eq 0 ]; then
-  logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules: $(lsmod | grep linux_ngbde)"
-  /etc/init.d/opennsl-modules start
-  logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules done: $(lsmod | grep linux_ngbde)"
-fi
-
-release_lock
+logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules: $(lsmod | grep linux_ngbde)"
+/etc/init.d/opennsl-modules start
+logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules done: $(lsmod | grep linux_ngbde)"
 
 exit 0

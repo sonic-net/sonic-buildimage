@@ -21,6 +21,6 @@ jobs:
     if: github.repository_owner == 'sonic-net'
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/labeler@main
+    - uses: actions/labeler@e418da8824fe5e9edfa64aae6cd5648b895283c4 # main
       with:
         repo-token: "${{ secrets.GITHUB_TOKEN }}"

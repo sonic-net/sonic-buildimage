@@ -26,6 +26,7 @@
     endscript
 }
 
+{% include 'rsyslog_organization.j2' ignore missing -%}
 /var/log/auth.log
 /var/log/cron.log
 /var/log/teamd.log
@@ -38,6 +39,7 @@
 /var/log/swss/sairedis*.rec
 /var/log/swss/swss*.rec
 /var/log/swss/responsepublisher.rec
+/var/log/swss/retry*.rec
 /var/log/syslog
 {
 {% if var_log_kb <= 204800 %}

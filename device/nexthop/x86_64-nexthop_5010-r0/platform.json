@@ -503,6 +503,9 @@
                 "name": "NVMe"
             },
             {
+                "name": "MGMT_SWITCH"
+            },
+            {
                 "name": "DPM1"
             },
             {
@@ -588,6 +591,12 @@
             },
             {
                 "name": "PHY15"
+            },
+            {
+                "name": "PSU1"
+            },
+            {
+                "name": "PSU2"
             }
         ],
         "fans": [

@@ -93,3 +93,5 @@ def get_switchcard_fpga_0_bdf(vars_filepath=f"{PLATFORM_FOLDER}/pcie-variables.y
     return get_pcie_variables(vars_filepath, vars_to_get={"switchcard_fpga_0_bdf"}).get(
         "switchcard_fpga_0_bdf"
     )
+
+

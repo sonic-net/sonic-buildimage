@@ -24,9 +24,11 @@ EMPTY_NAMESPACE = ''
 # Helper functions =============================================================
 #
 
-def db_connect(db_name, namespace=EMPTY_NAMESPACE):
+def db_connect(db_name, namespace=EMPTY_NAMESPACE, use_tcp=True, authenticate=False):
     from swsscommon import swsscommon
-    return swsscommon.DBConnector(db_name, REDIS_TIMEOUT_MSECS, True, namespace)
+    if authenticate:
+        return swsscommon.DBConnector(db_name, REDIS_TIMEOUT_MSECS, use_tcp, namespace, True)
+    return swsscommon.DBConnector(db_name, REDIS_TIMEOUT_MSECS, use_tcp, namespace)
 
 
 def db_connect_remote(db_id, host, port=6379):
@@ -105,11 +107,11 @@ class DaemonBase(Logger):
             self.log_warning("DaemonBase: Caught unhandled signal '{}'".format(sig))
 
     # Loads platform specific platform module from source
-    def load_platform_util(self, module_name, class_name):
+    def load_platform_util(self, module_name, class_name, *, use_tcp=True):
         platform_util = None
 
-        # Get path to platform and hwsku
-        (platform_path, hwsku_path) = device_info.get_paths_to_platform_and_hwsku_dirs()
+        # Resolve the platform path and populate the HWSKU cache for platform plugins.
+        platform_path, _ = device_info.get_paths_to_platform_and_hwsku_dirs(use_tcp=use_tcp)
 
         try:
             module_file = "/".join([platform_path, "plugins", module_name + ".py"])

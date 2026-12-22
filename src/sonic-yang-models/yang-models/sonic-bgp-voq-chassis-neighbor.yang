@@ -14,6 +14,23 @@ module sonic-bgp-voq-chassis-neighbor {
     import sonic-bgp-common {
         prefix bgpcmn;
     }
+
+    import sonic-port {
+        prefix port;
+    }
+
+    import sonic-portchannel {
+        prefix lag;
+    }
+
+    import sonic-vlan {
+        prefix vlan;
+    }
+
+    import sonic-vlan-sub-interface {
+        prefix subintf;
+    }
+
     organization
         "SONiC";
 
@@ -22,6 +39,14 @@ module sonic-bgp-voq-chassis-neighbor {
 
     description
         "SONIC BGP Internal Neighbor for voq chassis platforms";
+
+    revision 2026-11-19 {
+        description
+            "neighbor names a VLAN by leafref to VLAN and a sub-interface by leafref to
+             VLAN_SUB_INTERFACE, so an unnumbered neighbor cannot name an interface that does
+             not exist and the interface's removal finds the neighbors that use it.
+             Vlan4095, which the VLAN name pattern admits, stays refused.";
+    }
 
     revision 2021-04-10 {
         description
@@ -34,9 +59,32 @@ module sonic-bgp-voq-chassis-neighbor {
                 description "List for internal neighbors in voq chassis platforms";
                 key "neighbor";
 
+                must "local_addr or starts-with(neighbor, 'Eth') or starts-with(neighbor, 'Po') or starts-with(neighbor, 'Vlan')" {
+                    error-message "Mandatory local_addr is missing for numbered neighbor";
+                }
+
                 leaf neighbor {
-                    type inet:ip-address;
-                    description "BGP Neighbor address";
+                    must "current() != 'Vlan4095'" {
+                        error-message "Vlan4095 is reserved; a VLAN ID runs up to 4094.";
+                    }
+                    type union {
+                        type inet:ip-address;
+                        type leafref {
+                            path "/port:sonic-port/port:PORT/port:PORT_LIST/port:name";
+                        }
+                        type leafref {
+                            path "/lag:sonic-portchannel/lag:PORTCHANNEL/lag:PORTCHANNEL_LIST/lag:name";
+                        }
+                        type leafref {
+                            path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
+                        }
+                        type leafref {
+                            path "/subintf:sonic-vlan-sub-interface/subintf:VLAN_SUB_INTERFACE/subintf:VLAN_SUB_INTERFACE_LIST/subintf:name";
+                        }
+                    }
+                    description
+                        "BGP neighbor address, or the port, port channel, VLAN or VLAN sub-interface
+                         of an unnumbered neighbor; the interface must exist in its table.";
                 }
 
                 uses bgpcmn:sonic-bgp-cmn-neigh {
@@ -50,8 +98,8 @@ module sonic-bgp-voq-chassis-neighbor {
                         }
                     }
                     refine local_addr {
-                        mandatory true;
-                        must "((contains(../neighbor, '.') and contains(current(), '.')) or
+                        must "(starts-with(../neighbor, 'Eth') or starts-with(../neighbor, 'Po') or starts-with(../neighbor, 'Vlan') or
+                                (contains(../neighbor, '.') and contains(current(), '.')) or
                                 (contains(../neighbor, ':') and contains(current(), ':')))" {
                             error-message "local address and neighbor address family doesnt match";
                         }
