@@ -85,6 +85,9 @@
 {% if 'advertise-default-gw' in vni_val and vni_val['advertise-default-gw'] == 'true' %}
     advertise-default-gw
 {% endif %}
+{% if 'advertise-svi-ip' in vni_val and vni_val['advertise-svi-ip'] == 'true' %}
+    advertise-svi-ip
+{% endif %}
    exit-vni
 {% endif %}
 {% endfor %}
