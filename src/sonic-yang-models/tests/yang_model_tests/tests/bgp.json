@@ -764,7 +764,7 @@
         ]
     },
     "BGP_GLOBALS_AF_FALSE_LEAVES_WITHOUT_ALL_VNI": {
-        "desc": "EVPN boolean leaves set to false do not require advertise-all-vni."
+        "desc": "Non-DAD EVPN boolean leaves set to false do not require advertise-all-vni."
     },
     "BGP_GLOBALS_AF_NEG_USE_ES_L3NHG_WITHOUT_ALL_VNI": {
         "desc": "use_es_l3nhg true requires advertise-all-vni.",
