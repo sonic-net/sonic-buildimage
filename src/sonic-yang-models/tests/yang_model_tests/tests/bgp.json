@@ -679,6 +679,12 @@
             "dad-enabled is only valid under l2vpn_evpn"
         ]
     },
+    "BGP_GLOBALS_AF_NEG_DAD_DISABLED_WITHOUT_ALL_VNI": {
+        "desc": "dad-enabled false requires advertise-all-vni on the same VRF.",
+        "eStr": [
+            "dad-enabled requires advertise-all-vni to be enabled on this VRF"
+        ]
+    },
     "BGP_GLOBAL_AF_NEG_MUST_DAD_FREEZE_WRONG_AF": {
         "desc": "dad-freeze must only be set on l2vpn_evpn.",
         "eStr": [

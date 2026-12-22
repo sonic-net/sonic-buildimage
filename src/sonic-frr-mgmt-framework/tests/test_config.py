@@ -308,6 +308,9 @@ bgp_globals_data = [
                        conf_bgp_af_cmd('default', 100, 'ipv6') + ['{}advertise-all-vni']),
         CmdMapTestInfo('BGP_GLOBALS_AF', 'default|ipv6_unicast', {'advertise-svi-ip': 'true'},
                        conf_bgp_af_cmd('default', 100, 'ipv6') + ['{}advertise-svi-ip']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'default|l2vpn_evpn', {'dad-enabled': 'false'},
+                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['{}dup-addr-detection'], False,
+                       conf_bgp_af_cmd('default', 100, 'l2vpn') + ['dup-addr-detection']),
         CmdMapTestInfo('BGP_GLOBALS', 'Vrf_red', {'local_asn': 200},
                        conf_bgp_dft_cmd('Vrf_red', 200), False, conf_no_bgp_cmd('Vrf_red', 200), None, None, None),
         CmdMapTestInfo('BGP_GLOBALS', 'Vrf_red', {'med_confed': 'true'},
@@ -1299,6 +1302,18 @@ def test_bgp_evpn_template(af_val, expected, unexpected):
         assert line in lines, out
     for line in unexpected:
         assert line not in lines, out
+
+
+def test_bgp_evpn_vni_template_advertise_svi_ip():
+    import os
+    from jinja2 import Environment, FileSystemLoader
+    template_dir = os.path.join(os.path.dirname(__file__), '..', 'templates', 'bgpd')
+    env = Environment(loader=FileSystemLoader(template_dir))
+    out = env.get_template('bgpd.conf.db.addr_family.evpn.j2').render(
+        af_val={}, vrf='default',
+        BGP_GLOBALS_EVPN_VNI={('default', 'l2vpn_evpn', '100'): {'advertise-svi-ip': 'true'}},
+        BGP_GLOBALS_EVPN_VNI_RT={})
+    assert 'advertise-svi-ip' in [line.strip() for line in out.splitlines()]
 
 
 def _nht_vtysh_args(run_cmd):

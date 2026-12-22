@@ -32,6 +32,11 @@ module sonic-bgp-global {
     description
         "SONIC BGP Global YANG";
 
+    revision 2026-12-22 {
+        description
+            "Require advertise-all-vni when EVPN duplicate-address detection is disabled.";
+    }
+
     revision 2026-12-08 {
         description
             "Add EVPN address-family leaves and the BGP_GLOBALS_EVPN_RT, BGP_GLOBALS_EVPN_VNI and BGP_GLOBALS_EVPN_VNI_RT tables.";
@@ -642,7 +647,7 @@ module sonic-bgp-global {
                         error-message
                             "dad-enabled is only valid under l2vpn_evpn";
                     }
-                    must "not(current() = 'true') or ../advertise-all-vni = 'true'" {
+                    must "../advertise-all-vni = 'true'" {
                         error-message
                             "dad-enabled requires advertise-all-vni to be enabled on this VRF";
                     }
@@ -954,6 +959,13 @@ module sonic-bgp-global {
                     description
                         "Set the default-gateway flag in EVPN MAC/IP
                          routes advertised for this VNI.";
+                }
+
+                leaf advertise-svi-ip {
+                    type boolean;
+                    description
+                        "Advertise the local SVI IP address for this VNI to
+                         remote VTEPs.";
                 }
 
                 leaf route-distinguisher {
