@@ -217,6 +217,8 @@ def build(spec):
     # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
     environment = Environment(loader=DictLoader(templates), extensions=["jinja2.ext.do"], keep_trailing_newline=True)
     environment.filters["json"] = json.dumps
+    # Resolve j2cli env() calls from declared inputs, never the runner's environment.
+    environment.globals["env"] = context.get
     out = Generated()
 
     def render(template, values=None):

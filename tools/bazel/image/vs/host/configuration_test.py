@@ -8,6 +8,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from configuration import build, _shutdown_order
 
@@ -198,6 +199,15 @@ class ConfigurationTest(unittest.TestCase):
                     for command in manifest["cli"]:
                         path = "usr/local/lib/python3.13/dist-packages/" + command + "/plugins/dhcp-server.py"
                         self.assertEqual(archive.extractfile(path).read(), command.encode())
+
+    def test_union_mount_uses_only_the_declared_ram2disk_setting(self):
+        """The host template must ignore an identically named variable on the build machine."""
+        script = "etc/initramfs-tools/scripts/init-bottom/union-mount"
+        with patch.dict(os.environ, enable_ram2disk="y"), self.produce() as archive:
+            self.assertNotIn(b"/var/log.disk", archive.extractfile(script).read())
+        self.spec["context"]["enable_ram2disk"] = "y"
+        with self.produce() as archive:
+            self.assertIn(b"/var/log.disk", archive.extractfile(script).read())
 
     def test_debug_selection_reaches_container_reference_and_version_metadata(self):
         self.spec["debug"] = True
