@@ -308,6 +308,9 @@ GNMI_REDIS_POOL_SIZE ?=
 # INCLUDE_MACSEC - build docker-macsec for macsec support
 INCLUDE_MACSEC = y
 
+# INCLUDE_PAC - build docker-pac for Port Access Control (802.1X / MAB) support
+INCLUDE_PAC ?= y
+
 # INCLUDE_GBSYNCD - build docker-gbsyncd-* for gearbox support
 INCLUDE_GBSYNCD ?= y
 
