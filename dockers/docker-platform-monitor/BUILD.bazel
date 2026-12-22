@@ -61,7 +61,7 @@ apt_layer(
     name = "debian_runtime",
     base = "//dockers/docker-config-engine-trixie:docker-config-engine-trixie",
     dependency_set = "pmon_runtime_debian",
-    lock = "@sonic_build_infra//apt:apt.lock.json",
+    lock = "//tools/bazel/apt:apt.lock.json",
     packages = APT_INPUTS["pmon_runtime_debian"]["amd64"],
     policy = {
         "schema": 1,
@@ -145,7 +145,7 @@ apt_layer(
     name = "debian_debug",
     base = ":docker-platform-monitor",
     dependency_set = "sysmgr_debug_debian",
-    lock = "@sonic_build_infra//apt:apt.lock.json",
+    lock = "//tools/bazel/apt:apt.lock.json",
     packages = APT_INPUTS["sysmgr_debug_debian"]["amd64"],
     policy = {
         "schema": 1,

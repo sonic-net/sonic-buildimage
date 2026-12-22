@@ -113,8 +113,8 @@ class DebianPoolTest(unittest.TestCase):
     def test_direct_default_tries_mirror_pool_then_snapshot(self):
         data = (ROOT / "tools/bazel/debian_mirrors.cfg").read_bytes()
         examples = [
-            ("debian", "20260727T143429Z", "20260727T000818Z", "main/a/arping/arping_2.25-1_amd64.deb"),
-            ("debian-security", "20260726T121236Z", "20260727T000824Z", "updates/main/libs/libsodium/libsodium-dev_1.0.18-1+deb13u1_arm64.deb"),
+            ("debian", "20261128T000915Z", "20261128T000915Z", "main/a/arping/arping_2.25-1_amd64.deb"),
+            ("debian-security", "20261128T000928Z", "20261128T000928Z", "updates/main/libs/libsodium/libsodium-dev_1.0.18-1+deb13u1_arm64.deb"),
         ]
         for archive, timestamp, mirror_timestamp, path in examples:
             original = f"https://snapshot.debian.org/archive/{archive}/{timestamp}/pool/{path}"
@@ -130,10 +130,8 @@ class DebianPoolTest(unittest.TestCase):
             source_mirrors.prepare(output)
             data = output.read_bytes()
         examples = [
-            ("debian", "20260727T143429Z", "20260727T000818Z", "main/a/arping/arping_2.25-1_amd64.deb", []),
-            ("debian-security", "20260726T121236Z", "20260727T000824Z", "updates/main/c/c-ares/libc-ares-dev_1.34.5-1+deb13u1_arm64.deb", ["https://snapshot.debian.org/file/109d7800bf370139268bea60e2ea7e2699cc3d48"]),
-            ("debian-security", "20260726T121236Z", "20260727T000824Z", "updates/main/o/openssl/openssl-provider-legacy_3.5.6-1~deb13u2_arm64.deb", ["https://snapshot.debian.org/file/d5a41e70f8551fb076606ed0b1c0dab7fa9bc32d"]),
-            ("debian-security", "20260726T121236Z", "20260727T000824Z", "updates/main/o/openssl/openssl_3.5.6-1~deb13u2_arm64.deb", ["https://snapshot.debian.org/file/4b411e66ee3d3106570389d5d1e022b15c1975a8"]),
+            ("debian", "20261128T000915Z", "20261128T000915Z", "main/a/arping/arping_2.25-1_amd64.deb", []),
+            ("debian-security", "20261128T000928Z", "20261128T000928Z", "updates/main/c/c-ares/libc-ares-dev_1.34.5-1+deb13u1_arm64.deb", []),
         ]
         for archive, timestamp, mirror_timestamp, path, mirrors in examples:
             original = f"https://snapshot.debian.org/archive/{archive}/{timestamp}/pool/{path}"

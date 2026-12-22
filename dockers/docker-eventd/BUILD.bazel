@@ -51,7 +51,7 @@ apt_layer(
     name = "debian_debug",
     base = ":docker-eventd",
     dependency_set = "sysmgr_debug_debian",
-    lock = "@sonic_build_infra//apt:apt.lock.json",
+    lock = "//tools/bazel/apt:apt.lock.json",
     packages = APT_INPUTS["sysmgr_debug_debian"]["amd64"],
     policy = {
         "schema": 1,

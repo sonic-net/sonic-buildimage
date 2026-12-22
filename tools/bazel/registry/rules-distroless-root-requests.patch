@@ -1,0 +1,21 @@
+--- a/apt/private/configuration.bzl
++++ b/apt/private/configuration.bzl
+@@ -75,12 +75,17 @@
+ def install_requests(mctx):
+     """Read and normalize all source-owned package requests in the module graph."""
+     requests = []
++
++    # A root lock answers for the root's requests. A dependency's import
++    # requests describe the dependency's own lock, whose inputs are likewise
++    # checked only when no root lock is selected.
++    root_lock = [module for module in mctx.modules if module.is_root and _active_imports(module)]
+     for module in mctx.modules:
+         requests.extend(module.tags.install)
+ 
+         # A root export reads the same reviewed central requests used by imports.
+         for tag in _active_imports(module):
+-            if tag.requests:
++            if tag.requests and (module.is_root or not root_lock):
+                 document = json.decode(mctx.read(tag.requests))
+                 for name, value in document["dependency_sets"].items():
+                     requests.append(struct(dependency_set = name, packages = value["packages"], suites = value.get("suites", []), include_transitive = value.get("include_transitive", True)))

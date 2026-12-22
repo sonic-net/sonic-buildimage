@@ -57,10 +57,9 @@ def mirror_configuration(original):
     # /file endpoints. Their SHA1 URL identifiers do not replace the locked SHA256.
     # Retain the original URL as a second download alternative.
     for path, identifier in SNAPSHOT_FALLBACKS.items():
-        original_url = "snapshot.debian.org/archive/debian/20260727T143429Z/" + path
-        expression = re.escape(original_url)
+        expression = r"(snapshot\.debian\.org/archive/debian/[0-9]{8}T[0-9]{6}Z/" + re.escape(path) + ")"
         lines.extend(["rewrite " + expression + " https://snapshot.debian.org/file/" + identifier,
-                      "rewrite " + expression + " https://" + original_url])
+                      "rewrite " + expression + " https://$1"])
     return original + ("\n# Exact verified mirrors; existing integrity checks remain enforced by Bazel.\n" +
                        "\n".join(lines) + "\n").encode()
 

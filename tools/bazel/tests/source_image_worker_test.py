@@ -501,11 +501,13 @@ class ImageWorkerTest(unittest.TestCase):
         self.assertEqual(len(rules), 8)
         self.assertEqual(len(worker.SNAPSHOT_FALLBACKS), 4)
         for path, identifier in worker.SNAPSHOT_FALLBACKS.items():
-            url = 'snapshot.debian.org/archive/debian/20260727T143429Z/' + path
-            alternatives = [destination for expression, destination in rules if re.fullmatch(expression, url)]
-            self.assertEqual(alternatives, ['https://snapshot.debian.org/file/' + identifier, 'https://' + url])
-            for altered in (url.replace('20260727T143429Z', '20260728T143429Z'),
-                            url.replace('_amd64.deb', '_arm64.deb'), url + '?query=1',
+            # The pool path is the same in every snapshot Bazel's sources select.
+            for snapshot in ('20261128T000915Z', '20260727T143429Z'):
+                url = 'snapshot.debian.org/archive/debian/' + snapshot + '/' + path
+                alternatives = [re.fullmatch(expression, url).expand(destination.replace('$1', r'\1'))
+                                for expression, destination in rules if re.fullmatch(expression, url)]
+                self.assertEqual(alternatives, ['https://snapshot.debian.org/file/' + identifier, 'https://' + url])
+            for altered in (url.replace('_amd64.deb', '_arm64.deb'), url + '?query=1',
                             url.replace('snapshot.debian.org', 'elsewhere.example')):
                 self.assertFalse(any(re.fullmatch(expression, altered) for expression, _ in rules))
 

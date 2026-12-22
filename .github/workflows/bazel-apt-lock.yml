@@ -1,0 +1,36 @@
+name: Bazel APT lock
+
+on:
+  pull_request:
+    paths:
+      - files/build/versions-public/**
+      - tools/bazel/apt/**
+      - tools/bazel/registry/**
+      - MODULE.bazel
+      - '**/*.MODULE.bazel'
+      - .github/workflows/bazel-apt-lock.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the pinned Bazel module sources
+        run: bash tools/bazel/ci/prepare_image_submodules.sh --bazel-only
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-version: 1.29.0
+      - name: Check the snapshot, the base image, the lock, the module extensions and Make's pins
+        run: |
+          bazel fetch @sonic_build_infra//apt:all
+          bazel mod show_extension @rules_distroless//apt:extensions.bzl%apt \
+            @sonic_build_infra//toolchains/bookworm:apt.bzl%apt > /dev/null
+          python3 -B tools/bazel/apt/apt_lock.py check \
+            --lock-py "$(bazel info output_base)/external/sonic-build-infra+/apt/lock.py"

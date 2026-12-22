@@ -222,7 +222,7 @@ apt_layer(
     base = ":config_engine_base_layout",
     base_inventory = "//dockers/docker-config-engine-trixie:base_inventory",
     dependency_set = "orchagent_debian",
-    lock = "@sonic_build_infra//apt:apt.lock.json",
+    lock = "//tools/bazel/apt:apt.lock.json",
     packages = APT_INPUTS["orchagent_debian"]["amd64"],
     policy = _APT_POLICY,
     source_receipt = ":libteam_source_receipt",
