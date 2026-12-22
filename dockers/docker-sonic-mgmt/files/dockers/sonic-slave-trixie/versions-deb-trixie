@@ -2067,7 +2067,7 @@ squashfs-tools==1:4.6.1-1
 ss-dev==2.0-1.47.2-3+b12
 stgit==0.19-2
 strace==6.13+ds-1
-sudo==1.9.16p2-3+deb13u5
+sudo==1.9.16p2-3+deb13u8
 swig==4.3.0-1
 systemd==257.13-1~deb13u1
 systemd-cryptsetup==257.13-1~deb13u1
