@@ -342,6 +342,14 @@
         "desc": "Verifying hwsku rejects a leading dash (option injection).",
         "eStrKey": "Pattern"
     },
+    "DEVICE_METADATA_INVALID_HWSKU_LEADING_UNDERSCORE": {
+        "desc": "Verifying hwsku rejects a leading underscore.",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_HWSKU_LEADING_DOT": {
+        "desc": "Verifying hwsku rejects a leading dot.",
+        "eStrKey": "Pattern"
+    },
     "DEVICE_METADATA_INVALID_HWSKU_DOT_DOT": {
         "desc": "Verifying hwsku rejects '..' (path traversal).",
         "eStrKey": "Pattern"
@@ -360,6 +368,14 @@
     },
     "DEVICE_METADATA_INVALID_PLATFORM_LEADING_DASH": {
         "desc": "Verifying platform rejects a leading dash (option injection).",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_LEADING_UNDERSCORE": {
+        "desc": "Verifying platform rejects a leading underscore.",
+        "eStrKey": "Pattern"
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_LEADING_DOT": {
+        "desc": "Verifying platform rejects a leading dot.",
         "eStrKey": "Pattern"
     },
     "DEVICE_METADATA_INVALID_PLATFORM_DOT_DOT": {

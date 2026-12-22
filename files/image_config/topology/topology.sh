@@ -33,11 +33,11 @@ get_hwsku() {
 }
 
 # PLATFORM/HWSKU come from CONFIG_DB and are expanded into the device path of a
-# script that runs as root, so reject anything that is not a single path
-# component: '/' would allow traversal and a space would split the command.
+# script that runs as root. Match the YANG and sonic-utilities allow-list so
+# accepted values are one alphanumeric-first path component.
 reject_unsafe_path_component() {
-    if [ -n "$2" ] && { [[ "$2" == -* ]] || [[ "$2" == "." ]] || [[ "$2" == ".." ]] || ! [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]]; }; then
-        echo "Error: invalid $1 value; expected a directory name matching [A-Za-z0-9._-]" >&2
+    if [ -n "$2" ] && ! [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+        echo "Error: invalid $1 value; expected a path component matching [A-Za-z0-9][A-Za-z0-9._-]*" >&2
         exit 1
     fi
 }

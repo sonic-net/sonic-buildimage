@@ -61,9 +61,9 @@ module sonic-device_metadata {
                 leaf hwsku {
                     type stypes:hwsku {
                         /* hwsku is used as a device directory name in shell scripts
-                         * (e.g. docker_image_ctl.j2 mounts), so restrict it to a
-                         * single safe path component: no whitespace, leading dash/dot
-                         * or '/'. */
+                         * (e.g. docker_image_ctl.j2 mounts), so require an alphanumeric
+                         * first character and only alphanumeric, dot, underscore or
+                         * dash after it. */
                         pattern '[A-Za-z0-9][A-Za-z0-9._-]*';
                     }
                     description "Hardware SKU identifier defining port layout and capabilities.";

@@ -1011,6 +1011,24 @@
             }
         }
     },
+    "DEVICE_METADATA_INVALID_HWSKU_LEADING_UNDERSCORE": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "hwsku": "_Force10-S6000"
+                }
+            }
+        }
+    },
+    "DEVICE_METADATA_INVALID_HWSKU_LEADING_DOT": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "hwsku": ".Force10-S6000"
+                }
+            }
+        }
+    },
     "DEVICE_METADATA_INVALID_HWSKU_DOT_DOT": {
         "sonic-device_metadata:sonic-device_metadata": {
             "sonic-device_metadata:DEVICE_METADATA": {
@@ -1052,6 +1070,24 @@
             "sonic-device_metadata:DEVICE_METADATA": {
                 "sonic-device_metadata:localhost": {
                     "platform": "-v"
+                }
+            }
+        }
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_LEADING_UNDERSCORE": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "platform": "_x86_64-dell_s6000_s1220-r0"
+                }
+            }
+        }
+    },
+    "DEVICE_METADATA_INVALID_PLATFORM_LEADING_DOT": {
+        "sonic-device_metadata:sonic-device_metadata": {
+            "sonic-device_metadata:DEVICE_METADATA": {
+                "sonic-device_metadata:localhost": {
+                    "platform": ".x86_64-dell_s6000_s1220-r0"
                 }
             }
         }

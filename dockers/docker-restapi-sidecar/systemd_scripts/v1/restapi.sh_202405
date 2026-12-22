@@ -37,20 +37,18 @@ function getMountPoint()
     echo "$1" | python -c "import sys, json, os; mnts = [x for x in json.load(sys.stdin)[0]['Mounts'] if x['Destination'] == '/usr/share/sonic/hwsku']; print('' if len(mnts) == 0 else os.path.abspath(mnts[0]['Source']))" 2>/dev/null
 }
 
-# CONFIG_DB hwsku/platform are used in docker create paths; reject values that
-# would word-split. A leading dash is rejected as well so a value can never be
-# read as an option if an expansion is left unquoted at a future call site.
-# '.' and '..' pass the charset but are not device directory names: '..' walks
-# out of /usr/share/sonic/device and would mount an unintended host path.
+# CONFIG_DB hwsku/platform are used in docker create paths. Require an
+# alphanumeric first character and only alphanumeric, dot, underscore or dash
+# after it, matching the YANG and sonic-utilities validators.
 function isSafeHwsku()
 {
-    [[ "$1" != -* ]] && [[ "$1" != "." ]] && [[ "$1" != ".." ]] && [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]
+    [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
 }
 
 function rejectUnsafePathComponent()
 {
     if [ -n "$2" ] && ! isSafeHwsku "$2"; then
-        echo "Error: invalid $1 value; expected a directory name matching [A-Za-z0-9._-]. Refusing to run ${DOCKERNAME:-this script}." >&2
+        echo "Error: invalid $1 value; expected a path component matching [A-Za-z0-9][A-Za-z0-9._-]*. Refusing to run ${DOCKERNAME:-this script}." >&2
         exit 1
     fi
 }

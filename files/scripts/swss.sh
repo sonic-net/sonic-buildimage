@@ -4,17 +4,17 @@ DEV=$2
 
 # Same allow-list as docker_image_ctl.j2 / topology.sh: PLATFORM/HWSKU/DEV
 # come from CONFIG_DB or argv and are expanded into device paths used by this
-# root script. Reject '/', spaces, leading dash, '.' and '..'. Empty DEV is
-# allowed (single-ASIC).
+# root script. Require an alphanumeric first character and only alphanumeric,
+# dot, underscore or dash after it. Empty DEV is allowed (single-ASIC).
 function is_safe_hwsku()
 {
-    [[ "$1" != -* ]] && [[ "$1" != "." ]] && [[ "$1" != ".." ]] && [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]
+    [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
 }
 
 function reject_unsafe_path_component()
 {
     if [ -n "$2" ] && ! is_safe_hwsku "$2"; then
-        echo "Error: invalid $1 value; expected a directory name matching [A-Za-z0-9._-]. Refusing to run swss.sh." >&2
+        echo "Error: invalid $1 value; expected a path component matching [A-Za-z0-9][A-Za-z0-9._-]*. Refusing to run swss.sh." >&2
         exit 1
     fi
 }
