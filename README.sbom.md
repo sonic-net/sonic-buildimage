@@ -133,7 +133,11 @@ In priority order:
    `scripts/sbom_license_map.json`. A package with no copyright file
    of its own (kmod) takes its source package's license from a
    sibling (libkmod2).
-3. `licensecheck` for other copyright files.
+3. `licensecheck` for other copyright files. It reports several licenses
+   as "and/or" without saying which, so they are joined with `AND`.
+
+2 and 3 are keyed by Debian package and apply only to `.deb`s. A license
+with no entry in the map becomes a `LicenseRef-`.
 
 The build log reports `License resolution: X/Y resolved; N NOASSERTION`.
 To resolve one, find the `License:` keyword the resolver could not

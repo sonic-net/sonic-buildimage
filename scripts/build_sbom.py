@@ -578,12 +578,12 @@ def _license_cache_dir() -> str:
 
 
 def _license_cache_key(tarballs: list) -> str:
-    """SHA-256 over the sorted SHA-256s of every copyrights.tar.gz
-    input. The resolver's output is a pure function of the input
-    tarballs' content, so this is the right cache key — content
-    drift in any tarball forces a re-resolve."""
+    """SHA-256 over the SHA-256s of the resolver, its license map and
+    every copyrights.tar.gz: all that its output depends on."""
     h = hashlib.sha256()
-    for t in sorted(tarballs):
+    here = os.path.dirname(os.path.abspath(__file__))
+    for t in [os.path.join(here, "sbom_resolve_licenses.py"),
+              os.path.join(here, "sbom_license_map.json"), *sorted(tarballs)]:
         sha = file_sha256(t)
         if sha:
             h.update(sha.encode())
@@ -655,40 +655,22 @@ def _license_by_source(license_map: dict, sources: dict) -> dict:
 
     Debian's copyright file belongs to the source package, so a binary
     without one (kmod) has the license of a sibling that has it
-    (libkmod2). Only well-formed SPDX is copied: for prose-like
-    copyright files the resolver returns prose, e.g. gcc's
-    `LicenseRef-BSD 3-Clause License and/or ...`.
+    (libkmod2).
     """
     out: dict = {}
     for pkg in sorted(sources):
         spdx = license_map.get(pkg.lower())
-        if spdx and spdx != "NOASSERTION" and _is_spdx_expression(spdx):
+        if spdx and spdx != "NOASSERTION":
             out.setdefault(sources[pkg], spdx)
     return out
 
 
-_SPDX_ID = re.compile(r"^[A-Za-z0-9.+-]+$")
-_SPDX_OPERATORS = ("AND", "OR", "WITH")
-
-
-def _is_spdx_expression(expr: str) -> bool:
-    """Whether ``expr`` is ids joined by AND / OR / WITH (parens ignored)."""
-    tokens = expr.replace("(", " ").replace(")", " ").split()
-    if len(tokens) % 2 == 0:
-        return False
-    for i, tok in enumerate(tokens):
-        if i % 2:
-            if tok not in _SPDX_OPERATORS:
-                return False
-        elif tok in _SPDX_OPERATORS or not _SPDX_ID.match(tok):
-            return False
-    return True
-
-
 def apply_licenses(components: list, license_map: dict,
                    sources: Optional[dict] = None) -> tuple:
-    """Attach licenses[] to components that lack one.
+    """Attach licenses[] to debs that lack one.
 
+    ``license_map`` is keyed by Debian package, so a crate or module that
+    shares a name (hostname, zstd) takes nothing from it.
     ``sources`` maps a Debian binary package to its source package; a deb
     with no copyright of its own then takes its source's.
     Returns (with_license_count, noassertion_count)."""
@@ -703,9 +685,11 @@ def apply_licenses(components: list, license_map: dict,
         name = (c.get("name") or "").lower()
         if not name:
             continue
+        if _purl_type(c.get("purl")) != "deb":
+            noassertion += 1
+            continue
         spdx = license_map.get(name)
-        if (not spdx or spdx == "NOASSERTION") and _purl_type(
-                c.get("purl")) == "deb":
+        if not spdx or spdx == "NOASSERTION":
             # A .deb found as a file has no dpkg row, but its purl's
             # `upstream=` names the source package too.
             upstream = sbom_purl.qualifiers_of(c.get("purl")).get(

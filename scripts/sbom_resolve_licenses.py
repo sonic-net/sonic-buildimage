@@ -17,12 +17,12 @@ The tarball entries are expected to look like
 We extract the package name from the directory and parse the file:
 
   1. If it has 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/'
-     header, it is DEP-5. Parse the Files: stanzas, take the union of
-     License: identifiers, translate to SPDX via the license map.
+     header, it is DEP-5. Translate each Files: stanza's License: to
+     SPDX via the license map, keeping its "or", and AND the stanzas.
 
   2. Otherwise, attempt a heuristic pass via `licensecheck` (from the
-     devscripts Debian package) if available. licensecheck output is
-     name-or-NONE per file; we map names through the same table.
+     devscripts Debian package) if available. It reports several
+     licenses as "A and/or B" without saying which; they are ANDed.
 
   3. Otherwise emit 'NOASSERTION' and surface a warning so the operator
      can decide whether to add a per-recipe LICENSE override.
@@ -39,6 +39,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 from collections import OrderedDict
 from typing import Optional
 
@@ -107,7 +108,8 @@ def _split_paragraphs(text: str) -> list:
 
 def _paragraph_fields(paragraph: str) -> dict:
     """Parse a DEP-5 paragraph into a {field: value} dict (multi-line
-    values joined; leading-space continuations are folded)."""
+    values joined; leading-space continuations are folded). A value whose
+    first line is empty starts with a newline."""
     fields: dict = {}
     current_key: Optional[str] = None
     current_val: list = []
@@ -117,14 +119,88 @@ def _paragraph_fields(paragraph: str) -> dict:
                 current_val.append(line.strip())
         else:
             if current_key is not None:
-                fields[current_key] = "\n".join(current_val).strip()
+                fields[current_key] = "\n".join(current_val)
             if ":" in line:
                 k, _, v = line.partition(":")
                 current_key = k.strip()
                 current_val = [v.strip()]
     if current_key is not None:
-        fields[current_key] = "\n".join(current_val).strip()
+        fields[current_key] = "\n".join(current_val)
     return fields
+
+
+def _license_id(name: str, lmap: LicenseMap) -> str:
+    """The SPDX id or expression for one license name, else a LicenseRef,
+    whose only legal characters are letters, digits, `.` and `-`."""
+    mapped = lmap.lookup(name)
+    if mapped:
+        return mapped
+    ref = re.sub(r"\+", "-or-later", re.sub("^LicenseRef-", "", name))
+    ref = re.sub(r"[^A-Za-z0-9.]+", "-", ref).strip("-.")
+    return f"LicenseRef-{ref or 'unnamed'}"
+
+
+def _split(expr: str, op: str) -> list:
+    """The operands of ``op`` outside any parentheses in ``expr``."""
+    parts: list = [[]]
+    depth = 0
+    for word in expr.split():
+        if word == op and not depth:
+            parts.append([])
+            continue
+        depth += word.count("(") - word.count(")")
+        parts[-1].append(word)
+    return [" ".join(p) for p in parts]
+
+
+def _join(op: str, exprs: list) -> str:
+    """``exprs`` joined by AND / OR, without repeats."""
+    other = "OR" if op == "AND" else "AND"
+    terms: "OrderedDict[str, None]" = OrderedDict()
+    for e in exprs:
+        mixed = len(_split(e, other)) > 1
+        terms.update(dict.fromkeys([f"({e})"] if mixed else _split(e, op)))
+    if len(terms) == 1:
+        only = next(iter(terms))
+        return only[1:-1] if only.startswith("(") else only
+    return f" {op} ".join(terms)
+
+
+def spdx_expression(names: str, lmap: LicenseMap) -> str:
+    """SPDX for a DEP-5 license synopsis or a licensecheck verdict.
+
+    "and" binds tighter than "or" unless a comma comes first: "A or B,
+    and C" is (A or B) and C. A bare comma lists licenses that all apply,
+    or the choices of the "or" that ends the list.
+    """
+    mapped = lmap.lookup(names)
+    if mapped:
+        return mapped
+    pieces = []
+    for piece in re.split(r"\s*,(?:\s+|$)", names.replace("and/or", "and")):
+        lead = re.match(r"(and|or)\s+", piece, re.IGNORECASE)
+        body = piece[lead.end():] if lead else piece
+        if not body:
+            continue
+        choices = [
+            _join("AND", [_license_id(n, lmap) for n in
+                          re.split(r"\s+and\s+", c, flags=re.IGNORECASE)])
+            for c in re.split(r"\s+or\s+", body, flags=re.IGNORECASE)
+        ]
+        pieces.append((lead.group(1).upper() if lead else "",
+                       _join("OR", choices), len(choices) > 1))
+    if not pieces:
+        return "LicenseRef-unnamed"
+    ops = {op for op, _, _ in pieces if op}
+    last_op, _, last_is_choice = pieces[-1]
+    if ops == {"OR"} or (not ops and last_is_choice):
+        return _join("OR", [e for _, e, _ in pieces])
+    if ops != {"AND", "OR"}:
+        return _join("AND", [e for _, e, _ in pieces])
+    out = pieces[0][1]
+    for op, e, _ in pieces[1:]:
+        out = _join(op or "AND", [out, e])
+    return out
 
 
 def parse_dep5(text: str, lmap: LicenseMap) -> Optional[str]:
@@ -132,25 +208,16 @@ def parse_dep5(text: str, lmap: LicenseMap) -> Optional[str]:
     if not _DEP5_HEADER_RE.search(text[:500]):
         return None
     paragraphs = _split_paragraphs(text)
-    seen_licenses: "OrderedDict[str, None]" = OrderedDict()
+    licenses = []
     for p in paragraphs:
         fields = _paragraph_fields(p)
         if "License" not in fields or "Files" not in fields:
             continue
         # Take just the first line of the License: field — it's the
         # short identifier. The rest is the license text body.
-        first_line = fields["License"].splitlines()[0].strip()
-        for tok in re.split(r"\s+(?:or|and|OR|AND)\s+", first_line):
-            tok = tok.strip()
-            if not tok:
-                continue
-            mapped = lmap.lookup(tok)
-            seen_licenses[mapped or f"LicenseRef-{tok}"] = None
-    if not seen_licenses:
-        return None
-    if len(seen_licenses) == 1:
-        return next(iter(seen_licenses))
-    return " AND ".join(seen_licenses.keys())
+        licenses.append(spdx_expression(
+            normalize_license_key(fields["License"].partition("\n")[0]), lmap))
+    return _join("AND", licenses) if licenses else None
 
 
 # ---------------------------------------------------------------------------
@@ -163,10 +230,10 @@ def _have_licensecheck() -> bool:
 
 
 def _run_licensecheck(path: str) -> Optional[str]:
-    """Returns the licensecheck verdict (raw string, like 'GPL-2+') or None."""
+    """The licenses licensecheck names ('GPL-2+ and/or Zlib'), or None."""
     try:
         r = subprocess.run(
-            ["licensecheck", "--copyright", "--no-conf", path],
+            ["licensecheck", "--shortname-scheme=debian,spdx", path],
             capture_output=True, text=True, timeout=15, check=False,
         )
     except Exception:
@@ -174,10 +241,10 @@ def _run_licensecheck(path: str) -> Optional[str]:
     if r.returncode != 0:
         return None
     for line in r.stdout.splitlines():
-        # Format: "<path>: <license>"
-        if ":" in line:
-            _, _, lic = line.partition(":")
-            lic = lic.strip()
+        # "<path>: [*No copyright*] <license> [<remark>]"
+        if line.startswith(path + ":"):
+            lic = re.sub(r"\*No copyright\*|\[[^]]*\]", "",
+                         line[len(path) + 1:]).strip()
             if lic and lic.upper() != "UNKNOWN":
                 return lic
     return None
@@ -187,8 +254,19 @@ def parse_licensecheck(path: str, lmap: LicenseMap) -> Optional[str]:
     raw = _run_licensecheck(path)
     if not raw:
         return None
-    mapped = lmap.lookup(raw)
-    return mapped or f"LicenseRef-{raw}"
+    return spdx_expression(raw, lmap)
+
+
+def resolve_copyright(text: str, lmap: LicenseMap) -> Optional[str]:
+    """SPDX for the text of a copyright file, or None."""
+    spdx = parse_dep5(text, lmap)
+    if spdx or not _have_licensecheck():
+        return spdx
+    with tempfile.NamedTemporaryFile("w", prefix="sbom-cp-",
+                                     suffix=".txt") as f:
+        f.write(text)
+        f.flush()
+        return parse_licensecheck(f.name, lmap)
 
 
 # ---------------------------------------------------------------------------
@@ -218,8 +296,6 @@ def resolve_from_tarball(
         )
         return
 
-    have_lc = _have_licensecheck()
-
     with tf:
         for member in tf:
             if not member.isfile():
@@ -239,19 +315,7 @@ def resolve_from_tarball(
             except Exception:
                 continue
 
-            spdx = parse_dep5(text, lmap)
-            if not spdx and have_lc:
-                # Stage to disk and let licensecheck have a go.
-                tmp = f"/tmp/sbom-cp-{pkg}.txt"
-                try:
-                    with open(tmp, "w") as fw:
-                        fw.write(text)
-                    spdx = parse_licensecheck(tmp, lmap)
-                finally:
-                    try:
-                        os.unlink(tmp)
-                    except Exception:
-                        pass
+            spdx = resolve_copyright(text, lmap)
             if spdx:
                 results[pkg] = spdx
             else:
