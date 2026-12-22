@@ -53,8 +53,10 @@
     },
     "VLAN_SUB_INTERFACE_INVALID_LOOPBACK_ACTION": {
         "desc": "INCORRECT LOOPBACK ACTION IN VLAN_SUB_INTERFACE TABLE.",
-        "eStrKey" : "Pattern",
-        "eStr": ["drop|forward"]
+        "eStrKey": "Pattern",
+        "eStr": [
+            "drop|forward"
+        ]
     },
     "VLAN_SUB_INTERFACE_SHORT_NAME_FORMAT_VLAN_CHECK_MUST_CONDITION_FALSE_TEST": {
         "desc": "Configure valid short name format vlan sub interface vlan must check condition false.",
@@ -126,5 +128,8 @@
     "VLAN_SUB_INTERFACE_INVALID_IPV6_RA_PREFIX_NO_SUBINTF_ENTRY": {
         "desc": "Configure an IPv6 RA prefix on a sub-interface that has no VLAN_SUB_INTERFACE entry.",
         "eStrKey": "LeafRef"
+    },
+    "VLAN_SUB_INTERFACE_SEND_REDIRECTS_VALID": {
+        "desc": "Configure send_redirects on VLAN sub-interface."
     }
 }
