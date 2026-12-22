@@ -2,7 +2,10 @@ import time
 from unittest.mock import call, patch
 #from unittest.mock import MagicMock, patch
 
+import pytest
+
 from staticroutebfd.main import *
+from staticroutebfd.main import LOCAL_BFD_PENDING_TABLE, LOCAL_BFD_TABLE
 from swsscommon import swsscommon
 
 @patch('swsscommon.swsscommon.DBConnector.__init__')
@@ -770,6 +773,190 @@ def test_set_del_ifname_only_route():
 
     assert "Static route bfd set Failed, nexthop, interface and vrf lists do not match or some of them is empty."\
         in test_set_del_ifname_only_route.logs
+
+
+# ---------------------------------------------------------------------------
+# Tests for the pending BFD sessions (next hop interface without an address)
+# ---------------------------------------------------------------------------
+
+BFD_SESSION_CFG = {'multihop': 'false', 'rx_interval': '50', 'tx_interval': '50', 'multiplier': '3'}
+
+
+def _bfd_pending_case(vrf, ipv6):
+    """Keys and values of one case; if4 and if5 have no address after intf_setup()."""
+    if ipv6:
+        addr, other_family_addr, mask = "2603:10E2:400:%d::%d", "192.168.%d.1/24", "/64"
+        prefix, prefix2 = "2603:10e2:400::4/128", "2603:10e2:400::5/128"
+    else:
+        addr, other_family_addr, mask = "192.168.%d.%d", "2603:10E2:400:%d::1/64", "/24"
+        prefix, prefix2 = "2.2.2.0/24", "3.3.3.0/24"
+    route_key_prefix = "" if vrf == "default" else vrf + "|"
+    return {
+        "route_key": route_key_prefix + prefix,
+        "route_key2": route_key_prefix + prefix2,
+        "srt_key": vrf + ":" + prefix,
+        "srt_key2": vrf + ":" + prefix2,
+        "nh": addr % (4, 2),
+        "bfd_key": vrf + ":default:" + (addr % (4, 2)).lower(),
+        "nh2": addr % (4, 3),
+        "bfd_key2": vrf + ":default:" + (addr % (4, 3)).lower(),
+        "if4_key": "if4|" + addr % (4, 1) + mask,
+        "if4_other_family_key": "if4|" + other_family_addr % 4,
+        "if4_local_addr": addr % (4, 1),
+        "if5_key": "if5|" + addr % (5, 1) + mask,
+        "if5_local_addr": addr % (5, 1),
+        "up_nh": addr % (1, 2),
+        "up_bfd_key": vrf + ":default:" + (addr % (1, 2)).lower(),
+        "up_local_addr": addr % (1, 1),
+    }
+
+
+BFD_PENDING_CASES = [
+    pytest.param(_bfd_pending_case("default", False), id="ipv4"),
+    pytest.param(_bfd_pending_case("default", True), id="ipv6"),
+    pytest.param(_bfd_pending_case("vrfred", False), id="ipv4-vrf"),
+    pytest.param(_bfd_pending_case("vrfred", True), id="ipv6-vrf"),
+]
+
+
+def _set_bfd_route(dut, route_key, nexthop, ifname, e_bfd_dict=None):
+    set_del_test(dut, "srt", "SET", (route_key, {"bfd": "true", "nexthop": nexthop, "ifname": ifname}),
+                 e_bfd_dict or {}, {})
+
+
+def _pending(intf, nh, bfd_key):
+    return {intf + "_" + bfd_key: [intf, nh.lower(), bfd_key]}
+
+
+@pytest.mark.parametrize("case", BFD_PENDING_CASES)
+def test_bfd_pending_created_on_intf_ip_add(case):
+    dut = constructor()
+    intf_setup(dut)
+
+    _set_bfd_route(dut, case["route_key"], case["nh"], "if4")
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == _pending("if4", case["nh"], case["bfd_key"])
+
+    # an address of the other family does not resolve the pending session
+    set_del_test(dut, "intf", "SET", (case["if4_other_family_key"], {}), {}, {})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == _pending("if4", case["nh"], case["bfd_key"])
+
+    set_del_test(dut, "intf", "SET", (case["if4_key"], {}),
+                 {"set_" + case["bfd_key"]: dict(BFD_SESSION_CFG, local_addr=case["if4_local_addr"])}, {})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == {}
+
+    set_del_test(dut, "srt", "DEL", (case["route_key"], True),
+                 {"del_" + case["bfd_key"]: {}}, {"del_" + case["srt_key"]: {}})
+
+
+@pytest.mark.parametrize("case", BFD_PENDING_CASES)
+def test_bfd_pending_removed_on_route_del(case):
+    dut = constructor()
+    intf_setup(dut)
+
+    _set_bfd_route(dut, case["route_key"], case["nh"], "if4")
+    set_del_test(dut, "srt", "DEL", (case["route_key"], True),
+                 {"del_" + case["bfd_key"]: {}}, {"del_" + case["srt_key"]: {}})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == {}
+
+    set_del_test(dut, "intf", "SET", (case["if4_key"], {}), {}, {})
+    assert case["bfd_key"] not in dut.local_db[LOCAL_BFD_TABLE]
+
+
+@pytest.mark.parametrize("case", BFD_PENDING_CASES)
+def test_bfd_pending_removed_on_bfd_disable(case):
+    dut = constructor()
+    intf_setup(dut)
+
+    _set_bfd_route(dut, case["route_key"], case["nh"], "if4")
+    set_del_test(dut, "srt", "SET", (case["route_key"], {"bfd": "false", "nexthop": case["nh"], "ifname": "if4"}),
+                 {"del_" + case["bfd_key"]: {}}, {"del_" + case["srt_key"]: {}})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == {}
+
+    set_del_test(dut, "intf", "SET", (case["if4_key"], {}), {}, {})
+    assert case["bfd_key"] not in dut.local_db[LOCAL_BFD_TABLE]
+
+
+@pytest.mark.parametrize("case", BFD_PENDING_CASES)
+def test_bfd_pending_removed_on_nexthop_removed(case):
+    dut = constructor()
+    intf_setup(dut)
+
+    _set_bfd_route(dut, case["route_key"], case["up_nh"] + "," + case["nh"], "if1,if4",
+                   {"set_" + case["up_bfd_key"]: dict(BFD_SESSION_CFG, local_addr=case["up_local_addr"])})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == _pending("if4", case["nh"], case["bfd_key"])
+
+    _set_bfd_route(dut, case["route_key"], case["up_nh"], "if1", {"del_" + case["bfd_key"]: {}})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == {}
+    assert case["up_bfd_key"] in dut.local_db[LOCAL_BFD_TABLE]
+
+    set_del_test(dut, "intf", "SET", (case["if4_key"], {}), {}, {})
+    assert case["bfd_key"] not in dut.local_db[LOCAL_BFD_TABLE]
+
+
+@pytest.mark.parametrize("case", BFD_PENDING_CASES)
+def test_bfd_pending_moved_on_ifname_change(case):
+    dut = constructor()
+    intf_setup(dut)
+
+    _set_bfd_route(dut, case["route_key"], case["nh"], "if4")
+    _set_bfd_route(dut, case["route_key"], case["nh"], "if5", {"del_" + case["bfd_key"]: {}})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == _pending("if5", case["nh"], case["bfd_key"])
+
+    # the old interface no longer creates the session, the new one does with its own address
+    set_del_test(dut, "intf", "SET", (case["if4_key"], {}), {}, {})
+    set_del_test(dut, "intf", "SET", (case["if5_key"], {}),
+                 {"set_" + case["bfd_key"]: dict(BFD_SESSION_CFG, local_addr=case["if5_local_addr"])}, {})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == {}
+
+
+@pytest.mark.parametrize("case", BFD_PENDING_CASES)
+def test_bfd_pending_kept_while_nexthop_in_use(case):
+    dut = constructor()
+    intf_setup(dut)
+
+    _set_bfd_route(dut, case["route_key"], case["nh"], "if4")
+    _set_bfd_route(dut, case["route_key2"], case["nh"], "if4")
+    set_del_test(dut, "srt", "DEL", (case["route_key"], True), {}, {"del_" + case["srt_key"]: {}})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == _pending("if4", case["nh"], case["bfd_key"])
+
+    set_del_test(dut, "intf", "SET", (case["if4_key"], {}),
+                 {"set_" + case["bfd_key"]: dict(BFD_SESSION_CFG, local_addr=case["if4_local_addr"])}, {})
+    set_del_test(dut, "srt", "DEL", (case["route_key2"], True),
+                 {"del_" + case["bfd_key"]: {}}, {"del_" + case["srt_key2"]: {}})
+
+
+@pytest.mark.parametrize("case", BFD_PENDING_CASES)
+def test_bfd_pending_other_nexthop_kept(case):
+    dut = constructor()
+    intf_setup(dut)
+
+    _set_bfd_route(dut, case["route_key"], case["nh"], "if4")
+    _set_bfd_route(dut, case["route_key2"], case["nh2"], "if4")
+    set_del_test(dut, "srt", "DEL", (case["route_key"], True),
+                 {"del_" + case["bfd_key"]: {}}, {"del_" + case["srt_key"]: {}})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == _pending("if4", case["nh2"], case["bfd_key2"])
+
+    set_del_test(dut, "intf", "SET", (case["if4_key"], {}),
+                 {"set_" + case["bfd_key2"]: dict(BFD_SESSION_CFG, local_addr=case["if4_local_addr"])}, {})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == {}
+
+
+@pytest.mark.parametrize("ipv6", [False, True], ids=["ipv4", "ipv6"])
+def test_bfd_pending_same_nexthop_other_vrf_kept(ipv6):
+    dut = constructor()
+    intf_setup(dut)
+    default_case = _bfd_pending_case("default", ipv6)
+    vrf_case = _bfd_pending_case("vrfred", ipv6)
+
+    _set_bfd_route(dut, default_case["route_key"], default_case["nh"], "if4")
+    _set_bfd_route(dut, vrf_case["route_key"], vrf_case["nh"], "if4")
+    set_del_test(dut, "srt", "DEL", (default_case["route_key"], True),
+                 {"del_" + default_case["bfd_key"]: {}}, {"del_" + default_case["srt_key"]: {}})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == _pending("if4", vrf_case["nh"], vrf_case["bfd_key"])
+
+    set_del_test(dut, "intf", "SET", (vrf_case["if4_key"], {}),
+                 {"set_" + vrf_case["bfd_key"]: dict(BFD_SESSION_CFG, local_addr=vrf_case["if4_local_addr"])}, {})
+    assert dut.local_db[LOCAL_BFD_PENDING_TABLE] == {}
 
 
 # ---------------------------------------------------------------------------
