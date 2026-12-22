@@ -286,9 +286,12 @@ class Sysmonitor(ThreadTaskBase):
                     ))
                     for srv, fields in feature_table.items():
                         if 'state' not in fields:
-                            success = False
-                            logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
-                            break
+                            if max_retry > 1:
+                                success = False
+                                logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
+                                break
+                            logger.log_warning("Skipping FEATURE {}: no state field after retries".format(srv))
+                            continue
                         try:
                             state = self.get_render_value_for_field(
                                 fields["state"], device_config, ['enabled', 'disabled', 'always_enabled', 'always_disabled']
@@ -298,9 +301,13 @@ class Sysmonitor(ThreadTaskBase):
                             # of this snapshot is not trusted. Permanent typos are skipped
                             # so later FEATURE rows in a complete snapshot still apply.
                             if self._device_metadata_incomplete(device_config):
-                                success = False
-                                logger.log_warning("FEATURE template context is incomplete for {}: {}, retrying".format(srv, str(e)))
-                                break
+                                if max_retry > 1:
+                                    success = False
+                                    logger.log_warning("FEATURE template context is incomplete for {}: {}, retrying".format(srv, str(e)))
+                                    break
+                                logger.log_warning(
+                                    "Skipping FEATURE {}: device metadata is incomplete after retries: {}".format(srv, str(e)))
+                                continue
                             logger.log_warning("Skipping FEATURE {} due to invalid state: {}".format(srv, str(e)))
                             continue
                         except Exception as e:
