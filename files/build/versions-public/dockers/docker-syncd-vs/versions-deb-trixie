@@ -99,8 +99,8 @@ libboost1.83-tools-dev==1.83.0-4.2
 libbpf-dev==1:1.5.0-3
 libc-ares-dev==1.34.9-1~deb13u1
 libc-ares2==1.34.9-1~deb13u1
-libc-dev-bin==2.41-12+deb13u5
-libc6-dev==2.41-12+deb13u5
+libc-dev-bin==2.41-12+deb13u6
+libc6-dev==2.41-12+deb13u6
 libcap-dev==1:2.75-10+deb13u1+b3
 libcares2==1.34.9-1~deb13u1
 libcbor0.10==0.10.2-2
@@ -112,7 +112,7 @@ libcrypt-dev==1:4.4.38-1
 libctf-nobfd0==2.44-3
 libctf0==2.44-3
 libcurl3t64-gnutls==8.14.1-2+deb13u7
-libdbus-1-dev==1.16.2-2
+libdbus-1-dev==1.16.6-0+deb13u1
 libdebuginfod-common==0.192-4
 libdebuginfod1t64==0.192-4
 libdouble-conversion3==3.3.1-1
@@ -251,7 +251,7 @@ libz3-4==4.13.3-1
 libze1==1.20.6-1
 libzstd-dev==1.5.7+dfsg-1+deb13u1
 libzstd1==1.5.7+dfsg-1+deb13u1
-linux-libc-dev==6.12.118-1
+linux-libc-dev==6.12.122-1
 llvm==1:19.0-63
 llvm-19==1:19.1.7-3+b1
 llvm-19-linker-tools==1:19.1.7-3+b1

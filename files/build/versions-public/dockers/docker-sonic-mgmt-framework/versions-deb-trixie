@@ -18,8 +18,8 @@ libapparmor1==4.1.0-1
 libasan8==14.2.0-19
 libbabeltrace1==1.5.11-4+b2
 libbinutils==2.44-3
-libc-dev-bin==2.41-12+deb13u5
-libc6-dev==2.41-12+deb13u5
+libc-dev-bin==2.41-12+deb13u6
+libc6-dev==2.41-12+deb13u6
 libcbor0.10==0.10.2-2
 libcc1-0==14.2.0-19
 libcjson1==1.7.18-3.1+deb13u1
@@ -67,7 +67,7 @@ libubsan1==14.2.0-19
 libunwind8==1.8.1-0.1
 libxml2==2.12.7+dfsg+really2.9.14-2.1+deb13u3
 libyang3-dbgsym==3.12.2-1
-linux-libc-dev==6.12.118-1
+linux-libc-dev==6.12.122-1
 openssh-client==1:10.6p2-1~bpo13+1
 openssh-common==1:10.6p2-1~bpo13+1
 python3-swsscommon-dbgsym==1.0.0
