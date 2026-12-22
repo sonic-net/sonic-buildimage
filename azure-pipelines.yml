@@ -12,14 +12,7 @@ trigger:
     exclude:
       - .github
 
-pr:
-  branches:
-    include:
-      - master
-      - 202???
-  paths:
-    exclude:
-      - .github
+pr: none
 
 name: $(TeamProject)_$(Build.DefinitionName)_$(SourceBranchName)_$(Date:yyyyMMdd)$(Rev:.r)
 
