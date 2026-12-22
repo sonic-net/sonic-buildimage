@@ -1,0 +1,37 @@
+name: Redis service identity
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/redis-identity.yml
+      - dockers/docker-base-trixie/reserve-redis-identity.sh
+      - dockers/docker-base-trixie/tests/test_redis_identity.py
+
+permissions:
+  contents: read
+
+jobs:
+  redis-identity:
+    name: Redis identity (Trixie)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the Trixie test container
+        run: |
+          docker build --tag redis-identity-test - <<'DOCKERFILE'
+          FROM debian:trixie-20260918@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c
+          RUN apt-get update \
+              && apt-get install -y --no-install-recommends passwd python3-pytest \
+              && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
+      - name: Test Redis account reservation
+        run: |
+          docker run --rm --network none --security-opt no-new-privileges \
+            --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
+            --env REDIS_IDENTITY_TEST_CONTAINER=1 \
+            --env PYTHONDONTWRITEBYTECODE=1 --env PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+            --mount "type=bind,source=${GITHUB_WORKSPACE}/dockers/docker-base-trixie,target=/src,readonly" \
+            redis-identity-test python3 -m pytest -q -p no:cacheprovider /src/tests/test_redis_identity.py

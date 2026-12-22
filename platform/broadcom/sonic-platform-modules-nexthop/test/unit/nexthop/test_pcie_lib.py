@@ -5,6 +5,7 @@
 
 import textwrap
 import tempfile
+
 import pytest
 
 
@@ -14,6 +15,13 @@ def pcie_lib_module():
     from nexthop import pcie_lib
 
     yield pcie_lib
+
+
+def _tmp_file(content):
+    f = tempfile.NamedTemporaryFile(mode="w+t", delete=False)
+    f.write(textwrap.dedent(content))
+    f.close()
+    return f.name
 
 
 class TestPcieLib:
@@ -117,3 +125,5 @@ def test_get_var_name_to_cmd_map_raises_on_invalid_yaml(pcie_lib_module, input_y
         f.flush()
         with pytest.raises(Exception):
             pcie_lib_module.get_var_name_to_cmd_map(f.name)
+
+

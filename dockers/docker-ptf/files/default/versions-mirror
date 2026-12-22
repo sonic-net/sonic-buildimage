@@ -1,0 +1,7 @@
+debian==20261129T001052Z
+debian-security==20261129T001028Z
+download.docker.com_linux_debian_dists_trixie==2026-11-27T13:44:43Z
+packages.trafficmanager.net_snapshot_debian-security_20261129T001028Z_dists_trixie-security==2026-11-28T16:15:27Z
+packages.trafficmanager.net_snapshot_debian_20261129T001052Z_dists_trixie==2026-11-21T09:15:44Z
+packages.trafficmanager.net_snapshot_debian_20261129T001052Z_dists_trixie-backports==2026-11-28T14:09:31Z
+packages.trafficmanager.net_snapshot_debian_20261129T001052Z_dists_trixie-updates==2026-11-28T14:09:31Z
