@@ -115,7 +115,7 @@ to maintain.
 | Go module in a scanned program | `pkg:golang/...` | Hangs off an `application` component for the program, which hangs off the `.deb` that installed it (`sonic:installed_by`) under the same rule; such a program is one component across those scopes. |
 | Out-of-tree kernel module package | `pkg:deb/sonic/...` | Depends on the kernel image. |
 | In-tree kernel module (`.ko`) | `pkg:generic/<module>` | From the scanner, no version; over half of all components. |
-| Vendor SDK or HAL | `pkg:deb/sonic/...` | Supplier from the download URL, EULA name as license. |
+| Vendor SDK or HAL | `pkg:deb/sonic/...` | Name from the `.deb`'s control fields, supplier from the download URL. |
 
 A kernel built with Bazel (`BUILD_WITH_BAZEL_WHEN_AVAILABLE=y`) is
 listed like the Make-built one. Its verified `.deb` keeps its Debian
@@ -138,6 +138,10 @@ In priority order:
 
 2 and 3 are keyed by Debian package and apply only to `.deb`s. A license
 with no entry in the map becomes a `LicenseRef-`.
+
+A vendor's `.deb` gets the license its own `copyright` file resolves to.
+Otherwise its license is a name: `<vendor>: terms in <path>` when the
+`.deb` carries a license file, or `<vendor>: no license terms supplied`.
 
 The build log reports `License resolution: X/Y resolved; N NOASSERTION`.
 To resolve one, find the `License:` keyword the resolver could not
@@ -241,7 +245,7 @@ jq '.components[] | select((.licenses // []) == []) | .name' $SBOM
 - Libraries statically linked into a binary are not detected.
 - `uv pip` installs are found only by the scanner.
 - pip packages have no pinned hashes.
-- Vendor EULA licenses are recorded by name, not as SPDX.
+- Vendor license terms are recorded by name, not as SPDX.
 - Language dependencies are read only from SONiC-built `.deb`s; for
   Debian's, the scanner covers them.
 - Every recipe-built `.deb` and wheel is listed, shipped or not:

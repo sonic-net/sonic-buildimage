@@ -39,11 +39,10 @@ What this script emits per fragment:
       - nested-submodule ancestor for sonic-net wrappers around upstream
       - direct submodule ancestor for non-sonic-net submodules
     - Vendor supplier identity for SONIC_ONLINE_DEBS, derived from URL
-      pattern, plus a default EULA license marker. ARTIFACT_LICENSE
+      pattern, and the license the .deb carries. ARTIFACT_LICENSE
       env-var override wins when set.
 
-License resolution itself (DEP-5 parsing, SPDX translation) is
-performed later by the aggregator (build_sbom.py) against
+License resolution for every other .deb is performed later by the aggregator (build_sbom.py) against
 copyrights.tar.gz tarballs harvested by the build hook; it is not
 done here.
 
@@ -60,6 +59,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from typing import Any, Optional
@@ -71,6 +71,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sbom_cve_refs  # noqa: E402  (needs the path set above)
 import sbom_os_release  # noqa: E402  (needs the path set above)
 import sbom_purl  # noqa: E402  (needs the path set above)
+import sbom_resolve_licenses  # noqa: E402  (needs the path set above)
 
 
 def warn(msg: str) -> None:
@@ -516,7 +517,8 @@ _VENDOR_URL_PATTERNS = [
     ("pensando", "AMD / Pensando"),
     ("aristanetworks", "Arista Networks"),
     ("aristanetwork", "Arista Networks"),
-    ("phy-credo", "Credo"),
+    ("credosai", "Credo"),
+    ("bcmpai", "Broadcom Inc."),
     ("p4lang", "P4 Language Consortium"),
     ("openconfig", "OpenConfig"),
 ]
@@ -530,6 +532,36 @@ def _vendor_supplier_from_url(url: Optional[str]) -> Optional[str]:
         if pat in u:
             return supplier
     return None
+
+
+def vendor_license(deb: str, supplier: str) -> dict:
+    """The licenses[] entry for a vendor's .deb, from the .deb itself."""
+    try:
+        with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", deb],
+                              stdout=subprocess.PIPE) as proc, \
+                tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
+            terms = {}
+            for member in tar:
+                path = re.sub(r"^\.?/*", "/", member.name)
+                if member.isfile() and re.fullmatch(
+                        r"(copyright|copying|licen[sc]e|eula)(\.\w+)?",
+                        os.path.basename(path), re.IGNORECASE):
+                    terms[path] = tar.extractfile(member).read().decode(
+                        "utf-8", errors="replace")
+    except (OSError, tarfile.TarError) as e:
+        warn(f"could not read {deb} for its license: {e}")
+        return {"license": {"name": f"{supplier}: license not determined"}}
+    lmap = sbom_resolve_licenses.LicenseMap(
+        sbom_resolve_licenses.DEFAULT_LICENSE_MAP)
+    for path in sorted(terms):
+        if re.fullmatch(r"/usr/share/doc/[^/]+/copyright", path):
+            spdx = sbom_resolve_licenses.resolve_copyright(terms[path], lmap)
+            if spdx:
+                return {"expression": spdx}
+    if terms:
+        return {"license": {
+            "name": f"{supplier}: terms in {', '.join(sorted(terms))}"}}
+    return {"license": {"name": f"{supplier}: no license terms supplied"}}
 
 
 # Every .deb is `pkg:deb/sonic/<name>@<version>`, including one built from a
@@ -1103,6 +1135,10 @@ def _patch_entry(p: dict) -> dict:
 
 def build_fragment(artifact: str, recipe_type: str) -> dict:
     meta = parse_artifact_name(artifact)
+    if meta["kind"] == "deb" and not built_here(recipe_type, artifact):
+        # A vendor can name the file and the package differently:
+        # libsaicredo_1.2.12_amd64.deb installs saicredo-saicredo.
+        meta.update(_deb_control(artifact) or {})
     src_path = os.environ.get("SRC_PATH", "")
     submodule = detect_submodule(src_path) if src_path else None
     patch_dirs = find_patch_dirs(src_path) if src_path else []
@@ -1179,10 +1215,7 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
         except Exception as e:
             warn(f"could not hash {artifact}: {e}")
 
-        # Pattern C: derive vendor supplier from URL pattern; mark the
-        # license category as proprietary by default (overridable via
-        # ARTIFACT_LICENSE if a vendor publishes under a known SPDX
-        # license).
+        # Pattern C: derive vendor supplier from URL pattern.
         supplier = _vendor_supplier_from_url(online_url)
         if supplier:
             component["supplier"] = {"name": supplier}
@@ -1191,9 +1224,7 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
             )
             # Don't override an explicit ARTIFACT_LICENSE if one was set.
             if not component.get("licenses"):
-                component["licenses"] = [
-                    {"license": {"name": f"{supplier} proprietary (EULA)"}}
-                ]
+                component["licenses"] = [vendor_license(artifact, supplier)]
 
     # ---- Ancestor resolution (Pattern A2/A3/A4) ----
     ancestors: list = []
