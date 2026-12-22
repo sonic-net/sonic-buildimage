@@ -2587,14 +2587,21 @@ jobs:
               gh api "$api/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null
             fi
           fi
-          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          verify_tag() {
+            gh api "$api/git/ref/tags/$tag" | jq -e --arg ref "refs/tags/$tag" '
+              .ref == $ref and .object.type == "commit" and .object.sha == env.GITHUB_SHA' >/dev/null ||
+              { echo "::error::Expected lightweight tag $tag at $GITHUB_SHA" >&2; exit 1; }
+          }
+          verify_tag
           if existing=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,body); then
             # A failed upload may leave our own unpublished draft. Never replace a public release.
             jq -e --arg tag "$tag" --arg url "$run_url" \
               '.tagName == $tag and .isDraft == true and .body == $url' <<< "$existing"
           else
+            # The existing tag pins the merge. Passing --target as well would require
+            # Workflows write permission when the merge changes a workflow (HTTP 403).
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --verify-tag \
-              --target "$GITHUB_SHA" --latest=false --title "VS test images for $GITHUB_SHA" --notes "$run_url"
+              --latest=false --title "VS test images for $GITHUB_SHA" --notes "$run_url"
           fi
           while IFS=$'\t' read -r filename id digest size; do
             # The REST route ends in /zip even for a raw upload. Its bytes are the original .gz.
@@ -2616,4 +2623,5 @@ jobs:
             + (if env.GITHUB_EVENT_NAME == "pull_request" then {pull_request:(env.PR_NUMBER|tonumber),
               base_sha:env.PR_BASE_SHA,head_sha:env.PR_HEAD_SHA} else {} end)' uploads.jsonl > producer.json
           gh release upload "$tag" producer.json --repo "$GITHUB_REPOSITORY" --clobber
+          verify_tag
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false

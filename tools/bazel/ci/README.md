@@ -462,6 +462,13 @@ create the lightweight tag `bazel-t0-<merge-sha>` on that exact commit in
 `sonic-net/sonic-buildimage` and dispatch `bazel-oci.yml` on that tag with
 `skip_vs=false` and `t0_disk=true`. A new revision requires its own tag.
 
+The hosted publisher creates a draft release on the existing tag with
+`gh release create --verify-tag`. An explicit `--target` on a merge that
+changes workflow files triggers [GitHub's extra workflow permission check](https://docs.github.com/en/rest/releases/releases#create-a-release).
+The job uses only the built-in Actions token. It checks the lightweight tag
+against the merge SHA before creating the draft and again after uploading
+the six verified files and their receipt. A changed tag blocks publication.
+
 Azure checks for the upstream tag when selecting a producer. Include
 `<!-- bazel-vs-images -->` in the PR description to let Azure wait up to
 three minutes for the tag during a push. The marker alone grants no access.

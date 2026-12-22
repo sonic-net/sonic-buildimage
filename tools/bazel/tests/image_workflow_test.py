@@ -102,10 +102,19 @@ class VerificationWorkflowTest(unittest.TestCase):
                   "api "*"/git/matching-refs/"*) echo '[]' ;;
                   "api "*"/git/refs") printf '%s\\n' "$@" > created-ref ;;
                   "api "*"/commits/$GITHUB_SHA") cat remote/merge.json ;;
-                  "api "*"/commits/bazel-t0-"*) echo "$TAG_SHA" ;;
+                  "api "*"/git/ref/tags/"*)
+                    tag=${2##*/}
+                    sha=$TAG_SHA
+                    if [[ -f "assets/$tag/producer.json" ]]; then sha=${AFTER_UPLOAD_SHA:-$sha}; fi
+                    jq -n --arg ref "refs/tags/$tag" --arg sha "$sha" --arg type "${TAG_TYPE:-commit}" \\
+                      '{ref:$ref,object:{type:$type,sha:$sha}}' ;;
                   "release view") cat "remote/$3.json" ;;
                   "release create")
                     [[ ! -e "remote/$3.json" && " $* " == *" --draft "* && " $* " == *" --verify-tag "* ]]
+                    # A workflow-changing target requires permissions unavailable to GITHUB_TOKEN.
+                    for arg in "$@"; do
+                      case "$arg" in --target|--target=*) echo "HTTP 403" >&2; exit 1 ;; esac
+                    done
                     mkdir -p "assets/$3"
                     jq -n --arg tag "$3" --arg body "${*: -1}" '{tagName:$tag,isDraft:true,body:$body}' > "remote/$3.json" ;;
                   "release upload")
@@ -148,6 +157,7 @@ class VerificationWorkflowTest(unittest.TestCase):
             set_artifact_head(revision)
             self.assertNotEqual(publish(**pr).returncode, 0)
             self.assertNotEqual(publish(TAG_SHA=head).returncode, 0)
+            self.assertNotEqual(publish(TAG_TYPE="tag").returncode, 0)
             self.assertNotEqual(publish(UPLOADS=env["UPLOADS"].replace(digests[large], "0" * 64)).returncode, 0)
             self.assertFalse(pr_release.exists())
             self.assertFalse((remote / (dispatch_tag + ".json")).exists())
@@ -161,6 +171,9 @@ class VerificationWorkflowTest(unittest.TestCase):
             self.assertTrue(draft["isDraft"])
             self.assertFalse((pr_assets / "producer.json").exists())
             (remote / f"{ids[last]}.gz").write_bytes(data[last])
+            # A moved tag must leave the verified files private until the approved ref is restored.
+            self.assertNotEqual(publish(**pr, AFTER_UPLOAD_SHA=head).returncode, 0)
+            self.assertTrue(json.loads(pr_release.read_text())["isDraft"])
             result = publish(**pr)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse(json.loads(pr_release.read_text())["isDraft"])
