@@ -190,7 +190,7 @@ class ImportDiskTest(unittest.TestCase):
                 self.run_import(pull_request=42)
         with patch.dict(self.run, event="workflow_dispatch"), self.assertRaisesRegex(ValueError, "same-repository"):
             self.run_import(pull_request=42)
-        with self.assertRaisesRegex(ValueError, "tagged dispatch receipt"):
+        with self.assertRaisesRegex(ValueError, "tagged build receipt"):
             self.run_import()
         self.run_import(pull_request=42)
         self.assertEqual((self.target / importer.DISK).read_bytes(), self.disk)
@@ -228,7 +228,7 @@ class ImportDiskTest(unittest.TestCase):
 
     def test_rejects_pr_head_dispatch_for_azure_merge(self):
         # A correct-looking revision.txt alone cannot authorize a different workflow commit.
-        with patch.dict(self.run, head_sha="c" * 40), self.assertRaisesRegex(ValueError, "dispatch commit"):
+        with patch.dict(self.run, head_sha="c" * 40), self.assertRaisesRegex(ValueError, "Producer commit"):
             self.run_import()
         self.assertFalse(self.target.exists())
 
@@ -309,6 +309,7 @@ class ImportImageGroupTest(unittest.TestCase):
                     "head_branch": "bazel-t0-" + self.revision}
         self.receipt = {"schema": 2, "repository": self.repository, "revision": self.revision,
                         "run_id": 13, "run_attempt": 2, "artifacts": {}}
+        self.tag = {"ref": "refs/tags/bazel-t0-" + self.revision, "object": {"type": "commit", "sha": self.revision}}
         self.jobs = [{"id": 31, "run_attempt": 2, "name": importer.SUITE_PUBLISH_JOB, "conclusion": "success"}]
         self.metadata = {}
         self.files = {}
@@ -344,6 +345,8 @@ class ImportImageGroupTest(unittest.TestCase):
                 return {"sha": self.revision, "parents": [{"sha": self.receipt[k]} for k in ("base_sha", "head_sha")]}
             if path == "actions/runs/13":
                 return self.run
+            if path == f"git/ref/tags/bazel-t0-{self.revision}":
+                return self.tag
             if path == "actions/runs/13/jobs?filter=all&per_page=100":
                 return {"jobs": self.jobs, "total_count": len(self.jobs)}
             self.assertTrue(path.startswith("actions/artifacts/"), path)
@@ -360,6 +363,24 @@ class ImportImageGroupTest(unittest.TestCase):
                 redirect_stdout(io.StringIO()):
             importer.import_disk(self.repository, self.revision, self.work / group / "target", group=group,
                                  pull_request=pull_request)
+
+    def test_upstream_tag_push_can_supply_both_groups(self):
+        """Azure accepts a push only from the upstream workflow on the matching merge tag."""
+        self.run.update(event="push", display_title=importer.TAG_RUN_TITLE.format(self.revision))
+        with self.assertRaisesRegex(ValueError, "repository or workflow"):
+            self.import_group("vs")
+        self.repository = self.receipt["repository"] = self.run["repository"]["full_name"] = "sonic-net/sonic-buildimage"
+        for changes in ({"head_branch": "master"}, {"event": "pull_request_target"},
+                        {"head_sha": "b" * 40}, {"display_title": "push to master"}):
+            with self.subTest(changes=changes), patch.dict(self.run, changes), self.assertRaises(ValueError):
+                self.import_group("vs")
+        with patch.dict(self.tag["object"], sha="b" * 40), self.assertRaisesRegex(ValueError, "approval tag"):
+            self.import_group("vs")
+        for group in ("vs", "vpp"):
+            self.import_group(group)
+            for product in importer.PRODUCTS[group]:
+                self.assertEqual((self.work / group / "target" / product.filename).read_bytes(),
+                                 self.files[product.filename])
 
     def test_same_merge_has_separate_dispatch_and_fork_pr_releases(self):
         """A fork PR must download from its own release even if the upstream test merge has the same SHA."""

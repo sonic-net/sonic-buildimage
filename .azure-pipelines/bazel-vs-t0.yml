@@ -52,7 +52,7 @@ stages:
     - bash: |
         set -euo pipefail
         pr_args=()
-        # Fork PRs use a maintainer's tagged upstream dispatch, never a PR-run receipt.
+        # Fork PRs use the upstream build of a maintainer-approved merge tag.
         if [[ "$BUILD_REASON" == PullRequest && "${SYSTEM_PULLREQUEST_ISFORK:-}" == False ]]; then
           pr_args+=(--pull-request "${SYSTEM_PULLREQUEST_PULLREQUESTNUMBER:?}")
         fi
@@ -93,7 +93,7 @@ stages:
     - bash: |
         set -euo pipefail
         pr_args=()
-        # Fork PRs use a maintainer's tagged upstream dispatch, never a PR-run receipt.
+        # Fork PRs use the upstream build of a maintainer-approved merge tag.
         if [[ "$BUILD_REASON" == PullRequest && "${SYSTEM_PULLREQUEST_ISFORK:-}" == False ]]; then
           pr_args+=(--pull-request "${SYSTEM_PULLREQUEST_PULLREQUESTNUMBER:?}")
         fi

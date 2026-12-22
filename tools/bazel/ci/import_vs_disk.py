@@ -23,7 +23,9 @@ DISK = "sonic-vs.img.gz"
 RELEASE_ASSET_LIMIT = 2**31  # GitHub requires each release asset to be smaller than 2 GiB.
 RELEASE_PART_BYTES = 2**30
 WORKFLOW = ".github/workflows/bazel-oci.yml"
+UPSTREAM = "sonic-net/sonic-buildimage"
 PR_RUN_TITLE = "VS test images for PR {0} merge {1}"
+TAG_RUN_TITLE = "VS and VPP test images for {0}"
 LEGACY_RUN_TITLE = "VS T0 PR {0} merge {1}"
 JOB = "[OPTIONAL] VS installer in SONiC slave (AMD64)"
 PUBLISH_JOB = "Publish the verified T0 disk for Azure"
@@ -99,6 +101,14 @@ def download_asset(release, name, artifact, destination_path):
     return archive_sha
 
 
+def commit_ref(record, ref, revision):
+    """Require an exact Git ref pointing directly to the expected commit."""
+    if not isinstance(record, dict) or record.get("ref") != "refs/" + ref:
+        return False
+    obj = record.get("object")
+    return isinstance(obj, dict) and obj.get("type") == "commit" and obj.get("sha") == revision
+
+
 def matches_pr_run(run, repository, number, revision, parents):
     """The title records the immutable merge; a workflow run's linked PR metadata can change later."""
     base, head = parents
@@ -138,8 +148,10 @@ def published_run(repository, revision, release, expected_run, api, deadline, ex
         require(merge["sha"] == revision and len(parents) == 2, "Expected an Azure PR merge with two parents")
         lookup = f"{workflow_runs}?event=pull_request&head_sha={parents[1]}&per_page=100"
     else:
-        # Dispatches on other refs can build a different configuration at the same checkout.
-        lookup = f"{workflow_runs}?event=workflow_dispatch&head_sha={revision}&branch=bazel-t0-{revision}&per_page=1"
+        # The upstream tag can start the suite by push or explicit dispatch.
+        # Older single-disk releases always used a dispatch.
+        event = "" if full_suite else "event=workflow_dispatch&"
+        lookup = f"{workflow_runs}?{event}head_sha={revision}&branch=bazel-t0-{revision}&per_page=1"
     while True:
         if receipt is None:
             try:
@@ -159,7 +171,7 @@ def published_run(repository, revision, release, expected_run, api, deadline, ex
                     require([receipt.get("base_sha"), receipt.get("head_sha")] == parents,
                             "Receipt parents differ from the Azure merge commit")
                 else:
-                    require("pull_request" not in receipt, "Expected a tagged dispatch receipt")
+                    require("pull_request" not in receipt, "Expected a tagged build receipt")
         run_id = receipt["run_id"] if receipt is not None else expected_run
         if run_id is not None:
             run = api(f"actions/runs/{run_id}")
@@ -177,11 +189,13 @@ def published_run(repository, revision, release, expected_run, api, deadline, ex
                 require(matches_pr_run(run, repository, expected_pr, revision, parents),
                         "Workflow run does not match the same-repository pull request and merge")
             else:
+                tag_push = (full_suite and repository == UPSTREAM and run["event"] == "push"
+                            and run.get("display_title") == TAG_RUN_TITLE.format(revision))
                 require(run["repository"]["full_name"] == repository
                         and run["head_repository"]["id"] == run["repository"]["id"]
-                        and run["path"] == WORKFLOW and run["event"] == "workflow_dispatch",
+                        and run["path"] == WORKFLOW and (tag_push or run["event"] == "workflow_dispatch"),
                         "Unexpected producer repository or workflow")
-                require(run["head_sha"] == revision, "Workflow dispatch commit differs from the Azure checkout")
+                require(run["head_sha"] == revision, "Producer commit differs from the Azure checkout")
                 require(run["head_branch"] == f"bazel-t0-{revision}", "Unexpected producer ref")
             status = f"https://github.com/{repository}/actions/runs/{run['id']} ({run['status']})"
             if receipt is not None:
@@ -190,6 +204,11 @@ def published_run(repository, revision, release, expected_run, api, deadline, ex
                 require(run["conclusion"] == "success",
                         f"Producer run {run['id']} has not passed ({run['conclusion']})")
                 if receipt is not None:
+                    if expected_pr is None and full_suite and repository == UPSTREAM:
+                        # The image build can outlast the approval checked when Azure selected this route.
+                        ref = f"tags/bazel-t0-{revision}"
+                        require(commit_ref(api(f"git/ref/{ref}"), ref, revision),
+                                "Upstream approval tag no longer matches the Azure checkout")
                     return receipt, run
                 # The job may have published between the release 404 and the run status request.
                 attempt = (run["id"], run["run_attempt"])
@@ -376,7 +395,7 @@ def import_disk(repository, revision, output, *, run_id=None, wait_minutes=0, pu
     require(re.fullmatch(r"[A-Za-z0-9-]+/sonic-buildimage", repository), "Invalid producer repository")
     require(re.fullmatch(r"[0-9a-f]{40}", revision), "Expected a full Azure checkout revision")
     full_suite = group is not None or output is None
-    # A same-repository PR and a tagged dispatch can test the same merge SHA. Each
+    # A same-repository PR and a tag build can test the same merge SHA. Each
     # publishes its own receipt. Legacy standalone disks keep the original tag.
     tag = f"bazel-t0-{revision}"
     if full_suite and pull_request is not None:

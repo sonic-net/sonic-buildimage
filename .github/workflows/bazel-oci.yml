@@ -5,13 +5,15 @@ run-name: >-
       github.event.pull_request.head.repo.full_name == github.repository && vars.BAZEL_VS_T0_PR_BRANCH != '' &&
       github.event.pull_request.head.ref == vars.BAZEL_VS_T0_PR_BRANCH &&
       format('VS test images for PR {0} merge {1}', github.event.pull_request.number, github.sha) ||
-      github.event_name == 'workflow_dispatch' && inputs.t0_disk &&
+      ((github.event_name == 'workflow_dispatch' && inputs.t0_disk) ||
+       (github.event_name == 'push' && github.ref == format('refs/tags/bazel-t0-{0}', github.sha))) &&
       format('VS and VPP test images for {0}', github.sha) || ' ' }}
 
 on:
   pull_request:
   push:
     branches: [master]
+    tags: ['bazel-t0-*', '!bazel-t0-pr-*']
   workflow_dispatch:
     inputs:
       source_image:
@@ -789,7 +791,12 @@ jobs:
       vs_artifact_id: ${{ needs.vs_container.outputs.python_packages_artifact_id }}
 
   checks:
-    if: github.event_name != 'workflow_dispatch' || inputs.source_image == 'none'
+    if: >-
+      (github.event_name != 'workflow_dispatch' || inputs.source_image == 'none') &&
+      (github.event_name != 'push' || (!github.event.deleted &&
+       (github.ref == 'refs/heads/master' ||
+        (github.repository == 'sonic-net/sonic-buildimage' && github.event.created &&
+         github.ref == format('refs/tags/bazel-t0-{0}', github.sha) && github.event.after == github.sha))))
     name: "[OPTIONAL] OCI regression checks (AMD64)"
     runs-on: [self-hosted, Linux, X64, ubuntu-x64]
     outputs:
@@ -838,13 +845,16 @@ jobs:
         name: Select the Azure VS test disks
         env:
           DISPATCH_T0: ${{ inputs.t0_disk }}
+          NEW_TAG: ${{ github.event.created && !github.event.deleted && github.event.after == github.sha }}
           PR_SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           T0_PR_BRANCH: ${{ vars.BAZEL_VS_T0_PR_BRANCH }}
         run: |
           selected=0
-          # Git refs are case-sensitive. Match the opted-in source branch exactly.
+          # Git refs are case-sensitive. Check the exact upstream tag or opted-in PR branch.
           if [[ "$GITHUB_REPOSITORY" == sonic-net/sonic-buildimage ]] &&
              { [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DISPATCH_T0" == true ]] ||
+               [[ "$GITHUB_EVENT_NAME" == push && "$NEW_TAG" == true &&
+                  "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_REF" == "refs/tags/bazel-t0-$GITHUB_SHA" ]] ||
                [[ "$GITHUB_EVENT_NAME" == pull_request && "$PR_SOURCE_REPOSITORY" == "$GITHUB_REPOSITORY" &&
                   -n "$T0_PR_BRANCH" && "$GITHUB_HEAD_REF" == "$T0_PR_BRANCH" ]]; }; then
             selected=1
@@ -1003,7 +1013,7 @@ jobs:
       - name: Fetch pinned P4 source inputs for the native worker
         id: p4_sources_fetch
         if: >-
-          (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+          (github.event_name == 'push' && (github.ref == 'refs/heads/master' || env.SONIC_VS_T0_DISK == '1')) ||
           (github.event_name == 'pull_request' &&
            github.event.pull_request.head.repo.full_name == github.repository) ||
           (github.event_name == 'workflow_dispatch' && !inputs.skip_vs)
@@ -1074,7 +1084,8 @@ jobs:
       vs_disk_6_digest: ${{ steps.vs_disk_6_upload.outputs.artifact-digest }}
       debug_layer: ${{ steps.bundles.outputs.debug_layer }}
     if: >-
-      ((github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+      ((github.event_name == 'push' && (github.ref == 'refs/heads/master' ||
+        needs.checks.outputs.azure_test_images == '1')) ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'workflow_dispatch' && inputs.source_image == 'none' && !inputs.skip_vs))
@@ -1242,7 +1253,7 @@ jobs:
         name: Prepare runner-local Bazel repository contents cache
         env:
           VS_RUNNER_WORKSPACE: ${{ runner.workspace }}
-          CACHE_SCOPE: ${{ github.event_name == 'push' && 'master' || github.event_name == 'pull_request' && 'review' || 'dispatch' }}
+          CACHE_SCOPE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master' || github.event_name == 'pull_request' && 'review' || 'dispatch' }}
         run: |
           set -euo pipefail
           workspace=$(realpath -e -- "$VS_RUNNER_WORKSPACE")
@@ -2223,9 +2234,9 @@ jobs:
     needs: checks
     if: >-
       needs.checks.outputs.azure_test_images == '1' &&
-      ((github.event_name == 'workflow_dispatch' && !inputs.skip_vs && !inputs.enable_debug_layer &&
-        github.repository == 'sonic-net/sonic-buildimage' &&
-        github.ref == format('refs/tags/bazel-t0-{0}', github.sha)) ||
+      ((github.repository == 'sonic-net/sonic-buildimage' &&
+        github.ref == format('refs/tags/bazel-t0-{0}', github.sha) &&
+        (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.skip_vs && !inputs.enable_debug_layer))) ||
        (github.event_name == 'pull_request' && github.repository == 'sonic-net/sonic-buildimage' &&
         github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, bazel-x64, vs]
@@ -2523,9 +2534,9 @@ jobs:
     if: >-
       !cancelled() && needs.vs_container.result == 'success' && needs.vpp_test_disk.result == 'success' &&
       needs.archive_acceptance.result == 'success' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.t0_disk && !inputs.enable_debug_layer &&
-        github.repository == 'sonic-net/sonic-buildimage' &&
-        github.ref == format('refs/tags/bazel-t0-{0}', github.sha)) ||
+      ((github.repository == 'sonic-net/sonic-buildimage' &&
+        github.ref == format('refs/tags/bazel-t0-{0}', github.sha) &&
+        (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.t0_disk && !inputs.enable_debug_layer))) ||
        (github.event_name == 'pull_request' && github.repository == 'sonic-net/sonic-buildimage' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         vars.BAZEL_VS_T0_PR_BRANCH != '' && github.event.pull_request.head.ref == vars.BAZEL_VS_T0_PR_BRANCH))
@@ -2557,14 +2568,15 @@ jobs:
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ && "$GITHUB_REF" == "refs/pull/$PR_NUMBER/merge" ]]
-            # A tagged dispatch can build the same merge SHA with a different producer receipt.
+            # A tag build can test the same merge SHA with a different producer receipt.
             tag="bazel-t0-pr-$PR_NUMBER-$GITHUB_SHA"
             gh api "$api/commits/$GITHUB_SHA" | jq -e '
               .sha == env.GITHUB_SHA and [.parents[].sha] == [env.PR_BASE_SHA, env.PR_HEAD_SHA]'
             run_head="$PR_HEAD_SHA"
           else
             tag="bazel-t0-$GITHUB_SHA"
-            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == "refs/tags/$tag" ]]
+            [[ ( "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ) &&
+               "$GITHUB_REF" == "refs/tags/$tag" ]]
             run_head="$GITHUB_SHA"
           fi
 

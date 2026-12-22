@@ -459,8 +459,9 @@ For an external PR, the upstream repository owns both the build and the
 publication. After reviewing the PR, including its workflows, a maintainer
 verifies that `refs/pull/<number>/merge` has the expected base and head. They
 create the lightweight tag `bazel-t0-<merge-sha>` on that exact commit in
-`sonic-net/sonic-buildimage` and dispatch `bazel-oci.yml` on that tag with
-`skip_vs=false` and `t0_disk=true`. A new revision requires its own tag.
+`sonic-net/sonic-buildimage`. Creating that tag starts `bazel-oci.yml`.
+Each new merge revision needs its own approval. Tag updates, deletions,
+and tags in forks cannot start the upstream disk jobs.
 
 The hosted publisher creates a draft release on the existing tag with
 `gh release create --verify-tag`. An explicit `--target` on a merge that
@@ -473,9 +474,15 @@ Azure checks for the upstream tag when selecting a producer. Include
 `<!-- bazel-vs-images -->` in the PR description to let Azure wait up to
 three minutes for the tag during a push. The marker alone grants no access.
 Without a matching tag, the regular Azure builds run. With a match, Azure
-waits for the successful upstream workflow and verifies its receipt and six
+waits for the upstream workflow to pass, rechecks the tag and verifies the receipt and six
 artifact hashes before the existing topology jobs use that Azure build ID.
 A failed producer or bad checksum stops the import and the tests.
+
+If a job fails, rerun the failed jobs of that producer to reuse its
+successful builds and resume its own draft. If no run was created for an
+approved tag, a maintainer can still dispatch `bazel-oci.yml` on that tag
+with `skip_vs=false` and `t0_disk=true`. If the Azure selection window has
+already closed, queue Azure again for the tagged merge.
 
 Native VS CI enables `SONIC_VS_RFS_HANDOFF=1` for a job-local handoff of a
 freshly built stage-one rootfs. The wrapper creates private staging for each

@@ -141,7 +141,7 @@ class VsTestDisksProducerTest(unittest.TestCase):
             build_vs_test_disks.run_disk_build([sys.executable, "-I", "-c", check, directory], True)
             self.assertEqual((Path(directory) / "output").stat().st_uid, os.getuid())
 
-    def test_only_the_configured_same_repository_pr_or_explicit_dispatch_selects_the_disks(self):
+    def test_only_the_configured_same_repository_pr_or_explicit_dispatch_selects_branch_builds(self):
         job = yaml.safe_load((ROOT / ".github/workflows/bazel-oci.yml").read_text())["jobs"]["vs_container"]
         select = next(step for step in job["steps"] if step["name"] == "Select the Azure VS test disks")
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", job["if"])
@@ -168,9 +168,36 @@ class VsTestDisksProducerTest(unittest.TestCase):
                     subprocess.run(["bash", "-eu", "-c", select["run"]], check=True, env={
                         "GITHUB_ENV": str(output), "GITHUB_EVENT_NAME": event, "GITHUB_REPOSITORY": repo,
                         "PR_SOURCE_REPOSITORY": source, "GITHUB_HEAD_REF": head, "T0_PR_BRANCH": configured,
-                        "DISPATCH_T0": dispatch,
+                        "DISPATCH_T0": dispatch, "NEW_TAG": "false",
                     })
                     self.assertEqual(output.read_text(), f"SONIC_VS_T0_DISK={expected}\n")
+
+    def test_new_upstream_merge_tag_starts_the_disk_jobs(self):
+        """A branch, moved tag, fork or mismatched SHA cannot authorize privileged disk jobs."""
+        config = yaml.load((ROOT / ".github/workflows/bazel-oci.yml").read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual(config["on"]["push"]["tags"], ["bazel-t0-*", "!bazel-t0-pr-*"])
+        jobs = config["jobs"]
+        select = next(s for s in jobs["checks"]["steps"] if s.get("name") == "Select the Azure VS test disks")
+        for job in ("vs_container", "vpp_test_disk"):
+            self.assertIn("needs.checks.outputs.azure_test_images == '1'", jobs[job]["if"])
+        for guard in ("github.event.created", "!github.event.deleted", "github.event.after == github.sha"):
+            self.assertIn(guard, jobs["checks"]["if"])
+            self.assertIn(guard, select["env"]["NEW_TAG"])
+        sha = "a" * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "env"
+            env = dict(GITHUB_ENV=str(output), GITHUB_EVENT_NAME="push", NEW_TAG="true",
+                       GITHUB_REPOSITORY="sonic-net/sonic-buildimage", GITHUB_SHA=sha,
+                       GITHUB_REF=f"refs/tags/bazel-t0-{sha}")
+            for changes in ({}, {"GITHUB_REF": f"refs/heads/bazel-t0-{sha}"},
+                            {"GITHUB_REF": f"refs/tags/bazel-t0-pr-42-{sha}"},
+                            {"GITHUB_REF": f"refs/tags/bazel-t0-{sha.upper()}"},
+                            {"NEW_TAG": "false"}, {"GITHUB_SHA": "b" * 40},
+                            {"GITHUB_REPOSITORY": "fork/sonic-buildimage"}):
+                with self.subTest(changes=changes):
+                    output.unlink(missing_ok=True)
+                    subprocess.run(["bash", "-eu", "-c", select["run"]], check=True, env=dict(env, **changes))
+                    self.assertEqual(output.read_text(), f"SONIC_VS_T0_DISK={int(not changes)}\n")
 
     def test_build_uses_one_installer_and_uploads_each_verified_disk_separately(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/bazel-oci.yml").read_text())

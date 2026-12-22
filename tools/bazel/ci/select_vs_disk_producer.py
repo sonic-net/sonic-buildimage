@@ -9,10 +9,9 @@ import time
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from import_vs_disk import github_json
+from import_vs_disk import UPSTREAM, commit_ref, github_json
 
 
-UPSTREAM = "sonic-net/sonic-buildimage"
 WAIT_MARKER = "<!-- bazel-vs-images -->"
 MAX_WAIT_SECONDS = 180
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -46,13 +45,6 @@ def fork_head(pr, number):
         return None
     sha = head.get("sha")
     return sha if isinstance(sha, str) and SHA.fullmatch(sha) else None
-
-
-def commit_ref(record, ref, revision):
-    if not isinstance(record, dict) or record.get("ref") != "refs/" + ref:
-        return False
-    obj = record.get("object")
-    return isinstance(obj, dict) and obj.get("type") == "commit" and obj.get("sha") == revision
 
 
 def select_producer(number, revision, wait_seconds=0):

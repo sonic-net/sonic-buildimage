@@ -27,6 +27,7 @@ class VerificationWorkflowTest(unittest.TestCase):
         workflow = yaml.safe_load((ROOT / import_vs_disk.WORKFLOW).read_text())
         self.assertIn(f"format('{import_vs_disk.PR_RUN_TITLE}', github.event.pull_request.number, github.sha)",
                       workflow["run-name"])
+        self.assertIn(f"format('{import_vs_disk.TAG_RUN_TITLE}', github.sha)", workflow["run-name"])
         jobs = workflow["jobs"]
         publisher = jobs["publish-t0-disk"]
         self.assertEqual(publisher["name"], import_vs_disk.SUITE_PUBLISH_JOB)
@@ -72,7 +73,7 @@ class VerificationWorkflowTest(unittest.TestCase):
         self.assertCountEqual(shell_input.splitlines(), rows)
 
     def test_publisher_verifies_all_files_before_making_its_draft_public(self):
-        """Exercise the release shell with real checksums, both authorized events, a retry and split assets."""
+        """Check PR, dispatch and tag releases with real digests, a retry, a moving tag and split assets."""
         job = yaml.safe_load((ROOT / import_vs_disk.WORKFLOW).read_text())["jobs"]["publish-t0-disk"]
         step, = job["steps"]
         revision, base, head = "a" * 40, "b" * 40, "c" * 40
@@ -188,11 +189,13 @@ class VerificationWorkflowTest(unittest.TestCase):
                 pr_release.write_text(json.dumps(dict(draft, **overrides)))
                 self.assertNotEqual(publish(**pr).returncode, 0)
 
-            # The upstream dispatch can publish the very same merge SHA even with the same-repository PR release public.
+            # A tag can publish the same merge SHA even with the same-repository PR release public.
             set_artifact_head(revision, run_id=17)
             # Keep the split/verify/upload loop intact and reduce only the byte limits for the fixture.
             script = step["run"].replace("2**31", str(len(data[large]))).replace("--bytes=1G", "--bytes=11")
-            result = publish(script, GITHUB_RUN_ID="17")
+            self.assertNotEqual(publish(script, GITHUB_RUN_ID="17", GITHUB_EVENT_NAME="push",
+                                        GITHUB_REF="refs/heads/" + dispatch_tag).returncode, 0)
+            result = publish(script, GITHUB_RUN_ID="17", GITHUB_EVENT_NAME="push")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((pr_assets / "producer.json").read_bytes(), pr_receipt)
             dispatch_release = json.loads((remote / (dispatch_tag + ".json")).read_text())

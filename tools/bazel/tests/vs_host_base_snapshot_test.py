@@ -73,6 +73,12 @@ class HostBaseSnapshotTest(unittest.TestCase):
         ]:
             self.assertEqual(snapshot.scopes(dict(self.env, GITHUB_EVENT_NAME=kind, GITHUB_REF=ref), {}), expected)
 
+    def test_tagged_build_can_only_read_the_master_cache(self):
+        sha = "a" * 40
+        env = dict(self.env, GITHUB_EVENT_NAME="push", GITHUB_REF="refs/tags/bazel-t0-" + sha, GITHUB_SHA=sha)
+        self.assertEqual(snapshot.scopes(env, {}), ([MASTER], None))
+        self.assertEqual(snapshot.scopes(dict(env, GITHUB_SHA="b" * 40), {}), ([], None))
+
     def test_latest_valid_pr_wins_before_master(self):
         self.add(90, 9, MASTER)
         self.add(8, 8)
