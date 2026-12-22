@@ -489,6 +489,17 @@ ifneq ($(filter $(SONIC_SLAVE_DOCKER_DRIVER),overlay overlay2),)
 	DOCKER_RUN += -v $(DOCKER_ROOT):/var/lib/docker
 endif
 
+# The slave's dockerd uses iptables-legacy, and iptables loads the xtables kernel modules
+# it needs by running modprobe (kmod is in the slave image). modprobe only finds them if the
+# host's module tree is visible, so mount it. Without this the nested dockerd fails in
+# docker-start with "Table does not exist" on any host that has not loaded ip_tables
+# and iptable_nat itself. Not needed with a native dockerd, which uses the host's iptables.
+ifneq ($(strip $(SONIC_CONFIG_USE_NATIVE_DOCKERD_FOR_BUILD)),y)
+ifneq ($(wildcard /lib/modules),)
+	DOCKER_RUN += -v /lib/modules:/lib/modules:ro
+endif
+endif
+
 ifneq ($(DOCKER_BUILDER_USER_MOUNT),)
 	DOCKER_RUN += $(foreach mount,$(subst $(comma), ,$(DOCKER_BUILDER_USER_MOUNT)), $(addprefix -v , $(mount)))
 endif

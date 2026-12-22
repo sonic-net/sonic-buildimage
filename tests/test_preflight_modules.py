@@ -70,19 +70,19 @@ class ModulesTest(unittest.TestCase):
             rc = pm.main(["--root", self.root, "--release", REL, *extra])
         return rc, out.getvalue()
 
-    def test_available_failure_says_how_to_fix_it(self):
-        self.tree(loaded=pm.REQUIRED[:2], dep=["iptable_filter"])
+    def test_available_but_not_loaded_passes(self):
+        # The slave runs modprobe itself against the mounted /lib/modules.
+        self.tree(loaded=pm.REQUIRED[:1], dep=pm.REQUIRED[1:])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 0)
+        self.assertIn("available", out)
+        self.assertNotIn("Table does not exist", out)
+
+    def test_missing_still_fails(self):
+        self.tree(loaded=pm.REQUIRED[:2])
         rc, out = self.run_main()
         self.assertEqual(rc, 1)
-        self.assertIn("sudo modprobe -a iptable_filter", out)
-        self.assertIn("/etc/modules-load.d/", out)
-        self.assertIn("SONIC_SKIP_PREFLIGHT=y", out)
-
-    def test_several_modules_use_modprobe_dash_a(self):
-        # Plain "modprobe a b" loads only a and passes b as a parameter.
-        self.tree(loaded=pm.REQUIRED[:1], dep=["iptable_nat", "iptable_filter"])
-        rc, out = self.run_main()
-        self.assertIn("sudo modprobe -a iptable_nat iptable_filter", out)
+        self.assertIn("Not provided by this kernel: iptable_filter", out)
 
     def test_unknown_failure_mentions_reboot(self):
         self.tree(libdir=False)

@@ -9,7 +9,8 @@ with "Table does not exist", after the slave image has already been built.
 
 Each module is reported as one of:
   loaded     loaded now, or built into the kernel
-  available  shipped for the running kernel but not loaded: modprobe fixes it
+  available  shipped for the running kernel but not loaded: fine, the build mounts
+             /lib/modules into the slave and its iptables runs modprobe itself
   missing    not present for the running kernel: it needs a different kernel
   unknown    /lib/modules/<release> is missing, so nothing can be checked;
              usually a kernel upgrade without a reboot
@@ -23,6 +24,18 @@ import sys
 
 # Evidence: a build on a host without these failed in docker-start with
 # "Table does not exist" and succeeded once they were loaded.
+#
+# What loads them, measured with a privileged container whose iptables is legacy:
+#   - ip_tables is the module that serves the iptables socket calls, so the kernel
+#     cannot autoload it on demand. If it is absent the container's iptables runs
+#     modprobe itself, which only works when the host's /lib/modules is visible
+#     in the container (Makefile.work mounts it). Tested on Arch 7.3 and Ubuntu 24.04
+#     (6.8): both fail with "Table does not exist" without the mount and ip_tables.
+#   - iptable_nat and iptable_filter are autoloaded by the kernel once ip_tables is
+#     loaded. Hosted CI agents (7.0.0-azure) have ip_tables loaded at boot and
+#     iptable_nat/iptable_filter unloaded, and the build passes, so "available but
+#     not loaded" is not a failure.
+# They stay in the list so that a kernel which does not provide them is caught.
 REQUIRED = ["ip_tables", "iptable_nat", "iptable_filter"]
 
 # Deliberately NOT checked, with the reason:
@@ -90,21 +103,13 @@ def module_states(required, release, root="/"):
 def report(states, release):
     print("Kernel modules shared with the build container (kernel %s):" % release)
     for m, s in states.items():
-        print("  %-16s %s" % (m, s if s == LOADED else s.upper()))
-    bad = {m: s for m, s in states.items() if s != LOADED}
+        print("  %-16s %s" % (m, s if s in (LOADED, AVAILABLE) else s.upper()))
+    bad = {m: s for m, s in states.items() if s not in (LOADED, AVAILABLE)}
     if not bad:
         return True
 
     print("\nThe slave container's dockerd uses legacy iptables, which needs these modules in the")
     print("host kernel. Without them the build fails in docker-start with 'Table does not exist'.")
-    avail = [m for m, s in bad.items() if s == AVAILABLE]
-    if avail:
-        print("\nLoad them now:")
-        # -a is required: without it modprobe treats every argument after the
-        # first as a parameter for the first module and silently loads only one.
-        print("  sudo modprobe -a %s" % " ".join(avail))
-        print("Keep them across reboots:")
-        print("  printf '%%s\\n' %s | sudo tee /etc/modules-load.d/sonic-build.conf" % " ".join(avail))
     gone = [m for m, s in bad.items() if s == MISSING]
     if gone:
         print("\nNot provided by this kernel: %s" % " ".join(gone))
