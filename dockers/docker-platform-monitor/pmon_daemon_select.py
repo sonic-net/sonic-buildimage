@@ -199,14 +199,18 @@ def read_config_db(path):
         with open(path) as f:
             return json.load(f).get(TABLE, {})
     from swsscommon.swsscommon import ConfigDBConnector
-    config_db = ConfigDBConnector()
+    # Redis has no TCP port when it is protected.
+    config_db = ConfigDBConnector(use_unix_socket_path=True)
     config_db.connect()
     return config_db.get_table(TABLE)
 
 
 def write_state_db(rows):
     from swsscommon.swsscommon import DBConnector, FieldValuePairs, Table
-    table = Table(DBConnector('STATE_DB', 0, True), STATE_TABLE)
+    # Over the Unix socket, not TCP (False), in the default namespace, as an
+    # authenticated writer (True): a protected Redis refuses other writes, and
+    # an unprotected one ignores the authentication.
+    table = Table(DBConnector('STATE_DB', 0, False, '', True), STATE_TABLE)
     for key in table.getKeys():
         if key not in rows:
             table._del(key)

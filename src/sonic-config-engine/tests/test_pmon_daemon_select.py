@@ -422,9 +422,20 @@ class TestRender(TestCase):
         with mock.patch.dict('sys.modules', {'swsscommon': mock.MagicMock(swsscommon=swsscommon),
                                              'swsscommon.swsscommon': swsscommon}):
             pds.write_state_db(written)
+        # The Unix socket (no TCP), the default namespace, and writer authentication.
+        swsscommon.DBConnector.assert_called_once_with('STATE_DB', 0, False, '', True)
         swsscommon.Table.assert_called_once_with(swsscommon.DBConnector.return_value, 'PMON_DAEMON_TABLE')
         table._del.assert_called_once_with('xcvrd')
         table.set.assert_called_once_with('ycabled', list(written['ycabled'].items()))
+
+    def test_config_db_is_read_over_the_unix_socket(self):
+        swsscommon = mock.MagicMock()
+        connector = swsscommon.ConfigDBConnector.return_value
+        with mock.patch.dict('sys.modules', {'swsscommon': mock.MagicMock(swsscommon=swsscommon),
+                                             'swsscommon.swsscommon': swsscommon}):
+            self.assertIs(pds.read_config_db(None), connector.get_table.return_value)
+        swsscommon.ConfigDBConnector.assert_called_once_with(use_unix_socket_path=True)
+        connector.get_table.assert_called_once_with('PMON_DAEMON')
 
     def test_unreadable_config_db_keeps_the_platform_choice(self):
         control = self.write('control.json', {'use_rust_ycabled': True})
