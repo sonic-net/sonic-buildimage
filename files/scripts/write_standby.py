@@ -6,7 +6,7 @@ import sys
 
 from sonic_py_common import logger as log
 from swsscommon.swsscommon import ConfigDBConnector, DBConnector, FieldValuePairs, ProducerStateTable, SonicV2Connector, Table
-from swsscommon.swsscommon import APPL_DB, STATE_DB 
+from swsscommon.swsscommon import STATE_DB
 
 logger = log.Logger('write_standby')
 

@@ -56,7 +56,10 @@ def test_clear_dhcp_relay_ipv6_counter(interface, patch_import_module):
     mock_counter = MagicMock()
     clear_dhcp_relay.dhcprelay.DHCPv6_Counter.return_value = mock_counter
     mock_counter.get_interface.return_value = gotten_interfaces
-    clear_dhcp_relay.clear_dhcp_relay_ipv6_counter(interface)
+    with patch.object(os, "geteuid", return_value=0):
+        clear_dhcp_relay.clear_dhcp_relay_ipv6_counter(interface)
+    clear_dhcp_relay.dhcprelay.DHCPv6_Counter.assert_called_with(
+        use_unix_socket_path=True, authenticate=True)
     if interface:
         mock_counter.clear_table.assert_called_once_with(interface)
     else:
@@ -197,7 +200,8 @@ def test_clear_dhcp_relay_ipv6_counters(patch_import_module, interface):
     clear_dhcp_relay = patch_import_module
     runner = CliRunner()
     args = ["--interface={}".format(interface)] if interface else []
-    with patch.object(clear_dhcp_relay, "clear_dhcpmon_counters") as mock_clear:
+    with patch.object(os, "geteuid", return_value=0), \
+         patch.object(clear_dhcp_relay, "clear_dhcpmon_counters") as mock_clear:
         result = runner.invoke(clear_dhcp_relay.dhcp_relay.commands["ipv6"].commands["counters"], args)
         assert result.exit_code == 0
         mock_clear.assert_called_once()
@@ -213,16 +217,26 @@ def test_clear_dhcp_relay_ipv6_counters(patch_import_module, interface):
         assert kwargs["version_label"] == "DHCPv6"
 
 
-def test_clear_dhcp_relay_ipv4_counters_no_root(patch_import_module):
-    clear_dhcp_relay = patch_import_module
-    runner = CliRunner()
-    with patch.object(os, "geteuid", return_value=1), \
-         patch.object(click, "get_current_context") as mock_get_ctx:
-        mock_ctx = MagicMock()
-        mock_get_ctx.return_value = mock_ctx
-        result = runner.invoke(clear_dhcp_relay.dhcp_relay.commands["ipv4"].commands["counters"])
-        assert result.exit_code == 0
-        mock_ctx.fail.assert_called_once_with("Clearing DHCPv4 counters requires sudo privileges")
+@pytest.mark.parametrize("version,legacy_command,label", [
+    ("ipv4", "dhcp4relay_clear_vlan_counters", "DHCPv4"),
+    ("ipv6", "dhcp6relay_clear_counters", "DHCPv6"),
+])
+@pytest.mark.parametrize("standalone", [False, True])
+def test_non_root_clear_rejected_before_opening_redis(
+        patch_import_module, version, legacy_command, label, standalone):
+    module = patch_import_module
+    command = (getattr(module, legacy_command) if standalone
+               else module.dhcp_relay.commands[version].commands["counters"])
+    with patch.object(os, "geteuid", return_value=1000), \
+         patch.object(module.Db, "__init__", side_effect=AssertionError("Redis opened")) as db, \
+         patch.object(module.dhcprelay, "DHCPv4_Counter") as ipv4_counter, \
+         patch.object(module.dhcprelay, "DHCPv6_Counter") as ipv6_counter:
+        result = CliRunner().invoke(command)
+    assert result.exit_code == 2
+    assert f"Clearing {label} counters requires sudo privileges" in result.output
+    db.assert_not_called()
+    ipv4_counter.assert_not_called()
+    ipv6_counter.assert_not_called()
 
 
 def test_clear_dhcp_relay_ipv4_counters_locked(patch_import_module):
@@ -372,7 +386,10 @@ def test_clear_dhcp_relay_ipv4_vlan_counter(patch_import_module, direction, pkt_
     clear_dhcp_relay = patch_import_module
     mock_counter = MagicMock()
     clear_dhcp_relay.dhcprelay.DHCPv4_Counter.return_value = mock_counter
-    clear_dhcp_relay.clear_dhcp_relay_ipv4_vlan_counter(direction, pkt_type, interface)
+    with patch.object(os, "geteuid", return_value=0):
+        clear_dhcp_relay.clear_dhcp_relay_ipv4_vlan_counter(direction, pkt_type, interface)
+    clear_dhcp_relay.dhcprelay.DHCPv4_Counter.assert_called_with(
+        use_unix_socket_path=True, authenticate=True)
     mock_counter.clear_table.assert_called_once_with(direction, pkt_type, interface)
 
 def test_dhcp4relay_clear_vlan_counters_command(patch_import_module):
@@ -392,24 +409,6 @@ def test_dhcp4relay_clear_vlan_counters_command(patch_import_module):
 # DHCPv6 dhcpmon clear counter command tests
 # (mirrors v4 tests above with v6 constants)
 # ======================================================================
-
-def test_clear_dhcp_relay_ipv6_counters_no_root(patch_import_module):
-    clear_dhcp_relay = patch_import_module
-    runner = CliRunner()
-    with patch.object(os, "geteuid", return_value=1), \
-         patch.object(click, "get_current_context") as mock_get_ctx:
-        mock_ctx = MagicMock()
-        mock_get_ctx.return_value = mock_ctx
-        result = runner.invoke(
-            clear_dhcp_relay.dhcp_relay
-            .commands["ipv6"].commands["counters"]
-        )
-        assert result.exit_code == 0
-        mock_ctx.fail.assert_called_once_with(
-            "Clearing DHCPv6 counters requires"
-            " sudo privileges"
-        )
-
 
 def test_clear_dhcp_relay_ipv6_counters_locked(patch_import_module):
     clear_dhcp_relay = patch_import_module
@@ -563,14 +562,15 @@ def test_dhcpmon_clear_requests_authenticated_db(patch_import_module, version):
     requested = []
 
     class WriterDb:
-        def __init__(self, *, authenticate, use_tcp):
-            requested.append((authenticate, use_tcp))
+        def __init__(self, *, authenticate, use_tcp, local_databases):
+            requested.append((authenticate, use_tcp, local_databases))
 
-    with patch.object(module, "Db", WriterDb), \
+    with patch.object(os, "geteuid", return_value=0), \
+         patch.object(module, "Db", WriterDb), \
          patch.object(module, "clear_dhcpmon_counters") as clear:
         result = CliRunner().invoke(module.dhcp_relay.commands[version].commands["counters"])
     assert result.exit_code == 0
-    assert requested == [(True, False)]
+    assert requested == [(True, False, ("CONFIG_DB", "STATE_DB", "COUNTERS_DB"))]
     assert isinstance(clear.call_args.args[0], WriterDb)
 
 
@@ -600,7 +600,8 @@ def test_dhcpmon_clear_preserves_injected_db(patch_import_module, version):
 
     supplied = WriterDb()
     requested.clear()
-    with patch.object(module, "Db", WriterDb), \
+    with patch.object(os, "geteuid", return_value=0), \
+         patch.object(module, "Db", WriterDb), \
          patch.object(module, "clear_dhcpmon_counters") as clear:
         result = CliRunner().invoke(module.dhcp_relay.commands[version].commands["counters"], obj=supplied)
     assert result.exit_code == 0

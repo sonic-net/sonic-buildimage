@@ -620,12 +620,11 @@ def main():
         deep_update(data, FormatConverter.to_deserialized(json.loads(args.additional_data)))
 
     if args.from_db:
-        if args.namespace is not None:
-            load_namespace_config()
-        use_unix_sock = args.redis_unix_socket or bool(args.redis_unix_sock_file) or os.getuid() == 0
+        use_unix_sock = args.redis_unix_socket or os.getuid() == 0
         if args.namespace is None:
             configdb = ConfigDBPipeConnector(use_unix_socket_path=use_unix_sock, **db_kwargs)
         else:
+            load_namespace_config()
             configdb = ConfigDBPipeConnector(use_unix_socket_path=use_unix_sock, namespace=args.namespace, **db_kwargs)
 
         configdb.connect()

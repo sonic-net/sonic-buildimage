@@ -6,8 +6,7 @@
 	url = https://github.com/sonic-net/sonic-linux-kernel
 [submodule "sonic-sairedis"]
 	path = src/sonic-sairedis
-	url = https://github.com/ashutosh-agrawal/sonic-sairedis.git
-	branch = redis-bazel-integration-20261203
+	url = https://github.com/sonic-net/sonic-sairedis
 [submodule "sonic-swss"]
 	path = src/sonic-swss
 	url = https://github.com/ashutosh-agrawal/sonic-swss.git
@@ -41,8 +40,7 @@
 	url = https://github.com/sonic-net/sonic-platform-common
 [submodule "src/sonic-platform-daemons"]
 	path = src/sonic-platform-daemons
-	url = https://github.com/ashutosh-agrawal/sonic-platform-daemons.git
-	branch = redis-bazel-integration-20261203
+	url = https://github.com/sonic-net/sonic-platform-daemons
 [submodule "src/sonic-platform-pde"]
 	path = src/sonic-platform-pde
 	url = https://github.com/sonic-net/sonic-platform-pdk-pde
@@ -93,7 +91,7 @@
 [submodule "src/sonic-p4rt/sonic-pins"]
 	path = src/sonic-p4rt/sonic-pins
 	url = https://github.com/ashutosh-agrawal/sonic-pins.git
-	branch = redis-sflow-local-database-commands
+	branch = redis-30501-clean-pins-20261222
 [submodule "src/ptf-py3"]
 	path = src/ptf-py3
 	url = https://github.com/p4lang/ptf.git
@@ -114,8 +112,7 @@
 	url = https://github.com/sonic-net/sonic-genl-packet
 [submodule "src/dhcpmon"]
 	path = src/dhcpmon
-	url = https://github.com/ashutosh-agrawal/sonic-dhcpmon.git
-	branch = redis-bazel-integration-20261203
+	url = https://github.com/sonic-net/sonic-dhcpmon.git
 [submodule "src/sonic-dash-api"]
 	path = src/sonic-dash-api
 	url = https://github.com/sonic-net/sonic-dash-api.git
@@ -148,12 +145,10 @@
 	url = https://github.com/Supervisor/supervisor
 [submodule "platform/alpinevs"]
 	path = platform/alpinevs
-	url = https://github.com/ashutosh-agrawal/sonic-alpine.git
-	branch = redis-vs-auth-integration-20261114
+	url = https://github.com/sonic-net/sonic-alpine/
 [submodule "src/sonic-redfish"]
 	path = src/sonic-redfish
-	url = https://github.com/ashutosh-agrawal/sonic-redfish.git
-	branch = redis-vs-auth-integration-20261114
+	url = https://github.com/sonic-net/sonic-redfish
 [submodule "platform/aspeed/sonic-platform-modules-arista"]
 	path = platform/aspeed/sonic-platform-modules-arista
 	url = https://github.com/aristanetworks/sonic

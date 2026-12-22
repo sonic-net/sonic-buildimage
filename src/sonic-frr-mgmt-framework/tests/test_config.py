@@ -1,6 +1,5 @@
 import copy
 import re
-import threading
 from unittest.mock import MagicMock, NonCallableMagicMock, patch
 
 import pytest
@@ -23,29 +22,14 @@ mockmapping = {'swsscommon.swsscommon': swsscommon_module_mock}
 def test_contructor():
     from frrcfgd.frrcfgd import BGPConfigDaemon
     daemon = BGPConfigDaemon()
-    subscribed = threading.Event()
-    stop_reader = threading.Event()
-    pubsub = daemon.config_db.get_redis_client.return_value.pubsub.return_value
-    pubsub.psubscribe.side_effect = lambda *_args, **_kwargs: subscribed.set()
-
-    def read_message(*_args, **_kwargs):
-        if stop_reader.wait(5):
-            daemon.config_db.stop_listen()
-        return None
-
-    pubsub.get_message.side_effect = read_message
     daemon.start()
-    try:
-        assert subscribed.wait(5), 'Redis listener did not subscribe'
-        for table, hdlr in daemon.table_handler_list:
-            daemon.config_db.subscribe.assert_any_call(table, hdlr)
-        daemon.config_db.pubsub.psubscribe.assert_called_once()
-        assert daemon.config_db.sub_thread.is_alive()
-    finally:
-        stop_reader.set()
-        daemon.stop()
+    for table, hdlr in daemon.table_handler_list:
+        daemon.config_db.subscribe.assert_any_call(table, hdlr)
+    daemon.config_db.pubsub.psubscribe.assert_called_once()
+    assert(daemon.config_db.sub_thread.is_alive() == True)
+    daemon.stop()
     daemon.config_db.pubsub.punsubscribe.assert_called_once()
-    assert not daemon.config_db.sub_thread.is_alive()
+    assert(daemon.config_db.sub_thread.is_alive() == False)
 
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
@@ -685,7 +669,6 @@ def test_evpn_mh_template():
 
     # Type-3 with no es_id and a derived es-id of 0 (Ethernet0) + no mac: nothing emitted.
     assert 'interface Ethernet0' not in out
-
 
 
 def _es_cmd(ifname, *lines):
@@ -1373,3 +1356,22 @@ def test_nht_user_vrf(run_cmd):
     assert sorted(_nht_vtysh_args(run_cmd)) == [
         ['configure terminal', 'vrf Vrf_blue', 'ip nht resolve-via-default'],
         ['configure terminal', 'vrf Vrf_blue', 'ipv6 nht resolve-via-default']]
+
+
+@pytest.mark.parametrize('mode,pfx,af', [('IPv4', '10.0.0.0/24', 'ip'),
+                                         ('IPv6', 'fc00::/64', 'ipv6')])
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_route_map_match_next_hop_set_uses_prefix_set_af(run_cmd, mode, pfx, af):
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    daemon = BGPConfigDaemon()
+    hdlr = dict(daemon.table_handler_list)
+
+    hdlr['PREFIX_SET']('PREFIX_SET', 'NH_SET', {'mode': mode})
+    hdlr['PREFIX']('PREFIX', 'NH_SET|10|%s|exact' % pfx, {'action': 'permit'})
+    run_cmd.reset_mock()
+    hdlr['ROUTE_MAP']('ROUTE_MAP', 'RM_NH|10',
+                      {'route_operation': 'permit', 'match_next_hop_set': 'NH_SET'})
+
+    cmds = [arg for call in run_cmd.call_args_list for arg in call[0][1]]
+    assert 'match %s next-hop prefix-list NH_SET' % af in cmds

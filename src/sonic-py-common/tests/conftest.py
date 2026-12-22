@@ -2,6 +2,7 @@
 
 import os
 import platform
+import stat
 import subprocess
 import sys
 import time
@@ -52,3 +53,35 @@ def legacy_redis(tmp_path):
         client.close()
         server.terminate()
         server.wait(timeout=10)
+
+
+# These unit fixtures exercise real modes and symlinks without requiring chown.
+# The explicit root acceptance files use actual ownership and UID transitions.
+@pytest.fixture
+def root_owned_auth_files(monkeypatch):
+    from sonic_py_common import redis_auth
+
+    original_os = redis_auth.os
+    owners = []
+
+    class FixtureOS:
+        def __getattr__(self, name):
+            return getattr(original_os, name)
+
+        def fstat(self, fd):
+            info = original_os.fstat(fd)
+            path = original_os.readlink('/proc/self/fd/' + str(fd))
+            for directory, owner in reversed(owners):
+                if path == directory or path.startswith(directory + '/'):
+                    values = list(info)
+                    values[stat.ST_UID] = owner
+                    return original_os.stat_result(values)
+            return info
+
+    def register(directory, owner=0):
+        if original_os.geteuid() == 0 and owner == 0:
+            return
+        owners.append((original_os.path.realpath(directory), owner))
+        monkeypatch.setattr(redis_auth, 'os', FixtureOS())
+
+    return register

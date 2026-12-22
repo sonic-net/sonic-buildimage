@@ -40,13 +40,6 @@ def sonic_db_dump_load():
     DUMP = 1
     LOAD = 2
 
-    def initialize_database_config(options):
-        is_multi_asic = multi_asic.is_multi_asic()
-        if options.dbname and not options.netns and is_multi_asic:
-            options.netns = multi_asic.get_current_namespace() or ''
-        if options.netns or is_multi_asic:
-            SonicDBConfig.initializeGlobalConfig()
-
     def options_to_kwargs(options):
         args = {}
         if options.password:
@@ -83,7 +76,8 @@ def sonic_db_dump_load():
         return args
 
     def do_dump(options):
-        initialize_database_config(options)
+        if multi_asic.is_multi_asic():
+            SonicDBConfig.initializeGlobalConfig()
         if options.output:
             output = open(options.output, 'w')
         else:
@@ -98,7 +92,8 @@ def sonic_db_dump_load():
     def do_load(options, args):
         if options.conntype == 'unix_socket' and not options.dbname:
             parser.error('Unix restore requires --dbname')
-        initialize_database_config(options)
+        if multi_asic.is_multi_asic():
+            SonicDBConfig.initializeGlobalConfig()
         kwargs = options_to_kwargs(options)
         unix_socket_path = kwargs.get('unix_socket_path')
         if options.conntype == 'unix_socket' and not unix_socket_path:

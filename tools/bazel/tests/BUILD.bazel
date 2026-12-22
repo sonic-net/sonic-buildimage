@@ -581,11 +581,9 @@ py_test(
         "--component-setup=$(rootpath //src/sonic-py-common:setup.py)",
         "--dependency-wheel=$(rootpath @redis_dump_load//:wheel)",
         "--redis-server=$(rootpath :py_common_redis_runtime)/bin/redis-server",
-        "--redis-wheel=$(rootpath :redis_dump_load_test_wheel)",
     ],
     data = [
         ":py_common_redis_runtime",
-        ":redis_dump_load_test_wheel",
         "//src/sonic-py-common:setup.py",
         "//src/sonic-py-common:test_sources",
         "@redis_dump_load//:wheel",

@@ -115,7 +115,7 @@ stages:
         docker build --tag sonic-redis-auth-ci - <<'DOCKERFILE'
         FROM debian:trixie-20260918@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c
         RUN apt-get update \
-            && apt-get install -y --no-install-recommends jq python3-jinja2 python3-pytest redis-server \
+            && apt-get install -y --no-install-recommends jq python3-jinja2 python3-pytest python3-yaml redis-server \
             && rm -rf /var/lib/apt/lists/*
         DOCKERFILE
 
@@ -148,8 +148,6 @@ stages:
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
-      ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
-        COMMIT_ID: HEAD^2  # Build the integration head, the second parent of the PR merge.
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) BUILD_MULTIASIC_KVM=y INCLUDE_DHCP_SERVER=y ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: vs
@@ -158,15 +156,11 @@ stages:
           asan_image: yes
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
-      ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
-        COMMIT_ID: HEAD^2  # Build the integration head, the second parent of the PR merge.
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: vpp
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
-      ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
-        COMMIT_ID: HEAD^2  # Build the integration head, the second parent of the PR merge.
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=2 ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: alpinevs
@@ -178,8 +172,6 @@ stages:
   jobs:
   - template: .azure-pipelines/azure-pipelines-build.yml
     parameters:
-      ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
-        COMMIT_ID: HEAD^2  # Build the integration head, the second parent of the PR merge.
       buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) ${{ variables.VERSION_CONTROL_OPTIONS }}'
       jobGroups:
       - name: broadcom

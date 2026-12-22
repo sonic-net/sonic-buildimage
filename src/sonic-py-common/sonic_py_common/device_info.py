@@ -1392,8 +1392,8 @@ def get_bmc_build_config():
 
 
 # Check if System fast reboot is enabled.
-def is_fast_reboot_enabled(use_tcp=True):
-    state_db = SonicV2Connector(use_unix_socket_path=not use_tcp, host='127.0.0.1')
+def is_fast_reboot_enabled():
+    state_db = SonicV2Connector(host='127.0.0.1')
     state_db.connect(state_db.STATE_DB, False)
 
     TABLE_NAME_SEPARATOR = '|'

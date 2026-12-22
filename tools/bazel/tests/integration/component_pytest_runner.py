@@ -39,7 +39,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--component-setup", type=Path, required=True)
     parser.add_argument("--redis-server", type=Path)
-    parser.add_argument("--redis-wheel", type=Path)
     parser.add_argument("--models", type=Path)
     parser.add_argument("--yang-config", type=Path)
     parser.add_argument("--cfggen", type=Path)
@@ -53,10 +52,6 @@ def main():
     models = args.models.absolute() if args.models else None
     cfggen = args.cfggen.absolute() if args.cfggen else None
     imports = [os.path.abspath(path) for path in sys.path if path]
-    if args.redis_wheel:
-        # swsssdk also brings a redis-dump-load sdist into the test runfiles.
-        # Run against the same patched wheel used by the image.
-        imports.insert(0, str(args.redis_wheel.absolute()))
     os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     os.environ["PYTHONNOUSERSITE"] = "1"
     # rules_python enables safe-path mode in its launcher. Existing setup.py

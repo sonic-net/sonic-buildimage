@@ -24,7 +24,7 @@ class MarkDhcpPacket(object):
         Initializes the connector during the first call
         """
         if self.config_db_connector is None:
-            self.config_db_connector = swsscommon.ConfigDBConnector(use_unix_socket_path=True)
+            self.config_db_connector = swsscommon.ConfigDBConnector()
             self.config_db_connector.connect()
 
         return self.config_db_connector
