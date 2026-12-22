@@ -347,12 +347,36 @@ class TestSfp:
         mock_read.return_value = (0, None)
         assert sfp.check_eeprom_ready_if_present()
 
-        # Non-zero/non-one sysfs: still check EEPROM readiness
+        # Plugged with error (sysfs 2): treat as ready without reading EEPROM
         mock_read_int.return_value = 2
+        mock_read.reset_mock()
         mock_read.return_value = (None, errno.EIO)
-        assert not sfp.check_eeprom_ready_if_present()
-        mock_read.return_value = (0, None)
         assert sfp.check_eeprom_ready_if_present()
+        mock_read.assert_not_called()
+
+        # Software control checks hw_present: 0 is ready without EEPROM read, 1 checks EEPROM
+        with mock.patch.object(SFP, 'is_sw_control', return_value=True):
+            mock_read_int.reset_mock()
+            mock_read.reset_mock()
+            mock_read_int.return_value = 0
+            mock_read.return_value = (None, errno.EIO)
+            assert sfp.check_eeprom_ready_if_present()
+            mock_read.assert_not_called()
+            assert mock_read_int.call_args == mock.call('/sys/module/sx_core/asic0/module0/hw_present', log_func=None)
+
+            mock_read_int.return_value = 1
+            mock_read.return_value = (None, errno.EIO)
+            assert not sfp.check_eeprom_ready_if_present()
+            mock_read.return_value = (0, None)
+            assert sfp.check_eeprom_ready_if_present()
+
+        # CPO port with present=2 (plugged with error): treat as ready without reading EEPROM
+        cpo = CpoPort(0, 0, 0, 0, asic_id='asic0')
+        cpo.is_sw_control = mock.MagicMock(return_value=False)
+        cpo._read_eeprom = mock.MagicMock(return_value=(None, errno.EIO))
+        mock_read_int.return_value = 2
+        assert cpo.check_eeprom_ready_if_present()
+        cpo._read_eeprom.assert_not_called()
 
     @mock.patch('sonic_platform.utils.read_int_from_file')
     def test_rj45_get_presence(self, mock_read_int):
