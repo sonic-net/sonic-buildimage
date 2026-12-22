@@ -10,7 +10,7 @@ with "Table does not exist", after the slave image has already been built.
 Each module is reported as one of:
   loaded     loaded now, or built into the kernel
   available  shipped for the running kernel but not loaded: fine, the build mounts
-             /lib/modules into the slave and its iptables runs modprobe itself
+             /lib/modules/<release> into the slave and its iptables runs modprobe itself
   missing    not present for the running kernel: it needs a different kernel
   unknown    /lib/modules/<release> is missing, so nothing can be checked;
              usually a kernel upgrade without a reboot
@@ -28,7 +28,7 @@ import sys
 # What loads them, measured with a privileged container whose iptables is legacy:
 #   - ip_tables is the module that serves the iptables socket calls, so the kernel
 #     cannot autoload it on demand. If it is absent the container's iptables runs
-#     modprobe itself, which only works when the host's /lib/modules is visible
+#     modprobe itself, which only works when the host's /lib/modules/<release> is visible
 #     in the container (Makefile.work mounts it). Tested on Arch 7.3 and Ubuntu 24.04
 #     (6.8): both fail with "Table does not exist" without the mount and ip_tables.
 #   - iptable_nat and iptable_filter are autoloaded by the kernel once ip_tables is

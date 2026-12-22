@@ -71,7 +71,7 @@ class ModulesTest(unittest.TestCase):
         return rc, out.getvalue()
 
     def test_available_but_not_loaded_passes(self):
-        # The slave runs modprobe itself against the mounted /lib/modules.
+        # The slave runs modprobe itself against the mounted /lib/modules/<release>.
         self.tree(loaded=pm.REQUIRED[:1], dep=pm.REQUIRED[1:])
         rc, out = self.run_main()
         self.assertEqual(rc, 0)

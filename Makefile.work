@@ -491,12 +491,17 @@ endif
 
 # The slave's dockerd uses iptables-legacy, and iptables loads the xtables kernel modules
 # it needs by running modprobe (kmod is in the slave image). modprobe only finds them if the
-# host's module tree is visible, so mount it. Without this the nested dockerd fails in
-# docker-start with "Table does not exist" on any host that has not loaded ip_tables
+# running kernel's module tree is visible, so mount it. Without this the nested dockerd fails
+# in docker-start with "Table does not exist" on any host that has not loaded ip_tables
 # and iptable_nat itself. Not needed with a native dockerd, which uses the host's iptables.
+#
+# Mount only the running kernel's directory, not all of /lib/modules. The build installs the
+# SONiC kernel package into the slave, and its pre-install script creates its own
+# /lib/modules/<version> directory, which fails if /lib/modules is a read-only mount.
+HOST_KERNEL_RELEASE := $(shell uname -r)
 ifneq ($(strip $(SONIC_CONFIG_USE_NATIVE_DOCKERD_FOR_BUILD)),y)
-ifneq ($(wildcard /lib/modules),)
-	DOCKER_RUN += -v /lib/modules:/lib/modules:ro
+ifneq ($(wildcard /lib/modules/$(HOST_KERNEL_RELEASE)),)
+	DOCKER_RUN += -v /lib/modules/$(HOST_KERNEL_RELEASE):/lib/modules/$(HOST_KERNEL_RELEASE):ro
 endif
 endif
 
