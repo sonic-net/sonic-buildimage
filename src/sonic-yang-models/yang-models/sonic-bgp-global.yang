@@ -23,6 +23,10 @@ module sonic-bgp-global {
         prefix svxlan;
     }
 
+    import sonic-bgp-common {
+        prefix bgpcmn;
+    }
+
     organization
         "SONiC";
 
@@ -120,29 +124,13 @@ module sonic-bgp-global {
                     description "Allow load sharing across routes that have different AS paths (but same length)";
                 }
 
-                leaf graceful_restart_enable {
-                    type boolean;
-                    description "Enable graceful restart";
-                }
+                uses bgpcmn:sonic-bgp-cmn-gr;
+                uses bgpcmn:sonic-bgp-global-gr;
 
                 leaf gr_preserve_fw_state {
                     type boolean;
                     description
                         "Set F-bit indication that FIB is preserved while doing Graceful Restart.";
-                }
-
-                leaf gr_restart_time {
-                    type uint16 {
-                        range "1..3600";
-                    }
-                    description "Set the time to wait to delete stale routes before a BGP open message is received";
-                }
-
-                leaf gr_stale_routes_time {
-                    type uint16 {
-                        range "1..3600";
-                    }
-                    description "Set the max time to hold onto restarting peer's stale paths";
                 }
 
                 leaf external_compare_router_id {
@@ -198,7 +186,7 @@ module sonic-bgp-global {
 
                 leaf max_dynamic_neighbors {
                     type uint16 {
-                        range 1..5000;
+                        range 1..65535;
                     }
                     description
                         "Maximum number of BGP dynamic neighbors that can be created.";
@@ -206,7 +194,7 @@ module sonic-bgp-global {
 
                 leaf read_quanta {
                     type uint8 {
-                        range 1..10;
+                        range 1..20;
                     }
                     description
                         "This indicates how many packets to read from peer socket per I/O cycle";
@@ -214,7 +202,7 @@ module sonic-bgp-global {
 
                 leaf write_quanta {
                     type uint8 {
-                        range 1..10;
+                        range 1..64;
                     }
                     description
                         "This indicates how many packets to write to peer socket per run";
@@ -434,6 +422,9 @@ module sonic-bgp-global {
                     type uint8 {
                         range "1..255";
                     }
+                    must "../ibgp_route_distance and ../local_route_distance" {
+                        error-message "All three route distances (ebgp, ibgp, local) must be configured together";
+                    }
                     description "Distance for routes external to the AS";
                 }
 
@@ -441,12 +432,18 @@ module sonic-bgp-global {
                     type uint8 {
                         range "1..255";
                     }
+                    must "../ebgp_route_distance and ../local_route_distance" {
+                        error-message "All three route distances (ebgp, ibgp, local) must be configured together";
+                    }
                     description "Distance for routes internal to the AS";
                 }
 
                 leaf local_route_distance {
                     type uint8 {
                         range "1..255";
+                    }
+                    must "../ebgp_route_distance and ../ibgp_route_distance" {
+                        error-message "All three route distances (ebgp, ibgp, local) must be configured together";
                     }
                     description "Distance for local routes";
                 }
@@ -473,6 +470,9 @@ module sonic-bgp-global {
 
                 leaf route_flap_dampen_reuse_threshold {
                     must "current()/../afi_safi = 'ipv4_unicast'" { error-message "Route flap dampening is supported only for IPv4 address family!"; }
+                    must "../route_flap_dampen_half_life and ../route_flap_dampen_suppress_threshold and ../route_flap_dampen_max_suppress" {
+                        error-message "half_life, reuse_threshold, suppress_threshold, and max_suppress must be configured together";
+                    }
                     type uint16 {
                         range "1..20000";
                     }
@@ -481,6 +481,9 @@ module sonic-bgp-global {
 
                 leaf route_flap_dampen_suppress_threshold {
                     must "current()/../afi_safi = 'ipv4_unicast'" { error-message "Route flap dampening is supported only for IPv4 address family!"; }
+                    must "../route_flap_dampen_half_life and ../route_flap_dampen_reuse_threshold and ../route_flap_dampen_max_suppress" {
+                        error-message "half_life, reuse_threshold, suppress_threshold, and max_suppress must be configured together";
+                    }
                     type uint16 {
                         range "1..20000";
                     }
@@ -489,10 +492,45 @@ module sonic-bgp-global {
 
                 leaf route_flap_dampen_max_suppress {
                     must "current()/../afi_safi = 'ipv4_unicast'" { error-message "Route flap dampening is supported only for IPv4 address family!"; }
+                    must "../route_flap_dampen_half_life and ../route_flap_dampen_reuse_threshold and ../route_flap_dampen_suppress_threshold" {
+                        error-message "half_life, reuse_threshold, suppress_threshold, and max_suppress must be configured together";
+                    }
                     type uint8 {
                         range "1..255";
                     }
                     description "Maximum duration to suppress a stable route";
+                }
+
+                leaf redistribute_connected {
+                    must "current()/../afi_safi = 'ipv4_unicast' or "
+                       + "current()/../afi_safi = 'ipv6_unicast'" {
+                        error-message
+                            "redistribute_connected is only valid under "
+                          + "ipv4_unicast or ipv6_unicast address-family";
+                    }
+                    type boolean;
+                    description
+                        "Redistribute directly-connected routes into BGP for
+                         the corresponding unicast address family. Legacy
+                         CONFIG_DB knob; prefer the ROUTE_REDISTRIBUTE table
+                         (sonic-route-common.yang) for new configurations.";
+                }
+
+                leaf redistribute_static_rmap {
+                    must "current()/../afi_safi = 'ipv4_unicast' or "
+                       + "current()/../afi_safi = 'ipv6_unicast'" {
+                        error-message
+                            "redistribute_static_rmap is only valid under "
+                          + "ipv4_unicast or ipv6_unicast address-family";
+                    }
+                    type leafref {
+                        path "/rmap:sonic-route-map/rmap:ROUTE_MAP_SET/"
+                           + "rmap:ROUTE_MAP_SET_LIST/rmap:name";
+                    }
+                    description
+                        "Redistribute static routes into BGP, filtered by the
+                         named route-map. Legacy CONFIG_DB knob; prefer the
+                         ROUTE_REDISTRIBUTE table for new configurations.";
                 }
 
                 leaf use_es_l3nhg {
