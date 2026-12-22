@@ -153,6 +153,40 @@ class TimingTests(unittest.TestCase):
         value = job()
         value["steps"][0]["name"] = "Build the VS image and both OCI container variants"
         self.assertEqual(collector.normalize_job(value, REPO, 10)["image_build_seconds"], 600)
+
+    def test_optional_job_labels_preserve_classification_and_timings(self):
+        for name, kind in (
+            ("VS installer in SONiC slave (AMD64)", "make-vs"),
+            ("Bazel VS installer (AMD64)", "bazel-vs"),
+            ("Container archive (AMD64)", "container"),
+            ("Container archive (ARM64)", "container"),
+            ("Something containing VS", "other"),
+        ):
+            with self.subTest(name=name):
+                value = dict(job(), name=name)
+                original = collector.normalize_job(value, REPO, 10)
+                labeled = collector.normalize_job(dict(value, name="[OPTIONAL] " + name), REPO, 10)
+                self.assertEqual(labeled["kind"], kind)
+                self.assertEqual(labeled["name"], "[OPTIONAL] " + name)
+                self.assertEqual(labeled, dict(original, name="[OPTIONAL] " + name))
+                self.assertEqual(labeled["image_build_seconds"], 600 if kind in ("make-vs", "bazel-vs") else None)
+
+    def test_optional_installer_label_preserves_upload_phase(self):
+        for name in (
+            "Publish the installer and matching container archives",
+            "Preserve build receipts",
+            "Preserve VS image build profiles, timings and Make logs",
+            "Preserve VS Bazel profiles, timings and Make logs",
+        ):
+            with self.subTest(step=name):
+                value = dict(job(), name="VS installer in SONiC slave (AMD64)")
+                value["steps"][0]["name"] = name
+                original = collector.normalize_job(value, REPO, 10)
+                labeled = collector.normalize_job(dict(value, name="[OPTIONAL] " + value["name"]), REPO, 10)
+                self.assertEqual(labeled, dict(original, name="[OPTIONAL] " + value["name"]))
+                self.assertEqual(labeled["steps"][0]["phase"], "upload")
+                self.assertEqual(labeled["phases"]["upload"], 600)
+
     def test_current_vs_and_oci_step_preserves_image_outcomes(self):
         for conclusion in ("success", "failure", "cancelled", "skipped"):
             with self.subTest(conclusion=conclusion):

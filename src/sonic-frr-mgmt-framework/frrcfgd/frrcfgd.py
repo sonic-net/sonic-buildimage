@@ -103,6 +103,8 @@ class BgpdClientMgr(threading.Thread):
             'BGP_GLOBALS_EVPN_VNI': ['bgpd'],
             'BGP_GLOBALS_EVPN_RT': ['bgpd'],
             'BGP_GLOBALS_EVPN_VNI_RT': ['bgpd'],
+            'EVPN_ETHERNET_SEGMENT': ['mgmtd'],
+            'EVPN_MH_GLOBAL': ['zebra'],
             'BFD_PEER': ['bfdd'],
             'BFD_PEER_SINGLE_HOP': ['bfdd'],
             'BFD_PEER_MULTI_HOP': ['bfdd'],
@@ -116,13 +118,22 @@ class BgpdClientMgr(threading.Thread):
             'OSPFV2_INTERFACE': ['ospfd'],
             'OSPFV2_ROUTER_PASSIVE_INTERFACE': ['ospfd'],
             'STATIC_ROUTE': ['mgmtd'],
+            'NEXTHOP_TRACKING': ['mgmtd'],
             'PIM_GLOBALS': ['pimd'],
             'PIM_INTERFACE': ['pimd'],
             'IGMP_INTERFACE': ['pimd'],
             'IGMP_INTERFACE_QUERY': ['pimd'],
             'SRV6_MY_LOCATORS': ['zebra'],
             'SRV6_MY_SOURCE': ['zebra'],
-            'SRV6_MY_SIDS': ['mgmtd']
+            'SRV6_MY_SIDS': ['mgmtd'],
+            'INTERFACE': ['mgmtd'],
+            'PORTCHANNEL_INTERFACE': ['mgmtd'],
+            'VLAN_INTERFACE': ['mgmtd'],
+            'VLAN_SUB_INTERFACE': ['mgmtd'],
+            'INTERFACE_ND_PREFIX': ['mgmtd'],
+            'PORTCHANNEL_INTERFACE_ND_PREFIX': ['mgmtd'],
+            'VLAN_INTERFACE_ND_PREFIX': ['mgmtd'],
+            'VLAN_SUB_INTERFACE_ND_PREFIX': ['mgmtd']
 
     }
     VTYSH_CMD_DAEMON = [(r'show (ip|ipv6) route($|\s+\S+)', ['zebra']),
@@ -413,6 +424,31 @@ def get_command_cmn(daemon, cmd_str, op, st_idx, vals, bool_values):
             continue
         cmd_args.append(CommandArgument(daemon, cmd_enable, vals[idx]))
     return [cmd_str.format(*cmd_args, no = CommandArgument(daemon, cmd_enable))]
+
+# Same tokens the zebra ND Jinja macros accept via `| lower in [...]`.
+ND_BOOL_TRUE_VALUES = ('true', 'on', 'enabled', '1')
+ND_BOOL_FALSE_VALUES = ('false', 'off', 'disabled', '0')
+
+
+def is_nd_bool_true(val):
+    return str(val).lower() in ND_BOOL_TRUE_VALUES
+
+
+def is_nd_bool_false(val):
+    return str(val).lower() in ND_BOOL_FALSE_VALUES
+
+
+def get_command_nd_bool(daemon, cmd_str, op, st_idx, vals, bool_values):
+    """Normalize Jinja-style ND booleans onto the key_map true/false tokens."""
+    vals = list(vals)
+    if op != CachedDataWithOp.OP_DELETE and bool_values is not None and len(vals) > st_idx:
+        chk_val = vals[st_idx]
+        if type(chk_val) is not dict:
+            if is_nd_bool_true(chk_val):
+                vals[st_idx] = bool_values[0]
+            elif is_nd_bool_false(chk_val):
+                vals[st_idx] = bool_values[1]
+    return get_command_cmn(daemon, cmd_str, op, st_idx, vals, bool_values)
 
 
 def hdl_set_extcomm(daemon, cmd_str, op, st_idx, args, is_inline):
@@ -1455,6 +1491,23 @@ def hdl_static_route(daemon, cmd_str, op, st_idx, args, data):
     daemon.upd_nh_set = ip_nh_set
     return cmd_list
 
+def hdl_nht_resolve(daemon, cmd_str, op, st_idx, args, data):
+    vrf, value = args[0], args[1]
+    if op == CachedDataWithOp.OP_DELETE:
+        # Same defaults as zebra.interfaces.conf.j2 renders at boot; other VRFs keep zebra's default.
+        if vrf != daemon.DEFAULT_VRF:
+            enable = True
+        elif data == 'ipv4':
+            enable = getattr(daemon, 'metadata_cloudtype', '') != 'public'
+        else:
+            enable = False
+    elif value in ('true', 'false'):
+        enable = value == 'true'
+    else:
+        syslog.syslog(syslog.LOG_ERR, 'invalid {}_resolve_via_default value {}'.format(data, value))
+        return None
+    return [cmd_str.format(no = CommandArgument(daemon, enable))]
+
 def hdl_admin_status(daemon, cmd_str, op, st_idx, args, data):
     if len(args) < 1:
         return None
@@ -1858,7 +1911,7 @@ class BGPConfigDaemon:
                          (['dad-max-moves',
                             'dad-time'],                                 '{no:no-prefix}dup-addr-detection max-moves {} time {}'),
                          ('dad-freeze',                                   '{no:no-prefix}dup-addr-detection freeze {}'),
-                         ('route-distinguisher',                         '{no:no-prefix}rd {}'),
+                         ('use_es_l3nhg',                                '{no:no-prefix}use-es-l3nhg', ['true', 'false', True]),
                          ('import-rts',                                  '{no:no-prefix}route-target import {}', hdl_import_list),
                          ('export-rts',                                  '{no:no-prefix}route-target export {}', hdl_export_list),
                          ('import_vrf',                                 '{no:no-prefix}import vrf {}'),
@@ -1933,7 +1986,7 @@ class BGPConfigDaemon:
                          ('match_tag',                      '{no:no-prefix}match tag {}'),
                          ('match_protocol',                 '[zebra]{no:no-prefix}match source-protocol {:src-proto}'),
                          ('match_next_hop_set|ipv4',        '{no:no-prefix}match ip next-hop prefix-list {}'),
-                         ('match_next_hop_set|ipv6',        '{no:no-prefix}match ip next-hop prefix-list {}'), #match ipv6 next-hop prefix-list not suppported by frr
+                         ('match_next_hop_set|ipv6',        '{no:no-prefix}match ipv6 next-hop prefix-list {}'),
                          ('match_med',                      '{no:no-prefix}match metric {}'),
                          ('match_origin',                   '[bgpd]{no:no-prefix}match origin {:tolower}'),
                          ('match_local_pref',               '[bgpd]{no:no-prefix}match local-preference {}'),
@@ -1990,6 +2043,10 @@ class BGPConfigDaemon:
                                ('route-distinguisher',                         '{no:no-prefix}rd {}'),
                                ('import-rts',                                  '{no:no-prefix}route-target import {}', hdl_import_list),
                                ('export-rts',                                  '{no:no-prefix}route-target export {}', hdl_export_list)]
+
+    evpn_mh_global_key_map = [('startup_delay',  '{no:no-prefix}evpn mh startup-delay {}'),
+                              ('mac_holdtime',   '{no:no-prefix}evpn mh mac-holdtime {}'),
+                              ('neigh_holdtime', '{no:no-prefix}evpn mh neigh-holdtime {}')]
 
     ospfv2_global_key_map = [('enable',                        '{no:no-prefix}'),
                              ('auto-cost-reference-bandwidth', '{no:no-prefix}auto-cost reference-bandwidth {}'),
@@ -2054,10 +2111,26 @@ class BGPConfigDaemon:
                              ('retransmission-interval', '{}ip ospf retransmit-interval {} {}', handle_ospf_if_common),
                              ('transmit-delay', '{}ip ospf transmit-delay {} {}', handle_ospf_if_common),
                            ]
+    ipv6_nd_interface_key_map = [
+                             ('nd_reachable_time',      '{no:no-prefix}ipv6 nd reachable-time {}'),
+                             ('nd_managed_config_flag',        '{no:no-prefix}ipv6 nd managed-config-flag', get_command_nd_bool, ['true', 'false']),
+                             ('nd_other_config_flag',          '{no:no-prefix}ipv6 nd other-config-flag',   get_command_nd_bool, ['true', 'false']),
+                             ('nd_ra_lifetime',            '{no:no-prefix}ipv6 nd ra-lifetime {}'),
+                             ('nd_ra_hop_limit',           '{no:no-prefix}ipv6 nd ra-hop-limit {}'),
+                             ('nd_ra_retrans_interval',    '{no:no-prefix}ipv6 nd ra-retrans-interval {}'),
+                             ('nd_router_preference',   '{no:no-prefix}ipv6 nd router-preference {}'),
+                             ('nd_mtu',                 '{no:no-prefix}ipv6 nd mtu {}'),
+                             ('nd_adv_interval_option', '{no:no-prefix}ipv6 nd adv-interval-option', get_command_nd_bool, ['true', 'false']),
+                             ('nd_ra_fast_retrans',        '{no:no-prefix}ipv6 nd ra-fast-retrans', get_command_nd_bool, ['true', 'false', True]),
+                             ('nd_suppress_ra',         '{no:no-prefix}ipv6 nd suppress-ra', get_command_nd_bool, ['true', 'false', True]),
+                           ]
     static_route_map = [(['ip_prefix|ipv4', '++blackhole', '++nexthop', '++ifname', '++track', '++tag', '++distance', '++nexthop-vrf'],
                          '{no:no-prefix}ip route {} {:blackhole} {} {} {:track} {:nh-tag} {} {:nh-vrf}', hdl_static_route, socket.AF_INET),
                         (['ip_prefix|ipv6', '++blackhole', '++nexthop', '++ifname', '++track', '++tag', '++distance', '++nexthop-vrf'],
                          '{no:no-prefix}ipv6 route {} {:blackhole} {} {} {:track} {:nh-tag} {} {:nh-vrf} ', hdl_static_route, socket.AF_INET6)]
+    nht_key_map = [('ipv4_resolve_via_default', '{no:no-prefix}ip nht resolve-via-default', hdl_nht_resolve, 'ipv4'),
+                   ('ipv6_resolve_via_default', '{no:no-prefix}ipv6 nht resolve-via-default', hdl_nht_resolve, 'ipv6')]
+
     pim_interface_key_map = [('mode', '{no:no-prefix}ip pim', ['sm','']),
                              ('dr-priority', '{no:no-prefix}ip pim drpriority {}'),
                              ('hello-interval', '{no:no-prefix}ip pim hello {:pim_hello_parms}',
@@ -2120,6 +2193,7 @@ class BGPConfigDaemon:
                       'BGP_GLOBALS_AF_AGGREGATE_ADDR':  af_aggregate_key_map,
                       'BGP_GLOBALS_AF_NETWORK':         af_network_key_map,
                       'BGP_GLOBALS_EVPN_VNI':           global_evpn_vni_key_map,
+                      'EVPN_MH_GLOBAL':                 evpn_mh_global_key_map,
                       'BFD_PEER_SINGLE_HOP':            bfd_peer_shop_key_map,
                       'BFD_PEER_MULTI_HOP':             bfd_peer_mhop_key_map,
                       'IP_SLA':                         ip_sla_key_map,
@@ -2129,10 +2203,15 @@ class BGPConfigDaemon:
                       'OSPFV2_ROUTER_AREA_POLICY_ADDRESS_RANGE':ospfv2_area_range_key_map,
                       'OSPFV2_INTERFACE':               ospfv2_interface_key_map,
                       'STATIC_ROUTE':                   static_route_map,
+                      'NEXTHOP_TRACKING':               nht_key_map,
                       'PIM_GLOBALS':                    pim_global_key_map,
                       'PIM_INTERFACE':                  pim_interface_key_map,
                       'IGMP_INTERFACE':                 igmp_mcast_grp_key_map,
                       'IGMP_INTERFACE_QUERY':           igmp_interface_config_key_map,
+                      'INTERFACE':                      ipv6_nd_interface_key_map,
+                      'PORTCHANNEL_INTERFACE':          ipv6_nd_interface_key_map,
+                      'VLAN_INTERFACE':                 ipv6_nd_interface_key_map,
+                      'VLAN_SUB_INTERFACE':             ipv6_nd_interface_key_map,
     }
 
     vrf_tables = {'BGP_GLOBALS', 'BGP_GLOBALS_AF',
@@ -2354,6 +2433,7 @@ class BGPConfigDaemon:
             self.metadata_asn = db_entry['bgp_asn']
         else:
             self.metadata_asn = None
+        self.metadata_cloudtype = (db_entry.get('cloudtype') or '').lower()
         if 'docker_routing_config_mode' in db_entry:
             self.config_mode = db_entry['docker_routing_config_mode']
         else:
@@ -2511,6 +2591,8 @@ class BGPConfigDaemon:
             ('BGP_GLOBALS_EVPN_VNI', self.bgp_table_handler_common),
             ('BGP_GLOBALS_EVPN_RT', self.bgp_table_handler_common),
             ('BGP_GLOBALS_EVPN_VNI_RT', self.bgp_table_handler_common),
+            ('EVPN_ETHERNET_SEGMENT', self.bgp_table_handler_common),
+            ('EVPN_MH_GLOBAL', self.bgp_table_handler_common),
             ('BFD_PEER', self.bfd_handler),
             ('NEIGHBOR_SET', self.bgp_table_handler_common),
             ('NEXTHOP_SET', self.bgp_table_handler_common),
@@ -2531,6 +2613,7 @@ class BGPConfigDaemon:
             ('OSPFV2_INTERFACE', self.bgp_table_handler_common),
             ('OSPFV2_ROUTER_PASSIVE_INTERFACE', self.bgp_table_handler_common),
             ('STATIC_ROUTE', self.bgp_table_handler_common),
+            ('NEXTHOP_TRACKING', self.bgp_table_handler_common),
             ('PIM_GLOBALS', self.bgp_table_handler_common),
             ('PIM_INTERFACE', self.bgp_table_handler_common),
             ('IGMP_INTERFACE', self.bgp_table_handler_common),
@@ -2538,22 +2621,69 @@ class BGPConfigDaemon:
             ('SRV6_MY_LOCATORS', self.bgp_table_handler_common),
             ('SRV6_MY_SOURCE', self.bgp_table_handler_common),
             ('SRV6_MY_SIDS', self.bgp_table_handler_common),
+            ('INTERFACE', self.bgp_table_handler_common),
+            ('PORTCHANNEL_INTERFACE', self.bgp_table_handler_common),
+            ('VLAN_INTERFACE', self.bgp_table_handler_common),
+            ('VLAN_SUB_INTERFACE', self.bgp_table_handler_common),
+            ('INTERFACE_ND_PREFIX', self.bgp_table_handler_common),
+            ('PORTCHANNEL_INTERFACE_ND_PREFIX', self.bgp_table_handler_common),
+            ('VLAN_INTERFACE_ND_PREFIX', self.bgp_table_handler_common),
+            ('VLAN_SUB_INTERFACE_ND_PREFIX', self.bgp_table_handler_common),
         ]
         self.bgp_message = queue.Queue(0)
+        # EVPN_ETHERNET_SEGMENT interfaces whose ES config FRR refused.
+        self.evpn_es_pending = set()
+        # Type-3 ES interfaces taking es-sys-mac from PORTCHANNEL -> the system_mac last used.
+        self.evpn_es_pc_mac = {}
         self.table_data_cache = self.config_db.get_table_data([tbl for tbl, _ in self.table_handler_list])
         syslog.syslog(syslog.LOG_DEBUG, 'Init Cached DB data')
         for key, entry in self.table_data_cache.items():
             syslog.syslog(syslog.LOG_DEBUG, '  %-20s : %s' % (key, entry))
-        if self.config_mode == "unified" and self.use_template_render_for_restore == 'false':
+        # FRR's ESs, whether rendered from the template or replayed, start from these values.
+        for ifname, es_row in self.config_db.get_table('EVPN_ETHERNET_SEGMENT').items():
+            if es_row.get('type') == 'TYPE_3_MAC_BASED' and not es_row.get('es_sys_mac'):
+                pc_entry = self.config_db.get_entry('PORTCHANNEL', ifname) or {}
+                self.evpn_es_pc_mac[ifname] = pc_entry.get('system_mac', '').lower()
+        # True only while CONFIG_DB is replayed into FRR, which may already hold that config.
+        self._replaying = self.config_mode == "unified" and self.use_template_render_for_restore == 'false'
+        if self._replaying:
             for table, _ in self.table_handler_list:
                 table_list = self.config_db.get_table(table)
                 for key, data in table_list.items():
                     syslog.syslog(syslog.LOG_DEBUG, 'config replay for table {} key {}'.format(table, key))
                     self.__replay_table_entry(table, key, data)
+        self._replaying = False
+
+    def __queue_evpn_es(self, ifname):
+        entry = self.config_db.get_entry('EVPN_ETHERNET_SEGMENT', ifname)
+        if not entry:
+            return
+        upd_data = {k: CachedDataWithOp(v, CachedDataWithOp.OP_ADD) for k, v in entry.items()}
+        self.bgp_message.put((ifname, False, 'EVPN_ETHERNET_SEGMENT', upd_data))
+
+    def __retry_evpn_es(self, done_ifname):
+        """An ES was removed or changed on done_ifname, so an ESI it held may be free again."""
+        for ifname in sorted(self.evpn_es_pending - {done_ifname}):
+            self.evpn_es_pending.discard(ifname)
+            self.__queue_evpn_es(ifname)
+
+    def portchannel_handler(self, table, key, data):
+        """Re-apply a Type-3 ES whose es-sys-mac comes from this PortChannel's system_mac."""
+        if key not in self.evpn_es_pc_mac:
+            return
+        if (data or {}).get('system_mac', '').lower() == self.evpn_es_pc_mac[key]:
+            return
+        self.__queue_evpn_es(key)
+        upd_data_list = []
+        self.__update_bgp(upd_data_list)
+        for table1, key1, data1 in upd_data_list:
+            self.__update_cache_data(ExtConfigDBConnector.get_table_key(table1, key1), data1)
 
     def subscribe_all(self):
         for table, hdlr in self.table_handler_list:
             self.config_db.subscribe(table, hdlr)
+        # Not in table_handler_list: only system_mac matters here, and the ES handler reads it on replay.
+        self.config_db.subscribe('PORTCHANNEL', self.portchannel_handler)
 
     @staticmethod
     def __run_command(table, command, daemons = None):
@@ -2563,6 +2693,7 @@ class BGPConfigDaemon:
         if key != 'localhost':
             syslog.syslog(syslog.LOG_DEBUG, 'not localhost data update')
             return
+        self.metadata_cloudtype = ((data or {}).get('cloudtype') or '').lower()
         if data is None or 'bgp_asn' not in data:
             self.metadata_asn = None
         elif self.__bgp_asn_is_valid(data['bgp_asn']):
@@ -2978,8 +3109,10 @@ class BGPConfigDaemon:
                 cmd_prefix = ['configure terminal',
                               'router bgp {} vrf {}'.format(local_asn, vrf),
                               'address-family {} {}'.format(af, ip_type)]
-                if not key_map.run_command(self, table, data, cmd_prefix):
+                rd_ok = af != 'l2vpn' or self.__set_evpn_rd(table, data, cmd_prefix)
+                if not key_map.run_command(self, table, data, cmd_prefix) or not rd_ok:
                     syslog.syslog(syslog.LOG_ERR, 'failed running BGP global AF config command')
+                    self.tmp_cache_key = ''
                     continue
                 self.tmp_cache_key = ''
             elif table == 'BGP_GLOBALS_LISTEN_PREFIX':
@@ -3267,7 +3400,7 @@ class BGPConfigDaemon:
                        '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
                        '-c', 'address-family {} {}'.format(af, ip_type),
                        '-c', '{}route-target {} {}'.format(nostr, data['route-target-type'].data, rt)]
-                cache_tbl_key = 'BGP_GLOBALS_EVPN_RT&&{}|L2VPN_EVPN|{}'.format(vrf, rt)
+                cache_tbl_key = 'BGP_GLOBALS_EVPN_RT&&{}|{}|{}'.format(vrf, af_type, rt)
                 if not del_table and cache_tbl_key in self.table_data_cache.keys():
                     new_rttype = data['route-target-type'].data
                     cache_tbl_data = self.table_data_cache[cache_tbl_key]
@@ -3294,7 +3427,7 @@ class BGPConfigDaemon:
                        '-c', 'address-family {} {}'.format(af, ip_type),
                        '-c', 'vni {}'.format(vni),
                        '-c', '{}route-target {} {}'.format(nostr, data['route-target-type'].data, rt)]
-                cache_tbl_key = 'BGP_GLOBALS_EVPN_VNI_RT&&{}|L2VPN_EVPN|{}|{}'.format(vrf, vni, rt)
+                cache_tbl_key = 'BGP_GLOBALS_EVPN_VNI_RT&&{}|{}|{}|{}'.format(vrf, af_type, vni, rt)
                 if not del_table and cache_tbl_key in self.table_data_cache.keys():
                     new_rttype = data['route-target-type'].data
                     cache_tbl_data = self.table_data_cache[cache_tbl_key]
@@ -3311,6 +3444,106 @@ class BGPConfigDaemon:
                     continue
                 else:
                     data['route-target-type'].status = CachedDataWithOp.STAT_SUCC
+            elif table == 'EVPN_MH_GLOBAL':
+                cmd_prefix = ['configure terminal']
+                if not key_map.run_command(self, table, data, cmd_prefix):
+                    syslog.syslog(syslog.LOG_ERR, 'failed running EVPN MH global config command')
+                    continue
+            elif table == 'EVPN_ETHERNET_SEGMENT':
+                ifname = prefix
+                intf_cmd = 'interface {}'.format(ifname)
+                entry = {} if del_table else self.config_db.get_entry('EVPN_ETHERNET_SEGMENT', ifname)
+
+                # Tear the ES down only when its identity changed; a df_pref-only update must not.
+                changed = set(f for f, dval in data.items()
+                              if isinstance(dval, CachedDataWithOp) and dval.op != CachedDataWithOp.OP_NONE)
+                identity_changed = del_table or bool(changed - {'df_pref'})
+                es_cache_key = ExtConfigDBConnector.get_table_key(table, ifname)
+                had_es = bool(self.table_data_cache.get(es_cache_key))
+
+                es_type = entry.get('type', '')
+                esi     = entry.get('esi', '')
+                es_id   = ''
+                es_sys_mac = ''
+                pc_mac  = None
+                if es_type == 'TYPE_0_OPERATOR_CONFIGURED' and esi and esi != 'AUTO':
+                    es_id = esi
+                elif es_type == 'TYPE_3_MAC_BASED':
+                    es_id = entry.get('es_id', '')
+                    if not es_id:
+                        m = re.search(r'(\d+)$', ifname)
+                        if m and 1 <= int(m.group(1)) <= 16777215:
+                            es_id = str(int(m.group(1)))
+                    es_sys_mac = entry.get('es_sys_mac', '')
+                    if not es_sys_mac:
+                        pc_entry = self.config_db.get_entry('PORTCHANNEL', ifname)
+                        if pc_entry and 'system_mac' in pc_entry:
+                            es_sys_mac = pc_entry['system_mac']
+                        pc_mac = es_sys_mac
+
+                if es_type == 'TYPE_3_MAC_BASED':
+                    es_valid = bool(es_id) and bool(es_sys_mac)
+                else:
+                    es_valid = bool(es_id)
+
+                command = ['vtysh', '-c', 'configure terminal', '-c', intf_cmd]
+                emitted = False
+                es_applied = False
+                # A replay may find the ES already live; the adds replace it in place, the clears would flap it.
+                readd = self._replaying and es_valid
+                if identity_changed:
+                    if not readd:
+                        command += ['-c', 'no evpn mh es-sys-mac',
+                                    '-c', 'no evpn mh es-df-pref',
+                                    '-c', 'no evpn mh es-id']
+                    emitted = True
+                    if es_valid:
+                        command += ['-c', 'evpn mh es-id {}'.format(es_id)]
+                        if es_sys_mac:
+                            command += ['-c', 'evpn mh es-sys-mac {}'.format(es_sys_mac)]
+                        es_applied = True
+                    elif es_type == 'TYPE_3_MAC_BASED':
+                        syslog.syslog(syslog.LOG_WARNING,
+                            'EVPN ES {}: Type-3 ES not created; es-id ({}) and es-sys-mac ({}) '
+                            'both required (set PORTCHANNEL.system_mac and es_id, or use a '
+                            'numbered interface)'.format(ifname, es_id or 'unset', es_sys_mac or 'unset'))
+
+                # DF preference applied as a delta so a df_pref-only change is non-disruptive.
+                df_pref = entry.get('df_pref', '')
+                if es_valid and (identity_changed or 'df_pref' in changed):
+                    if df_pref and str(df_pref) != '32767':
+                        command += ['-c', 'evpn mh es-df-pref {}'.format(df_pref)]
+                    elif not identity_changed or readd:
+                        command += ['-c', 'no evpn mh es-df-pref']
+                    emitted = True
+                    es_applied = True
+
+                if not emitted:
+                    continue
+                if not self.__run_command(table, command):
+                    syslog.syslog(syslog.LOG_ERR, 'failed running EVPN ethernet segment config command')
+                    if identity_changed and not del_table:
+                        # zebra refuses an ESI another interface holds. The clears ran, so drop the
+                        # cached row; the row is retried when another ES is removed or re-identified.
+                        self.evpn_es_pending.add(ifname)
+                        self.table_data_cache.pop(es_cache_key, None)
+                    continue
+                self.evpn_es_pending.discard(ifname)
+                if identity_changed:
+                    # The PortChannel system_mac this ES now uses, if it takes one.
+                    if pc_mac is None:
+                        self.evpn_es_pc_mac.pop(ifname, None)
+                    else:
+                        self.evpn_es_pc_mac[ifname] = pc_mac.lower()
+                if identity_changed and had_es:
+                    self.__retry_evpn_es(ifname)
+                # Mark applied only when the ES was programmed; a skipped Type-3 is re-evaluated
+                # when its row or its PortChannel system_mac changes.
+                if del_table or es_applied:
+                    for _, dval in data.items():
+                        if isinstance(dval, CachedDataWithOp):
+                            dval.status = CachedDataWithOp.STAT_SUCC
+
             elif table == 'ROUTE_MAP':
                 map_name = prefix
                 seq_no = key
@@ -3974,6 +4207,15 @@ class BGPConfigDaemon:
                     syslog.syslog(syslog.LOG_ERR, 'failed running static route config command')
                     continue
                 self.static_route_list.setdefault(vrf, {})[key] = self.upd_nh_set
+            elif table == 'NEXTHOP_TRACKING':
+                vrf = prefix
+                cmd_prefix = ['configure terminal']
+                if vrf != self.DEFAULT_VRF:
+                    cmd_prefix.append('vrf {}'.format(vrf))
+                syslog.syslog(syslog.LOG_INFO, 'Set next-hop tracking resolve-via-default for VRF {}'.format(vrf))
+                if not key_map.run_command(self, table, data, cmd_prefix, vrf):
+                    syslog.syslog(syslog.LOG_ERR, 'failed running NHT config command')
+                    continue
             elif table == 'PIM_INTERFACE':
 
                 vrf = prefix
@@ -4006,6 +4248,32 @@ class BGPConfigDaemon:
                     if not key_map.run_command(self, table, data, cmd_prefix):
                         syslog.syslog(syslog.LOG_ERR, 'failed running PIM config command')
                         continue
+
+            elif table in ('INTERFACE', 'PORTCHANNEL_INTERFACE', 'VLAN_INTERFACE',
+                           'VLAN_SUB_INTERFACE'):
+                if_name = prefix
+                if key is not None:
+                    continue
+                lifetime_first = self.ipv6_nd_lifetime_first(table, if_name, data, del_table)
+                if not lifetime_first:
+                    self.handle_ipv6_nd_ra_interval(table, if_name, data, del_table)
+                cmd_prefix = ['configure terminal', 'interface {}'.format(if_name)]
+                success = key_map.run_command(self, table, data, cmd_prefix)
+                if lifetime_first:
+                    self.handle_ipv6_nd_ra_interval(table, if_name, data, del_table)
+                if not success:
+                    syslog.syslog(syslog.LOG_ERR, 'failed running IPv6 ND config command')
+                    continue
+
+            elif table in ('INTERFACE_ND_PREFIX', 'PORTCHANNEL_INTERFACE_ND_PREFIX',
+                           'VLAN_INTERFACE_ND_PREFIX', 'VLAN_SUB_INTERFACE_ND_PREFIX'):
+                if_name = prefix
+                if key is None:
+                    syslog.syslog(syslog.LOG_ERR,
+                                  '{} row for {} has no prefix key'.format(table, if_name))
+                    continue
+                self.handle_ipv6_nd_prefix(table, if_name, key, data, del_table)
+                continue
 
             elif table == 'PIM_GLOBALS':
 
@@ -4057,6 +4325,35 @@ class BGPConfigDaemon:
                     syslog.syslog(syslog.LOG_ERR, 'failed running ip igmp interface config command')
                     continue
 
+
+    def __set_evpn_rd(self, table, data, cmd_prefix):
+        # evpn_rd and route-distinguisher both map to FRR 'rd', and under l2vpn evpn a
+        # 'no rd <value>' that doesn't match the configured RD is rejected, so apply the
+        # effective RD once.
+        fields = ('evpn_rd', 'route-distinguisher')
+        if not any(f in data and data[f].op != CachedDataWithOp.OP_NONE for f in fields):
+            return True
+        cached = self.table_data_cache.get(self.tmp_cache_key, {})
+        old_rd = cached.get('evpn_rd', cached.get('route-distinguisher'))
+        new_rd = next((data[f].data for f in fields
+                       if f in data and data[f].op != CachedDataWithOp.OP_DELETE), None)
+        command = None
+        if new_rd is not None and new_rd != old_rd:
+            command = 'rd {}'.format(new_rd)
+        elif new_rd is None and old_rd is not None:
+            command = 'no rd {}'.format(old_rd)
+        success = True
+        if command is not None:
+            cmd = ['vtysh']
+            for pfx in cmd_prefix + [command]:
+                cmd += ['-c', pfx]
+            success = self.__run_command(table, cmd)
+            if not success:
+                syslog.syslog(syslog.LOG_ERR, 'failed running EVPN rd command: {}'.format(command))
+        for f in fields:
+            if f in data:
+                data[f].status = CachedDataWithOp.STAT_SUCC if success else CachedDataWithOp.STAT_FAIL
+        return success
 
     def __add_op_to_data(self, table_key, data, comb_attr_list):
         cached_data = self.table_data_cache.setdefault(table_key, {})
@@ -4142,6 +4439,126 @@ class BGPConfigDaemon:
 
     def bgp_global_handler(self, table, key, data):
         self.bgp_table_handler_common(table, key, data, [{'keepalive', 'holdtime'}])
+
+    ipv6_nd_ra_interval_attrs = ('nd_ra_interval', 'nd_ra_interval_msec')
+    ipv6_nd_prefix_attrs = ('nd_prefix_no_advertise', 'nd_prefix_valid_lifetime',
+                            'nd_prefix_preferred_lifetime', 'nd_prefix_router_address',
+                            'nd_prefix_off_link', 'disable_autoconfiguration')
+
+    def ipv6_nd_lifetime_first(self, table, if_name, data, del_table):
+        """Return True if ra-lifetime must be sent before ra-interval.
+
+        FRR checks 'ra-lifetime = 0 or ra-lifetime * 1000 >= ra-interval (ms)'
+        on every commit, and each vtysh command is its own commit. If the new
+        lifetime is valid against the current interval, send it first;
+        otherwise the new interval is valid against the current lifetime.
+        """
+        lifetime = data.get('nd_ra_lifetime')
+        if lifetime is None or lifetime.op == CachedDataWithOp.OP_NONE:
+            return False
+        if del_table or lifetime.op == CachedDataWithOp.OP_DELETE:
+            return True
+        cached = self.table_data_cache.get(ExtConfigDBConnector.get_table_key(table, if_name), {})
+        # An attr arriving as OP_ADD is not in FRR yet. On startup replay the cache
+        # already holds the incoming row while FRR is still at its defaults.
+        cur = {attr: cached[attr] for attr in self.ipv6_nd_ra_interval_attrs
+               if attr in cached and not (attr in data and data[attr].op == CachedDataWithOp.OP_ADD)}
+        try:
+            new_lifetime = int(lifetime.data)
+            if 'nd_ra_interval_msec' in cur:
+                cur_interval_ms = int(cur['nd_ra_interval_msec'])
+            elif 'nd_ra_interval' in cur:
+                cur_interval_ms = int(cur['nd_ra_interval']) * 1000
+            else:
+                cur_interval_ms = 600000
+        except (TypeError, ValueError):
+            return False
+        return new_lifetime == 0 or new_lifetime * 1000 >= cur_interval_ms
+
+    def handle_ipv6_nd_ra_interval(self, table, if_name, data, del_table):
+        """Apply seconds or msec RA interval as FRR's single ra-interval; do not 'no' the old form on a switch."""
+        sec = data.get('nd_ra_interval')
+        msec = data.get('nd_ra_interval_msec')
+        if sec is None and msec is None:
+            return
+
+        def is_set(val):
+            return (val is not None and not del_table and
+                    val.op in (CachedDataWithOp.OP_ADD, CachedDataWithOp.OP_UPDATE))
+
+        def is_del(val):
+            return val is not None and (del_table or val.op == CachedDataWithOp.OP_DELETE)
+
+        cmd_prefix = ['vtysh', '-c', 'configure terminal', '-c', 'interface {}'.format(if_name)]
+        if is_set(sec) and is_set(msec):
+            syslog.syslog(syslog.LOG_ERR,
+                          'nd_ra_interval and nd_ra_interval_msec both set on {}; using seconds'.format(if_name))
+            cmd = cmd_prefix + ['-c', 'ipv6 nd ra-interval {}'.format(sec.data)]
+        elif is_set(sec):
+            cmd = cmd_prefix + ['-c', 'ipv6 nd ra-interval {}'.format(sec.data)]
+        elif is_set(msec):
+            cmd = cmd_prefix + ['-c', 'ipv6 nd ra-interval msec {}'.format(msec.data)]
+        elif is_del(sec) or is_del(msec):
+            cmd = cmd_prefix + ['-c', 'no ipv6 nd ra-interval']
+        else:
+            return
+
+        success = self.__run_command(table, cmd)
+        for attr in self.ipv6_nd_ra_interval_attrs:
+            if attr in data:
+                data[attr].status = CachedDataWithOp.STAT_SUCC if success else CachedDataWithOp.STAT_FAIL
+        if not success:
+            syslog.syslog(syslog.LOG_ERR,
+                          'failed setting ipv6 nd ra-interval on {}'.format(if_name))
+
+    def handle_ipv6_nd_prefix(self, table, if_name, ip_prefix, data, del_table):
+        addr = ip_prefix.split('|')[0] if '|' in ip_prefix else ip_prefix
+        if ':' not in addr:
+            syslog.syslog(syslog.LOG_DEBUG, 'skip non-IPv6 ND prefix {}'.format(addr))
+            return
+        try:
+            addr = str(ipaddress.ip_interface(addr).network)
+        except ValueError as err:
+            syslog.syslog(syslog.LOG_ERR, 'invalid IPv6 ND prefix {}: {}'.format(addr, err))
+            return
+
+        # data holds the full row (cached attrs absent from the update arrive as
+        # OP_DELETE), so the composite 'ipv6 nd prefix' command is built from it alone
+        merged = {}
+        for attr in self.ipv6_nd_prefix_attrs:
+            dval = data.get(attr)
+            if dval is not None and not del_table and dval.op != CachedDataWithOp.OP_DELETE:
+                merged[attr] = dval.data
+
+        cmd_prefix = ['vtysh', '-c', 'configure terminal', '-c', 'interface {}'.format(if_name)]
+        # Keys-only rows are valid YANG: row presence advertises the prefix with
+        # FRR defaults. Optional attrs only change how it is advertised.
+        if del_table:
+            cmd = cmd_prefix + ['-c', 'no ipv6 nd prefix {}'.format(addr)]
+        elif is_nd_bool_true(merged.get('nd_prefix_no_advertise', 'false')):
+            # no-advertise is mutually exclusive with the other prefix options
+            cmd = cmd_prefix + ['-c', 'ipv6 nd prefix {} no-advertise'.format(addr)]
+        else:
+            parts = ['ipv6 nd prefix {}'.format(addr)]
+            # FRR takes both lifetimes together; YANG requires both to be set.
+            if 'nd_prefix_valid_lifetime' in merged and 'nd_prefix_preferred_lifetime' in merged:
+                parts.append('{} {}'.format(merged['nd_prefix_valid_lifetime'],
+                                            merged['nd_prefix_preferred_lifetime']))
+            if is_nd_bool_true(merged.get('nd_prefix_router_address', 'false')):
+                parts.append('router-address')
+            if is_nd_bool_true(merged.get('nd_prefix_off_link', 'false')):
+                parts.append('off-link')
+            if is_nd_bool_true(merged.get('disable_autoconfiguration', 'false')):
+                parts.append('no-autoconfig')
+            cmd = cmd_prefix + ['-c', ' '.join(parts)]
+
+        success = self.__run_command(table, cmd)
+        for attr in self.ipv6_nd_prefix_attrs:
+            if attr in data:
+                data[attr].status = CachedDataWithOp.STAT_SUCC if success else CachedDataWithOp.STAT_FAIL
+        if not success:
+            syslog.syslog(syslog.LOG_ERR,
+                          'failed setting ipv6 nd prefix on {} for {}'.format(if_name, addr))
 
     def bgp_af_handler(self, table, key, data):
         self.bgp_table_handler_common(table, key, data, [{'ebgp_route_distance', 'ibgp_route_distance', 'local_route_distance'},
