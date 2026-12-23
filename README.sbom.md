@@ -53,9 +53,10 @@ SHA-256 verified, and cached with the scan and license caches in
 | `SBOM_FORMAT` | `both` | `cyclonedx`, `spdx` or `both`. The SPDX conversion has no dependency graph and no `formulation`. |
 | `SBOM_SCAN_TOOL` | `syft` | Binary scanner. `trivy` is a placeholder: it works only if trivy is already installed. |
 | `SBOM_INCLUDE_LICENSES` | `y` | Resolve SPDX licenses. |
+| `SBOM_LICENSE_LOOKUP` | `y` | Look up Rust, Go and Python licenses on [deps.dev](https://deps.dev), which sends it package names and versions. |
 | `SBOM_STRICT` | `y` | Fail the build on a missing input (host rootfs, a shipped container, the scanner, a shipped `.deb`'s fragment), a fragment that cannot be written, a schema failure or an unresolved dependency edge. `n` warns instead. SPDX, provenance and license failures only warn either way, so check those files exist. |
 
-All five appear in the `Build Configuration` dump at the start of a build.
+These appear in the `Build Configuration` dump at the start of a build.
 
 ## What the SBOM covers
 
@@ -107,14 +108,15 @@ to maintain.
 | `.deb` built or fetched by a recipe | `pkg:deb/sonic/<name>@<version>` | Supplier SONiC, or the vendor for SDK downloads. |
 | Its source repository | `pkg:github/<owner>/<repo>@<commit>` | The `.deb` depends on it. |
 | Patched Debian or upstream source | `pkg:deb/sonic/...` | `pedigree.ancestors` names the upstream; `pedigree.patches[]` lists each patch with its SHA-256, and `resolves[]` the CVEs a patch says it fixes. |
-| apt-installed package | `pkg:deb/<origin>/<name>@<version>?distro=<distro>` | `<origin>` is the apt repository: `debian`, `docker` (docker-ce), or `sonic` for a package installed from a local `.deb`. |
-| pip-installed package | `pkg:pypi/<name>@<version>` | |
+| apt-installed package | `pkg:deb/<origin>/<name>@<version>?distro=<distro>` | `<origin>` is the apt repository: `debian`, `docker` (docker-ce), or `sonic` for a package installed from a local `.deb`. A scope with no apt lists uses another shipped scope's origin for the same version; a package nothing names has no supplier. A package from a third-party apt repository has a `distribution` reference to it, with `<suite>/<component> <arch>` as the comment, as `apt-cache policy` prints it (no `<arch>` for a flat repository); the distro's own have none, since snapshot mirrors freeze its URL and the purl already names the distro. |
+| `.deb` downloaded from GitHub (`versions-web`) | `pkg:deb/<owner>/<name>@<version>?distro=<distro>` | Supplier is the GitHub owner; the URL is its `distribution` reference. |
+| pip-installed package | `pkg:pypi/<name>@<version>` | One whose metadata file (scanned, or where `pip3 inspect` found it) a `.deb` installed (python3-urllib3's urllib3) hangs off that `.deb` (`sonic:installed_by`), if that `.deb` alone owns it in every scope it is in and is in no other. |
 | Container | `pkg:oci/<name>@<version>` | Its packages hang off it in `dependencies[]`. |
 | Rust / Go / Python linked into a SONiC `.deb` | `pkg:cargo/...`, `pkg:golang/...`, `pkg:pypi/...` | Read from the binaries; `sonic:source_deb` names the `.deb`. |
-| Go module in a scanned program | `pkg:golang/...` | Hangs off an `application` component for the program. |
+| Go module in a scanned program | `pkg:golang/...` | Hangs off an `application` component for the program, which hangs off the `.deb` that installed it (`sonic:installed_by`) under the same rule; such a program is one component across those scopes. |
 | Out-of-tree kernel module package | `pkg:deb/sonic/...` | Depends on the kernel image. |
 | In-tree kernel module (`.ko`) | `pkg:generic/<module>` | From the scanner, no version; over half of all components. |
-| Vendor SDK or HAL | `pkg:deb/sonic/...` | Supplier from the download URL, EULA name as license. |
+| Vendor SDK or HAL | `pkg:deb/sonic/...` | Name from the `.deb`'s control fields, supplier from the download URL. |
 
 A kernel built with Bazel (`BUILD_WITH_BAZEL_WHEN_AVAILABLE=y`) is
 listed like the Make-built one. Its verified `.deb` keeps its Debian
@@ -127,12 +129,35 @@ edges. See the [kernel package handoff](tools/bazel/kernel/README.md).
 
 In priority order:
 
-1. `$(<artifact>)_LICENSE = "<SPDX expression>"` in the recipe.
+1. `$(<artifact>)_LICENSE = <SPDX expression>` in the recipe, unquoted.
 2. DEP-5 `debian/copyright` files, mapped to SPDX through
    `scripts/sbom_license_map.json`. A package with no copyright file
    of its own (kmod) takes its source package's license from a
    sibling (libkmod2).
-3. `licensecheck` for other copyright files.
+3. `licensecheck` for other copyright files. It reports several licenses
+   as "and/or" without saying which, so they are joined with `AND`.
+4. The scanner's list, which does not say "and" or "or".
+
+A license with no entry in the map becomes a `LicenseRef-`.
+
+A `.deb` SONiC builds takes the license of its own `copyright` file, else
+of another `.deb` from the same source package and recipe (`-dbgsym` and
+`-dev` packages), else of the nearest `debian/copyright` or `LICENSE`
+above its source, up to the top of the submodule. The `LICENSE` at the
+root of this repository is not used, because many directories here only
+package someone else's source. To fix one that has none or the wrong one,
+add a license file to its source or set `_LICENSE` in its recipe. If the
+recipe's Makefile downloads a vendor's `.deb`, name the vendor with
+`$(<artifact>)_SUPPLIER`.
+
+Rust crates, Go modules and Python packages take the license deps.dev
+has for that version. Those built from SONiC source take the license of
+the `.deb` that ships them. If deps.dev cannot be reached the build warns
+and carries on without them.
+
+A vendor's `.deb` gets the license its own `copyright` file resolves to.
+Otherwise its license is a name: `<vendor>: terms in <path>` when the
+`.deb` carries a license file, or `<vendor>: no license terms supplied`.
 
 The build log reports `License resolution: X/Y resolved; N NOASSERTION`.
 To resolve one, find the `License:` keyword the resolver could not
@@ -236,16 +261,19 @@ jq '.components[] | select((.licenses // []) == []) | .name' $SBOM
 - Libraries statically linked into a binary are not detected.
 - `uv pip` installs are found only by the scanner.
 - pip packages have no pinned hashes.
-- Vendor EULA licenses are recorded by name, not as SPDX.
+- Vendor license terms are recorded by name, not as SPDX.
 - Language dependencies are read only from SONiC-built `.deb`s; for
   Debian's, the scanner covers them.
 - Every recipe-built `.deb` and wheel is listed, shipped or not:
   golang, `-dev` and `-dbgsym` packages included.
-- A package no apt list names is taken as SONiC's
-  (`pkg:deb/sonic/...`). A Debian package whose installed version has
-  left the apt lists (a stale base layer) lands there too, and scanners
-  miss its CVEs; the build warns with the names of any such package no
-  recipe built.
+- A downloaded `.deb` is recognized only from GitHub and if named
+  `<name>_<version>[_...].deb`.
+- A package apt does not list is taken as SONiC's
+  (`pkg:deb/sonic/...`) if it was installed from a local `.deb` or its
+  scope's apt listed other packages, unless it was downloaded from GitHub. A Debian
+  package whose installed version has left the apt lists (a stale base
+  layer) lands there too, and scanners miss its CVEs; the build warns
+  with the names of any such package no recipe built.
 
 ## File map
 
@@ -257,11 +285,12 @@ jq '.components[] | select((.licenses // []) == []) | .name' $SBOM
 | `scripts/sbom_fragment.py` | Writes one recipe's fragment. |
 | `scripts/sbom_purl.py`, `scripts/sbom_os_release.py`, `scripts/sbom_cve_refs.py` | Shared helpers: package URLs, distro, patches and their CVEs. |
 | `scripts/sbom_resolve_licenses.py`, `scripts/sbom_license_map.json` | License resolution and the SPDX map. |
+| `scripts/sbom_license_lookup.py` | Rust, Go and Python licenses from deps.dev. |
 | `scripts/sbom_parse_lockfiles.py` | Lockfile parsing. |
 | `scripts/sbom_emit_provenance.py` | Provenance document. |
 | `scripts/install_sbom_tool.sh` | Fetches syft, grype and cyclonedx-cli, SHA-256 verified, into `target/sbom-tools/`. |
 | `scripts/sbom_diff.py`, `scripts/sbom_vuln_scan.py`, `scripts/sbom_vuln_diff.py` | Comparison and scanning. |
 | `scripts/sbom_extract_vex_from_patches.py`, `vex/` | VEX statements. |
 | `scripts/sbom_upload_openpsirt.sh`, `.azure-pipelines/upload-sbom-openpsirt.yml` | Upload to OpenPSIRT. |
-| `src/sonic-build-hooks/scripts/collect_version_files`, `post_run_cleanup` | Per-scope snapshots: copyrights, lockfiles, package origins, installed packages. |
+| `src/sonic-build-hooks/scripts/collect_version_files`, `post_run_cleanup` | Per-scope snapshots: copyrights, lockfiles, package origins, installed packages, executable owners, Python package locations. |
 | `scripts/prepare_docker_buildinfo.sh` | Passes `ENABLE_SBOM` into container builds. |

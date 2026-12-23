@@ -39,10 +39,10 @@ What this script emits per fragment:
       - nested-submodule ancestor for sonic-net wrappers around upstream
       - direct submodule ancestor for non-sonic-net submodules
     - Vendor supplier identity for SONIC_ONLINE_DEBS, derived from URL
-      pattern, plus a default EULA license marker. ARTIFACT_LICENSE
+      pattern, and the license the .deb carries. ARTIFACT_LICENSE
       env-var override wins when set.
 
-License resolution itself (DEP-5 parsing, SPDX translation) is
+License resolution for apt-installed packages is
 performed later by the aggregator (build_sbom.py) against
 copyrights.tar.gz tarballs harvested by the build hook; it is not
 done here.
@@ -60,6 +60,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from typing import Any, Optional
@@ -71,6 +72,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sbom_cve_refs  # noqa: E402  (needs the path set above)
 import sbom_os_release  # noqa: E402  (needs the path set above)
 import sbom_purl  # noqa: E402  (needs the path set above)
+import sbom_resolve_licenses  # noqa: E402  (needs the path set above)
 
 
 def warn(msg: str) -> None:
@@ -97,12 +99,14 @@ _GZ_RE = re.compile(r"^(?P<name>.+?)(?P<dbg>-dbg)?\.gz$")
 
 
 def _deb_control(path: str) -> Optional[dict]:
-    """Name, version (no epoch, like a filename's) and arch from a .deb's
-    control fields, for a filename that is not ``<name>_<version>_<arch>``
+    """Name, version (no epoch, like a filename's), arch and source package
+    from a .deb's control fields, for a filename that is not
+    ``<name>_<version>_<arch>``
     (``libsaibcm_dnx_15.2.1.0.0.0.11.3_amd64.deb`` is libsaibcm)."""
     try:
         out = subprocess.run(
-            ["dpkg-deb", "-f", path, "Package", "Version", "Architecture"],
+            ["dpkg-deb", "-f", path, "Package", "Source", "Version",
+             "Architecture"],
             capture_output=True, text=True, check=True, timeout=60,
         ).stdout
     except (OSError, subprocess.SubprocessError):
@@ -115,6 +119,7 @@ def _deb_control(path: str) -> Optional[dict]:
     if not fields.get("Package") or not fields.get("Version"):
         return None
     return {"name": fields["Package"],
+            "source": (fields.get("Source") or fields["Package"]).split()[0],
             "version": re.sub(r"^\d+:", "", fields["Version"]),
             "arch": fields.get("Architecture", "")}
 
@@ -258,6 +263,7 @@ def detect_submodule(src_path: str) -> Optional[dict]:
         "url": normalize_remote(urls[path]),
         "commit": commit,
         "describe": describe,
+        "path": sub_abs,
         "root": rel == path,
     }
 
@@ -516,7 +522,8 @@ _VENDOR_URL_PATTERNS = [
     ("pensando", "AMD / Pensando"),
     ("aristanetworks", "Arista Networks"),
     ("aristanetwork", "Arista Networks"),
-    ("phy-credo", "Credo"),
+    ("credosai", "Credo"),
+    ("bcmpai", "Broadcom Inc."),
     ("p4lang", "P4 Language Consortium"),
     ("openconfig", "OpenConfig"),
 ]
@@ -530,6 +537,80 @@ def _vendor_supplier_from_url(url: Optional[str]) -> Optional[str]:
         if pat in u:
             return supplier
     return None
+
+
+_LICENSE_FILE = re.compile(r"(copyright|copying|licen[sc]e|eula)(\.\w+)?",
+                           re.IGNORECASE)
+
+
+def deb_terms(deb: str) -> Optional[dict]:
+    """``{path: text}`` of each license file in a .deb; None if unreadable."""
+    terms = {}
+    try:
+        with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", deb],
+                              stdout=subprocess.PIPE) as proc, \
+                tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
+            for member in tar:
+                path = re.sub(r"^\.?/*", "/", member.name)
+                if member.isfile() and _LICENSE_FILE.fullmatch(
+                        os.path.basename(path)):
+                    terms[path] = tar.extractfile(member).read().decode(
+                        "utf-8", errors="replace")
+    except (OSError, tarfile.TarError) as e:
+        warn(f"could not read {deb} for its license: {e}")
+        return None
+    return terms
+
+
+def resolve_license(text: str) -> Optional[str]:
+    return sbom_resolve_licenses.resolve_copyright(
+        text, sbom_resolve_licenses.LicenseMap(
+            sbom_resolve_licenses.DEFAULT_LICENSE_MAP))
+
+
+def deb_license(terms: Optional[dict], supplier: str) -> Optional[dict]:
+    """The licenses[] entry a .deb's own files give. A vendor's always gets
+    one, as nothing else can supply its terms."""
+    for path in sorted(terms or {}):
+        if re.fullmatch(r"/usr/share/doc/[^/]+/copyright", path):
+            spdx = resolve_license(terms[path])
+            if spdx:
+                return {"expression": spdx}
+    if not supplier:
+        return None
+    if terms is None:
+        name = "license not determined"
+    elif terms:
+        name = f"terms in {', '.join(sorted(terms))}"
+    else:
+        name = "no license terms supplied"
+    return {"license": {"name": f"{supplier}: {name}"}}
+
+
+@functools.lru_cache(maxsize=None)
+def tree_license(src_path: str) -> str:
+    """SPDX for the license file nearest above ``src_path``, or "".
+
+    The search ends at the top of the submodule. In buildimage's own tree
+    it ends below the root, whose license does not speak for a directory
+    that only packages someone else's source (src/flashrom).
+    """
+    build_root = os.getcwd()
+    cur = os.path.abspath(src_path)
+    while cur.startswith(build_root + "/") and os.path.isdir(cur):
+        files = [os.path.join(cur, "debian", "copyright")] + [
+            os.path.join(cur, f) for f in sorted(os.listdir(cur))
+            if _LICENSE_FILE.fullmatch(f)]
+        for path in files:
+            if os.path.isfile(path):
+                with open(path, errors="replace") as f:
+                    spdx = resolve_license(f.read())
+                if spdx:
+                    return spdx
+        if os.path.exists(os.path.join(cur, ".git")):
+            break
+        cur = os.path.dirname(cur)
+    return ""
 
 
 # Every .deb is `pkg:deb/sonic/<name>@<version>`, including one built from a
@@ -573,12 +654,14 @@ def source_component(submodule: dict, artifact_filename: str) -> Optional[dict]:
     if not purl:
         return None
     commit = submodule.get("commit") or ""
+    spdx = tree_license(submodule["path"])
     return {
         "bom-ref": purl,
         "type": "library",
         "name": _submodule_repo(submodule),
         "version": commit[:12],
         "purl": purl,
+        **({"licenses": [{"expression": spdx}]} if spdx else {}),
         "externalReferences": [{
             "type": "vcs",
             "url": submodule["url"],
@@ -1103,6 +1186,10 @@ def _patch_entry(p: dict) -> dict:
 
 def build_fragment(artifact: str, recipe_type: str) -> dict:
     meta = parse_artifact_name(artifact)
+    control = (_deb_control(artifact) if meta["kind"] == "deb" else None) or {}
+    # The file and the package can have different names:
+    # libsaicredo_1.2.12_amd64.deb installs saicredo-saicredo.
+    meta.update(control)
     src_path = os.environ.get("SRC_PATH", "")
     submodule = detect_submodule(src_path) if src_path else None
     patch_dirs = find_patch_dirs(src_path) if src_path else []
@@ -1110,6 +1197,7 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
     ps_hash = patchset_hash(patch_dirs) if patch_dirs else None
 
     bom_ref = build_purl(meta)
+    recipe_supplier = os.environ.get("ARTIFACT_SUPPLIER", "").strip()
 
     component: dict[str, Any] = {
         "bom-ref": bom_ref,
@@ -1142,6 +1230,9 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
             if build_distro():
                 component["properties"].append(
                     {"name": "sonic:build_distro", "value": build_distro()})
+        # $(ARTIFACT)_SUPPLIER: the recipe's Makefile downloads the .deb.
+        if recipe_supplier:
+            component["supplier"] = {"name": recipe_supplier}
 
     # Honor an explicit per-recipe license override
     # ($(ARTIFACT)_LICENSE in the recipe → ARTIFACT_LICENSE env var here).
@@ -1150,6 +1241,14 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
     artifact_license = os.environ.get("ARTIFACT_LICENSE", "").strip()
     if artifact_license:
         component["licenses"] = [{"expression": artifact_license}]
+    # build_sbom.py's fallbacks for an artifact with no license of its own.
+    for prop, value in (("sonic:source_package", control.get("source")),
+                        ("sonic:source_license",
+                         # An image is not licensed as its Dockerfile is.
+                         src_path and meta["kind"] != "docker"
+                         and tree_license(src_path))):
+        if value:
+            component["properties"].append({"name": prop, "value": value})
 
     if submodule:
         component["externalReferences"] = [{
@@ -1179,21 +1278,21 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
         except Exception as e:
             warn(f"could not hash {artifact}: {e}")
 
-        # Pattern C: derive vendor supplier from URL pattern; mark the
-        # license category as proprietary by default (overridable via
-        # ARTIFACT_LICENSE if a vendor publishes under a known SPDX
-        # license).
+        # Pattern C: derive vendor supplier from URL pattern.
         supplier = _vendor_supplier_from_url(online_url)
         if supplier:
             component["supplier"] = {"name": supplier}
             component["properties"].append(
                 {"name": "sonic:supplier_source", "value": "vendor_url"}
             )
-            # Don't override an explicit ARTIFACT_LICENSE if one was set.
-            if not component.get("licenses"):
-                component["licenses"] = [
-                    {"license": {"name": f"{supplier} proprietary (EULA)"}}
-                ]
+
+    if meta["kind"] == "deb" and not artifact_license:
+        entry = deb_license(
+            deb_terms(artifact),
+            component.get("supplier", {}).get("name", "")
+            if recipe_type == "ONLINE_DEB" or recipe_supplier else "")
+        if entry:
+            component["licenses"] = [entry]
 
     # ---- Ancestor resolution (Pattern A2/A3/A4) ----
     ancestors: list = []
