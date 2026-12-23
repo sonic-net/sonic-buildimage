@@ -1137,6 +1137,12 @@ fi
 
 sudo mkdir $FILESYSTEM_ROOT/target
 sudo mount --bind target $FILESYSTEM_ROOT/target
+# Restoring a configured host skips package setup. The chroot's dockerd
+# starts in the background and may still be opening its socket here.
+if [[ $host_phase == finish-host ]]; then
+    sudo LANG=C DOCKER_HOST="$DOCKER_HOST" chroot "$FILESYSTEM_ROOT" \
+        timeout 90 bash -s -- 60 < scripts/wait_for_docker.sh
+fi
 sudo LANG=C DOCKER_HOST="$DOCKER_HOST" chroot $FILESYSTEM_ROOT docker info
 {% endif %}
 
