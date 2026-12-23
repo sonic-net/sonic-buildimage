@@ -86,7 +86,7 @@ class TestBreakoutHwskuConfig(TestCase):
         find_hwsku.return_value = self.installed
         table = get_breakout_mode('test-hwsku', 'test-platform', 'platform.json', '0')
         self.assertEqual(table, {'Ethernet0': {'brkout_mode': '1x100G'}})
-        find_hwsku.assert_called_once_with('test-hwsku', 'test-platform', '0')
+        find_hwsku.assert_called_once_with('test-hwsku', 'test-platform', '0', include_platform_root=False)
 
     @mock.patch('portconfig.get_hwsku_file_name')
     def test_invalid_explicit_file_does_not_fall_back(self, find_hwsku):
