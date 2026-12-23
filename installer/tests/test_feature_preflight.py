@@ -17,7 +17,7 @@ MUX_DEFAULT = (
 def preflight(monkeypatch):
     monkeypatch.delenv("SONIC_FEATURE_PREFLIGHT_SKIP_LIVE", raising=False)
     monkeypatch.syspath_prepend(str(ROOT / "src/sonic-py-common/sonic_py_common"))
-    spec = importlib.util.spec_from_file_location("feature_preflight", ROOT / "installer/feature_preflight.py")
+    spec = importlib.util.spec_from_file_location("feature_preflight", str(ROOT / "installer/feature_preflight.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -27,16 +27,28 @@ def save_config(directory, filename, feature_table):
     (directory / filename).write_text(json.dumps({"FEATURE": feature_table}), encoding="utf-8")
 
 
+def completed(command, output):
+    return subprocess.CompletedProcess(command, 0, stdout=output.encode("utf-8"), stderr=b"")
+
+
+def set_namespaces(monkeypatch, preflight, tmp_path, names):
+    netns = tmp_path / "netns"
+    netns.mkdir()
+    for name in names:
+        (netns / name).write_text("", encoding="utf-8")
+    monkeypatch.setattr(preflight, "NETNS_DIR", str(netns))
+
+
 def set_live_config(monkeypatch, preflight, host, asic):
     results = {
-        ("ip", "-j", "netns", "list"): [{"name": "asic0"}, {"name": "unrelated"}],
         ("sonic-cfggen", "-d", "--var-json", "FEATURE"): host,
         ("sonic-cfggen", "-n", "asic0", "-d", "--var-json", "FEATURE"): asic,
     }
 
     def run(command, **kwargs):
-        return subprocess.CompletedProcess(command, 0, stdout=json.dumps(results[tuple(command)]))
+        return completed(command, json.dumps(results[tuple(command)]))
 
+    monkeypatch.setattr(preflight, "list_namespaces", lambda: ["asic0"])
     monkeypatch.setattr(preflight.subprocess, "run", run)
 
 
@@ -89,26 +101,94 @@ def test_reports_malformed_tables_rows_and_non_string_states(preflight, tmp_path
     assert "live CONFIG_DB (asic0): FEATURE|teamd is not an object" in error
 
 
-def test_blocks_when_asic_namespace_discovery_returns_unusable_data(preflight, tmp_path, monkeypatch, capsys):
+def test_checks_only_valid_asic_namespaces_from_netns_dir(preflight, tmp_path, monkeypatch):
+    set_namespaces(monkeypatch, preflight, tmp_path,
+                   ["asic1", "asic0", "unrelated", "asic0;reboot", "asic-2", "ASIC3", "asic4 x", "asic5.bak"])
+    commands = []
+
     def run(command, **kwargs):
-        assert command == ["ip", "-j", "netns", "list"]
-        return subprocess.CompletedProcess(command, 0, stdout='[{"id":0}]')
+        assert "shell" not in kwargs and kwargs["timeout"] == 30
+        commands.append(command)
+        return completed(command, '{"database":{"state":"always_enabled"}}')
 
     monkeypatch.setattr(preflight.subprocess, "run", run)
+    assert preflight.main(["--config-dir", str(tmp_path)]) == 0
+    assert [command[:3] for command in commands] == [
+        ["sonic-cfggen", "-d", "--var-json"],
+        ["sonic-cfggen", "-n", "asic0"],
+        ["sonic-cfggen", "-n", "asic1"],
+    ]
+
+
+def test_missing_netns_dir_means_no_asic_namespaces(preflight, tmp_path, monkeypatch):
+    monkeypatch.setattr(preflight, "NETNS_DIR", str(tmp_path / "missing"))
+    assert preflight.list_namespaces() == []
+
+
+def test_blocks_with_hint_when_netns_dir_cannot_be_read(preflight, tmp_path, monkeypatch, capsys):
+    (tmp_path / "netns").write_text("", encoding="utf-8")
+    monkeypatch.setattr(preflight, "NETNS_DIR", str(tmp_path / "netns"))
+    monkeypatch.setattr(preflight.subprocess, "run",
+                        lambda command, **kwargs: completed(command, '{"database":{"state":"always_enabled"}}'))
     assert preflight.main(["--config-dir", str(tmp_path)]) == 1
-    assert "Cannot parse ASIC namespaces" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "Cannot read ASIC namespaces" in error
+    assert "SONIC_FEATURE_PREFLIGHT_SKIP_LIVE=1" in error
+
+
+def test_unexpected_live_check_error_blocks_with_hint_instead_of_traceback(preflight, tmp_path, monkeypatch,
+                                                                           capsys):
+    def run(command, **kwargs):
+        raise TypeError("unexpected secret-detail")
+
+    monkeypatch.setattr(preflight, "list_namespaces", lambda: [])
+    monkeypatch.setattr(preflight.subprocess, "run", run)
+    assert preflight.main(["--config-dir", str(tmp_path)]) == 1
+    error = capsys.readouterr().err
+    assert "Internal error while checking live CONFIG_DB (TypeError)" in error
+    assert "SONIC_FEATURE_PREFLIGHT_SKIP_LIVE=1" in error
+    assert "Traceback" not in error
+    assert "secret-detail" not in error
+
+
+def test_unexpected_saved_config_error_blocks_without_live_hint(preflight, tmp_path, monkeypatch, capsys):
+    def unsupported_fields(source, table):
+        raise RuntimeError("unexpected")
+
+    save_config(tmp_path, "config_db.json", {"bgp": {"state": "enabled"}})
+    monkeypatch.setattr(preflight, "unsupported_fields", unsupported_fields)
+    monkeypatch.setenv("SONIC_FEATURE_PREFLIGHT_SKIP_LIVE", "1")
+    assert preflight.main(["--config-dir", str(tmp_path)]) == 1
+    error = capsys.readouterr().err
+    assert "Internal error while checking saved configuration files (RuntimeError)" in error
+    assert "set SONIC_FEATURE_PREFLIGHT_SKIP_LIVE=1" not in error
+
+
+def test_blocks_when_feature_rules_cannot_be_loaded(preflight, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(preflight, "FEATURE_RULES_ERROR", SyntaxError("invalid syntax"))
+    monkeypatch.setenv("SONIC_FEATURE_PREFLIGHT_SKIP_LIVE", "1")
+    assert preflight.main(["--config-dir", str(tmp_path)]) == 1
+    assert "Cannot load the FEATURE rules shipped with the new image (SyntaxError)" in capsys.readouterr().err
+
+
+def test_aboot_runs_preflight_only_before_installing_a_new_image():
+    script = (ROOT / "files/Aboot/boot0.j2").read_text(encoding="utf-8")
+    start = script.index('    is_swi_installed "$swipath"')
+    install_block = script[start:script.index('info "Using previously installed image"', start)]
+    call = install_block.index("run_feature_preflight || exit 1")
+    assert install_block.index('if [ "$swi_installed" -ne $SWI_ALREADY_INSTALLED ]') < call
+    for change in ("rm -rf $image_path", "clean_flash", "secureboot_install", "regular_install"):
+        assert call < install_block.index(change)
+    assert script.count("run_feature_preflight") == 2
 
 
 def test_blocks_when_an_asic_db_read_times_out(preflight, tmp_path, monkeypatch, capsys):
     def run(command, **kwargs):
-        if command[0] == "ip":
-            output = '[{"name":"asic0"}]'
-        elif "-n" in command:
-            raise subprocess.TimeoutExpired(command, kwargs["timeout"], output="partial-output")
-        else:
-            output = '{"database":{"state":"always_enabled"}}'
-        return subprocess.CompletedProcess(command, 0, stdout=output)
+        if "-n" in command:
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"], output=b"partial-output")
+        return completed(command, '{"database":{"state":"always_enabled"}}')
 
+    monkeypatch.setattr(preflight, "list_namespaces", lambda: ["asic0"])
     monkeypatch.setattr(preflight.subprocess, "run", run)
     assert preflight.main(["--config-dir", str(tmp_path)]) == 1
     error = capsys.readouterr().err

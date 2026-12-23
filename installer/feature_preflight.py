@@ -7,12 +7,18 @@ import os
 import re
 import subprocess
 import sys
-from itertools import chain
 from pathlib import Path
 
-from feature_config import FEATURE_FIELDS, supports_feature_value
+# Runs with the old host's python3 (Python 3.5 on 201911), so avoid newer language features and APIs.
+try:
+    from feature_config import FEATURE_FIELDS, supports_feature_value
+except Exception as error:  # Reported by main() instead of an import traceback.
+    FEATURE_RULES_ERROR = error
+else:
+    FEATURE_RULES_ERROR = None
 
 GOLDEN_CONFIG = "golden_config_db.json"
+NETNS_DIR = "/var/run/netns"
 SKIP_LIVE_VARIABLE = "SONIC_FEATURE_PREFLIGHT_SKIP_LIVE"
 
 
@@ -59,20 +65,27 @@ def saved_tables(config_dir):
 
 def read_command_json(label, command, empty):
     try:
-        result = subprocess.run(command, capture_output=True, encoding="utf-8", check=True, timeout=30)
-        return json.loads(result.stdout) if result.stdout.strip() else empty
+        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=30)
+        output = result.stdout.decode("utf-8")
+        return json.loads(output) if output.strip() else empty
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise LiveConfigError("Cannot read {}".format(label)) from error
 
 
+def list_namespaces():
+    # "ip netns list" only lists this directory; reading it directly avoids iproute2 version differences
+    # such as "ip -j", which older hosts do not support. Only ASIC names are used as command arguments.
+    try:
+        names = os.listdir(NETNS_DIR)
+    except FileNotFoundError:
+        return []
+    except OSError as error:
+        raise LiveConfigError("Cannot read ASIC namespaces") from error
+    return sorted(name for name in names if re.fullmatch(r"asic[0-9]+", name))
+
+
 def live_tables():
-    namespaces = read_command_json("ASIC namespaces", ["ip", "-j", "netns", "list"], [])
-    if not isinstance(namespaces, list) or not all(
-        isinstance(entry, dict) and isinstance(entry.get("name"), str) for entry in namespaces
-    ):
-        raise LiveConfigError("Cannot parse ASIC namespaces")
-    scopes = [None] + sorted({entry["name"] for entry in namespaces if re.fullmatch(r"asic[0-9]+", entry["name"])})
-    for namespace in scopes:
+    for namespace in [None] + list_namespaces():
         label = "live CONFIG_DB ({})".format(namespace or "host")
         command = ["sonic-cfggen"] + (["-n", namespace] if namespace else []) + ["-d", "--var-json", "FEATURE"]
         table = read_command_json(label, command, {})
@@ -109,15 +122,27 @@ def main(argv=None):
               file=sys.stderr)
     problems = []
     live_failed = False
+    checking_live = False
     try:
-        sources = saved_tables(args.config_dir) if skip_live else chain(saved_tables(args.config_dir), live_tables())
-        for source, table in sources:
+        if FEATURE_RULES_ERROR is not None:
+            raise PreflightError("Cannot load the FEATURE rules shipped with the new image ({})".format(
+                type(FEATURE_RULES_ERROR).__name__))
+        for source, table in saved_tables(args.config_dir):
             problems.extend(unsupported_fields(source, table))
+        if not skip_live:
+            checking_live = True
+            for source, table in live_tables():
+                problems.extend(unsupported_fields(source, table))
     except LiveConfigError as error:
         live_failed = True
         problems.append(str(error))
     except (OSError, PreflightError) as error:
         problems.append(str(error))
+    except Exception as error:
+        # Fail closed without a traceback; only the exception type is shown so config values are not echoed.
+        live_failed = checking_live
+        problems.append("Internal error while checking {} ({})".format(
+            "live CONFIG_DB" if checking_live else "saved configuration files", type(error).__name__))
     if problems:
         print("FEATURE upgrade preflight failed; fix these entries or resolve read errors before retrying:",
               file=sys.stderr)
