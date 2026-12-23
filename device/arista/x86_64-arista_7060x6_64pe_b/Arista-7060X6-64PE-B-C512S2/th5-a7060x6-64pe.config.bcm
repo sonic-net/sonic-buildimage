@@ -2841,6 +2841,38 @@ device:
             :
                 PC_PHYS_PORT_ID: 504
             ?
+                PORT_ID: 535
+            :
+                PC_PHYS_PORT_ID: 505
+            ?
+                PORT_ID: 536
+            :
+                PC_PHYS_PORT_ID: 506
+            ?
+                PORT_ID: 537
+            :
+                PC_PHYS_PORT_ID: 507
+            ?
+                PORT_ID: 538
+            :
+                PC_PHYS_PORT_ID: 508
+            ?
+                PORT_ID: 539
+            :
+                PC_PHYS_PORT_ID: 509
+            ?
+                PORT_ID: 540
+            :
+                PC_PHYS_PORT_ID: 510
+            ?
+                PORT_ID: 541
+            :
+                PC_PHYS_PORT_ID: 511
+            ?
+                PORT_ID: 542
+            :
+                PC_PHYS_PORT_ID: 512
+            ?
                 PORT_ID: 118 # MGMT PORT
             :
                 PC_PHYS_PORT_ID: 513
@@ -3361,7 +3393,15 @@ device:
                          [531, 531],
                          [532, 532],
                          [533, 533],
-                         [534, 534]]
+                         [534, 534],
+                         [535, 535],
+                         [536, 536],
+                         [537, 537],
+                         [538, 538],
+                         [539, 539],
+                         [540, 540],
+                         [541, 541],
+                         [542, 542]]
             :
                 ENABLE: 0
                 SPEED: 100000
