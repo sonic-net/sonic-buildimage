@@ -2,7 +2,7 @@ diff --git a/common/discover.c b/common/discover.c
 index 20d7c54..9ee8bc2 100644
 --- a/common/discover.c
 +++ b/common/discover.c
-@@ -1619,3 +1619,16 @@ void interface_snorf (struct interface_info *tmp, int ir)
+@@ -1619,3 +1619,19 @@ void interface_snorf (struct interface_info *tmp, int ir)
  	}
  	interface_reference (&interfaces, tmp, MDL);
  }
@@ -12,8 +12,11 @@ index 20d7c54..9ee8bc2 100644
 +		for (int i = 0; i < tmp->address_count; i++)	{
 +			if (tmp->addresses[i].s_addr == primary_addr.s_addr)	{
 +				struct in_addr tmp_ip = tmp->addresses[0];
++				struct in_addr tmp_mask = tmp->netmasks[0];
 +				tmp->addresses[0] = primary_addr;
 +				tmp->addresses[i] = tmp_ip;
++				tmp->netmasks[0] = tmp->netmasks[i];
++				tmp->netmasks[i] = tmp_mask;
 +				break;
 +			}
 +		}
