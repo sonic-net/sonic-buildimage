@@ -89,3 +89,17 @@ class TestSysLogger:
         ret, msg = log.update_log_level()
         assert not ret
         assert msg
+
+    @mock.patch('swsscommon.swsscommon.SonicV2Connector')
+    def test_runtime_config_when_redis_is_unavailable(self, mock_connector):
+        db = mock_connector.return_value
+        db.connect.side_effect = RuntimeError('Redis unavailable')
+
+        log = syslogger.SysLogger(log_identifier='log-unavailable', log_level=logging.INFO,
+                                  enable_runtime_config=True)
+        mock_connector.assert_called_once_with(use_unix_socket_path=True, authenticate=True)
+        db.connect.assert_called_once_with(syslogger.CONFIG_DB, retry_on=False)
+        assert log.logger.level == logging.INFO
+
+        assert log.update_log_level() == (False, 'Failed to refresh log configuration - Redis unavailable')
+        db.get.assert_not_called()

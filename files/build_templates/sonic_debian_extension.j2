@@ -485,6 +485,26 @@ install_deb_package $debs_path/sonic-host-services-rs_*.deb
 # Install sonic-db-cli
 install_deb_package $debs_path/sonic-db-cli_*.deb
 
+# Install Redis password preparation and the image's activation permission.
+case "$ENABLE_REDIS_WRITE_PROTECTION" in
+    y|n) ;;
+    *) echo "ENABLE_REDIS_WRITE_PROTECTION must be y or n" >&2; exit 1 ;;
+esac
+sudo install -m 0644 $IMAGE_CONFIGS/redis-auth/redis_auth_prepare.py \
+    $FILESYSTEM_ROOT/usr/bin/redis_auth_prepare.py
+sudo install -m 0755 $IMAGE_CONFIGS/redis-auth/redis_auth_startup.py \
+    $FILESYSTEM_ROOT/usr/bin/redis_auth_startup.py
+sudo install -d -m 0755 $FILESYSTEM_ROOT/usr/share/sonic/redis-auth
+for template in database_config.json.j2 database_global.json.j2; do
+    sudo install -m 0644 "$IMAGE_CONFIGS/../../dockers/docker-database/$template" \
+        "$FILESYSTEM_ROOT/usr/share/sonic/redis-auth/$template"
+done
+printf '%s\n' "$ENABLE_REDIS_WRITE_PROTECTION" | \
+    sudo tee $FILESYSTEM_ROOT/usr/share/sonic/redis-auth/build-enabled > /dev/null
+sudo chmod 0644 $FILESYSTEM_ROOT/usr/share/sonic/redis-auth/build-enabled
+sudo install -m 0644 $IMAGE_CONFIGS/redis-auth/redis-auth-prepare.service \
+    $FILESYSTEM_ROOT_USR_LIB_SYSTEMD_SYSTEM/redis-auth-prepare.service
+
 
 {% if include_system_eventd == "y" and build_reduce_image_size != "y" %}
 # Install sonic-rsyslog-plugin
@@ -618,6 +638,22 @@ sudo cp $IMAGE_CONFIGS/logrotate/logrotate-config.sh $FILESYSTEM_ROOT/usr/bin/
 sudo mkdir -p $FILESYSTEM_ROOT/etc/systemd/system/logrotate.timer.d
 sudo cp $IMAGE_CONFIGS/logrotate/timerOverride.conf $FILESYSTEM_ROOT/etc/systemd/system/logrotate.timer.d/
 echo "logrotate-config.service" | sudo tee -a $GENERATED_SERVICE_FILE
+
+# Copy ram2disk and install rsync as a dependency
+{% if enable_ram2disk == 'y' %}
+sudo bash -c "echo 'd /run/ram2disk 0700 root root -' > $FILESYSTEM_ROOT/etc/tmpfiles.d/ram2disk.conf"
+sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install rsync
+sudo cp $IMAGE_CONFIGS/ram2disk/ram2disk.sh $FILESYSTEM_ROOT/usr/local/bin/ram2disk.sh
+sudo cp $IMAGE_CONFIGS/ram2disk/ram2disk_replay.py $FILESYSTEM_ROOT/usr/local/bin/ram2disk_replay.py
+sudo chmod 755 $FILESYSTEM_ROOT/usr/local/bin/ram2disk.sh $FILESYSTEM_ROOT/usr/local/bin/ram2disk_replay.py
+# Divert the stock logrotate binary and install the locking wrapper in its place
+sudo LANG=C chroot $FILESYSTEM_ROOT dpkg-divert --divert /usr/sbin/logrotate.real --rename --add /usr/sbin/logrotate
+sudo cp $IMAGE_CONFIGS/ram2disk/logrotate-wrapper.sh $FILESYSTEM_ROOT/usr/sbin/logrotate
+sudo chmod 755 $FILESYSTEM_ROOT/usr/sbin/logrotate
+sudo cp $IMAGE_CONFIGS/ram2disk/ram2disk.service $FILESYSTEM_ROOT_USR_LIB_SYSTEMD_SYSTEM
+sudo cp $IMAGE_CONFIGS/ram2disk/ram2disk.timer $FILESYSTEM_ROOT_USR_LIB_SYSTEMD_SYSTEM
+sudo LANG=C chroot $FILESYSTEM_ROOT systemctl enable ram2disk.timer
+{% endif %}
 
 # Copy systemd-journald configuration files
 sudo cp -f $IMAGE_CONFIGS/systemd/journald.conf $FILESYSTEM_ROOT/etc/systemd/

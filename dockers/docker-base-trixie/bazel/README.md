@@ -32,7 +32,7 @@ The base, config-engine and VS Syncd images use the same structure:
 Each image's `config/BUILD.bazel` owns its configuration files and Make-generated
 labels. The base also needs accounts, certificates and Vim command links there;
 config-engine and Syncd inherit that setup. The shared account rule reads the
-actual base account files and adds only Redis (UID 100, GID 101); Syncd adds its
+actual base account files and adds only Redis (UID 400, GID 400); Syncd adds its
 `_ssh` group (GID 104). It rejects conflicting names and IDs. Keep package selection, source
 targets and the ordered image layers visible in the image's main `BUILD.bazel`.
 The previous configuration target names remain aliases for existing consumers.
@@ -196,8 +196,8 @@ shared `apt_inputs` repository derives BUILD labels from the same lock. Neither
 an expanded `apt_inputs.MODULE.bazel` nor a second hand-maintained package list
 is needed.
 
-For Python changes, edit the owning `requirements.in` and regenerate the shared
-config-engine lock with the existing documented `uv pip compile` command. Keep
+For Python changes, edit the owning `requirements.in` and regenerate the locks
+with `python3 -B -m tools.bazel.ci.check_python_locks --write`. Keep
 base-specific declarations in `dockers/docker-base-trixie/requirements.in`.
 
 `MODULE.bazel` records the selected infrastructure, Distroless and FIPS versions.

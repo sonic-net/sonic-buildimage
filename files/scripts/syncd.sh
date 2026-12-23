@@ -66,8 +66,8 @@ function startplatform() {
             export FAST_BOOT=1
         fi
 
-        # Clear container's temporary directory before starting
-        rm -rf /tmp/nv-syncd-shared/$DEV/* 2>/dev/null
+        # Clear the shared runtime directory before starting
+        rm -rf "/run/nv-syncd-shared/${DEV}"/* 2>/dev/null
 
         local fw_upgrade_args="--status=all"
         if [[ $DEV != "" ]]; then
@@ -197,10 +197,10 @@ LOCKFILE="/tmp/swss-syncd-lock$DEV"
 NAMESPACE_PREFIX="asic"
 if [ "$DEV" ]; then
     NET_NS="$NAMESPACE_PREFIX$DEV" #name of the network namespace
-    SONIC_DB_CLI="sonic-db-cli -n $NET_NS"
+    SONIC_DB_CLI="sonic-db-cli -s -n $NET_NS"
 else
     NET_NS=""
-    SONIC_DB_CLI="sonic-db-cli"
+    SONIC_DB_CLI="sonic-db-cli -s"
 fi
 
 case "$1" in
