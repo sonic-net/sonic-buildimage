@@ -213,7 +213,7 @@
                     {
                         "ifname": "Ethernet4",
                         "action": "drop",
-                        "detection_time": 99,
+                        "detection_time": 19,
                         "restoration_time": 3000
                     }
                 ]
@@ -227,7 +227,7 @@
                     {
                         "ifname": "Ethernet4",
                         "action": "drop",
-                        "detection_time": 5001,
+                        "detection_time": 7501,
                         "restoration_time": 3000
                     }
                 ]
@@ -275,8 +275,8 @@
                     {
                         "ifname": "Ethernet4",
                         "action": "drop",
-                        "detection_time": 99,
-                        "restoration_time": 3000
+                        "detection_time": 400,
+                        "restoration_time": 19
                     }
                 ]
             }
@@ -289,8 +289,8 @@
                     {
                         "ifname": "Ethernet4",
                         "action": "drop",
-                        "detection_time": 60001,
-                        "restoration_time": 3000
+                        "detection_time": 400,
+                        "restoration_time": 60001
                     }
                 ]
             }
