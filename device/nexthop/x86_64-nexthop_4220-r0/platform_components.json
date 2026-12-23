@@ -8,6 +8,7 @@
                 "ONIE": {},
                 "TPM": {},
                 "NVMe": {},
+                "MGMT_SWITCH": {},
                 "PSU1": {},
                 "PSU2": {}
             }
