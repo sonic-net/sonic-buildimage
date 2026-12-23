@@ -116,7 +116,7 @@ class TestParseTargetPath(unittest.TestCase):
         """Anything not matching ``dpu<digits>``."""
         from mellanox_bfb_installer import dump_receiver
 
-        for bad in ["DPU0", "rshim0", "dpu", "dpux", "dpu0a", "dpu-0", "0dpu"]:
+        for bad in ["DPU0", "rshim0", "dpu", "dpux", "dpu0a", "dpu-0", "0dpu", "dpu0\n", "\ndpu0", "dpu\u0666"]:
             with self.assertRaises(ValueError, msg=f"should reject {bad!r}"):
                 dump_receiver._parse_target_path(f"/{bad}/x.tar.gz")
 
@@ -124,7 +124,7 @@ class TestParseTargetPath(unittest.TestCase):
         """Filenames with disallowed chars or that start with a dot."""
         from mellanox_bfb_installer import dump_receiver
 
-        for bad in [".hidden", "with spaces", "weird!", "%2F", "tab\there", "back\\slash"]:
+        for bad in [".hidden", "with spaces", "weird!", "%2F", "tab\there", "back\\slash", "x.bin\n", "\nx.bin"]:
             with self.assertRaises(ValueError, msg=f"should reject {bad!r}"):
                 dump_receiver._parse_target_path(f"/dpu0/{bad}")
 

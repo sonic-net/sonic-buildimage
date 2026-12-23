@@ -66,10 +66,10 @@ BODY_READ_TIMEOUT_SEC = 30
 
 # A DPU name like "dpu0", "dpu12". This must match the convention used by
 # device_selection / main._dpu_name_to_id.
-_DPU_NAME_RE = re.compile(r"^dpu\d+$")
+_DPU_NAME_RE = re.compile(r"dpu[0-9]+")
 # A filename must be a single basename: no path separators, no parent refs,
 # no leading dot. Allow letters, digits, dot, dash, underscore.
-_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
+_FILENAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}")
 
 
 logger = logging.getLogger("dump_receiver")
@@ -88,11 +88,11 @@ def _parse_target_path(url_path: str) -> Tuple[str, str]:
     if len(parts) != 2:
         raise ValueError("expected /<dpu_name>/<filename>")
     dpu_name, filename = parts
-    if not _DPU_NAME_RE.match(dpu_name):
+    if not _DPU_NAME_RE.fullmatch(dpu_name):
         raise ValueError(f"invalid dpu name: {dpu_name!r}")
-    if not _FILENAME_RE.match(filename):
+    if not _FILENAME_RE.fullmatch(filename):
         raise ValueError(f"invalid filename: {filename!r}")
-    return dpu_name, filename
+    return os.path.basename(dpu_name), os.path.basename(filename)
 
 
 class _DumpReceiverConfig:

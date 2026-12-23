@@ -1,6 +1,5 @@
 import pytest
-# Imported for side effects: installs fake Redis/SWSS connector patches
-# before pytest imports the CLI plugin modules.
+# CodeQL [SM01373] Importing this module mocks Redis and SWSS connectors before pytest loads the CLI plugins.
 import mock_tables  # lgtm [py/unused-import]
 from unittest import mock
 
