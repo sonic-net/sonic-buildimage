@@ -1,6 +1,7 @@
 # Runtime dependencies for the complete Python 3 package.
 natsort==8.4.0
-PyYAML==6.0.4
+# The Trixie base and its SNMP child must match docker-base-trixie/versions-py3.
+PyYAML==6.0.5
 # The Make-pinned SWSSSDK test library requires Redis Python >=4.5.4.
 redis==4.5.4
 grpcio==1.71.0
