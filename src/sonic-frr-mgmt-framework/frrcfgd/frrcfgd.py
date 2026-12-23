@@ -169,9 +169,14 @@ class BgpdClientMgr(threading.Thread):
         while True:
             try:
                 rd_msg = sock.recv(16384)
+                if not rd_msg:
+                    break
                 msg_buf.write(rd_msg.decode())
             except socket.timeout:
                 syslog.syslog(syslog.LOG_ERR, 'socket reading timeout')
+                break
+            except OSError as err:
+                syslog.syslog(syslog.LOG_ERR, 'failed to read FRR socket: %s' % err)
                 break
             if len(rd_msg) < 4:
                 rd_msg = msg_buf.getvalue()
@@ -191,43 +196,43 @@ class BgpdClientMgr(threading.Thread):
         if isinstance(data, str):
             data = bytes(data, 'utf-8')
         sock.sendall(data)
+    def __connect_frr_client(self, daemon, retries=0):
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        serv_addr = '/run/frr/%s.vty' % daemon
+        for attempt in range(retries + 1):
+            try:
+                sock.connect(serv_addr)
+                break
+            except socket.error as msg:
+                syslog.syslog(syslog.LOG_ERR, 'failed to connect to frr daemon %s: %s' % (daemon, msg))
+                if attempt == retries or not main_loop:
+                    sock.close()
+                    return None
+                time.sleep(2)
+
+        sock.settimeout(120)
+        try:
+            self.__send_data(sock, 'enable\0')
+        except socket.error as msg:
+            syslog.syslog(syslog.LOG_ERR, 'failed to send enable command to %s: %s' % (daemon, msg))
+            sock.close()
+            return None
+        ret_code, reply = self.__get_reply(sock)
+        if ret_code != 0:
+            syslog.syslog(syslog.LOG_ERR, 'enable command failed on %s: %s (%s)' % (daemon, reply, ret_code))
+            sock.close()
+            return None
+        return sock
+
     def __create_frr_client(self):
         self.client_socks = {}
         for daemon in self.ALL_DAEMONS:
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            serv_addr = '/run/frr/%s.vty' % daemon
-            retry_cnt = 0
-            while True:
-                try:
-                    sock.connect(serv_addr)
-                    break
-                except socket.error as msg:
-                    syslog.syslog(syslog.LOG_ERR, 'failed to connect to frr daemon %s: %s' % (daemon, msg))
-                    retry_cnt += 1
-                    if retry_cnt > 100 or not main_loop:
-                        syslog.syslog(syslog.LOG_ERR, 're-tried too many times, give up')
-                        for _, sock in self.client_socks.items():
-                            sock.close()
-                        return False
-                    time.sleep(2)
-                    continue
-            sock.settimeout(120)
+            sock = self.__connect_frr_client(daemon, retries=100)
+            if sock is None:
+                for client_sock in self.client_socks.values():
+                    client_sock.close()
+                return False
             self.client_socks[daemon] = sock
-        for daemon, sock in self.client_socks.items():
-            syslog.syslog(syslog.LOG_DEBUG, 'send initial enable command to %s' % daemon)
-            try:
-                self.__send_data(sock, 'enable\0')
-            except socket.error as msg:
-                syslog.syslog(syslog.LOG_ERR, 'failed to send initial enable command to %s' % daemon)
-                return False
-            ret_code, reply = self.__get_reply(sock)
-            if ret_code is None:
-                syslog.syslog(syslog.LOG_ERR, 'failed to get command response for enable command from %s' % daemon)
-                return False
-            if ret_code != 0:
-                syslog.syslog(syslog.LOG_ERR, 'enable command failed: ret_code=%d' % ret_code)
-                syslog.syslog(syslog.LOG_ERR, reply)
-                return False
         return True
     def __init__(self):
         super(BgpdClientMgr, self).__init__(name = 'VTYSH sub-process manager')
@@ -268,8 +273,14 @@ class BgpdClientMgr(threading.Thread):
         ret_val = False
         for daemon in daemons:
             sock = self.client_socks.get(daemon, None)
+            if sock is None and daemon == 'mgmtd':
+                sock = self.__connect_frr_client(daemon)
+                if sock is not None:
+                    self.client_socks[daemon] = sock
             if sock is None:
                 syslog.syslog(syslog.LOG_ERR, 'daemon %s is not connected' % daemon)
+                if len(daemons) == 1:
+                    return (False, None)
                 continue
             try:
                 self.__send_data(sock, command + '\0')
@@ -280,6 +291,8 @@ class BgpdClientMgr(threading.Thread):
             if ret_code is None or ret_code != 0:
                 if ret_code is None:
                     syslog.syslog(syslog.LOG_ERR, 'failed to get reply from frr daemon')
+                    if len(daemons) == 1:
+                        return (False, None)
                     continue
                 else:
                     syslog.syslog(syslog.LOG_DEBUG, '[%s] command return code: %d' % (daemon, ret_code))
@@ -310,13 +323,26 @@ class BgpdClientMgr(threading.Thread):
         if daemons is None or len(daemons) == 0:
             syslog.syslog(syslog.LOG_ERR, 'no common daemon list found for given commands')
             return False
-        ret_val = True
+        is_vrf = table == 'VRF'
+        config_ok, reply = True, ''
         with self.lock:
-            for cmd in cmd_list:
-                succ, _ = self.__proc_command(cmd.strip(), daemons)
-                if not succ:
-                    ret_val = False
-        return ret_val
+            for cmd in cmd_list[:-1]:
+                succeeded, reply = self.__proc_command(cmd.strip(), daemons)
+                if not succeeded:
+                    config_ok = False
+                    if is_vrf:
+                        break
+
+            cleanup_ok, _ = self.__proc_command(cmd_list[-1], daemons)
+            if not is_vrf:
+                return config_ok and cleanup_ok
+            if not cleanup_ok or reply is None:
+                # A late reply may be mistaken for the reply to the next command.
+                syslog.syslog(syslog.LOG_ERR, 'discarding mgmtd VTY session after a missing reply or failed end')
+                sock = self.client_socks.pop('mgmtd', None)
+                if sock is not None:
+                    sock.close()
+        return config_ok
     @staticmethod
     def __read_all(sock, data_len):
         in_buf = io.StringIO()
@@ -2551,10 +2577,12 @@ class BGPConfigDaemon:
                 self.af_aggr_list.setdefault(vrf, {})[norm_ip_pfx] = aggr_obj
 
         self.vrf_vni_map = {}
+        self.pending_vrf_vnis = {}
         vrf_table = self.config_db.get_table('VRF')
         for key, entry in vrf_table.items():
-            if 'vni' in entry:
-                self.vrf_vni_map[key] = entry['vni']
+            vni = self.__vrf_vni_from_row(entry)
+            if vni != '0':
+                self.vrf_vni_map[key] = vni
 
         # VRF ==> ip_prefix ==> nexthop list
         self.static_route_list = {}
@@ -2742,16 +2770,26 @@ class BGPConfigDaemon:
     def vrf_handler(self, table, key, data):
         syslog.syslog(syslog.LOG_INFO, '[bgp cfgd](vrf) value for {} changed to {}'.format(key, data))
         vrf_name = key.split('|', 1)[0]
-        vni = data.get('vni') if data else '0'
-        if vni is None:
-            return
+        self.pending_vrf_vnis.pop(vrf_name, None)
+        released_vni = self.__apply_vrf_vni(table, vrf_name, self.__vrf_vni_from_row(data))
+        while released_vni is not None:
+            released_vni = self.__retry_vrf_vni_move(table, released_vni)
 
+    @staticmethod
+    def __vrf_vni_from_row(data):
+        # CONFIG_DB supplies the whole row. Zero and an absent field both clear the VNI.
+        return str((data or {}).get('vni') or '0').lstrip('0') or '0'
+
+    def __apply_vrf_vni(self, table, vrf_name, vni):
+        old_vni = self.vrf_vni_map.get(vrf_name)
         if vni == '0':
-            old_vni = self.vrf_vni_map.get(vrf_name)
             if old_vni is None:
                 return
             vni_command = 'no vni {}'.format(old_vni)
         else:
+            if any(owner != vrf_name and mapped_vni == vni for owner, mapped_vni in self.vrf_vni_map.items()):
+                self.pending_vrf_vnis[vrf_name] = vni
+                return
             vni_command = 'vni {}'.format(vni)
 
         command = ['vtysh', '-c', 'configure terminal', '-c', 'vrf {}'.format(vrf_name),
@@ -2763,6 +2801,21 @@ class BGPConfigDaemon:
             del self.vrf_vni_map[vrf_name]
         else:
             self.vrf_vni_map[vrf_name] = vni
+            self.pending_vrf_vnis.pop(vrf_name, None)
+        if old_vni != vni:
+            return old_vni
+
+    def __retry_vrf_vni_move(self, table, released_vni):
+        for vrf_name, vni in list(self.pending_vrf_vnis.items()):
+            if vni != released_vni:
+                continue
+            data = self.config_db.get_entry(table, vrf_name)
+            if self.__vrf_vni_from_row(data) != vni:
+                del self.pending_vrf_vnis[vrf_name]
+                continue
+            previous_vni = self.__apply_vrf_vni(table, vrf_name, vni)
+            if vrf_name not in self.pending_vrf_vnis:
+                return previous_vni
 
     def __get_vrf_asn(self, vrf):
         if vrf in self.bgp_asn:
@@ -4599,8 +4652,8 @@ def main():
     while main_loop:
         signal.pause()
     syslog.syslog(syslog.LOG_DEBUG, 'leaving BGP configuration daemon')
-    bgpd_client.shutdown()
     daemon.stop()
+    bgpd_client.shutdown()
 
 if __name__ == "__main__":
     main()
