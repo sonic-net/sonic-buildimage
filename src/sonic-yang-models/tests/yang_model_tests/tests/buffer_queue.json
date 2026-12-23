@@ -16,5 +16,15 @@
     },
     "VOQ_BUFFER_QUEUE_CONFIG": {
         "desc": "VOQ_BUFFER_QUEUE_CONFIG has no failure"
+    },
+    "VOQ_BUFFER_QUEUE_VALID_LOCAL": {
+        "desc": "VOQ_BUFFER_QUEUE for the local switch (hostname/asic_name match localhost) and matching PORT exists - passes."
+    },
+    "VOQ_BUFFER_QUEUE_LOCAL_MISSING_PORT": {
+        "desc": "VOQ_BUFFER_QUEUE for the local switch but no matching PORT row - must fails.",
+        "eStr": "Local VOQ_BUFFER_QUEUE entry"
+    },
+    "VOQ_BUFFER_QUEUE_REMOTE_NO_PORT": {
+        "desc": "VOQ_BUFFER_QUEUE owned by a remote hostname/asic_name and no PORT - gate is not satisfied so must passes."
     }
 }
