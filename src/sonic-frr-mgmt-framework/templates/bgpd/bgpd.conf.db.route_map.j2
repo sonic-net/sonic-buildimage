@@ -64,7 +64,8 @@ route-map {{rm_key[0]}} {{rm_val['route_operation']}} {{rm_key[1]}}
  match peer {{rm_val['match_neighbor'][0]}}
 {% endif %}
 {% if 'match_protocol' in rm_val %}
- match source-protocol {{rm_val['match_protocol']}}
+{# FRR calls OSPFv3 'ospf6'; frrcfgd maps 'ospf3' the same way at runtime #}
+ match source-protocol {{'ospf6' if rm_val['match_protocol'] == 'ospf3' else rm_val['match_protocol']}}
 {% endif %}
 {# ---------------set as-path prepend - Start ----------------- #}
 {% if 'set_asn' in rm_val %}
