@@ -134,3 +134,19 @@ def test_invalid_speed_remains_rejected(speed):
     fan, pddf_data = make_fan()
     assert fan.set_speed(speed) is False
     assert pddf_data.writes == []
+
+
+def test_pwm_conversion_preserves_default_rounding_and_allows_overrides():
+    fan, _ = make_fan(FakePddfData(pwm='127'))
+    assert fan.get_speed() == 50
+    assert fan.get_target_speed() == 50
+
+    class TruncatingFan(PddfFan):
+        def _get_speed_from_pwm(self, pwm):
+            return int(self._pwm_to_duty_cycle.convert(pwm))
+
+    platform_fan = TruncatingFan(0, 0, FakePddfData(pwm='127'), {
+        'FAN': {'pwm_to_duty_cycle': conversion(multiplier=100, divisor=255)},
+    })
+    assert platform_fan.get_speed() == 49
+    assert platform_fan.get_target_speed() == 49
