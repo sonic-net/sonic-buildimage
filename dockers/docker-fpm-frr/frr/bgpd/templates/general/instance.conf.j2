@@ -46,7 +46,13 @@
   exit-address-family
 {% endif %}
 {% elif bgp_session.get('address_family') == 'evpn' %}
-  neighbor {{ neighbor_addr }} update-source Loopback0
+  neighbor {{ neighbor_addr }} update-source {{ bgp_session['local_addr'] if 'local_addr' in bgp_session else 'Loopback0' }}
+  neighbor {{ neighbor_addr }} ebgp-multihop 255
+{%   if 'local_addr' in bgp_session and bgp_session['local_addr'] | ipv4 %}
+  address-family ipv4
+    network {{ bgp_session['local_addr'] }}/32
+  exit-address-family
+{%   endif %}
 {% elif neighbor_addr | ipv4 %}
   address-family ipv4
 {% if is_confed_external %}
@@ -88,6 +94,9 @@
 {% if bgp_session.get('address_family') == 'evpn' or (bgp_session["asn"] == bgp_asn and CONFIG_DB__DEVICE_METADATA['localhost']['type'] == "SpineChassisFrontendRouter") %}
   address-family l2vpn evpn
     neighbor {{ neighbor_addr }} activate
+{% if bgp_session.get('address_family') == 'evpn' and 'local_addr' in bgp_session %}
+    neighbor {{ neighbor_addr }} route-map EVPN_NH out
+{% endif %}
     advertise-all-vni
   exit-address-family
 {% endif %}

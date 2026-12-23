@@ -151,6 +151,14 @@ route-map TO_BGP_PEER_V4 permit 60
 !
 {% endif %}
 {% endif %}
+{% if bgp_session is defined and bgp_session.get('address_family') == 'evpn' and 'local_addr' in bgp_session %}
+route-map EVPN_NH permit 10
+  match evpn route-type prefix
+  set ip next-hop {{ bgp_session['local_addr'] }}
+!
+route-map EVPN_NH permit 20
+!
+{% endif %}
 {% if vnet_data %}
 {% include 'bgpd/templates/general/vnet_evpn.conf.j2' %}
 {% endif %}

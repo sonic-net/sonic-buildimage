@@ -6,7 +6,11 @@ vrf {{ vrf }}
 exit-vrf
 !
 router bgp {{ bgp_asn }} vrf {{ vrf }}
+{% if CONFIG_DB__DEVICE_METADATA is defined and 'bgp_router_id' in CONFIG_DB__DEVICE_METADATA.get('localhost', {}) %}
+ bgp router-id {{ CONFIG_DB__DEVICE_METADATA['localhost']['bgp_router_id'] }}
+{% else %}
  bgp router-id {{ loopback0_ipv4 | ip }}
+{% endif %}
  address-family l2vpn evpn
   advertise ipv4 unicast
   rd {{ bgp_asn }}:{{ vnet_data['vni'] }}

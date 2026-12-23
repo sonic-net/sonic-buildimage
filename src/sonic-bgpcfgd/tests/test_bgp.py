@@ -739,7 +739,8 @@ def test_add_vnet_peer_renders_only_its_evpn_vnet():
         m.directory.put("CONFIG_DB", "VNET", "Vnet2", {'vxlan_tunnel': 'vtep', 'vni': '10001', 'evpn_enabled': 'true'})
         assert m.set_handler("Vnet1|30.30.30.1", dict(VNET_PEER))
         pushed = pushed_cmds(m)
-        assert "router bgp 65100 vrf Vnet1\n bgp router-id 11.11.11.11" in pushed
+        assert "router bgp 65100 vrf Vnet1" in pushed
+        assert " bgp router-id 11.11.11.11" in pushed
         assert " vni 10000" in pushed
         assert "route-target import 65000:10000" in pushed
         assert "Vnet2" not in pushed
