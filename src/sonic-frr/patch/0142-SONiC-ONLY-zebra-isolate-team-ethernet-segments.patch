@@ -1,0 +1,372 @@
+From: Patrice Brissette <pbrisset@cisco.com>
+Date: Fri, 11 Dec 2026 21:29:55 +0000
+Subject: [PATCH] zebra: isolate team Ethernet Segments on EVPN MH uplink loss
+
+Linux team members do not implement kernel protodown. Keep treating the
+team parent as an aggregate for EVPN and isolate the parent using an
+IFF_UP change when the EVPN MH reason mask is active.
+
+Identify team by its netlink kind. Leave ordinary bond members and all
+other callers of the protodown encoder on their existing paths. Restore
+only a team held by Zebra or explicitly enabled by the operator during
+the hold, and release the hold when the ES is removed. Use the netlink
+ACK for admin-state ownership and link notifications for ES state.
+
+Based on the team uplink tracking fix developed by Mike RE Mallin.
+---
+ zebra/if_netlink.c    | 44 ++++++++++++++++++++++++++++++++++------
+ zebra/if_netlink.h    |  1 +
+ zebra/interface.c     | 56 +++++++++++++++++++++++++++++++++++++++++++++++++--
+ zebra/interface.h     |  6 +++++-
+ zebra/zebra_dplane.c  | 13 ++++++++++++
+ zebra/zebra_dplane.h  |  2 ++
+ zebra/zebra_evpn_mh.c | 13 ++++++++----
+ 7 files changed, 122 insertions(+), 13 deletions(-)
+
+diff --git a/zebra/if_netlink.c b/zebra/if_netlink.c
+index 2e16990..68debd7 100644
+--- a/zebra/if_netlink.c
++++ b/zebra/if_netlink.c
+@@ -196,13 +196,12 @@ static enum zebra_link_type netlink_to_zebra_link_type(unsigned int hwt)
+ 	}
+ }
+ 
+-static void netlink_determine_zebra_iftype(const char *kind,
+-					   enum zebra_iftype *zif_type)
++static bool netlink_determine_zebra_iftype(const char *kind, enum zebra_iftype *zif_type)
+ {
+ 	*zif_type = ZEBRA_IF_OTHER;
+ 
+ 	if (!kind)
+-		return;
++		return false;
+ 
+ 	if (strcmp(kind, "vrf") == 0)
+ 		*zif_type = ZEBRA_IF_VRF;
+@@ -218,9 +217,10 @@ static void netlink_determine_zebra_iftype(const char *kind,
+ 		*zif_type = ZEBRA_IF_VETH;
+ 	else if (strcmp(kind, "bond") == 0)
+ 		*zif_type = ZEBRA_IF_BOND;
+-	else if (strcmp(kind, "team") == 0)
++	else if (strcmp(kind, "team") == 0) {
+ 		*zif_type = ZEBRA_IF_BOND;
+-	else if (strcmp(kind, "gretap") == 0)
++		return true;
++	} else if (strcmp(kind, "gretap") == 0)
+ 		*zif_type = ZEBRA_IF_GRETAP;
+ 	else if (strcmp(kind, "ip6gretap") == 0)
+ 		*zif_type = ZEBRA_IF_IP6GRETAP;
+@@ -230,6 +230,8 @@ static void netlink_determine_zebra_iftype(const char *kind,
+ 		*zif_type = ZEBRA_IF_IP6GRE;
+ 	else if (strcmp(kind, "dummy") == 0)
+ 		*zif_type = ZEBRA_IF_DUMMY;
++
++	return false;
+ }
+ 
+ static void netlink_vrf_change(struct nlmsghdr *h, struct rtattr *tb,
+@@ -969,6 +971,34 @@ int kernel_interface_set_master(struct interface *master,
+ 	return netlink_talk(netlink_talk_filter, &req.n, &zns->netlink_cmd, zns, false, NULL, NULL);
+ }
+ 
++int netlink_interface_set_admin_state(const struct interface *ifp, bool up)
++{
++	const struct zebra_if *zif = ifp->info;
++	struct zebra_ns *zns;
++	struct {
++		struct nlmsghdr n;
++		struct ifinfomsg ifa;
++	} req = {
++		.n = {
++			.nlmsg_len = NLMSG_LENGTH(sizeof(struct ifinfomsg)),
++			.nlmsg_type = RTM_SETLINK,
++			.nlmsg_flags = NLM_F_REQUEST,
++		},
++		.ifa = {
++			.ifi_index = ifp->ifindex,
++			.ifi_change = IFF_UP,
++			.ifi_flags = up ? IFF_UP : 0,
++		},
++	};
++
++	if (!zif->ns_tree_link)
++		return -1;
++	zns = zif->ns_tree_link->zns;
++	req.n.nlmsg_pid = zns->netlink_cmd.snl.nl_pid;
++
++	return netlink_talk(netlink_talk_filter, &req.n, &zns->netlink_cmd, zns, false, NULL, NULL);
++}
++
+ /* Interface address modification. */
+ static ssize_t netlink_address_msg_encoder(struct zebra_dplane_ctx *ctx,
+ 					   void *buf, size_t buflen)
+@@ -1344,6 +1374,7 @@ int netlink_link_change(struct nlmsghdr *h, ns_id_t ns_id, int startup, void *ar
+ 	uint32_t cchanges = 0;
+ 	int speed_err = 0;
+ 	uint32_t speed = 0;
++	bool team = false;
+ 
+ 	frrtrace(3, frr_zebra, netlink_interface, h, ns_id, startup);
+ 
+@@ -1418,7 +1449,7 @@ int netlink_link_change(struct nlmsghdr *h, ns_id_t ns_id, int startup, void *ar
+ 		if (linkinfo[IFLA_INFO_SLAVE_KIND])
+ 			slave_kind = RTA_DATA(linkinfo[IFLA_INFO_SLAVE_KIND]);
+ 
+-		netlink_determine_zebra_iftype(kind, &zif_type);
++		team = netlink_determine_zebra_iftype(kind, &zif_type);
+ 	}
+ 
+ 	/* If linking to another interface, note it. */
+@@ -1440,6 +1471,7 @@ int netlink_link_change(struct nlmsghdr *h, ns_id_t ns_id, int startup, void *ar
+ 	dplane_ctx_set_ns_id(ctx, ns_id);
+ 	dplane_ctx_set_ifp_link_nsid(ctx, link_nsid);
+ 	dplane_ctx_set_ifp_zif_type(ctx, zif_type);
++	dplane_ctx_set_ifp_team(ctx, team);
+ 	dplane_ctx_set_ifindex(ctx, ifi->ifi_index);
+ 	dplane_ctx_set_ifname(ctx, name);
+ 	dplane_ctx_set_startup(ctx, startup);
+diff --git a/zebra/if_netlink.h b/zebra/if_netlink.h
+index 603d803..0393eb7 100644
+--- a/zebra/if_netlink.h
++++ b/zebra/if_netlink.h
+@@ -20,6 +20,7 @@ int netlink_interface_addr_dplane(struct nlmsghdr *h, ns_id_t ns_id, int startup
+ 
+ extern int netlink_link_change(struct nlmsghdr *h, ns_id_t ns_id, int startup, void *arg);
+ extern int interface_lookup_netlink(struct zebra_ns *zns);
++int netlink_interface_set_admin_state(const struct interface *ifp, bool up);
+ 
+ extern int netlink_vlan_change(struct nlmsghdr *h, ns_id_t ns_id, int startup, void *arg);
+ extern int netlink_vlan_read(struct zebra_ns *zns);
+diff --git a/zebra/interface.c b/zebra/interface.c
+index 7a7c002..ddfa5a5 100644
+--- a/zebra/interface.c
++++ b/zebra/interface.c
+@@ -985,6 +985,43 @@ static void if_handle_bond_speed_change(struct interface *ifp)
+ 	}
+ }
+ 
++static bool if_evpn_mh_team_held(const struct zebra_if *zif)
++{
++	return CHECK_FLAG(zif->flags, ZIF_FLAG_TEAM) &&
++	       (zif->protodown_rc & ZEBRA_PROTODOWN_EVPN_ALL);
++}
++
++void zebra_if_update_evpn_mh_team(struct zebra_if *zif)
++{
++#ifdef HAVE_NETLINK
++	struct interface *ifp = zif->ifp;
++	bool up;
++
++	if (!CHECK_FLAG(zif->flags, ZIF_FLAG_TEAM) ||
++	    !CHECK_FLAG(ifp->status, ZEBRA_INTERFACE_ACTIVE))
++		return;
++
++	up = !if_evpn_mh_team_held(zif);
++	if (up) {
++		if (!CHECK_FLAG(zif->flags, ZIF_FLAG_EVPN_MH_TEAM_RESTORE_UP))
++			return;
++		if (zif->shutdown == IF_ZEBRA_DATA_ON) {
++			UNSET_FLAG(zif->flags, ZIF_FLAG_EVPN_MH_TEAM_RESTORE_UP);
++			return;
++		}
++	} else if (!if_is_up(ifp)) {
++		return;
++	}
++
++	/* Use the ACK for ownership and the link notification for ES state. */
++	if (netlink_interface_set_admin_state(ifp, up) < 0) {
++		zlog_warn("EVPN MH: could not set team %s admin %s", ifp->name, up ? "up" : "down");
++		return;
++	}
++	COND_FLAG(zif->flags, ZIF_FLAG_EVPN_MH_TEAM_RESTORE_UP, !up);
++#endif
++}
++
+ /* Interface is up. */
+ void if_up(struct interface *ifp, bool install_connected)
+ {
+@@ -992,6 +1029,9 @@ void if_up(struct interface *ifp, bool install_connected)
+ 	struct interface *link_if;
+ 
+ 	zif = ifp->info;
++	if (if_evpn_mh_team_held(zif))
++		return;
++
+ 	zif->up_count++;
+ 	frr_timestamp(2, zif->up_last, sizeof(zif->up_last));
+ 
+@@ -2025,6 +2065,7 @@ static void zebra_if_dplane_ifp_handling(struct zebra_dplane_ctx *ctx)
+ 	ifp = if_lookup_by_name_per_ns(zns, name);
+ 	if (op == DPLANE_OP_INTF_DELETE) {
+ 		struct vrf *vrf = NULL;
++		struct zebra_if *zif;
+ 
+ 		/* Delete interface notification from kernel */
+ 		if (ifp == NULL) {
+@@ -2053,6 +2094,8 @@ static void zebra_if_dplane_ifp_handling(struct zebra_dplane_ctx *ctx)
+ 		if (zif_type == ZEBRA_IF_VRF && !vrf_is_backend_netns())
+ 			vrf = ifp->vrf;
+ 
++		zif = ifp->info;
++		UNSET_FLAG(zif->flags, ZIF_FLAG_TEAM | ZIF_FLAG_EVPN_MH_TEAM_RESTORE_UP);
+ 		if_delete_update(&ifp);
+ 
+ 		if (vrf) {
+@@ -2135,6 +2178,7 @@ static void zebra_if_dplane_ifp_handling(struct zebra_dplane_ctx *ctx)
+ 			}
+ 
+ 			zif = ifp->info;
++			COND_FLAG(zif->flags, ZIF_FLAG_TEAM, dplane_ctx_get_ifp_team(ctx));
+ 
+ 			/* Update interface information. */
+ 			set_ifindex(ifp, ifindex, zns);
+@@ -2234,6 +2278,7 @@ static void zebra_if_dplane_ifp_handling(struct zebra_dplane_ctx *ctx)
+ 			uint8_t chgflags = ZEBRA_BRIDGE_NO_ACTION;
+ 
+ 			zif = ifp->info;
++			COND_FLAG(zif->flags, ZIF_FLAG_TEAM, dplane_ctx_get_ifp_team(ctx));
+ 
+ 			/* Interface update. */
+ 			if (IS_ZEBRA_DEBUG_KERNEL)
+@@ -2425,6 +2470,8 @@ static void zebra_if_dplane_ifp_handling(struct zebra_dplane_ctx *ctx)
+ 				zif->desc = XSTRDUP(MTYPE_ZIF_DESC, desc);
+ 
+ 			zif->carrier_changes = cchanges;
++			if (CHECK_FLAG(zif->flags, ZIF_FLAG_TEAM))
++				zebra_if_update_evpn_mh_team(zif);
+ 		}
+ 	}
+ }
+@@ -4004,7 +4051,13 @@ int if_shutdown(struct interface *ifp)
+ 
+ int if_no_shutdown(struct interface *ifp)
+ {
+-	struct zebra_if *if_data;
++	struct zebra_if *if_data = ifp->info;
++
++	if (if_evpn_mh_team_held(if_data)) {
++		if_data->shutdown = IF_ZEBRA_DATA_OFF;
++		SET_FLAG(if_data->flags, ZIF_FLAG_EVPN_MH_TEAM_RESTORE_UP);
++		return 0;
++	}
+ 
+ 	if (ifp->ifindex != IFINDEX_INTERNAL) {
+ 		if (if_set_flags(ifp, IFF_UP | IFF_RUNNING) < 0) {
+@@ -4020,7 +4073,6 @@ int if_no_shutdown(struct interface *ifp)
+ 		if_addr_wakeup(ifp);
+ 	}
+ 
+-	if_data = ifp->info;
+ 	if_data->shutdown = IF_ZEBRA_DATA_OFF;
+ 
+ 	return 0;
+diff --git a/zebra/interface.h b/zebra/interface.h
+index e3e08e9..ecedd6b 100644
+--- a/zebra/interface.h
++++ b/zebra/interface.h
+@@ -81,7 +81,10 @@ enum zebra_if_flags {
+ 	/* Kernel protodown state from RTM_NEWLINK - used to detect kernel
+ 	 * protodown transitions independently from ZIF_FLAG_PROTODOWN
+ 	 */
+-	ZIF_FLAG_KERNEL_PROTODOWN_SET = (1 << 6)
++	ZIF_FLAG_KERNEL_PROTODOWN_SET = (1 << 6),
++	ZIF_FLAG_TEAM = (1 << 7),
++	/* Restore IFF_UP when the EVPN hold ends. */
++	ZIF_FLAG_EVPN_MH_TEAM_RESTORE_UP = (1 << 8),
+ };
+ 
+ #define ZEBRA_IF_IS_PROTODOWN(zif) ((zif)->flags & ZIF_FLAG_PROTODOWN)
+@@ -322,6 +325,7 @@ extern void if_ipv6_address_uninstall(struct interface *ifp,
+ 				      struct prefix *prefix);
+ extern int if_shutdown(struct interface *ifp);
+ extern int if_no_shutdown(struct interface *ifp);
++void zebra_if_update_evpn_mh_team(struct zebra_if *zif);
+ extern void if_arp(struct interface *ifp, bool enable);
+ extern int if_multicast_set(struct interface *ifp);
+ extern int if_multicast_unset(struct interface *ifp);
+diff --git a/zebra/zebra_dplane.c b/zebra/zebra_dplane.c
+index 191e66e..5a503e1 100644
+--- a/zebra/zebra_dplane.c
++++ b/zebra/zebra_dplane.c
+@@ -219,6 +219,7 @@ struct dplane_intf_info {
+ 	struct zebra_vxlan_vni_array *vniarray;
+ 	bool no_bvinfo_avail;
+ 	bool no_afspec_avail;
++	bool team;
+ 	struct zebra_dplane_bridge_vlan_info bvinfo;
+ 	struct zebra_dplane_bridge_vlan_info_array *bvarray;
+ 
+@@ -1731,6 +1732,18 @@ void dplane_ctx_set_ifp_protodown_set(struct zebra_dplane_ctx *ctx, bool set)
+ 	ctx->u.intf.protodown_set = set;
+ }
+ 
++void dplane_ctx_set_ifp_team(struct zebra_dplane_ctx *ctx, bool team)
++{
++	DPLANE_CTX_VALID(ctx);
++	ctx->u.intf.team = team;
++}
++
++bool dplane_ctx_get_ifp_team(const struct zebra_dplane_ctx *ctx)
++{
++	DPLANE_CTX_VALID(ctx);
++	return ctx->u.intf.team;
++}
++
+ bool dplane_ctx_get_ifp_protodown_set(const struct zebra_dplane_ctx *ctx)
+ {
+ 	DPLANE_CTX_VALID(ctx);
+diff --git a/zebra/zebra_dplane.h b/zebra/zebra_dplane.h
+index 787d4c5..148b5b5 100644
+--- a/zebra/zebra_dplane.h
++++ b/zebra/zebra_dplane.h
+@@ -452,6 +452,8 @@ void dplane_ctx_set_ifp_bypass(struct zebra_dplane_ctx *ctx, uint8_t bypass);
+ uint8_t dplane_ctx_get_ifp_bypass(const struct zebra_dplane_ctx *ctx);
+ void dplane_ctx_set_ifp_flags(struct zebra_dplane_ctx *ctx, uint64_t flags);
+ uint64_t dplane_ctx_get_ifp_flags(const struct zebra_dplane_ctx *ctx);
++void dplane_ctx_set_ifp_team(struct zebra_dplane_ctx *ctx, bool team);
++bool dplane_ctx_get_ifp_team(const struct zebra_dplane_ctx *ctx);
+ void dplane_ctx_set_ifp_change_flags(struct zebra_dplane_ctx *ctx, uint64_t change_flags);
+ uint64_t dplane_ctx_get_ifp_change_flags(const struct zebra_dplane_ctx *ctx);
+ void dplane_ctx_set_ifp_protodown(struct zebra_dplane_ctx *ctx, bool protodown);
+diff --git a/zebra/zebra_evpn_mh.c b/zebra/zebra_evpn_mh.c
+index 4d42882..7422d3c 100644
+--- a/zebra/zebra_evpn_mh.c
++++ b/zebra/zebra_evpn_mh.c
+@@ -3852,12 +3852,17 @@ void zebra_evpn_mh_update_protodown_bond_mbr(struct zebra_if *zif, bool clear,
+ 	}
+ }
+ 
+-/* The bond members inherit the protodown reason code from the bond */
+-static void zebra_evpn_mh_update_protodown_bond(struct zebra_if *bond_zif)
++/* Team uses the parent admin state. Bond members inherit the reason code. */
++static void zebra_evpn_mh_apply_protodown(struct zebra_if *bond_zif)
+ {
+ 	struct zebra_if *zif;
+ 	struct listnode *node;
+ 
++	if (CHECK_FLAG(bond_zif->flags, ZIF_FLAG_TEAM)) {
++		zebra_if_update_evpn_mh_team(bond_zif);
++		return;
++	}
++
+ 	if (!bond_zif->bond_info.mbr_zifs)
+ 		return;
+ 
+@@ -3897,7 +3902,7 @@ static void zebra_evpn_mh_update_protodown_es(struct zebra_evpn_es *es,
+ 			zif->protodown_rc);
+ 
+ 	/* update dataplane with the new protodown setting */
+-	zebra_evpn_mh_update_protodown_bond(zif);
++	zebra_evpn_mh_apply_protodown(zif);
+ }
+ 
+ static void zebra_evpn_mh_clear_protodown_es(struct zebra_evpn_es *es)
+@@ -3919,7 +3924,7 @@ static void zebra_evpn_mh_clear_protodown_es(struct zebra_evpn_es *es)
+ 			zif->protodown_rc);
+ 
+ 	/* update dataplane with the new protodown setting */
+-	zebra_evpn_mh_update_protodown_bond(zif);
++	zebra_evpn_mh_apply_protodown(zif);
+ }
+ 
+ static void zebra_evpn_mh_update_protodown_es_all(void)
