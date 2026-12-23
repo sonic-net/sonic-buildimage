@@ -2315,7 +2315,7 @@ void ispVMBypass(signed char ScanType, unsigned short Bits)
 void ispVMStateMachine(signed char cNextJTAGState)
 {
     //09/11/07 NN added local variables initialization
-    signed char cPathIndex  = 0;
+    unsigned char cPathIndex = 0;
     signed char cStateIndex = 0;
     short int   found       = 0;
 
@@ -2438,7 +2438,7 @@ signed char ispVMSend(unsigned short a_usiDataSize)
 signed char ispVMRead(unsigned short a_usiDataSize) //32
 {
     //09/11/07 NN added local variables initialization
-    unsigned short usDataSizeIndex    = 0;
+    int usDataSizeIndex               = 0;
     unsigned short usErrorCount       = 0;
     unsigned short usLastBitIndex     = 0;
     unsigned char cDataByte           = 0;
