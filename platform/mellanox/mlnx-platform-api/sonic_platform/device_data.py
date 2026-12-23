@@ -109,6 +109,13 @@ DEVICE_DATA = {
     },
     'x86_64-mlnx_msn4700-r0': {
     },
+    'x86_64-nvidia_sn4700a1-r0': {
+        'thermal': {
+            "capability": {
+                "comex_amb": False
+            }
+        }
+    },
     'x86_64-mlnx_msn4410-r0': {
     },
     'x86_64-mlnx_msn3420-r0': {
