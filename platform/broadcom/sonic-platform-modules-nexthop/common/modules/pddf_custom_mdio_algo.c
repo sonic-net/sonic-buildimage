@@ -198,7 +198,7 @@ int fpga_mdio_write(struct mii_bus *bus, int phy_addr, int reg_num,
 
 out:
 	mutex_unlock(&priv->lock);
-	return 0;
+	return ret;
 }
 EXPORT_SYMBOL(fpga_mdio_write);
 
