@@ -134,6 +134,7 @@ yang_files = [
     'sonic-fabric-monitor.yang',
     'sonic-fabric-port.yang',
     'sonic-fdb-sync.yang',
+    'sonic-fdb.yang',
     'sonic-feature.yang',
     'sonic-fine-grained-ecmp.yang',
     'sonic-fips.yang',
