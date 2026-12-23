@@ -146,7 +146,9 @@ of another `.deb` from the same source package and recipe (`-dbgsym` and
 above its source, up to the top of the submodule. The `LICENSE` at the
 root of this repository is not used, because many directories here only
 package someone else's source. To fix one that has none or the wrong one,
-add a license file to its source or set `_LICENSE` in its recipe.
+add a license file to its source or set `_LICENSE` in its recipe. If the
+recipe's Makefile downloads a vendor's `.deb`, name the vendor with
+`$(<artifact>)_SUPPLIER`.
 
 Rust crates, Go modules and Python packages take the license deps.dev
 has for that version. Those built from SONiC source take the license of
