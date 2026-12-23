@@ -22,7 +22,19 @@ bgp as-path access-list {{key}} permit {{path}}
 {% include "bgpd.conf.db.comm_list.j2" %}
 {# ------------------------------------------------------------------------------------ #}
 {% if BGP_GLOBALS is defined and BGP_GLOBALS|length > 0 %}
-{% for vrf, bgp_sess in BGP_GLOBALS.items() %}
+{# The default instance has to exist before a VRF locator: bgpd aborts in
+   vpn_leak_postchange_all otherwise. CONFIG_DB key order is not that order. #}
+{% set vrf_ns = namespace(vrfs=[]) %}
+{% if 'default' in BGP_GLOBALS %}
+{% set vrf_ns.vrfs = vrf_ns.vrfs + ['default'] %}
+{% endif %}
+{% for vrf in BGP_GLOBALS %}
+{% if vrf != 'default' %}
+{% set vrf_ns.vrfs = vrf_ns.vrfs + [vrf] %}
+{% endif %}
+{% endfor %}
+{% for vrf in vrf_ns.vrfs %}
+{% set bgp_sess = BGP_GLOBALS[vrf] %}
 {% if 'local_asn' in bgp_sess %}
 !
 {% if vrf == 'default' %}
@@ -204,6 +216,16 @@ router bgp {{ bgp_sess['local_asn']}} vrf {{ vrf }}
 {% endfor %}
 {% endif %}
 {# -------listen-prefix end --------------------------- #}
+{# The locator is under `segment-routing srv6`; the per-VRF SID is a
+   router-bgp command, so the srv6 node is closed before it. #}
+{% if 'srv6_locator' in bgp_sess %}
+ segment-routing srv6
+  locator {{ bgp_sess['srv6_locator'] }}
+ exit
+{% endif %}
+{% if 'sid_vpn_per_vrf_export_explicit' in bgp_sess %}
+ sid vpn per-vrf export explicit {{ bgp_sess['sid_vpn_per_vrf_export_explicit'] }}
+{% endif %}
 {# -------address-family --------------------------- #}
 {% include "bgpd.conf.db.addr_family.j2" %}
 {# -------address-family --------------------------- #}

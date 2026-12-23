@@ -20,6 +20,13 @@ from .managers_aggregate_address import AggregateAddressMgr, BGP_AGGREGATE_ADDRE
 from .managers_allow_list import BGPAllowListMgr
 from .managers_bbr import BBRMgr, BGP_BBR_TABLE_NAME
 from .managers_bgp import BGPPeerMgrBase
+from .managers_bgp_l3vpn import (
+    BGP_GLOBALS_TABLE,
+    BGP_NEIGHBOR_AF_TABLE,
+    BgpGlobalsL3vpnMgr,
+    BgpNeighborAfL3vpnMgr,
+    BgpNeighborDirMgr,
+)
 from .managers_db import BGPDataBaseMgr
 from .managers_intf import InterfaceMgr
 from .managers_nexthop_tracking import NexthopTrackingMgr
@@ -105,6 +112,11 @@ def do_work():
         BGPPeerMgrBase(common_objs, "CONFIG_DB", "BGP_PEER_RANGE", "dynamic", False),
         BGPPeerMgrBase(common_objs, "CONFIG_DB", "BGP_VOQ_CHASSIS_NEIGHBOR", "voq_chassis", False),
         BGPPeerMgrBase(common_objs, "CONFIG_DB", "BGP_SENTINELS", "sentinels", False),
+        # Explicit per-VRF SRv6 service SID. After the peer managers so a
+        # neighbor row is in the directory before its VPN address family.
+        BgpNeighborDirMgr(common_objs, "CONFIG_DB", swsscommon.CFG_BGP_NEIGHBOR_TABLE_NAME),
+        BgpGlobalsL3vpnMgr(common_objs, "CONFIG_DB", BGP_GLOBALS_TABLE),
+        BgpNeighborAfL3vpnMgr(common_objs, "CONFIG_DB", BGP_NEIGHBOR_AF_TABLE),
         # AllowList Managers
         BGPAllowListMgr(common_objs, "CONFIG_DB", "BGP_ALLOWED_PREFIXES"),
         # BBR Manager

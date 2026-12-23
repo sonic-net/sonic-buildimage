@@ -825,5 +825,18 @@
         "eStr": [
             "use_es_l3nhg is a global FRR setting; set it on one VRF only"
         ]
+    },
+    "BGP_SRV6_L3VPN_EXPLICIT_SID_VALID": {
+        "desc": "A VRF BGP instance names an SRv6 locator and an explicit per-VRF service SID, and a VPN neighbor and peer group send updates with SRv6 encapsulation."
+    },
+    "BGP_SRV6_LOCATOR_UNKNOWN_INVALID": {
+        "desc": "srv6_locator must name a locator that exists.",
+        "eStrKey": "LeafRef"
+    },
+    "BGP_NEIGHBOR_AF_ENCAPSULATION_SRV6_UNICAST_INVALID": {
+        "desc": "encapsulation_srv6 is rejected on a unicast neighbor address family.",
+        "eStr": [
+            "encapsulation_srv6 is only valid for the ipv4_vpn and ipv6_vpn address families"
+        ]
     }
 }

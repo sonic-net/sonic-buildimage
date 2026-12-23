@@ -148,3 +148,47 @@
 {% endfor %}
 {% endif %}
 {# -------address-family end --------------------------- #}
+{# ------- vpn address-family --------------------------- #}
+{# The ipv4 vpn and ipv6 vpn nodes are neighbor context, so only neighbor and
+   peer-group rows are rendered there. Route distinguisher, route-targets,
+   import/export vpn, network and redistribute stay on the unicast families. #}
+{% set vpn_af_map = {'ipv4_vpn': 'ipv4', 'ipv6_vpn': 'ipv6'} %}
+{% for af, af_str in vpn_af_map|dictsort %}
+{% set vpn_ns = namespace(found=false) %}
+{% if BGP_PEER_GROUP_AF is defined %}
+{% for n_af_key in BGP_PEER_GROUP_AF %}
+{% if vrf == n_af_key[0] and af == n_af_key[2] %}
+{% set vpn_ns.found = true %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if BGP_NEIGHBOR_AF is defined %}
+{% for n_af_key in BGP_NEIGHBOR_AF %}
+{% if vrf == n_af_key[0] and af == n_af_key[2] %}
+{% set vpn_ns.found = true %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if vpn_ns.found %}
+ !
+ address-family {{af_str}} vpn
+{% if BGP_PEER_GROUP_AF is defined %}
+{% for n_af_key, n_af_val in BGP_PEER_GROUP_AF.items() %}
+{% if vrf == n_af_key[0] and af == n_af_key[2] %}
+{% set nbr_name = n_af_key[1] %}
+{% include "bgpd.conf.db.nbr_af.j2" %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if BGP_NEIGHBOR_AF is defined %}
+{% for n_af_key, n_af_val in BGP_NEIGHBOR_AF.items() %}
+{% if vrf == n_af_key[0] and af == n_af_key[2] %}
+{% set nbr_name = n_af_key[1] %}
+{% include "bgpd.conf.db.nbr_af.j2" %}
+{% endif %}
+{% endfor %}
+{% endif %}
+ exit-address-family
+{% endif %}
+{% endfor %}
+{# ------- vpn address-family end --------------------------- #}
