@@ -22,6 +22,9 @@ pub struct Cli {
     #[arg(short = 'd', long = "from-db")]
     pub from_db: bool,
 
+    #[arg(long = "redis-unix-socket")]
+    pub redis_unix_socket: bool,
+
     #[arg(short = 'j', long = "json", value_name = "FILE")]
     pub json: Vec<PathBuf>,
 
@@ -153,6 +156,16 @@ mod tests {
         assert!(parse(&["--json", "a.json", "--print-data"]).is_ok());
         assert!(parse(&["-y", "a.yml", "--var-json", "T", "-K", "R"]).is_ok());
         assert!(parse(&["-j", "a.json", "-a", "{}", "-w", "-n", "asic0"]).is_ok());
+    }
+
+    #[test]
+    fn accepts_explicit_unix_socket_without_changing_the_default() {
+        assert!(!parse(&["-d", "-v", "A.B"]).unwrap().redis_unix_socket);
+        assert!(
+            parse(&["-d", "--redis-unix-socket", "-v", "A.B"])
+                .unwrap()
+                .redis_unix_socket
+        );
     }
 
     #[test]

@@ -81,7 +81,11 @@ pub fn augment_with_factory<F: ConfigDbFactory>(
 
     let plan = plan(request, loaded.non_db_source_participates)?;
     let full_config = matches!(&plan, ReadPlan::Full);
-    let mut reader = factory.create(use_unix_socket_path, cli.namespace.as_deref(), full_config)?;
+    let mut reader = factory.create(
+        use_unix_socket_path || cli.redis_unix_socket,
+        cli.namespace.as_deref(),
+        full_config,
+    )?;
     reader.connect(true, false)?;
     let incoming = execute_plan(&mut reader, plan)?;
     merge_source(&mut loaded.root, incoming, "CONFIG_DB")
@@ -497,6 +501,27 @@ mod tests {
         LoadedData {
             root: IndexMap::new(),
             non_db_source_participates: participates,
+        }
+    }
+
+    #[test]
+    fn explicit_unix_socket_overrides_the_non_root_default_for_all_readers() {
+        for full in [false, true] {
+            let arguments = if full {
+                vec!["-d", "--redis-unix-socket", "--print-data"]
+            } else {
+                vec!["-d", "--redis-unix-socket", "-v", "TABLE.row.field"]
+            };
+            let args = cli(&arguments);
+            let path = SelectorPath::parse("TABLE.row.field").unwrap();
+            let request = if full {
+                DbRequest::PrintData
+            } else {
+                DbRequest::Var(&path)
+            };
+            let mut factory = FakeFactory::default();
+            augment_with_factory(&args, request, &mut loaded(false), &mut factory, false).unwrap();
+            assert_eq!(factory.calls.borrow()[0], Call::Create(true, None, full));
         }
     }
 
