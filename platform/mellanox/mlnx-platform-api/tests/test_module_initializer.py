@@ -69,6 +69,10 @@ class TestModuleInitializer:
             # Verify SFP.initialize_sfp_modules was called
             mock_init_modules.assert_called_once()
 
+    def test_asic_ready_dir(self, mock_nv_syncd_shared_dirs):
+        _, asic_ready_dir = mock_nv_syncd_shared_dirs
+        assert asic_ready_dir == '/run/nv-syncd-shared/asic_ready'
+
     def test_is_initialization_owner(self):
         initializer = module_host_mgmt_initializer.ModuleHostMgmtInitializer()
         assert not initializer.is_initialization_owner()
