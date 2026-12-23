@@ -1187,10 +1187,9 @@ def _patch_entry(p: dict) -> dict:
 def build_fragment(artifact: str, recipe_type: str) -> dict:
     meta = parse_artifact_name(artifact)
     control = (_deb_control(artifact) if meta["kind"] == "deb" else None) or {}
-    if control and not built_here(recipe_type, artifact):
-        # A vendor can name the file and the package differently:
-        # libsaicredo_1.2.12_amd64.deb installs saicredo-saicredo.
-        meta.update(control)
+    # The file and the package can have different names:
+    # libsaicredo_1.2.12_amd64.deb installs saicredo-saicredo.
+    meta.update(control)
     src_path = os.environ.get("SRC_PATH", "")
     submodule = detect_submodule(src_path) if src_path else None
     patch_dirs = find_patch_dirs(src_path) if src_path else []
@@ -1198,6 +1197,7 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
     ps_hash = patchset_hash(patch_dirs) if patch_dirs else None
 
     bom_ref = build_purl(meta)
+    recipe_supplier = os.environ.get("ARTIFACT_SUPPLIER", "").strip()
 
     component: dict[str, Any] = {
         "bom-ref": bom_ref,
@@ -1230,6 +1230,9 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
             if build_distro():
                 component["properties"].append(
                     {"name": "sonic:build_distro", "value": build_distro()})
+        # $(ARTIFACT)_SUPPLIER: the recipe's Makefile downloads the .deb.
+        if recipe_supplier:
+            component["supplier"] = {"name": recipe_supplier}
 
     # Honor an explicit per-recipe license override
     # ($(ARTIFACT)_LICENSE in the recipe → ARTIFACT_LICENSE env var here).
@@ -1287,7 +1290,7 @@ def build_fragment(artifact: str, recipe_type: str) -> dict:
         entry = deb_license(
             deb_terms(artifact),
             component.get("supplier", {}).get("name", "")
-            if recipe_type == "ONLINE_DEB" else "")
+            if recipe_type == "ONLINE_DEB" or recipe_supplier else "")
         if entry:
             component["licenses"] = [entry]
 
