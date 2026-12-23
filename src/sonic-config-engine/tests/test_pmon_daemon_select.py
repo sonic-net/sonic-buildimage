@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -45,6 +46,25 @@ PYTHON = {'implementation': 'python'}
 # #29860 implements the others: whichever of it and this lands second adds them.
 TEMPLATE_RUST_DAEMONS = ('ycabled',)
 RUST_YCABLED = 'nice -n -20 /usr/bin/ycabled'
+# This tree's sonic-cfggen, for docker_init to run as pmon does: -d takes
+# CONFIG_DB from a file. The database registry that its connector looks up is
+# the suite's, as a build host has none.
+CFGGEN_FROM_DB = """
+import json, os, runpy, sys
+from unittest import mock
+from swsscommon import swsscommon
+
+script, config_db = sys.argv[1:3]
+sys.path.insert(0, os.path.dirname(script))
+sys.argv = [script] + sys.argv[3:]
+swsscommon.SonicDBConfig.initializeGlobalConfig(
+    os.path.join(os.path.dirname(script), 'tests', 'mock_tables', 'database_global.json'))
+cfggen = runpy.run_path(script)
+connector = cfggen['ConfigDBPipeConnector']
+with open(config_db) as f, mock.patch.object(connector, 'connect'), \\
+        mock.patch.object(connector, 'get_config', return_value=json.load(f)):
+    cfggen['main']()
+"""
 
 
 def resolve(rows=None, control=None, installed=lambda daemon: True):
@@ -339,14 +359,88 @@ class TestRender(TestCase):
                  '$PMON_DAEMON_SELECT select --control-file $PMON_DAEMON_CONTROL_FILE',
                  'SELECTION_ARGS="-j $PMON_DAEMON_SELECTION"',
                  'sonic-cfggen -d --redis-unix-socket -j $PMON_DAEMON_CONTROL_FILE',
-                 '$PMON_DAEMON_SELECT report --selection $PMON_DAEMON_SELECTION'
-                 ' --supervisord-conf $SUPERVISOR_CONF_FILE',
-                 # A failed select: report what the platform's choice runs.
-                 '$PMON_DAEMON_SELECT report --supervisord-conf $SUPERVISOR_CONF_FILE',
+                 '$PMON_DAEMON_SELECT report $REPORT_ARGS',
                  'exec /usr/local/bin/supervisord']
         positions = [script.find(step) for step in steps]
         self.assertNotIn(-1, positions, steps)
         self.assertEqual(positions, sorted(positions))
+
+    def stand_in(self, name, commands):
+        """A command that docker_init finds in place of pmon's."""
+        path = os.path.join(self.work, 'bin', name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as f:
+            f.write('#!/bin/sh\n' + textwrap.dedent(commands))
+        os.chmod(path, 0o755)
+
+    def start_pmon(self, control, select_status, report, deadline):
+        """Run docker_init from the selection to supervisord, in bash, with
+        this tree's sonic-cfggen. The stand-in for pmon_daemon_select.py
+        selects the Rust ycabled and exits with select_status, and runs the
+        shell commands in `report` as its report. Returns the output, the
+        arguments of its calls, and supervisord.conf's {program: command}."""
+        calls, conf, selection = (os.path.join(self.work, name)
+                                  for name in ('calls', 'supervisord.conf', 'selection.json'))
+        control_file = os.path.join(self.work, 'missing.json')
+        if control is not None:
+            control_file = self.write('control.json', control)
+        cfggen = [shutil.which(self.script[0]), '-c', CFGGEN_FROM_DB,
+                  os.path.join(TEST_DIR, '..', 'sonic-cfggen'), self.write('config_db.json', DUALTOR)]
+        self.stand_in('sonic-cfggen', 'exec {} "$@"'.format(' '.join(shlex.quote(arg) for arg in cfggen)))
+        self.stand_in('supervisord', 'echo supervisord started')
+        self.stand_in('python3', """
+            shift   # /usr/bin/pmon_daemon_select.py
+            echo "$@" >> {calls}
+            case $1 in
+            select) echo '{{"use_rust_ycabled": true}}' > {selection}; exit {select_status} ;;
+            report) {report} ;;
+            esac
+            """.format(calls=calls, selection=selection, select_status=select_status, report=report))
+
+        script = self.cfggen(template=os.path.join(PMON_DIR, 'docker_init.j2'), data={'CONFIGURED_PLATFORM': 'vs'})
+        script = script[script.index('PMON_DAEMON_SELECT='):]
+        for text, replacement in (('/etc/supervisor/pmon_daemon_select.json', selection),
+                                  ('/usr/local/bin/supervisord', 'supervisord'),
+                                  ('REPORT_DEADLINE=30', 'REPORT_DEADLINE={}'.format(deadline))):
+            self.assertEqual(script.count(text), 1, text)
+            script = script.replace(text, replacement)
+        env = dict(os.environ, PATH=os.path.join(self.work, 'bin') + os.pathsep + os.environ['PATH'],
+                   PMON_DAEMON_CONTROL_FILE=control_file, SUPERVISOR_CONF_TEMPLATE=TEMPLATE,
+                   SUPERVISOR_CONF_FILE=conf, confvar=json.dumps(CONFVAR),
+                   PLATFORM='x86_64-kvm_x86_64-r0')     # as docker_image_ctl sets it for pmon
+        output = subprocess.run(['bash', '-c', script], env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT).stdout.decode()
+        with open(calls) as f:
+            arguments = [line.split() for line in f]
+        os.remove(calls)
+        with open(conf) as f:
+            return output, arguments, pds.rendered_commands(f.read())
+
+    def test_supervisord_starts_whatever_report_does(self):
+        """A report that does not return, as when Redis stops replying once
+        supervisord.conf is rendered, does not stop pmon starting. The cases
+        take both renders of docker_init, with and without
+        pmon_daemon_control.json, and both reports, with and without a
+        selection."""
+        conf = ['--supervisord-conf', os.path.join(self.work, 'supervisord.conf')]
+        selection = ['--selection', os.path.join(self.work, 'selection.json')]
+        platform_python = {'use_rust_ycabled': False}
+        cases = [
+            # control, select's status, report, its deadline, its arguments, ycabled's command
+            (platform_python, 0, 'sleep 60; echo report returned', 3, selection + conf, RUST_YCABLED),
+            (None, 1, 'trap "" TERM; sleep 60; echo report returned', 3, conf, PYTHON_YCABLED),
+            (None, 0, 'echo report returned; exit 1', 30, selection + conf, RUST_YCABLED),
+        ]
+        for control, select_status, report, deadline, arguments, ycabled in cases:
+            with self.subTest(control=control, select_status=select_status, report=report):
+                output, calls, commands = self.start_pmon(control, select_status, report, deadline)
+                self.assertEqual([call[0] for call in calls], ['select', 'report'], output)
+                self.assertEqual(calls[1][1:], arguments)
+                self.assertEqual(commands.get('ycabled'), ycabled, output)
+                stopped = deadline < 30
+                self.assertEqual('report did not finish in' in output, stopped, output)
+                self.assertEqual('report returned' in output, not stopped, output)
+                self.assertEqual(output.splitlines()[-1], 'supervisord started', output)
 
     def test_select_and_report(self):
         """The script as docker_init runs it, with stormond's Rust binary missing."""

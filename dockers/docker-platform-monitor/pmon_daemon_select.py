@@ -21,7 +21,8 @@ over pyo3.  CONFIG_DB cannot start a daemon the platform does not run, and a
 daemon whose Rust binary is not installed runs in Python.
 
 Neither step may stop pmon starting: a bad CONFIG_DB value is logged and
-ignored, and docker_init renders without the selection if `select` fails.
+ignored, docker_init renders without the selection if `select` fails, and it
+stops `report` at a deadline.
 """
 
 import argparse

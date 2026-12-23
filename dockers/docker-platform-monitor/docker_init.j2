@@ -191,10 +191,19 @@ fi
 
 # Record in STATE_DB PMON_DAEMON_TABLE what each daemon will run: without a
 # selection, from supervisord.conf alone, replacing the previous start's rows.
+# pmon can start without this record, and its Redis client has no timeout: stop
+# it at a deadline, so that a Redis that stops replying does not hold up pmon.
+# select needs no deadline: sonic-cfggen waits for the same CONFIG_DB without one.
+REPORT_DEADLINE=30
+REPORT_ARGS="--supervisord-conf $SUPERVISOR_CONF_FILE"
 if [ -n "$SELECTION_ARGS" ]; then
-    python3 $PMON_DAEMON_SELECT report --selection $PMON_DAEMON_SELECTION --supervisord-conf $SUPERVISOR_CONF_FILE
-else
-    python3 $PMON_DAEMON_SELECT report --supervisord-conf $SUPERVISOR_CONF_FILE
+    REPORT_ARGS="--selection $PMON_DAEMON_SELECTION $REPORT_ARGS"
 fi
+timeout -k 1 $REPORT_DEADLINE python3 $PMON_DAEMON_SELECT report $REPORT_ARGS
+case $? in
+    124|137) # stopped with SIGTERM or, 1 s later, SIGKILL
+        echo "Warning: pmon_daemon_select.py report did not finish in $REPORT_DEADLINE s and was stopped, STATE_DB PMON_DAEMON_TABLE may be out of date"
+        ;;
+esac
 
 exec /usr/local/bin/supervisord
