@@ -159,6 +159,7 @@ module sonic-spanning-tree {
 				}
 
 				leaf rootguard_timeout {
+					when "../mode = 'pvst'";
 					type uint16 {
 						range "5..600" {
 							error-message "Invalid Root-guard Timeout value";
