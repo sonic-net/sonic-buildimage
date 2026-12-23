@@ -189,7 +189,9 @@ class ModuleXcvrMixin:
             bool: False if the SFP is present and the eeprom is not ready, True otherwise
         """
         presence_file = SFP_SYSFS_HW_PRESENT if self.is_sw_control() else SFP_SYSFS_PRESENT
-        if utils.read_int_from_file(self._module_attr_path(presence_file), log_func=None) == 0:
+        # Only wait for modules that are normally present (1); skip absent (0)
+        # and plugged-with-error (2) modules whose EEPROM may be unreadable.
+        if utils.read_int_from_file(self._module_attr_path(presence_file), log_func=None) != 1:
             return True
         return self._read_eeprom(0, 1, log_on_error=False)[0] is not None
 
