@@ -1,0 +1,30 @@
+--- a/bazel/tool.bzl
++++ b/bazel/tool.bzl
+@@ -1,6 +1,7 @@
+ """Run P4C with its declared libraries, preprocessor and P4 include files."""
+ 
+ load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
++load("@sonic_build_infra//platforms:trixie_runtime.bzl", "trixie_runtime_transition")
+ 
+ P4C_SOURCE_ROOT = Label("//:Version.txt").workspace_root
+ 
+@@ -44,7 +45,7 @@
+         "",
+     ]), is_executable = True)
+     runfiles = ctx.runfiles(files = files + [cpp])
+-    for dep in ctx.attr.runtime + ctx.attr.deps + [ctx.attr.binary, ctx.attr.cpp]:
++    for dep in ctx.attr.runtime + ctx.attr.deps + ctx.attr.binary + [ctx.attr.cpp]:
+         runfiles = runfiles.merge(dep[DefaultInfo].default_runfiles)
+     return [DefaultInfo(executable = script, runfiles = runfiles)]
+ 
+@@ -52,7 +53,9 @@
+     implementation = _impl,
+     executable = True,
+     attrs = {
+-        "binary": attr.label(allow_single_file = True, mandatory = True),
++        # The launcher starts the binary with the Trixie loader and libraries,
++        # so it is built for Trixie even when the build host is older.
++        "binary": attr.label(allow_single_file = True, mandatory = True, cfg = trixie_runtime_transition),
+         "cpp": attr.label(allow_single_file = True, mandatory = True),
+         "runtime": attr.label_list(),
+         "data": attr.label_list(allow_files = True),
