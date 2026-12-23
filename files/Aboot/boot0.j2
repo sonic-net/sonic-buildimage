@@ -1046,6 +1046,16 @@ elif [ ! -z "$kexec" ]; then
     do_clean=false
 fi
 
+# Validate a SONiC-to-SONiC install before touching flash or boot configuration.
+if [ -n "$install" ] && [ -d /etc/sonic ]; then
+    (
+        preflight_dir=$(mktemp -d) || exit 1
+        trap 'rm -f -- "$preflight_dir/feature_preflight.py" "$preflight_dir/feature_config.py"; rmdir -- "$preflight_dir"' EXIT
+        unzip -q "$swipath" feature_preflight.py feature_config.py -d "$preflight_dir" || exit 1
+        python3 -B "$preflight_dir/feature_preflight.py"
+    ) || exit 1
+fi
+
 # Make sure boot-config exists to avoid noise
 touch "$boot_config"
 

@@ -485,6 +485,7 @@ sonic-vs.img.gz_INSTALLER_SCRIPTS := scripts/image_timing.py scripts/build_kvm_i
 ifeq ($(CONFIGURED_PLATFORM):$(DOCKER_LOAD_ON_BOOT),vs:y)
 vs_boot_bundle_inputs := files/docker/docker files/docker/load-images.conf files/docker/sonic-load-images \
                         installer/install.sh onie-mk-demo.sh scripts/build_boot_packages.py \
+                        installer/feature_preflight.py src/sonic-py-common/sonic_py_common/feature_config.py \
                         installer/sharch_body.sh scripts/stream_onie_payload.py \
                         tools/bazel/image/boot_image_bundle.py tools/bazel/image/image_config.py \
                         tools/bazel/oci/boot_layout.py tools/bazel/oci/oci_layout.py

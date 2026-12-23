@@ -99,6 +99,7 @@ tmp_installdir="$tmp_dir/installer"
 mkdir $tmp_installdir || clean_up 1
 
 cp -r $installer_dir/* $tmp_installdir || clean_up 1
+cp "$installer_dir/../src/sonic-py-common/sonic_py_common/feature_config.py" "$tmp_installdir/" || clean_up 1
 cp onie-image.conf $tmp_installdir
 cp onie-image-$arch.conf $tmp_installdir
 

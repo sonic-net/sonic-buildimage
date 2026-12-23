@@ -153,6 +153,10 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         onie_image_conf = "//:onie-image.conf",
         platforms_asic = platforms_asic,
         efi_sbatlevel = "//:installer/efi_sbatlevel.py",
+        extra_files = {
+            "//:installer/feature_preflight.py": "feature_preflight.py",
+            "//src/sonic-py-common:sonic_py_common/feature_config.py": "feature_config.py",
+        },
         installer_variables = {"ARCH": "amd64", "DEMO_TYPE": "OS", "ONIE_IMAGE_PART_SIZE": "32768", "EXTRA_CMDLINE_LINUX": "", "OUTPUT_RAW_IMAGE": "target/sonic-vs.raw"},
         signing_mode = "no_sign",
         out = name,
