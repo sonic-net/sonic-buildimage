@@ -12,9 +12,7 @@ $(addprefix $(DEST)/, $(MAIN_TARGET)): $(DEST)/% :
 	patch -p1 < ../patch/sonic-no-vendor-cert.patch
 	[ "$$(dpkg-parsechangelog -S Version)" = "$(SHIM_VERSION)" ]
 ifeq ($(CROSS_BUILD_ENVIRON), y)
-	# -d: the host-arch build-deps are unused with nocheck (shim bundles gnu-efi), and
-	# gnu-efi:$(CONFIGURED_ARCH) cannot be co-installed with the native gnu-efi.
-	dpkg-buildpackage -b -us -uc -d -a$(CONFIGURED_ARCH) -Pcross,nocheck -j$(SONIC_CONFIG_MAKE_JOBS) --admindir $(SONIC_DPKG_ADMINDIR)
+	dpkg-buildpackage -b -us -uc -a$(CONFIGURED_ARCH) -Pcross,nocheck -j$(SONIC_CONFIG_MAKE_JOBS) --admindir $(SONIC_DPKG_ADMINDIR)
 else
 	dpkg-buildpackage -b -us -uc -Pnocheck -j$(SONIC_CONFIG_MAKE_JOBS) --admindir $(SONIC_DPKG_ADMINDIR)
 endif
