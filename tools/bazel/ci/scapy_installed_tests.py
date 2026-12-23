@@ -25,6 +25,8 @@ def stage_tests(bazel, package):
     # The pinned registry owns validation.py but does not export it across packages.
     source = Path(entry.attrib["location"].rsplit(":", 2)[0])
     shutil.copyfile(source, staged / "validation.py")
+    reference = Path(__file__).with_name("scapy_wheel_reference.py")
+    shutil.copyfile(reference, staged / reference.name)
     wheel = f"//{package}:{SCAPY_WHEEL}"
     definitions = ['load("@rules_python//python:py_test.bzl", "py_test")']
     for name in owner_tests:
@@ -38,7 +40,7 @@ def stage_tests(bazel, package):
         if "@scapy//:wheel" not in data:
             raise ValueError("Scapy owner test no longer consumes its wheel: " + name)
         attributes = {
-            "name": name, "srcs": ["validation.py"], "main": "validation.py",
+            "name": name, "srcs": [reference.name, "validation.py"], "main": reference.name,
             "args": [args[0], f"$(rootpath {wheel})", "$(rootpath @scapy//:setup.py)"],
             "data": [wheel if item == "@scapy//:wheel" else item for item in data],
             "deps": [item.attrib["value"] for item in rule.findall("list[@name='deps']/label")],

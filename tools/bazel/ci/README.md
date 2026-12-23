@@ -441,9 +441,48 @@ with the native AMD64 Trixie VS configuration, Bazel, FIPS and DASH enabled.
 The **Build sonic-vs.bin through the host Make wrapper** step ends when Make
 finishes producing the ONIE installer and its selected container archives.
 It does not request those archives again or run the post-build validators.
-This target does not require KVM. BIOS/UEFI VM disk generation and guest boot
-checks belong to `target/sonic-vs.img.gz` and are not exercised by this `.bin`
-CI path. The separate VM target retains those checks.
+When the Azure test image build is enabled, Bazel installs the same Make-built
+VS installer onto separate one-, four-, and six-ASIC disks. The VPP job uses its
+own platform installer. The disk actions run on the host runner and probe QEMU
+before booting ONIE and the installed guest. On Linux, a runner missing KVM group
+access can use noninteractive sudo to start the disk action with its existing
+user ID and the additional device group. Both the ONIE installer and the
+installed guest report their active accelerator through QEMU's monitor.
+The VS guests verify the Docker import receipt and expected FRR image ID.
+VPP compares its preloaded FRR image ID with the Docker configuration digest
+from the archive Make lists in `target/sonic-vpp.bin.dockers`. The workflow
+publishes each compressed disk after its guest passes these checks.
+
+### Run the Azure topology tests on an upstream PR merge
+
+For an external PR, the upstream repository owns both the build and the
+publication. After reviewing the PR, including its workflows, a maintainer
+verifies that `refs/pull/<number>/merge` has the expected base and head. They
+create the lightweight tag `bazel-t0-<merge-sha>` on that exact commit in
+`sonic-net/sonic-buildimage`. Creating that tag starts `bazel-oci.yml`.
+Each new merge revision needs its own approval. Tag updates, deletions,
+and tags in forks cannot start the upstream disk jobs.
+
+The hosted publisher creates a draft release on the existing tag with
+`gh release create --verify-tag`. An explicit `--target` on a merge that
+changes workflow files triggers [GitHub's extra workflow permission check](https://docs.github.com/en/rest/releases/releases#create-a-release).
+The job uses only the built-in Actions token. It checks the lightweight tag
+against the merge SHA before creating the draft and again after uploading
+the six verified files and their receipt. A changed tag blocks publication.
+
+Azure checks for the upstream tag when selecting a producer. Include
+`<!-- bazel-vs-images -->` in the PR description to let Azure wait up to
+three minutes for the tag during a push. The marker alone grants no access.
+Without a matching tag, the regular Azure builds run. With a match, Azure
+waits for the upstream workflow to pass, rechecks the tag and verifies the receipt and six
+artifact hashes before the existing topology jobs use that Azure build ID.
+A failed producer or bad checksum stops the import and the tests.
+
+If a job fails, rerun the failed jobs of that producer to reuse its
+successful builds and resume its own draft. If no run was created for an
+approved tag, a maintainer can still dispatch `bazel-oci.yml` on that tag
+with `skip_vs=false` and `t0_disk=true`. If the Azure selection window has
+already closed, queue Azure again for the tagged merge.
 
 Native VS CI enables `SONIC_VS_RFS_HANDOFF=1` for a job-local handoff of a
 freshly built stage-one rootfs. The wrapper creates private staging for each

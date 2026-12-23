@@ -116,6 +116,16 @@ SERVICES := swss.service swss@.service
         self.assertLess(final.index("if [[ $host_phase == all ]]; then"), fips_install)
         self.assertLess(fips_install, final.index("apt-mark unhold"))
 
+    def test_finish_host_waits_for_its_private_docker_daemon(self):
+        """Restoring a configured host skips the package setup that usually overlaps Docker startup."""
+        rendered, _ = self.render()
+        wait = rendered.index("< scripts/wait_for_docker.sh")
+        self.assertLess(rendered.index("$DOCKER_CTL_SCRIPT start"), wait)
+        self.assertLess(wait, rendered.index("chroot $FILESYSTEM_ROOT docker info"))
+        guard = rendered.rindex("if [[ $host_phase == finish-host ]]; then", 0, wait)
+        self.assertIn('DOCKER_HOST="$DOCKER_HOST" chroot "$FILESYSTEM_ROOT"', rendered[guard:wait])
+        self.assertIn("timeout 90 bash -s -- 60", rendered[guard:wait])
+
     def test_make_settings_and_command_line_overrides(self):
         # File assignments do not automatically export their values, unlike
         # Make command-line assignments; this detects a missing recipe export.

@@ -14,6 +14,7 @@ GRUB_PROMPT = 'The highlighted entry will be executed'
 EMBED_SELECTED = '*ONIE: Embed ONIE'
 EMBED_STARTED = 'discover: ONIE embed mode detected'
 INSTALL_OS = 'ONIE: Install OS'
+RESCUE_SELECTED = '*ONIE: Rescue'
 INSTALLER_STARTED = 'discover: installer mode detected'
 INSTALLED = 'Installed SONiC base image SONiC-OS successfully'
 REBOOTING = 'reboot: Restarting system'
@@ -51,20 +52,30 @@ def main():
                 raise
             time.sleep(1)
 
+    install_from_onie(p)
+
+
+def install_from_onie(p, install_in_rescue=None):
+    """Embed ONIE, install by discovery or from staged media, then wait for reboot."""
     # Recovery ISO menu: move from ONIE: Rescue to ONIE: Embed ONIE and boot it.
     p.expect_exact(GRUB_PROMPT)
     press(p, KEY_DOWN, EMBED_SELECTED, timeout=10)
     press(p, '\n', EMBED_STARTED, timeout=180)
 
-    # After the embed reboot, boot ONIE: Install OS, the default entry.
+    # The embedded menu has Install OS selected by default.
     p.expect_exact(INSTALL_OS)
     p.expect_exact(GRUB_PROMPT)
-    p.send('\n')
-    p.expect_exact(INSTALLER_STARTED)
-
-    # Wait for the installer to finish and ONIE to reboot; the caller then
-    # stops the VM and boots the installed disk.
-    p.expect_exact(INSTALLED)
+    if install_in_rescue is None:
+        p.send('\n')
+        p.expect_exact(INSTALLER_STARTED)
+        p.expect_exact(INSTALLED)
+    else:
+        # Select Rescue before discovery can copy the installer into RAM.
+        press(p, KEY_DOWN, RESCUE_SELECTED, timeout=10)
+        press(p, '\n', 'Please press Enter to activate this console', timeout=180)
+        p.sendline()
+        p.expect(r'ONIE:[^\r\n]*# ')
+        install_in_rescue(p)
     p.expect_exact(REBOOTING)
 
 

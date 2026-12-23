@@ -11,6 +11,7 @@ VS_IMAGES = {
     "docker-gbsyncd-vs": "//platform/vs/docker-gbsyncd-vs:docker-gbsyncd-vs",
     "docker-gnmi-sidecar": "//dockers/docker-gnmi-sidecar:docker-gnmi-sidecar",
     "docker-gnmi-watchdog": "//dockers/docker-gnmi-watchdog:docker-gnmi-watchdog",
+    "docker-hft": "//dockers/docker-hft:docker-hft",
     "docker-lldp": "//dockers/docker-lldp:docker-lldp",
     "docker-macsec": "//dockers/docker-macsec:docker-macsec",
     "docker-mux": "//dockers/docker-mux:docker-mux",
@@ -21,6 +22,7 @@ VS_IMAGES = {
     "docker-router-advertiser": "//dockers/docker-router-advertiser:docker-router-advertiser",
     "docker-sflow": "//dockers/docker-sflow:docker-sflow",
     "docker-snmp": "//dockers/docker-snmp:docker-snmp",
+    "docker-sonic-redfish": "//dockers/docker-sonic-redfish:docker-sonic-redfish",
     "docker-sonic-bmp": "//dockers/docker-sonic-bmp:docker-sonic-bmp",
     "docker-sonic-gnmi": "//dockers/docker-sonic-gnmi:docker-sonic-gnmi",
     "docker-sonic-mgmt-framework": "//dockers/docker-sonic-mgmt-framework:docker-sonic-mgmt-framework",
@@ -36,4 +38,13 @@ VS_IMAGES = {
 VS_DEBUG_IMAGES = {
     repository: label if repository == "docker-dash-engine" else label + "-dbg"
     for repository, label in VS_IMAGES.items()
+}
+
+_DHCP_SERVER = "//dockers/docker-dhcp-server:docker-dhcp-server"
+
+VS_IMAGE_SETS = {
+    "//conditions:default": VS_IMAGES,
+    ":debug": VS_DEBUG_IMAGES,
+    ":dhcp_server": VS_IMAGES | {"docker-dhcp-server": _DHCP_SERVER},
+    ":debug_dhcp_server": VS_DEBUG_IMAGES | {"docker-dhcp-server": _DHCP_SERVER + "-dbg"},
 }

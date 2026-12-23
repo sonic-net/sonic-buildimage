@@ -14,6 +14,19 @@ from tools.bazel.ci import snmp_loaded
 
 
 class SnmpImageBuildTest(unittest.TestCase):
+    def test_inherited_pyyaml_matches_the_make_base(self):
+        """Catch a stale base wheel before building VS and probing the SNMP container."""
+        root = snmp_loaded.ROOT
+        versions = root / "files/build/versions-public/dockers/docker-base-trixie/versions-py3"
+        expected = [line.lower() for line in versions.read_text().splitlines()
+                    if line.lower().startswith("pyyaml==")]
+        self.assertEqual(len(expected), 1, "Expected one PyYAML pin in the Make base")
+        for path in ("src/sonic-py-common/requirements.in", "src/sonic-config-engine/requirements_lock.txt"):
+            with self.subTest(path=path):
+                pins = [line.split()[0].lower() for line in (root / path).read_text().splitlines()
+                        if line.lower().startswith("pyyaml==")]
+                self.assertEqual(pins, expected, "Update py-common and regenerate the config-engine lock")
+
     def build(self, *, failure=None):
         self.events = []
         self.parent = "//dockers/docker-config-engine-trixie:docker-config-engine-trixie"

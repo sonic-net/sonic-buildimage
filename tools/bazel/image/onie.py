@@ -201,7 +201,14 @@ def _write(spec, cleanup, checksums):
             external = path
     if len(members) >= 65535 or zip_size(members) >= 2**32 or any(max(m.size, m.original_size) >= 2**32 for m in members):
         raise ValueError("payload exceeds target ONIE non-ZIP64 capability")
-    template = Path(spec["sharch_body"]).read_bytes()
+    # onie-mk-demo.sh embeds only comments from an optional platform metadata
+    # file. Leaving the standalone marker in the header runs it as a command.
+    platform_header = b""
+    if spec.get("platform_metadata"):
+        lines = Path(spec["platform_metadata"]).read_bytes().splitlines()
+        platform_header = b"".join(line + b"\n" for line in lines if line.lstrip().startswith(b"#")) + b"\n"
+    template = re.sub(rb"^%%PLATFORM_METADATA%%\r?\n", lambda _: platform_header,
+                      Path(spec["sharch_body"]).read_bytes(), flags=re.MULTILINE)
     def header(digest, size):
         return template.replace(b"%%IMAGE_SHA1%%", digest.encode()).replace(b"%%PAYLOAD_IMAGE_SIZE%%", f"{size:020d}".encode())
     placeholder = header("0" * 40, 0)

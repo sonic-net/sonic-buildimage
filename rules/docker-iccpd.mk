@@ -29,3 +29,26 @@ $(DOCKER_ICCPD)_BASE_IMAGE_FILES += mclagdctl:/usr/bin/mclagdctl
 
 SONIC_TRIXIE_DOCKERS += $(DOCKER_ICCPD)
 SONIC_TRIXIE_DBG_DOCKERS += $(DOCKER_ICCPD_DBG)
+
+# Use the Bazel archives for the native VS profile that ships ICCPD.
+ifeq ($(BLDENV):$(INCLUDE_ICCPD),trixie:y)
+SONIC_BAZEL_SWITCHABLE_IMAGES += $(DOCKER_ICCPD) $(DOCKER_ICCPD_DBG)
+ifeq ($(BUILD_WITH_BAZEL_WHEN_AVAILABLE):$(CONFIGURED_PLATFORM):$(CONFIGURED_ARCH):$(INCLUDE_FIPS):$(DBG_IMAGE_MARK),y:vs:amd64:y:dbg)
+ifeq ($(filter y,$(CROSS_BUILD_ENVIRON) $(MULTIARCH_QEMU_ENVIRON) $(ENABLE_ASAN)),)
+SONIC_BAZEL_DOCKER_IMAGES += $(DOCKER_ICCPD)
+SONIC_BAZEL_DBG_DOCKER_IMAGES += $(DOCKER_ICCPD_DBG)
+$(DOCKER_ICCPD_DBG)_PATH = $($(DOCKER_ICCPD)_PATH)
+$(DOCKER_ICCPD)_BAZEL_TARGET = //dockers/docker-iccpd:$(DOCKER_ICCPD)
+$(DOCKER_ICCPD_DBG)_BAZEL_TARGET = //dockers/docker-iccpd:$(DOCKER_ICCPD_DBG)
+SONIC_BAZEL_MANIFESTS += docker-iccpd docker-iccpd-$(DBG_IMAGE_MARK)
+docker-iccpd_MANIFEST_IMAGE = $(DOCKER_ICCPD)
+docker-iccpd-$(DBG_IMAGE_MARK)_MANIFEST_IMAGE = $(DOCKER_ICCPD)
+docker-iccpd-$(DBG_IMAGE_MARK)_MANIFEST_SUFFIX = $(DBG_IMAGE_MARK)
+$(DOCKER_ICCPD)_BAZEL_DEPENDS = $(TARGET_PATH)/bazel-manifests/docker-base-trixie/manifest.json \
+    $(TARGET_PATH)/bazel-manifests/docker-config-engine-trixie/manifest.json \
+    $(TARGET_PATH)/bazel-manifests/docker-swss-layer-trixie/manifest.json \
+    $(TARGET_PATH)/bazel-manifests/docker-iccpd/manifest.json
+$(DOCKER_ICCPD_DBG)_BAZEL_DEPENDS = $($(DOCKER_ICCPD)_BAZEL_DEPENDS) $(TARGET_PATH)/bazel-manifests/docker-iccpd-$(DBG_IMAGE_MARK)/manifest.json
+endif
+endif
+endif
