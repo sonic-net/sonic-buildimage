@@ -266,41 +266,109 @@ class TestThermalUpdater:
         exit_callback()
         mock_clean.assert_called_once_with([sfp])
 
-    @mock.patch('sonic_platform.thermal_updater.logger')
     @mock.patch('sonic_platform.thermal_updater.DeviceDataManager.is_spc1', return_value=True)
     @mock.patch('sonic_platform.thermal_updater.utils.ensure_sysfs_mlxsw_ready', return_value=True)
-    @mock.patch('sonic_platform.thermal_updater.os.unlink')
-    @mock.patch('sonic_platform.thermal_updater.glob.iglob')
-    def test_unlink_hw_mgmt_thermal_files_waits_for_mlxsw_sysfs(
-            self, mock_iglob, mock_unlink, mock_ensure_mlxsw, mock_is_spc1, mock_logger):
-        mock_iglob.side_effect = [
-            ['/run/hw-management/thermal/asic'],
-            ['/run/hw-management/thermal/module1_temp_input',
-             '/run/hw-management/thermal/module2_temp_input'],
-        ]
-        with mock.patch('sonic_platform.thermal_updater.os.path.islink',
-                         side_effect=lambda f: 'module2' not in f):
-            updater = ThermalUpdater(None)
+    def test_unlink_hw_mgmt_thermal_files_waits_for_mlxsw_sysfs(self, ready, spc1, tmp_path):
+        updater = ThermalUpdater([mock.Mock(sdk_index=0)])
+        targets = ['asic', 'module1_temp_input', 'module1_temp_fault',
+                   'module1_temp_crit', 'module1_temp_emergency']
+        others = ['asic1', 'asic_temp_norm', 'asic_temp_trip_crit', 'module1_temp_trip_crit',
+                  'module2_temp_input', 'fan1_speed_get']
+        for name in targets + others:
+            (tmp_path / name).symlink_to(tmp_path / 'driver')
+
+        with mock.patch('sonic_platform.thermal_updater.THERMAL_DIR', str(tmp_path)):
             updater.unlink_hw_mgmt_thermal_files()
 
-        mock_ensure_mlxsw.assert_called_once()
-        mock_logger.log_notice.assert_any_call('All ASIC and modules thermal files are created')
-        unlinked = {c.args[0] for c in mock_unlink.call_args_list}
-        assert unlinked == {'/run/hw-management/thermal/asic',
-                             '/run/hw-management/thermal/module1_temp_input'}
+        ready.assert_called_once()
+        assert all(not (tmp_path / name).is_symlink() for name in targets)
+        assert all((tmp_path / name).is_symlink() for name in others)
 
     @mock.patch('sonic_platform.thermal_updater.logger')
     @mock.patch('sonic_platform.thermal_updater.DeviceDataManager.is_spc1', return_value=True)
     @mock.patch('sonic_platform.thermal_updater.utils.ensure_sysfs_mlxsw_ready', return_value=False)
-    @mock.patch('sonic_platform.thermal_updater.os.unlink')
-    @mock.patch('sonic_platform.thermal_updater.glob.iglob')
-    def test_unlink_hw_mgmt_thermal_files_mlxsw_sysfs_timeout(
-            self, mock_iglob, mock_unlink, mock_ensure_mlxsw, mock_is_spc1, mock_logger):
-        updater = ThermalUpdater(None)
-        updater.unlink_hw_mgmt_thermal_files()
-
-        mock_ensure_mlxsw.assert_called_once()
+    def test_unlink_hw_mgmt_thermal_files_mlxsw_sysfs_timeout(self, ready, spc1, mock_logger):
+        updater = ThermalUpdater([])
+        with mock.patch.object(updater, '_unlink_thermal_symlink') as unlink:
+            updater.unlink_hw_mgmt_thermal_files()
+            unlink.assert_not_called()
+        ready.assert_called_once()
         mock_logger.log_error.assert_called_once_with(
             'Failed to wait for thermal files to be created')
-        mock_iglob.assert_not_called()
-        mock_unlink.assert_not_called()
+
+    @mock.patch('sonic_platform.thermal_updater.DeviceDataManager.is_spc1', return_value=True)
+    def test_reclaim_thermal_links_after_driver_restart(self, spc1, tmp_path):
+        ports = [mock.Mock(sdk_index=i) for i in (0, 2)]
+        for sfp in ports:
+            sfp.get_presence.return_value = False
+            sfp.get_asic_index.return_value = 0
+        updater = ThermalUpdater(ports)
+        updater.get_asic_temp = mock.Mock(return_value=51000)
+        updater._sfp_status = {0: False, 2: False}
+        source = tmp_path / 'temp1_input'
+        source.write_text('42000')
+        asic = tmp_path / 'asic'
+        asic.symlink_to(source)
+        other = tmp_path / 'asic_temp_norm'
+        other.symlink_to(source)
+        regular = tmp_path / 'module1_temp_input'
+        regular.write_text('0')
+        trip = tmp_path / 'module3_temp_trip_crit'
+        trip.symlink_to(source)
+
+        with mock.patch('sonic_platform.thermal_updater.THERMAL_DIR', str(tmp_path)), \
+                mock.patch.object(hw_management_independent_mode_update, 'thermal_data_set_module') as write:
+            updater.update_asic()
+            assert not asic.is_symlink()
+            # mlxsw may publish module links later than the ASIC link.
+            links = [tmp_path / f'module3_temp_{suffix}' for suffix in ('input', 'fault', 'crit', 'emergency')]
+            for path in links:
+                path.symlink_to(source)
+            updater.update_module()
+            assert all(not path.is_symlink() for path in links)
+            updater.update_module()
+            write.assert_called_once_with(0, 3, 0, 0, 0, 0)
+            assert other.is_symlink() and trip.is_symlink()
+            assert regular.read_text() == '0'
+            assert source.read_text() == '42000'
+
+    @mock.patch('sonic_platform.thermal_updater.DeviceDataManager.is_spc1', return_value=True)
+    def test_cleanup_precedes_first_module_update(self, spc1, tmp_path):
+        ports = [mock.Mock(sdk_index=i) for i in (0, 1)]
+        updater = ThermalUpdater(ports)
+        link = tmp_path / 'module2_temp_input'
+        link.symlink_to(tmp_path / 'driver')
+        links_seen = []
+
+        with mock.patch('sonic_platform.thermal_updater.THERMAL_DIR', str(tmp_path)), \
+                mock.patch.object(updater, 'update_single_module',
+                                  side_effect=lambda sfp: links_seen.append(link.is_symlink())):
+            updater.update_module()
+
+        assert links_seen == [False, False]
+        spc1.assert_called_once_with()
+
+    @mock.patch('sonic_platform.thermal_updater.DeviceDataManager.is_spc1', return_value=False)
+    def test_non_spc1_skips_thermal_cleanup(self, spc1):
+        updater = ThermalUpdater([mock.Mock(sdk_index=0)])
+        updater.get_asic_temp = mock.Mock(return_value=51000)
+        with mock.patch.object(updater, '_unlink_thermal_symlink') as unlink, \
+                mock.patch.object(updater, 'update_single_module'):
+            updater.update_asic()
+            updater.update_module()
+            unlink.assert_not_called()
+
+    @mock.patch('sonic_platform.thermal_updater.logger')
+    def test_thermal_link_cleanup_retries_failed_unlink(self, mock_logger, tmp_path):
+        link = tmp_path / 'module1_temp_crit'
+        link.symlink_to(tmp_path / 'missing')
+        with mock.patch('sonic_platform.thermal_updater.THERMAL_DIR', str(tmp_path)):
+            with mock.patch('sonic_platform.thermal_updater.os.unlink', side_effect=PermissionError):
+                assert not ThermalUpdater._unlink_thermal_symlink(link.name)
+            mock_logger.log_error.assert_called_once()
+            assert ThermalUpdater._unlink_thermal_symlink(link.name)
+            assert not link.is_symlink()
+            link.symlink_to(tmp_path / 'missing')
+            with mock.patch('sonic_platform.thermal_updater.os.unlink', side_effect=FileNotFoundError):
+                assert ThermalUpdater._unlink_thermal_symlink(link.name)
+            mock_logger.log_error.assert_called_once()

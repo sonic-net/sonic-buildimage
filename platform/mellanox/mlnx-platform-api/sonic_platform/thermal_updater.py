@@ -25,7 +25,6 @@ import atexit
 import functools
 import re
 import sys
-import glob
 import os
 
 sys.path.append('/run/hw-management/bin')
@@ -58,6 +57,8 @@ ERROR_READ_THERMAL_DATA = 254000
 # instead of the latched EMERGENCY caused by writing 0.
 ASIC_TEMP_NOT_READY = ''
 
+THERMAL_DIR = '/run/hw-management/thermal'
+MODULE_TEMP_SUFFIXES = ('input', 'fault', 'crit', 'emergency')
 TC_CONFIG_FILE = '/run/hw-management/config/tc_config.json'
 logger = logger.Logger('thermal-updater')
 
@@ -249,10 +250,17 @@ class ThermalUpdater:
             )
 
     def update_module(self):
+        # mlxsw can recreate these links while PMON keeps running.
+        if DeviceDataManager.is_spc1():
+            self._unlink_module_thermal_symlinks()
+
         for sfp in self._sfp_list:
             self.update_single_module(sfp)
 
     def update_asic(self):
+        if DeviceDataManager.is_spc1():
+            self._unlink_thermal_symlink('asic')
+
         # Pre-initialize so the except block below can't raise UnboundLocalError
         # if get_asic_count() fails before the loop assigns it.
         asic_index = 0
@@ -301,9 +309,28 @@ class ThermalUpdater:
             return
         logger.log_notice(f'All ASIC and modules thermal files are created')
 
-        for f in glob.iglob('/run/hw-management/thermal/asic*'):
-            if os.path.islink(f):
-                os.unlink(f)
-        for f in glob.iglob('/run/hw-management/thermal/module*_temp_*'):
-            if os.path.islink(f):
-                os.unlink(f)
+        self._unlink_thermal_symlink('asic')
+        self._unlink_module_thermal_symlinks()
+
+    def _unlink_module_thermal_symlinks(self):
+        for sfp in self._sfp_list:
+            for suffix in MODULE_TEMP_SUFFIXES:
+                if self._unlink_thermal_symlink(f'module{sfp.sdk_index + 1}_temp_{suffix}'):
+                    # An absent module needs its zero values written again.
+                    self._sfp_status.pop(sfp.sdk_index, None)
+
+    @staticmethod
+    def _unlink_thermal_symlink(filename):
+        """Return whether PMON needs to recreate this thermal file."""
+        path = os.path.join(THERMAL_DIR, filename)
+        if not os.path.islink(path):
+            return False
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            # The driver removed the link concurrently.
+            pass
+        except OSError as e:
+            logger.log_error(f'Failed to unlink thermal file {path}: {e}')
+            return False
+        return True
