@@ -71,12 +71,14 @@
 {% if 'metric' in rr_val %}
 {% set rr_ns.metric = ' metric ' ~ rr_val['metric'] %}
 {% endif %}
+{# FRR calls OSPFv3 'ospf6'; frrcfgd maps 'ospf3' the same way at runtime #}
+{% set rr_proto = 'ospf6' if rr_key[3] == 'ipv6' and rr_key[1] == 'ospf3' else rr_key[1] %}
 {% if 'route_map' in rr_val %}
 {% for rmap in rr_val['route_map'] %}
-  redistribute {{rr_key[1]}}{{rr_ns.metric}} route-map {{rmap}}
+  redistribute {{rr_proto}}{{rr_ns.metric}} route-map {{rmap}}
 {% endfor %}
 {% else %}
-  redistribute {{rr_key[1]}}{{rr_ns.metric}}
+  redistribute {{rr_proto}}{{rr_ns.metric}}
 {% endif %}
 {% endif %}
 {% endfor %}
