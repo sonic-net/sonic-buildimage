@@ -44,5 +44,6 @@ exports_files([
     "installer/sharch_body.sh",
     "installer/default_platform.conf",
     "installer/efi_sbatlevel.py",
+    "installer/feature_preflight.py",
     "platform/vs/dash-engine.service",
 ])

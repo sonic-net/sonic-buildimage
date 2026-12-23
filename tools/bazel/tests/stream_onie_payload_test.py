@@ -125,6 +125,11 @@ class StreamOniePayloadTest(unittest.TestCase):
         wrapper = self.work / "onie-mk-demo.sh"
         shutil.copyfile(ROOT / "onie-mk-demo.sh", wrapper)
         shutil.copyfile(self.template, self.installer / "sharch_body.sh")
+        preflight = Path("installer/feature_preflight.py")
+        resolver = Path("src/sonic-py-common/sonic_py_common/feature_config.py")
+        (self.work / resolver).parent.mkdir(parents=True)
+        for path in (preflight, resolver):
+            shutil.copyfile(ROOT / path, self.work / path)
         (self.installer / "install.sh").write_text(
             "#!/bin/sh\n# %%DEMO_TYPE%% %%ARCH%% %%IMAGE_VERSION%%\n"
             "# %%ONIE_IMAGE_PART_SIZE%% %%EXTRA_CMDLINE_LINUX%% %%OUTPUT_RAW_IMAGE%%\n")
@@ -177,6 +182,8 @@ class StreamOniePayloadTest(unittest.TestCase):
                 self.assertEqual(archive.extractfile("installer/fs.zip").read(), payload.read_bytes())
                 self.assertEqual("installer/sonic-images.tar.gz" in archive.getnames(), not embedded)
                 self.assertIn(b"target/sonic-vs.raw", archive.extractfile("installer/install.sh").read())
+                for path in (preflight, resolver):
+                    self.assertEqual(archive.extractfile("installer/" + path.name).read(), (ROOT / path).read_bytes())
             self.assertFalse(list(temporary.iterdir()))
             self.assertFalse(list(self.work.glob(".onie-payload-*")))
 
