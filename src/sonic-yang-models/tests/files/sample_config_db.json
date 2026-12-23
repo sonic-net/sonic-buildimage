@@ -160,6 +160,12 @@
                     "mac_addr": "02:26:9b:73:c1:1a"
                 },
                 "PortChannel0004": {"vrf_name": "Vrf_blue"},
+                "PortChannel42": {
+                    "nd_suppress_ra": "false",
+                    "nd_ra_interval": "30",
+                    "nd_ra_lifetime": "0",
+                    "nd_managed_config_flag": "true"
+                },
                 "PortChannel42|10.1.0.1/31": {},
                 "PortChannel42|2603:10e2:400:1::2/126": {}
         },
@@ -176,9 +182,13 @@
                 "static_anycast_gateway": "true",
                 "loopback_action": "forward",
                 "ipv6_use_link_local_only": "disable",
-                "mac_addr": "02:ab:cd:ef:12:34"
+                "mac_addr": "02:ab:cd:ef:12:34",
+                "nd_managed_config_flag": "true",
+                "nd_other_config_flag": "false",
+                "nd_suppress_ra": "false"
             },
             "Vlan777": {},
+            "Vlan12": {},
             "Vlan111|2a04:5555:45:6709::1/64": {
                 "scope": "global",
                 "family": "IPv6"
@@ -202,6 +212,10 @@
             "Vlan777|fe80::1/10": {
                 "scope": "local",
                 "family": "IPv6"
+            },
+            "Vlan12|192.0.2.1/24": {
+                "scope": "global",
+                "family": "IPv4"
             }
         },
         "ACL_RULE": {
@@ -506,6 +520,10 @@
                 "vlanid": "12",
                 "mtu": "9216",
                 "admin_status": "up"
+            },
+            "Vlan222": {
+                "description": "dhcpv4 relay",
+                "vlanid": "222"
             }
 
         },
@@ -1297,7 +1315,17 @@
                 "loopback_action": "forward",
                 "ipv6_use_link_local_only": "enable",
                 "mac_addr": "12:34:56:78:90:ab",
-                "proxy_arp": "enabled"
+                "proxy_arp": "enabled",
+                "nd_suppress_ra": "false",
+                "nd_reachable_time": "3600000",
+                "nd_ra_interval_msec": "4000",
+                "nd_ra_lifetime": "1800",
+                "nd_ra_hop_limit": "64",
+                "nd_ra_retrans_interval": "1000",
+                "nd_router_preference": "high",
+                "nd_mtu": "1500",
+                "nd_adv_interval_option": "true",
+                "nd_ra_fast_retrans": "false"
             },
             "Ethernet112|2a04:5555:40:a709::2/126": {
                 "scope": "global",
@@ -1336,7 +1364,9 @@
             "Ethernet12.10": {
                 "admin_status": "up",
                 "loopback_action": "drop",
-                "ipv6_use_link_local_only": "enable"
+                "ipv6_use_link_local_only": "enable",
+                "nd_suppress_ra": "false",
+                "nd_ra_interval": "600"
             },
             "Ethernet12.10|10.0.1.56/31": {},
             "Ethernet12.10|fc00::1:71/126": {},
@@ -1470,6 +1500,13 @@
                 "bgp_neighbor_table": "true",
                 "bgp_rib_in_table": "false",
                 "bgp_rib_out_table": "false"
+            }
+        },
+        "GNMI_CLIENT": {
+            "certs": {
+                "ca_crt": "/etc/sonic/credentials/dsmsroot.cer",
+                "client_crt": "/etc/sonic/credentials/gnmi_client.cer",
+                "client_key": "/etc/sonic/credentials/gnmi_client.key"
             }
         },
         "GNMI": {
@@ -1900,6 +1937,9 @@
             "default": {
                 "router_id": "5.5.5.5",
                 "local_asn": "65001"
+            },
+            "Vrf_blue": {
+                "local_asn": "65001"
             }
         },
         "BGP_GLOBALS_AF": {
@@ -1914,7 +1954,24 @@
             "default|l2vpn_evpn": {
                 "advertise-all-vni": "true",
                 "advertise-svi-ip": "true",
-                "autort": "rfc8365-compatible"
+                "autort": "rfc8365-compatible",
+                "use_es_l3nhg": "true",
+                "evpn_rd": "10.0.0.1:101",
+                "advertise-default-gw": "true",
+                "advertise-ipv4-unicast": "true",
+                "advertise-ipv6-unicast": "true",
+                "default-originate-ipv4": "true",
+                "default-originate-ipv6": "true",
+                "flooding": "head-end-replication",
+                "dad-enabled": "true",
+                "dad-max-moves": "5",
+                "dad-time": "180",
+                "dad-freeze": "60",
+                "import-rts": ["10.0.0.1:200", "65001:300"],
+                "export-rts": ["10.0.0.1:200", "65001:300"]
+            },
+            "Vrf_blue|l2vpn_evpn": {
+                "route-distinguisher": "10.0.0.2:100"
             }
         },
         "BGP_GLOBALS_AF_AGGREGATE_ADDR": {
@@ -1923,6 +1980,30 @@
         },
         "BGP_GLOBALS_AF_NETWORK": {
             "default|ipv4_unicast|21.0.0.0/8": {
+            }
+        },
+        "BGP_GLOBALS_EVPN_VNI": {
+            "default|l2vpn_evpn|100": {
+                "advertise-default-gw": "true",
+                "route-distinguisher": "10.0.0.1:100",
+                "import-rts": ["10.0.0.1:100", "65001:100"],
+                "export-rts": ["10.0.0.1:100"]
+            }
+        },
+        "BGP_GLOBALS_EVPN_RT": {
+            "default|l2vpn_evpn|65001:100": {
+                "route-target-type": "import"
+            },
+            "default|l2vpn_evpn|65001:200": {
+                "route-target-type": "export"
+            },
+            "default|l2vpn_evpn|10.0.0.1:300": {
+                "route-target-type": "both"
+            }
+        },
+        "BGP_GLOBALS_EVPN_VNI_RT": {
+            "default|l2vpn_evpn|100|65001:150": {
+                "route-target-type": "import"
             }
         },
         "BGP_DEVICE_GLOBAL": {
@@ -2740,6 +2821,12 @@
             }
         },
 
+        "NEXTHOP_TRACKING": {
+            "default": {
+                "ipv4_resolve_via_default": "true",
+                "ipv6_resolve_via_default": "false"
+            }
+        },
         "NEIGH": {
             "Vlan100|100.1.1.3": {
                 "family": "IPv4"
@@ -3059,6 +3146,14 @@
                 "ifname": "Ethernet14",
                 "nexthop": "10.184.229.212",
                 "nexthop-vrf": "default"
+            },
+            "30.30.30.0/24": {
+                "blackhole": "false,false",
+                "distance": "10,20",
+                "ifname": "Ethernet14,Ethernet14",
+                "nexthop": "10.184.229.212,10.184.229.213",
+                "nexthop-vrf": "default,default",
+                "tag": "100,200"
             }
         },
         "KUBERNETES_MASTER": {
@@ -3269,6 +3364,14 @@
                 "admin_status": "enable"
             }
         },
+        "GEARBOX_SENSORS": {
+            "GEARBOX_SENSORS_POLLER_INTERVAL": {
+                "interval": "60"
+            },
+            "GEARBOX_SENSORS_POLLER_STATUS": {
+                "admin_status": "enable"
+            }
+        },
         "SRV6_MY_LOCATORS": {
             "loc1": {
                 "prefix": "fcbb:bbbb:1::"
@@ -3345,6 +3448,18 @@
                 "fsstats_sync_interval"   : "86400"
             }
         },
+        "PMON_DAEMON": {
+            "psud": {
+                "implementation": "rust",
+                "platform_api": "native"
+            },
+            "thermalctld": {
+                "implementation": "python"
+            },
+            "ycabled": {
+                "implementation": "rust"
+            }
+        },
         "HEARTBEAT": {
             "orchagent": {
                 "heartbeat_interval"   : "10000",
@@ -3382,6 +3497,34 @@
                 "mac_holdtime": "1000",
                 "neigh_holdtime": "600"
             }
+        },
+        "VLAN_INTERFACE_ND_PREFIX": {
+            "Vlan111|2001:db8::/64": {"disable_autoconfiguration": "true"},
+            "Vlan777|2001:db8:1::/64": {"disable_autoconfiguration": "false"}
+        },
+        "INTERFACE_ND_PREFIX": {
+            "Ethernet18|2001:db8:a::/64": {
+                "nd_prefix_valid_lifetime": "3600",
+                "nd_prefix_preferred_lifetime": "1800",
+                "nd_prefix_router_address": "true",
+                "nd_prefix_off_link": "true",
+                "disable_autoconfiguration": "true"
+            },
+            "Ethernet18|2001:db8:b::/64": {"nd_prefix_no_advertise": "true"}
+        },
+        "PORTCHANNEL_INTERFACE_ND_PREFIX": {
+            "PortChannel42|2001:db8:c::/64": {
+                "nd_prefix_valid_lifetime": "7200",
+                "nd_prefix_preferred_lifetime": "3600"
+            },
+            "PortChannel42|2001:db8:d::/64": {"nd_prefix_no_advertise": "true"}
+        },
+        "VLAN_SUB_INTERFACE_ND_PREFIX": {
+            "Ethernet12.10|2001:db8:e::/64": {
+                "nd_prefix_valid_lifetime": "3600",
+                "nd_prefix_preferred_lifetime": "1800"
+            },
+            "Eth120.10|2001:db8:f::/64": {"nd_prefix_no_advertise": "true"}
         }
     },
     "SAMPLE_CONFIG_DB_UNKNOWN": {

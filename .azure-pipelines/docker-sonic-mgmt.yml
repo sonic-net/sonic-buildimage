@@ -78,7 +78,7 @@ stages:
       value: 'SONIC_VERSION_CONTROL_COMPONENTS='
   jobs:
   - job: Build
-    pool: sonicso1ES-amd64
+    pool: sonicso1ES-amd64-submod
     timeoutInMinutes: 360
     steps:
     - template: cleanup.yml
@@ -225,7 +225,7 @@ stages:
   condition: and(not(canceled()), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.Test.result, 'Succeeded', 'SucceededWithIssues'))
   jobs:
   - job: PublishAsLatest
-    pool: sonicso1ES-amd64
+    pool: sonicso1ES-amd64-submod
     timeoutInMinutes: 60
     steps:
     - download: current
