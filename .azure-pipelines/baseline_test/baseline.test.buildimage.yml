@@ -77,7 +77,7 @@ stages:
       - checkout: none
       - bash: |
           set -euo pipefail
-          # A number parameter also accepts fractions, negatives and exponents; reject them before the build,
+          # A number parameter also accepts fractions and negative numbers; reject them before the build,
           # with the rule run-test-elastictest-template.yml of sonic-mgmt applies later.
           if [[ ! "$RETRY_TIMES" =~ ^[0-9]{1,6}$ ]]; then
             echo '##vso[task.logissue type=error]RETRY_TIMES must be a non-negative integer.'
