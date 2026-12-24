@@ -239,6 +239,30 @@ jobs:
             make $BUILD_OPTIONS target/sonic-$(GROUP_NAME).bin
           fi
         displayName: "Build sonic image"
+      - bash: |
+          set -e
+          # make can exit 0 after a retry even when an image build was only
+          # partially produced, so verify every artifact the KVM tests consume.
+          if [ "$(GROUP_NAME)" == vs ]; then
+            images="target/sonic-vs.img.gz target/docker-sonic-vs.gz target/docker-ptf.gz"
+            if [[ " $BUILD_OPTIONS " == *" BUILD_MULTIASIC_KVM=y "* ]]; then
+              images="$images target/sonic-4asic-vs.img.gz target/sonic-6asic-vs.img.gz"
+            fi
+          else
+            images="target/sonic-vpp.img.gz"
+          fi
+          missing=0
+          for image in $images; do
+            if [ -s "$image" ]; then
+              ls -l "$image"
+            else
+              echo "##[error]Expected test artifact $image is missing or empty"
+              missing=1
+            fi
+          done
+          exit $missing
+        condition: and(succeeded(), in(variables['GROUP_NAME'], 'vs', 'vpp'))
+        displayName: "Verify test image artifacts"
       - template: .azure-pipelines/check-dirty-version.yml@buildimage
       - task: ManifestGeneratorTask@0
         condition: ne(variables.SKIP_MG, 'y')

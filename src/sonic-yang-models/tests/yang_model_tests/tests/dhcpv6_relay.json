@@ -3,6 +3,10 @@
         "desc": "Add dhcpv6_server which is not in correct ipv6-address format.",
         "eStrKey" : "Pattern"
     },
+    "DHCPV6_RELAY_WITH_MISSING_SERVER": {
+        "desc": "Add dhcpv6 relay with no dhcpv6_servers.",
+        "eStrKey": "MinElements"
+    },
     "DHCPV6_SERVER_VALID_FORMAT": {
         "desc": "Add dhcpv6_server in correct format."
     },

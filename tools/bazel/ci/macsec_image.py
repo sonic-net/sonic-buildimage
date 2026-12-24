@@ -218,14 +218,13 @@ def validate_images(directory):
             "archive": archive}, indent=2) + "\n")
     runtime, debug = (inventories[name] for name in IMAGES)
     runtime_groups, debug_groups = (group_rows[name] for name in IMAGES)
-    # Match WPA's addgroup --system behavior against the actual inherited state.
+    # Keep GID 102 from existing Bazel MACsec images when Redis moves to 400.
+    # Make lets WPA's postinst allocate netdev and can pick the freed GID 101.
     netdev = [row for row in parent_groups if row.startswith("netdev:")]
     if not netdev:
-        used_gids = {int(row.split(":")[2]) for row in parent_groups}
-        gid = next(value for value in range(100, 1000) if value not in used_gids)
-        netdev = [f"netdev:x:{gid}:"]
+        netdev = ["netdev:x:102:"]
     check.require(runtime_groups == parent_groups + ([] if netdev[0] in parent_groups else netdev),
-                  "runtime account merge differs from WPA's netdev group creation")
+                  "runtime account merge differs from the declared netdev group")
     expected_groups = runtime_groups + ([] if "_ssh:x:104:" in runtime_groups else ["_ssh:x:104:"])
     check.require(debug_groups == expected_groups, "debug account merge changed existing group rows")
     check.require(all(debug["etc/group"][key] == runtime["etc/group"][key]

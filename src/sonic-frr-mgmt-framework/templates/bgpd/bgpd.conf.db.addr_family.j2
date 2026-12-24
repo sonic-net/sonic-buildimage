@@ -55,6 +55,9 @@
 {% if 'summary_only' in af_ag_val and af_ag_val['summary_only'] == 'true' %}
 {% set af_ag_ns.ag_end = af_ag_ns.ag_end + 'summary-only' %}
 {% endif %}
+{% if 'policy' in af_ag_val %}
+{% set af_ag_ns.ag_end = af_ag_ns.ag_end + ' route-map ' + af_ag_val['policy'] %}
+{% endif %}
   aggregate-address {{af_ag_key[2]}} {{af_ag_ns.ag_end}}
 {% endif %}
 {% endfor %}
@@ -64,12 +67,18 @@
 {% if ROUTE_REDISTRIBUTE is defined and ROUTE_REDISTRIBUTE|length > 0 %}
 {% for rr_key, rr_val in ROUTE_REDISTRIBUTE.items() %}
 {% if vrf == rr_key[0] and af_str == rr_key[3] %}
+{% set rr_ns = namespace(metric = '') %}
+{% if 'metric' in rr_val %}
+{% set rr_ns.metric = ' metric ' ~ rr_val['metric'] %}
+{% endif %}
+{# FRR calls OSPFv3 'ospf6'; frrcfgd maps 'ospf3' the same way at runtime #}
+{% set rr_proto = 'ospf6' if rr_key[3] == 'ipv6' and rr_key[1] == 'ospf3' else rr_key[1] %}
 {% if 'route_map' in rr_val %}
 {% for rmap in rr_val['route_map'] %}
-  redistribute {{rr_key[1]}} route-map {{rmap}}
+  redistribute {{rr_proto}}{{rr_ns.metric}} route-map {{rmap}}
 {% endfor %}
 {% else %}
-  redistribute {{rr_key[1]}}
+  redistribute {{rr_proto}}{{rr_ns.metric}}
 {% endif %}
 {% endif %}
 {% endfor %}

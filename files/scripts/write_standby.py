@@ -6,7 +6,7 @@ import sys
 
 from sonic_py_common import logger as log
 from swsscommon.swsscommon import ConfigDBConnector, DBConnector, FieldValuePairs, ProducerStateTable, SonicV2Connector, Table
-from swsscommon.swsscommon import APPL_DB, STATE_DB 
+from swsscommon.swsscommon import STATE_DB
 
 logger = log.Logger('write_standby')
 
@@ -50,7 +50,7 @@ class MuxStateWriter(object):
         Initializes the connector during the first call
         """
         if self.appl_db_connector is None:
-            self.appl_db_connector = DBConnector(APPL_DB, REDIS_SOCK_PATH, True)
+            self.appl_db_connector = DBConnector("APPL_DB", 1, False, "", True)
         return self.appl_db_connector
     
     @property
