@@ -226,6 +226,24 @@ elif [ "$IMAGE_TYPE" = "kvm" ]; then
     fi
     generate_device_list "./installer/platforms_asic"
 
+    # The make target ($OUTPUT_KVM_IMAGE.gz) is written by the first
+    # generate_kvm_image call. If a later variant fails, remove every KVM
+    # output so a make retry rebuilds them instead of treating the target
+    # as up to date and silently skipping the missing variants.
+    cleanup_kvm_images_on_failure()
+    {
+        local rc=$?
+        if [ "$rc" -ne 0 ]; then
+            echo "Error : KVM image build failed, removing partial KVM outputs"
+            sudo rm -f "$OUTPUT_KVM_IMAGE" "$OUTPUT_KVM_IMAGE.gz" \
+                "${OUTPUT_KVM_IMAGE}-uefi.img" "${OUTPUT_KVM_IMAGE}-uefi.img.gz" \
+                "$OUTPUT_KVM_4ASIC_IMAGE" "$OUTPUT_KVM_4ASIC_IMAGE.gz" \
+                "$OUTPUT_KVM_6ASIC_IMAGE" "$OUTPUT_KVM_6ASIC_IMAGE.gz"
+        fi
+        return "$rc"
+    }
+    trap cleanup_kvm_images_on_failure EXIT
+
     generate_onie_installer_image
     # Generate single asic KVM image
     generate_kvm_image 1
@@ -239,6 +257,7 @@ elif [ "$IMAGE_TYPE" = "kvm" ]; then
         # Generate 6-asic KVM image
         generate_kvm_image 6
     fi
+    trap - EXIT
 
 
 ## Use 'aboot' as target machine category which includes Aboot as bootloader

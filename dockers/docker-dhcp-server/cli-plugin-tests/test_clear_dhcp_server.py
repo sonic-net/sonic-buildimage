@@ -80,15 +80,19 @@ def server(mock_db, state_events):
                 mock_db.delete("STATE_DB", key)
         # Acknowledge the request as dhcpservd does after a completed refresh.
         request_id = mock_db.get("STATE_DB", clear_dhcp_server.LEASE_SYNC_KEY, "request_id")
+        assert request_id
         mock_db.set("STATE_DB", clear_dhcp_server.LEASE_SYNC_KEY, "completed_id", request_id)
         return ""
 
     db = clicommon.Db()
     db.db = mock_db
+    writer = mock.Mock()
+    writer.hset.side_effect = lambda key, field, value: mock_db.set("STATE_DB", key, field, value)
     with mock.patch.object(clear_dhcp_server.os, "geteuid", return_value=0), \
          mock.patch.object(clear_dhcp_server, "_lease_clear_lock", side_effect=nullcontext), \
          mock.patch.object(clear_dhcp_server, "_lease_state_events",
                            side_effect=lambda: nullcontext(state_events)), \
+         mock.patch.object(clear_dhcp_server.swsscommon, "DBConnector", return_value=writer), \
          mock.patch.object(clear_dhcp_server, "_kea_command", side_effect=command) as kea, \
          mock.patch.object(clear_dhcp_server, "_container_command", side_effect=notify) as signal:
         yield db, leases, config, kea, signal
@@ -263,6 +267,32 @@ def test_non_root_cannot_clear(server):
     assert result.exit_code == 1
     assert "sudo" in result.output
     server[3].assert_not_called()
+    clear_dhcp_server.swsscommon.DBConnector.assert_not_called()
+
+
+def test_lease_sync_request_uses_authenticated_unix_writer(server):
+    connector = clear_dhcp_server.swsscommon.DBConnector
+    result = invoke(server, "Vlan100", "100.1.1.3")
+
+    assert result.exit_code == 0, result.output
+    connector.assert_called_once_with("STATE_DB", 1000, False, "", True)
+    db = server[0].db
+    key = clear_dhcp_server.LEASE_SYNC_KEY
+    completed_id = db.get("STATE_DB", key, "completed_id")
+    assert completed_id
+    connector.return_value.hset.assert_called_once_with(key, "request_id", completed_id)
+
+
+def test_lease_writer_connection_failure_cannot_delete(server):
+    initial_leases = copy.deepcopy(server[1])
+    clear_dhcp_server.swsscommon.DBConnector.side_effect = RuntimeError("authentication failed")
+    result = invoke(server, "Vlan100", "100.1.1.3")
+
+    assert result.exit_code == 1
+    assert "Cannot open DHCP lease state writer: authentication failed" in result.output
+    assert server[1] == initial_leases
+    assert not any(call.args[0] in ("lease4-del", "lease4-wipe") for call in server[3].call_args_list)
+    server[4].assert_not_called()
 
 
 def test_state_sync_timeout_is_not_reported_as_success(server):
@@ -281,7 +311,8 @@ def state_wait(state_events):
     subscriber, selector = state_events
     sync = {}
     db = mock.Mock()
-    db.set.side_effect = lambda _, key, field, value: sync.__setitem__((key, field), value)
+    writer = mock.Mock()
+    writer.hset.side_effect = lambda key, field, value: sync.__setitem__((key, field), value)
     db.get.side_effect = lambda _, key, field: sync.get((key, field))
 
     def timeout(milliseconds):
@@ -293,7 +324,7 @@ def state_wait(state_events):
          mock.patch.object(clear_dhcp_server.time, "sleep", side_effect=AssertionError("Unexpected polling")), \
          mock.patch.object(clear_dhcp_server, "_container_command") as notify, \
          mock.patch.object(clear_dhcp_server, "_state_leases", return_value=[]) as leases:
-        yield clock, subscriber, selector, notify, leases, db, sync
+        yield clock, subscriber, selector, notify, leases, db, sync, writer
 
 
 def acknowledge(sync, request_id=None):
@@ -303,7 +334,7 @@ def acknowledge(sync, request_id=None):
 
 def test_state_sync_waits_for_acknowledgement_event(state_wait):
     """Block for the daemon's acknowledgement instead of polling Redis."""
-    clock, subscriber, selector, notify, leases, db, sync = state_wait
+    clock, subscriber, selector, notify, leases, db, sync, writer = state_wait
     notify.side_effect = lambda *args: (clear_dhcp_server.LEASE_SYNC_KEY, "request_id") in sync or pytest.fail(
         "Refresh requested before the request ID was published")
 
@@ -314,7 +345,7 @@ def test_state_sync_waits_for_acknowledgement_event(state_wait):
         return clear_dhcp_server.swsscommon.Select.OBJECT, subscriber
 
     selector.select.side_effect = update
-    clear_dhcp_server._sync_state_db(db, "Vlan100", None, subscriber, selector)
+    clear_dhcp_server._sync_state_db(db, writer, "Vlan100", None, subscriber, selector)
 
     notify.assert_called_once()
     leases.assert_called_once_with(db, "Vlan100", None)
@@ -323,9 +354,9 @@ def test_state_sync_waits_for_acknowledgement_event(state_wait):
 
 def test_state_sync_retries_a_missed_notification(state_wait):
     """Retry a coalesced or ignored signal without flooding the daemon."""
-    clock, subscriber, selector, notify, _, db, sync = state_wait
+    clock, subscriber, selector, notify, _, db, sync, writer = state_wait
     notify.side_effect = lambda *args: acknowledge(sync) if notify.call_count == 2 else None
-    clear_dhcp_server._sync_state_db(db, "Vlan100", None, subscriber, selector)
+    clear_dhcp_server._sync_state_db(db, writer, "Vlan100", None, subscriber, selector)
 
     selector.select.assert_called_once_with(8000)
     assert notify.call_count == 2
@@ -334,7 +365,7 @@ def test_state_sync_retries_a_missed_notification(state_wait):
 
 def test_state_sync_empty_cache_needs_current_acknowledgement(state_wait):
     """An empty cache or an older refresh's acknowledgement is not completion."""
-    clock, subscriber, selector, notify, leases, db, sync = state_wait
+    clock, subscriber, selector, notify, leases, db, sync, writer = state_wait
     acknowledge(sync, "older-request")
 
     def events(milliseconds):
@@ -344,7 +375,7 @@ def test_state_sync_empty_cache_needs_current_acknowledgement(state_wait):
         return clear_dhcp_server.swsscommon.Select.OBJECT, subscriber
 
     selector.select.side_effect = events
-    clear_dhcp_server._sync_state_db(db, "Vlan100", "100.1.1.3", subscriber, selector)
+    clear_dhcp_server._sync_state_db(db, writer, "Vlan100", "100.1.1.3", subscriber, selector)
 
     assert selector.select.call_count == 2
     leases.assert_called_once()
@@ -352,18 +383,18 @@ def test_state_sync_empty_cache_needs_current_acknowledgement(state_wait):
 
 
 def test_state_sync_reports_leases_remaining_after_acknowledgement(state_wait):
-    _, subscriber, selector, notify, leases, db, sync = state_wait
+    _, subscriber, selector, notify, leases, db, sync, writer = state_wait
     leases.return_value = ["DHCP_SERVER_IPV4_LEASE|Vlan100|" + MAC_B]
     notify.side_effect = lambda *args: acknowledge(sync)
 
     with pytest.raises(click.ClickException, match="Matching leases still exist in State DB"):
-        clear_dhcp_server._sync_state_db(db, "Vlan100", "100.1.1.3", subscriber, selector)
+        clear_dhcp_server._sync_state_db(db, writer, "Vlan100", "100.1.1.3", subscriber, selector)
     selector.select.assert_not_called()
 
 
 @pytest.mark.parametrize("updated", [False, True])
 def test_state_sync_checks_acknowledgement_at_deadline(state_wait, updated):
-    clock, subscriber, selector, notify, _, db, sync = state_wait
+    clock, subscriber, selector, notify, _, db, sync, writer = state_wait
 
     def timeout(milliseconds):
         clock[0] += milliseconds / 1000
@@ -373,22 +404,22 @@ def test_state_sync_checks_acknowledgement_at_deadline(state_wait, updated):
 
     selector.select.side_effect = timeout
     if updated:
-        clear_dhcp_server._sync_state_db(db, "Vlan100", None, subscriber, selector)
+        clear_dhcp_server._sync_state_db(db, writer, "Vlan100", None, subscriber, selector)
     else:
         with pytest.raises(click.ClickException, match="synchronization timed out"):
-            clear_dhcp_server._sync_state_db(db, "Vlan100", None, subscriber, selector)
+            clear_dhcp_server._sync_state_db(db, writer, "Vlan100", None, subscriber, selector)
 
     assert selector.select.call_args_list == [mock.call(8000), mock.call(8000), mock.call(4000)]
     assert notify.call_count == 3
 
 
 def test_state_sync_select_error_is_explicit(state_wait):
-    _, subscriber, selector, _, _, db, _ = state_wait
+    _, subscriber, selector, _, _, db, _, writer = state_wait
     selector.select.side_effect = None
     selector.select.return_value = clear_dhcp_server.swsscommon.Select.ERROR, None
 
     with pytest.raises(click.ClickException, match="select\\(\\) failed"):
-        clear_dhcp_server._sync_state_db(db, "Vlan100", None, subscriber, selector)
+        clear_dhcp_server._sync_state_db(db, writer, "Vlan100", None, subscriber, selector)
 
 
 @pytest.mark.parametrize("fail", [False, True])

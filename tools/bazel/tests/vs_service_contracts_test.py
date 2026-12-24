@@ -24,10 +24,10 @@ class VSServiceContractsTest(unittest.TestCase):
         self.files = {
             path: {"kind": kind, "uid": uid, "gid": gid, "mode": mode}
             for path, kind, uid, gid, mode in (
-                ("etc/redis", "directory", 100, 101, 0o2770),
-                ("etc/redis/redis.conf", "file", 100, 101, 0o640),
-                ("var/lib/redis", "directory", 100, 101, 0o750),
-                ("var/log/redis", "directory", 100, 4, 0o2750),
+                ("etc/redis", "directory", 400, 400, 0o2770),
+                ("etc/redis/redis.conf", "file", 400, 400, 0o640),
+                ("var/lib/redis", "directory", 400, 400, 0o750),
+                ("var/log/redis", "directory", 400, 4, 0o2750),
                 ("var/lib/snmp", "directory", 101, 102, 0o755),
             )
         }

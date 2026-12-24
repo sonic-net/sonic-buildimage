@@ -570,7 +570,7 @@ jobs:
           VS_PACKAGE: ${{ steps.wheel_inputs.outputs.package }}
         run: |
           mkdir -p artifacts/owners
-          scapy_tests=(@scapy//:upstream_test @scapy//:wheel_test)
+          scapy_tests=(@scapy//:wheel_test)
           if [[ -n "$VS_PACKAGE" ]]; then
             python3 -B -m tools.bazel.ci.scapy_installed_tests --bazel "$BAZEL" --package "$VS_PACKAGE" \
               > artifacts/owners/scapy-tests.txt

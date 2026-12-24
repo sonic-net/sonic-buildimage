@@ -155,15 +155,22 @@ def _lease_state_events():
         raise click.ClickException("Cannot monitor DHCP lease state: {}".format(error)) from error
 
 
-def _sync_state_db(dbconn, dhcp_interface, ip_address, subscriber, selector):
+def _lease_state_writer():
+    try:
+        return swsscommon.DBConnector("STATE_DB", 1000, False, "", True)
+    except RuntimeError as error:
+        raise click.ClickException("Cannot open DHCP lease state writer: {}".format(error)) from error
+
+
+def _sync_state_db(dbconn, writer, dhcp_interface, ip_address, subscriber, selector):
     """Wait until dhcpservd completes a lease refresh requested after the Kea change."""
     # dhcpservd acknowledges this ID only after a refresh that read it before the
     # lease file, so stale in-flight refreshes cannot satisfy the wait.
     request_id = uuid.uuid4().hex
-    dbconn.set("STATE_DB", LEASE_SYNC_KEY, "request_id", request_id)
+    writer.hset(LEASE_SYNC_KEY, "request_id", request_id)
     deadline = time.monotonic() + STATE_DB_TIMEOUT
     next_signal = 0
-    # The daemon is the sole State DB writer. Ask it to reread Kea's persisted
+    # The daemon owns the lease entries. Ask it to reread Kea's persisted
     # deletion records rather than deleting Redis keys that it could resurrect.
     while True:
         now = time.monotonic()
@@ -236,13 +243,14 @@ def lease(db, dhcp_interface, ip_address, clear_all):
         with _lease_state_events() as (subscriber, selector):
             if not _server_leases(subnet_id, ip_address):
                 if _state_leases(db.db, dhcp_interface, ip_address):
-                    _sync_state_db(db.db, dhcp_interface, ip_address, subscriber, selector)
+                    _sync_state_db(db.db, _lease_state_writer(), dhcp_interface, ip_address, subscriber, selector)
                 raise click.ClickException("No matching Kea lease on {}".format(dhcp_interface))
+            writer = _lease_state_writer()
             if clear_all:
                 response = _kea_command("lease4-wipe", {"subnet-id": subnet_id})
             else:
                 response = _kea_command("lease4-del", {"ip-address": ip_address})
-            _sync_state_db(db.db, dhcp_interface, ip_address, subscriber, selector)
+            _sync_state_db(db.db, writer, dhcp_interface, ip_address, subscriber, selector)
             if response["result"] != 0:
                 raise click.ClickException("No matching Kea lease on {}".format(dhcp_interface))
             if _server_leases(subnet_id, ip_address):
