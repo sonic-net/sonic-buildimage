@@ -10,6 +10,10 @@ parameters:
 - name: 'preSteps'
   type: stepList
   default: []
+- name: baselineRetryGate
+  type: object
+  default:
+    enabled: false
 - name: 'postSteps'
   type: stepList
   default: []
@@ -31,10 +35,13 @@ jobs:
   parameters:
     jobFilters: ${{ parameters.jobFilters }}
     preSteps: ${{ parameters.preSteps }}
+    baselineRetryGate: ${{ parameters.baselineRetryGate }}
     postSteps: ${{ parameters.postSteps }}
     SUBMODULE: ${{ parameters.SUBMODULE }}
     COMMIT_ID: ${{ parameters.COMMIT_ID }}
     jobVariables:
+      ${{ if parameters.baselineRetryGate.enabled }}:
+        BaselineRetryGate.Passed: 'false'
       PLATFORM_AZP: $(GROUP_NAME)
       PLATFORM_ARCH: amd64
       BUILD_NUMBER: $(Build.BuildId)
@@ -265,7 +272,10 @@ jobs:
         displayName: "Verify test image artifacts"
       - template: .azure-pipelines/check-dirty-version.yml@buildimage
       - task: ManifestGeneratorTask@0
-        condition: ne(variables.SKIP_MG, 'y')
+        ${{ if parameters.baselineRetryGate.enabled }}:
+          condition: and(eq(variables['BaselineRetryGate.Passed'], 'true'), ne(variables.SKIP_MG, 'y'))
+        ${{ else }}:
+          condition: ne(variables.SKIP_MG, 'y')
         timeoutInMinutes: 60
         continueOnError: true
         displayName: "Manifest Generator"

@@ -1,3 +1,8 @@
+parameters:
+- name: additionalCondition
+  type: string
+  default: ''
+
 steps:
 - script: |
     set +x
@@ -22,5 +27,8 @@ steps:
     rm -rf -- "$SIGNING_MATERIAL_DIR"
   env:
     SIGNING_MATERIAL_DIR: $(SONIC_SIGNING_DIR)
-  condition: and(always(), ne(variables['SONIC_SIGNING_DIR'], ''))
+  ${{ if ne(parameters.additionalCondition, '') }}:
+    condition: and(always(), ne(variables['SONIC_SIGNING_DIR'], ''), ${{ parameters.additionalCondition }})
+  ${{ else }}:
+    condition: and(always(), ne(variables['SONIC_SIGNING_DIR'], ''))
   displayName: "Remove signing material"
