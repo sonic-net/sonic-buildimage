@@ -1,0 +1,18 @@
+parameters:
+- name: retryTimes
+  type: string
+
+steps:
+- bash: |
+    set -euo pipefail
+    # Match the retry limit in sonic-mgmt's run-test-elastictest-template.yml.
+    if [[ ! "${RETRY_TIMES:-}" =~ ^[0-9]{1,6}$ ]]; then
+      echo '##vso[task.logissue type=error]RETRY_TIMES must be a non-negative integer written as 1-6 decimal digits (0 to 999999).'
+      exit 1
+    fi
+    echo '##vso[task.setvariable variable=Passed;isOutput=true;isReadOnly=true]true'
+  name: BaselineRetryGate
+  displayName: Check RETRY_TIMES
+  env:
+    LC_ALL: C
+    RETRY_TIMES: ${{ parameters.retryTimes }}

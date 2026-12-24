@@ -75,17 +75,9 @@ stages:
       timeoutInMinutes: 5
       steps:
       - checkout: none
-      - bash: |
-          set -euo pipefail
-          # A number parameter also accepts fractions and negative numbers; reject them before the build,
-          # with the rule run-test-elastictest-template.yml of sonic-mgmt applies later.
-          if [[ ! "$RETRY_TIMES" =~ ^[0-9]{1,6}$ ]]; then
-            echo '##vso[task.logissue type=error]RETRY_TIMES must be a non-negative integer.'
-            exit 1
-          fi
-        displayName: Check RETRY_TIMES
-        env:
-          RETRY_TIMES: ${{ format('{0}', parameters.RETRY_TIMES) }}
+      - template: check-retry-times.yml
+        parameters:
+          retryTimes: ${{ format('{0}', parameters.RETRY_TIMES) }}
 
   - stage: BuildVS
     dependsOn: CheckInputs
@@ -94,11 +86,17 @@ stages:
     - template: ../azure-pipelines-build.yml
       parameters:
         buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) BUILD_MULTIASIC_KVM=y INCLUDE_DHCP_SERVER=y ${{ variables.VERSION_CONTROL_OPTIONS }}'
+        baselineRetryGate:
+          enabled: true
+          retryTimes: ${{ format('{0}', parameters.RETRY_TIMES) }}
         jobGroups:
         - name: vs
     - template: ../azure-pipelines-build.yml
       parameters:
         buildOptions: 'USERNAME=admin SONIC_BUILD_JOBS=$(nproc) ${{ variables.VERSION_CONTROL_OPTIONS }}'
+        baselineRetryGate:
+          enabled: true
+          retryTimes: ${{ format('{0}', parameters.RETRY_TIMES) }}
         jobGroups:
         - name: vpp
 

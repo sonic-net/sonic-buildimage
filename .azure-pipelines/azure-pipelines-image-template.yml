@@ -7,6 +7,10 @@ parameters:
 - name: 'preSteps'
   type: stepList
   default: []
+- name: baselineRetryGate
+  type: object
+  default:
+    enabled: false
 - name: 'buildSteps'
   type: stepList
   default: []
@@ -31,7 +35,16 @@ jobs:
     jobFilters: ${{ parameters.jobFilters }}
     jobVariables: ${{ parameters.jobVariables }}
     preSteps:
-      - template: .azure-pipelines/cleanup.yml@buildimage
+      - ${{ if parameters.baselineRetryGate.enabled }}:
+        # Rerunning this job need not rerun CheckInputs. Validate before touching the workspace.
+        - template: baseline_test/check-retry-times.yml
+          parameters:
+            retryTimes: ${{ parameters.baselineRetryGate.retryTimes }}
+        - template: cleanup.yml
+          parameters:
+            runCondition: and(always(), eq(variables['BaselineRetryGate.Passed'], 'true'))
+      - ${{ else }}:
+        - template: .azure-pipelines/cleanup.yml@buildimage
       - ${{ parameters.preSteps }}
       - script: |
           [ -n "$OVERRIDE_BUILD_OPTIONS" ] && OVERRIDE_BUILD_OPTIONS=$(OVERRIDE_BUILD_OPTIONS)
@@ -76,7 +89,13 @@ jobs:
           ENABLE_DOCKER_BASE_PULL=y make PLATFORM=$PLATFORM_NAME PLATFORM_ARCH=$(PLATFORM_ARCH) $(BUILD_OPTIONS) configure
         displayName: 'Make configure'
     postSteps:
-      - template: azure-pipelines-cleanup-signing.yml
+      # These steps can otherwise run even when the first step fails.
+      - ${{ if parameters.baselineRetryGate.enabled }}:
+        - template: azure-pipelines-cleanup-signing.yml
+          parameters:
+            additionalCondition: eq(variables['BaselineRetryGate.Passed'], 'true')
+      - ${{ else }}:
+        - template: azure-pipelines-cleanup-signing.yml
       - script: |
           BUILD_REASON=$(Build.Reason)
           PTF_MODIFIED_IN_PR="False"
@@ -136,12 +155,18 @@ jobs:
           REGISTRY_PASSWD: $(REGISTRY_PASSWD)
         name: PublishAndSetPtfTag
         displayName: Publish to Docker Registry and Copy Artifacts
-        condition: always()
+        ${{ if parameters.baselineRetryGate.enabled }}:
+          condition: and(always(), eq(variables['BaselineRetryGate.Passed'], 'true'))
+        ${{ else }}:
+          condition: always()
       - publish:  $(Build.ArtifactStagingDirectory)
         artifact: 'sonic-buildimage.$(GROUP_NAME)$(GROUP_EXTNAME)'
         displayName: "Archive sonic image"
       - publish:  $(Build.ArtifactStagingDirectory)
-        condition: or(failed(), canceled())
+        ${{ if parameters.baselineRetryGate.enabled }}:
+          condition: and(or(failed(), canceled()), eq(variables['BaselineRetryGate.Passed'], 'true'))
+        ${{ else }}:
+          condition: or(failed(), canceled())
         artifact: 'sonic-buildimage.$(GROUP_NAME)$(GROUP_EXTNAME)$(System.JobAttempt)'
         displayName: "Archive failed sonic image"
       - ${{ if ne(variables['Build.Reason'], 'PullRequest') }}:
@@ -150,6 +175,11 @@ jobs:
             artifactName: 'sonic-buildimage.$(GROUP_NAME)$(GROUP_EXTNAME)'
             publishPrefix: '$(Build.DefinitionName)/$(Build.SourceBranchName)/$(GROUP_NAME)'
       - ${{ parameters.postSteps }}
-      - template: .azure-pipelines/cleanup.yml@buildimage
+      - ${{ if parameters.baselineRetryGate.enabled }}:
+        - template: cleanup.yml
+          parameters:
+            runCondition: and(always(), eq(variables['BaselineRetryGate.Passed'], 'true'))
+      - ${{ else }}:
+        - template: .azure-pipelines/cleanup.yml@buildimage
     jobGroups: ${{ parameters.jobGroups }}
     buildSteps: ${{ parameters.buildSteps }}
