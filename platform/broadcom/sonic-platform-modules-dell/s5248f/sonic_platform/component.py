@@ -19,7 +19,7 @@ except ImportError as e:
 
 
 def get_bios_version():
-    return subprocess.check_output(['dmidecode', '-s', 'system-version']).strip()
+    return subprocess.check_output(['dmidecode', '-s', 'system-version']).decode('utf-8').strip()
 
 def get_fpga_version():
     val = hwaccess.pci_get_value('/sys/bus/pci/devices/0000:04:00.0/resource0', 0)
@@ -28,7 +28,7 @@ def get_fpga_version():
 def get_bmc_version():
     return subprocess.check_output(
         ['cat', '/sys/class/ipmi/ipmi0/device/bmc/firmware_revision']
-        ).strip()
+        ).decode('utf-8').strip()
 
 def get_cpld_version(bus, i2caddr):
     return '{}.{}'.format(hwaccess.i2c_get(bus, i2caddr, 1),

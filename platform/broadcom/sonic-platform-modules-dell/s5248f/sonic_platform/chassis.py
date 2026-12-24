@@ -20,6 +20,7 @@ try:
     from sonic_platform.watchdog import Watchdog
     from sonic_platform.fan import Fan
     from sonic_platform.fan_drawer import FanDrawer
+    import sonic_platform.hwaccess as hwaccess
     from sonic_platform.hwaccess import pci_get_value, pci_set_value
 except ImportError as e:
     raise ImportError(str(e) + "- required module not found")
