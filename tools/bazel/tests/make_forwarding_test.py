@@ -31,6 +31,8 @@ ARTIFACTS = (
     "target/docker-mux-dbg.gz",
     "target/docker-gbsyncd-vs.gz",
     "target/docker-gbsyncd-vs-dbg.gz",
+    "target/sonic-test.bin",
+    "target/debs/trixie/example_1.0_arm64.deb",
     "target/sonic-vs.bin",
     "target/sonic-vs.img.gz",
     "target/sonic-vs.raw",
@@ -58,6 +60,7 @@ class MakeForwardingTest(unittest.TestCase):
 	@test '$@' != '$(FAIL_TARGET)'
 """)
         for target in ARTIFACTS:
+            (self.directory / target).parent.mkdir(parents=True, exist_ok=True)
             (self.directory / target).write_bytes(b"previously built artifact")
 
     def make(self, *targets, mode="y", **settings):
@@ -85,7 +88,7 @@ class MakeForwardingTest(unittest.TestCase):
         return path.read_bytes(), path.stat().st_mtime_ns
 
     def test_existing_outputs_reach_inner_make_in_both_modes_and_on_repeats(self):
-        """Let the inner build check every existing SWSS/VS output, including unchanged builds
+        """Let the inner build check existing artifacts, including unchanged builds
         and both builder-switch directions, without touching those outputs in the wrapper.
         """
         for target in ARTIFACTS:
