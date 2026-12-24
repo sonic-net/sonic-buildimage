@@ -5,10 +5,20 @@
 # and HWKSU information is retrieved from first database instance.
 #
 
+get_platform() {
+    python3 -c '
+from sonic_py_common import device_info
+
+platform = device_info.get_platform(config_db=None) or device_info.get_localhost_info(
+    "platform", use_tcp=False)
+print(platform or "")
+'
+}
+
 get_hwsku() {
     # Get HWSKU from config_db. If HWSKU is not available in config_db
     # get HWSKU from minigraph.xml if minigraph file exists.
-    HWSKU=`sonic-cfggen -d -v 'DEVICE_METADATA["localhost"]["hwsku"]' 2>&1`
+    HWSKU=`sonic-cfggen -d --redis-unix-socket -v 'DEVICE_METADATA["localhost"]["hwsku"]' 2>&1`
     if [[ $? -ne 0 || $HWSKU == "" ]]; then
             if [[ -f "/etc/sonic/minigraph.xml" ]]; then
                 HWSKU=`sonic-cfggen -m /etc/sonic/minigraph.xml -v "DEVICE_METADATA['localhost']['hwsku']" 2>&1`
@@ -109,8 +119,6 @@ bind_ports_to_ns() {
 
 start() {
     TOPOLOGY_SCRIPT="topology.sh"
-    PLATFORM=`sonic-cfggen -H -v DEVICE_METADATA.localhost.platform`
-    HWSKU=`get_hwsku`
     if [[ $HWSKU == "msft_"* ]]; then
         /usr/share/sonic/device/$PLATFORM/$HWSKU/$TOPOLOGY_SCRIPT start
     elif [[ $HWSKU != "" ]]; then
@@ -123,8 +131,6 @@ start() {
 
 stop() {
     TOPOLOGY_SCRIPT="topology.sh"
-    PLATFORM=`sonic-cfggen -H -v DEVICE_METADATA.localhost.platform`
-    HWSKU=`get_hwsku`
     if [[ $HWSKU == "msft_"* ]]; then
         /usr/share/sonic/device/$PLATFORM/$HWSKU/$TOPOLOGY_SCRIPT stop
     elif [[ $HWSKU != "" ]]; then
@@ -140,7 +146,12 @@ stop() {
 
 case "$1" in
     start|stop)
-        $1
+        if ! PLATFORM=$(get_platform) || [[ -z "$PLATFORM" ]]; then
+            echo "Failed to get platform" >&2
+            exit 1
+        fi
+        HWSKU=$(PLATFORM="$PLATFORM" get_hwsku)
+        "$1"
         ;;
     *)
         echo "Usage: $0 {start|stop}"

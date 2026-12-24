@@ -82,7 +82,7 @@
 SONIC_CACHE_RECIPE_VER := 3
 # Git object hash of slave.mk when SONIC_CACHE_RECIPE_VER was last set/bumped.
 # Used by the guard below to detect unreviewed slave.mk changes.
-SONIC_CACHE_RECIPE_VER_BASELINE := 0dffe6cf55124d77da14332258fdfde8d4ef4ae6
+SONIC_CACHE_RECIPE_VER_BASELINE := 751c902568aa567164633056947eee5325038bc7
 
 # Guard: warn if slave.mk changed since SONIC_CACHE_RECIPE_VER was last reviewed.
 # This catches the case where someone modifies slave.mk build recipes without
@@ -496,7 +496,7 @@ vs_boot_bundle_inputs += tools/bazel/image/build_boot_bundle.py tools/bazel/imag
 endif
 endif
 
-RFS_DEP_FILES := $(wildcard \
+RFS_DEP_FILES := dockers/docker-base-trixie/reserve-redis-identity.sh $(wildcard \
 	$(addprefix scripts/, build_debian_base_system.sh prepare_debian_image_buildinfo.sh build_mirror_config.sh) \
 	$(if $(filter vs,$(CONFIGURED_PLATFORM)),scripts/build_vs_configured_host.sh scripts/vs_host_base_state.sh \
 		scripts/installer_rootfs_handoff.py scripts/image_timing.py) \
@@ -583,7 +583,7 @@ rfs_secret_fp = $(if $(strip $(1)),$(shell printf '%s' '$(call rfs_shell_escape,
 # Track embedding being toggled; certificate contents are hashed through RFS_DEP_FILES.
 RFS_INLINE_ENV_FLAGS := $(USERNAME) $(CHANGE_DEFAULT_PASSWORD) $(BMC_NOS_ACCOUNT_USERNAME) \
                         $(MASTER_KUBERNETES_VERSION) $(MASTER_CRI_DOCKERD) \
-                        $(TRUSTED_GPG_URLS) $(BUILD_PACKAGES_URL) \
+                        $(TRUSTED_GPG_URLS) $(BUILD_PACKAGES_URL) $(ENABLE_RAM2DISK) \
                         $(call rfs_secret_fp,$(PASSWORD)) \
                         $(call rfs_secret_fp,$(BMC_ROOT_ACCOUNT_DEFAULT_PASSWORD)) \
                         SECURE_BOOT_DB_CERT_ENABLED=$(SECURE_BOOT_DB_CERT_ENABLED)
