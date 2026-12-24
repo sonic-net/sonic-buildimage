@@ -11,6 +11,13 @@ supported_SRv6_behaviors = {
     'uDT6',
 }
 
+# FRR staticd needs "vrf VRF" for these behaviors, also for the default VRF
+decap_SRv6_behaviors = {
+    'uDT46',
+    'uDT4',
+    'uDT6',
+}
+
 DEFAULT_VRF = "default"
 SRV6_MY_SIDS_TABLE_NAME = "SRV6_MY_SIDS"
 VRF_TABLE_NAME = "VRF_TABLE"
@@ -139,6 +146,7 @@ class SRv6Mgr(Manager):
                 vrf_dep = (APPL_DB, VRF_TABLE_NAME, sid.decap_vrf)
                 self._track_vrf_dependency(key, vrf_dep)
                 return False
+        if sid.action in decap_SRv6_behaviors:
             sid_cmd += ' vrf {}'.format(sid.decap_vrf)
         if sid.action == 'uA':
             if sid.interface:
