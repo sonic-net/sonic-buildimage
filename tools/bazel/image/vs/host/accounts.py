@@ -10,7 +10,7 @@ did to:
     postinsts) and /var/lib/dpkg/statoverride{,-old};
   * small postinst-created files/dirs owned by system accounts.
 
-uid/gid values are not hard-coded: they are allocated with the same algorithms
+Except for the fixed Redis service identity, IDs are allocated with the same algorithms
 as adduser (first free id 100..999), groupadd --system (highest free id
 <= 999), useradd (max used id + 1 in 1000..60000) and systemd-sysusers
 (highest free id <= 999, uid == gid preferred), replayed in Make order and
@@ -40,6 +40,7 @@ ACCOUNT_OPS = [
     # debootstrap: base-passwd copies passwd/group.master, passwd postinst
     # runs `shadowconfig on` (pwconv/grpconv).
     ('base-passwd', 'base', {}),
+    ('build_debian.sh', 'reserve_redis', {'uid': 400, 'gid': 400}),
     # udev postinst
     ('udev', 'sysusers_group', {'name': 'input'}),
     ('udev', 'sysusers_group', {'name': 'sgx'}),
@@ -52,7 +53,6 @@ ACCOUNT_OPS = [
     ('build_debian.sh', 'useradd', {'name': '$USERNAME', 'groups': ['sudo', 'docker'],
                                     'gecos': '$DEFAULT_USERINFO', 'shell': '/bin/bash', 'home': True}),
     ('build_debian.sh', 'chpasswd', {'name': '$USERNAME', 'password': '$PASSWORD'}),
-    ('build_debian.sh', 'groupadd', {'name': 'redis'}),
     ('build_debian.sh', 'usermod_aG', {'name': '$USERNAME', 'group': 'redis'}),
     # package postinsts, dpkg configure order
     ('cron-daemon-common', 'sysusers_group', {'name': 'crontab'}),
@@ -268,19 +268,22 @@ class Accounts:
         self._new_group(name, gid, '!')
         self.write('group', 'gshadow')
 
-    def groupadd(self, name):  # GID_MIN 1000 .. GID_MAX 60000: max used + 1
-        if any(entry[0] == name for entry in self.group):
-            return
-        used = [g for g in self.gids() if 1000 <= g <= 60000]
-        self._new_group(name, max(used) + 1 if used else 1000, '!')
+    def reserve_redis(self, uid, gid):
+        if uid in self.uids() or any(entry[0] == 'redis' for entry in self.passwd):
+            raise ValueError('Redis service identity conflicts with a base user')
+        if gid in self.gids() or any(entry[0] == 'redis' for entry in self.group):
+            raise ValueError('Redis service identity conflicts with a base group')
+        self._new_group('redis', gid, '!')
         self.write('group', 'gshadow')
+        self.adduser('redis', group='redis', home='/var/lib/redis', uid=uid)
 
-    def adduser(self, name, group=None, gecos='', home='/nonexistent', shell='/usr/sbin/nologin'):
+    def adduser(self, name, group=None, gecos='', home='/nonexistent', shell='/usr/sbin/nologin', uid=None):
         """adduser --system: [--group] -> groupadd; useradd; chfn when --gecos."""
         if group is True:
             self.addgroup(name)
             group = name
-        uid = next(i for i in range(100, 1000) if i not in self.uids())
+        if uid is None:
+            uid = next(i for i in range(100, 1000) if i not in self.uids())
         gid = self.gid(group) if group else 65534
         self.passwd.append([name, 'x', uid, gid, '', home, shell])
         self.shadow.append([name, '!', self.day, '', '', '', '', '', ''])

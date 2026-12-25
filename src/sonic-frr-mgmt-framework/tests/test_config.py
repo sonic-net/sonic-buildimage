@@ -671,7 +671,6 @@ def test_evpn_mh_template():
     assert 'interface Ethernet0' not in out
 
 
-
 def _es_cmd(ifname, *lines):
     cmd = ['vtysh', '-c', 'configure terminal', '-c', 'interface {}'.format(ifname)]
     for line in lines:
@@ -1134,6 +1133,93 @@ def test_bgp_neighbor_before_peer_group(run_cmd, peer):
     assert bind_cmd in harness.sent
     assert harness.failed == []
 
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_bgp_neighbor_before_peer_group_without_remote_as(run_cmd):
+    """A neighbor with its own asn, processed before a group that has neither
+    asn nor peer_type, is bound when the group is created."""
+
+    harness = PeerGroupHarness(run_cmd)
+    bind_cmd = 'neighbor 10.0.0.1 peer-group PG'
+    harness.load([
+        ('BGP_NEIGHBOR', 'default|10.0.0.1', {'asn': '65001', 'peer_group_name': 'PG'}),
+        ('BGP_PEER_GROUP', 'default|PG', {'admin_status': 'up'}),
+    ])
+    assert harness.failed == [bind_cmd]
+    assert bind_cmd in harness.sent[harness.sent.index('neighbor PG peer-group'):]
+
+class PeerGroupMembershipHarness(PeerGroupHarness):
+    """PeerGroupHarness with a fake bgpd that tracks every peer-group and its
+    members. Like bgpd it refuses a bind to a missing group, and `no neighbor
+    <group>` deletes the group's members with it. It also records the
+    address-family of every AF command."""
+
+    def __init__(self, run_cmd):
+        self.groups = set()
+        self.member = {}  # neighbor -> peer-group
+        self.af_sent = []  # (index in sent, address-family line, command)
+        super().__init__(run_cmd)
+
+    def run_command(self, _table, command, *_args):
+        cmd = command[-1]
+        success = True
+        if m := re.fullmatch(r'neighbor (\S+) peer-group', cmd):
+            self.groups.add(m[1])
+        elif m := re.fullmatch(r'no neighbor (\S+)', cmd):
+            self.groups.discard(m[1])
+            self.member = {n: g for n, g in self.member.items() if m[1] not in (n, g)}
+        elif m := re.fullmatch(r'neighbor (\S+) peer-group (\S+)', cmd):
+            success = m[2] in self.groups
+            if success:
+                self.member[m[1]] = m[2]
+        if len(command) >= 3 and command[-3].startswith('address-family'):
+            self.af_sent.append((len(self.sent), command[-3], cmd))
+        self.sent.append(cmd)
+        if not success:
+            self.failed.append(cmd)
+        return success
+
+class PeerGroupBfdRejectedHarness(PeerGroupMembershipHarness):
+    def run_command(self, table, command, *args):
+        if command[-1] == 'neighbor PG bfd':
+            self.sent.append(command[-1])
+            self.failed.append(command[-1])
+            return False
+        return super().run_command(table, command, *args)
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_bgp_neighbor_bound_when_new_peer_group_attr_rejected(run_cmd):
+    """The group is created in bgpd even if all of its own attributes are
+    rejected; members processed before it must still be bound then, because a
+    later write to the group no longer sees it as new."""
+
+    harness = PeerGroupBfdRejectedHarness(run_cmd)
+    harness.load([
+        ('BGP_NEIGHBOR', 'default|10.0.0.1', {'asn': '65001', 'peer_group_name': 'PG'}),
+        ('BGP_PEER_GROUP', 'default|PG', {'bfd': 'true'}),
+    ])
+    assert harness.member == {'10.0.0.1': 'PG'}
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_bgp_neighbor_af_reapplied_when_peer_group_created(run_cmd):
+    """Every BGP_NEIGHBOR_AF row of a member, EVPN included, is re-sent once
+    the member is bound to its new group."""
+
+    harness = PeerGroupMembershipHarness(run_cmd)
+    harness.load([
+        ('BGP_NEIGHBOR', 'default|10.0.0.1', {'peer_group_name': 'PG'}),
+        ('BGP_NEIGHBOR_AF', 'default|10.0.0.1|ipv4_unicast', {'admin_status': 'true'}),
+        ('BGP_NEIGHBOR_AF', 'default|10.0.0.1|l2vpn_evpn', {'admin_status': 'true'}),
+        ('BGP_PEER_GROUP', 'default|PG', {'peer_type': 'external'}),
+    ])
+    assert harness.member == {'10.0.0.1': 'PG'}
+    bound_at = harness.sent.index('neighbor 10.0.0.1 peer-group PG', harness.sent.index('neighbor PG peer-group'))
+    after_bind = [(af, cmd) for idx, af, cmd in harness.af_sent if idx > bound_at]
+    assert ('address-family ipv4 unicast', 'neighbor 10.0.0.1 activate') in after_bind
+    assert ('address-family l2vpn evpn', 'neighbor 10.0.0.1 activate') in after_bind
+
 
 def test_bgp_confederation_template():
     """Verify bgpd.conf.db.j2 renders 'bgp confederation identifier/peers'
@@ -1299,3 +1385,80 @@ def test_bgp_evpn_template(af_val, expected, unexpected):
         assert line in lines, out
     for line in unexpected:
         assert line not in lines, out
+
+
+def _nht_vtysh_args(run_cmd):
+    """vtysh commands of each call, without the 'vtysh' and '-c' tokens."""
+    return [[arg for arg in call[0][1][1:] if arg != '-c'] for call in run_cmd.call_args_list]
+
+def _nht_handler(daemon):
+    return [h for t, h in daemon.table_handler_list if t == 'NEXTHOP_TRACKING'][0]
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_nht_resolve_via_default(run_cmd):
+    """Both forms are sent, and a delete restores the boot default."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon, BgpdClientMgr
+    run_cmd.return_value = True
+    assert BgpdClientMgr.TABLE_DAEMON['NEXTHOP_TRACKING'] == ['mgmtd']
+
+    for cloudtype, v4_default in (('', 'ip nht resolve-via-default'),
+                                  ('Public', 'no ip nht resolve-via-default')):
+        daemon = BGPConfigDaemon()
+        daemon.metadata_handler('DEVICE_METADATA', 'localhost', {'cloudtype': cloudtype})
+        hdlr = _nht_handler(daemon)
+
+        run_cmd.reset_mock()
+        hdlr('NEXTHOP_TRACKING', 'default', {'ipv4_resolve_via_default': 'false',
+                                             'ipv6_resolve_via_default': 'true'})
+        assert sorted(_nht_vtysh_args(run_cmd)) == [
+            ['configure terminal', 'ipv6 nht resolve-via-default'],
+            ['configure terminal', 'no ip nht resolve-via-default']]
+
+        run_cmd.reset_mock()
+        hdlr('NEXTHOP_TRACKING', 'default', None)
+        assert sorted(_nht_vtysh_args(run_cmd)) == sorted([
+            ['configure terminal', v4_default],
+            ['configure terminal', 'no ipv6 nht resolve-via-default']])
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_nht_user_vrf(run_cmd):
+    """A user VRF runs under "vrf <name>", and a delete restores zebra's default (enabled)."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    run_cmd.return_value = True
+    daemon = BGPConfigDaemon()
+    daemon.metadata_handler('DEVICE_METADATA', 'localhost', {'cloudtype': 'Public'})
+    hdlr = _nht_handler(daemon)
+
+    run_cmd.reset_mock()
+    hdlr('NEXTHOP_TRACKING', 'Vrf_blue', {'ipv4_resolve_via_default': 'false',
+                                          'ipv6_resolve_via_default': 'false'})
+    assert sorted(_nht_vtysh_args(run_cmd)) == [
+        ['configure terminal', 'vrf Vrf_blue', 'no ip nht resolve-via-default'],
+        ['configure terminal', 'vrf Vrf_blue', 'no ipv6 nht resolve-via-default']]
+
+    run_cmd.reset_mock()
+    hdlr('NEXTHOP_TRACKING', 'Vrf_blue', None)
+    assert sorted(_nht_vtysh_args(run_cmd)) == [
+        ['configure terminal', 'vrf Vrf_blue', 'ip nht resolve-via-default'],
+        ['configure terminal', 'vrf Vrf_blue', 'ipv6 nht resolve-via-default']]
+
+
+@pytest.mark.parametrize('mode,pfx,af', [('IPv4', '10.0.0.0/24', 'ip'),
+                                         ('IPv6', 'fc00::/64', 'ipv6')])
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_route_map_match_next_hop_set_uses_prefix_set_af(run_cmd, mode, pfx, af):
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    daemon = BGPConfigDaemon()
+    hdlr = dict(daemon.table_handler_list)
+
+    hdlr['PREFIX_SET']('PREFIX_SET', 'NH_SET', {'mode': mode})
+    hdlr['PREFIX']('PREFIX', 'NH_SET|10|%s|exact' % pfx, {'action': 'permit'})
+    run_cmd.reset_mock()
+    hdlr['ROUTE_MAP']('ROUTE_MAP', 'RM_NH|10',
+                      {'route_operation': 'permit', 'match_next_hop_set': 'NH_SET'})
+
+    cmds = [arg for call in run_cmd.call_args_list for arg in call[0][1]]
+    assert 'match %s next-hop prefix-list NH_SET' % af in cmds
