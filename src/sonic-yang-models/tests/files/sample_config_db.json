@@ -2884,7 +2884,7 @@
             "POLICIES":{
                 "authentication_retries": "6",
                 "login_timeout": "120",
-                "ports": "22",
+                "ports": "22,2222",
                 "inactivity_timeout": "15",
                 "max_sessions": "0",
                 "permit_root_login": "no",
