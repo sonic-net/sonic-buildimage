@@ -34,7 +34,7 @@ krb5-multidev==1.20.1-2+deb12u1+fips
 libapparmor1==3.0.8-3
 libassuan0==2.5.5-5
 libbsd-dev==0.11.7-2
-libc-ares2==1.18.1-3
+libc-ares2==1.18.1-3+deb12u1
 libc-dev-bin==2.36-9+deb12u15
 libc6-dev==2.36-9+deb12u15
 libcbor0.8==0.8.0-2+b1
