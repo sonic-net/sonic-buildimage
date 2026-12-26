@@ -91,6 +91,7 @@
 
 /* Room for the largest message fpm_nl_enqueue() encodes. */
 #define DPLANE_FPM_NL_BUF_SIZE 65536
+#define DPLANE_FPM_NL_WALK_RETRY_MSEC 10
 
 /* Default SRv6 SID format values */
 #define DEFAULT_SRV6_LOCALSID_FORMAT_BLOCK_LEN 32
@@ -190,10 +191,10 @@ static const char *prov_name = "dplane_fpm_sonic";
 static atomic_bool fpm_cleaning_up;
 
 struct fpm_nl_ctx {
-	/* data plane connection. */
-	int socket;
+	/* Publish connection changes under obuf_mutex. Lockless reads are hints. */
+	atomic_int socket;
+	atomic_bool connecting;
 	bool disabled;
-	bool connecting;
 	bool use_nhg;
 	bool use_route_replace;
 	struct sockaddr_storage addr;
@@ -310,7 +311,8 @@ enum fpm_nl_events {
  * Prototypes.
  */
 static void fpm_process_event(struct event *t);
-static int fpm_nl_enqueue(struct fpm_nl_ctx *fnc, struct zebra_dplane_ctx *ctx);
+static int fpm_nl_enqueue(struct fpm_nl_ctx *fnc, struct zebra_dplane_ctx *ctx,
+			  bool replay);
 static void fpm_lsp_send(struct event *t);
 static void fpm_lsp_reset(struct event *t);
 static void fpm_nhg_send(struct event *t);
@@ -674,7 +676,25 @@ static void fpm_reconnect(struct fpm_nl_ctx *fnc)
 		    memory_order_seq_cst))
 		return;
 
-	/* Cancel all zebra threads first. */
+	/*
+	 * Close before canceling the walks so an active walk stops enqueuing.
+	 * Release obuf_mutex before waiting for the main thread to cancel them.
+	 */
+	frr_with_mutex (&fnc->obuf_mutex) {
+		if (fnc->socket != -1) {
+			close(fnc->socket);
+			fnc->socket = -1;
+		}
+		fnc->connecting = false;
+		stream_reset(fnc->ibuf);
+		stream_reset(fnc->obuf);
+		fnc->pin_session++;
+		fnc->obuf_session++;
+		event_cancel(&fnc->t_read);
+		event_cancel(&fnc->t_write);
+	}
+
+	/* Cancel the walks before the next connection starts a fresh replay. */
 	event_cancel_async(zrouter.master, &fnc->t_lspreset, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_lspwalk, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_nhgreset, NULL);
@@ -686,25 +706,6 @@ static void fpm_reconnect(struct fpm_nl_ctx *fnc)
 	event_cancel_async(zrouter.master, &fnc->t_pinwalk, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_brportwalk, NULL);
 	event_cancel_async(zrouter.master, &fnc->t_remmacwalk, NULL);
-
-	/*
-	 * Grab the lock to empty the streams (data plane might try to
-	 * enqueue updates while we are closing).
-	 */
-	frr_mutex_lock_autounlock(&fnc->obuf_mutex);
-
-	/* Avoid calling close on `-1`. */
-	if (fnc->socket != -1) {
-		close(fnc->socket);
-		fnc->socket = -1;
-	}
-
-	stream_reset(fnc->ibuf);
-	stream_reset(fnc->obuf);
-	fnc->pin_session++;
-	fnc->obuf_session++;
-	event_cancel(&fnc->t_read);
-	event_cancel(&fnc->t_write);
 
 	/* Reset the barrier value */
 	cleaning_p = true;
@@ -1811,6 +1812,10 @@ static void fpm_write(struct event *t)
 	int rv, status;
 	size_t btotal;
 
+	frr_mutex_lock_autounlock(&fnc->obuf_mutex);
+	if (fnc->socket == -1)
+		return;
+
 	if (fnc->connecting == true) {
 		status = 0;
 		statuslen = sizeof(status);
@@ -1846,8 +1851,6 @@ static void fpm_write(struct event *t)
 		event_add_read(fnc->fthread->master, fpm_read, fnc,
 				fnc->socket, &fnc->t_read);
 	}
-
-	frr_mutex_lock_autounlock(&fnc->obuf_mutex);
 
 	while (true) {
 		/* Stream is empty: reset pointers and return. */
@@ -1951,7 +1954,8 @@ static void fpm_connect(struct event *t)
 		return;
 	}
 
-	fnc->connecting = (errno == EINPROGRESS);
+	frr_mutex_lock_autounlock(&fnc->obuf_mutex);
+	fnc->connecting = (rv == -1);
 	fnc->socket = sock;
 	if (!fnc->connecting)
 		event_add_read(fnc->fthread->master, fpm_read, fnc, sock,
@@ -3813,12 +3817,15 @@ static void fpm_br_port_replay_start(struct event *t)
  *
  * @param fnc the netlink FPM context.
  * @param ctx the data plane operation context data.
- * @return 0 on success or -1 on not enough space.
+ * @param replay whether the context comes from a main thread walk.
+ * @return 0 on success, -EAGAIN when the buffer is full, or -ENOTCONN
+ *         when there is no established session.
  */
-static int fpm_nl_enqueue(struct fpm_nl_ctx *fnc, struct zebra_dplane_ctx *ctx)
+static int fpm_nl_enqueue(struct fpm_nl_ctx *fnc, struct zebra_dplane_ctx *ctx,
+			  bool replay)
 {
 	uint8_t nl_buf[DPLANE_FPM_NL_BUF_SIZE];
-	size_t nl_buf_len;
+	size_t nl_buf_len, required;
 	ssize_t rv;
 	uint64_t obytes, obytes_peak;
 	enum dplane_op_e op = dplane_ctx_get_op(ctx);
@@ -4142,18 +4149,25 @@ static int fpm_nl_enqueue(struct fpm_nl_ctx *fnc, struct zebra_dplane_ctx *ctx)
 
 	frr_mutex_lock_autounlock(&fnc->obuf_mutex);
 
-	/* Check if we have enough buffer space. */
-	if (STREAM_WRITEABLE(fnc->obuf) < (nl_buf_len + FPM_HEADER_SIZE)) {
+	/* Reconnect can close the socket while the walk is still encoding. */
+	if (fnc->socket == -1 || fnc->connecting)
+		return -ENOTCONN;
+
+	/* Leave room for a context the FPM thread may have already dequeued. */
+	required = nl_buf_len + FPM_HEADER_SIZE;
+	if (replay)
+		required += DPLANE_FPM_NL_BUF_SIZE;
+	if (STREAM_WRITEABLE(fnc->obuf) < required) {
 		atomic_fetch_add_explicit(&fnc->counters.buffer_full, 1,
 					  memory_order_relaxed);
 
 		if (IS_ZEBRA_DEBUG_FPM)
 			zlog_debug(
-				"%s: buffer full: wants to write %zu but has %zu",
-				__func__, nl_buf_len + FPM_HEADER_SIZE,
+				"%s: buffer full: needs %zu bytes but has %zu",
+				__func__, required,
 				STREAM_WRITEABLE(fnc->obuf));
 
-		return -1;
+		return -EAGAIN;
 	}
 
 	/*
@@ -4191,13 +4205,27 @@ static int fpm_nl_enqueue(struct fpm_nl_ctx *fnc, struct zebra_dplane_ctx *ctx)
 	return 0;
 }
 
+static int fpm_replay_buffer_status(struct fpm_nl_ctx *fnc)
+{
+	frr_mutex_lock_autounlock(&fnc->obuf_mutex);
+
+	if (fnc->socket == -1 || fnc->connecting)
+		return -ENOTCONN;
+
+	/* Before rescanning, leave room for one replay and one dataplane message. */
+	if (STREAM_WRITEABLE(fnc->obuf) < 2 * DPLANE_FPM_NL_BUF_SIZE)
+		return -EAGAIN;
+
+	return 0;
+}
+
 /*
  * LSP walk/send functions
  */
 struct fpm_lsp_arg {
 	struct zebra_dplane_ctx *ctx;
 	struct fpm_nl_ctx *fnc;
-	bool complete;
+	int enqueue_status;
 };
 
 static int fpm_lsp_send_cb(struct hash_bucket *bucket, void *arg)
@@ -4212,10 +4240,9 @@ static int fpm_lsp_send_cb(struct hash_bucket *bucket, void *arg)
 	dplane_ctx_reset(fla->ctx);
 	dplane_ctx_lsp_init(fla->ctx, DPLANE_OP_LSP_INSTALL, lsp);
 
-	if (fpm_nl_enqueue(fla->fnc, fla->ctx) == -1) {
-		fla->complete = false;
+	fla->enqueue_status = fpm_nl_enqueue(fla->fnc, fla->ctx, true);
+	if (fla->enqueue_status)
 		return HASHWALK_ABORT;
-	}
 
 	/* Mark entry as sent */
 	SET_FLAG(lsp->flags, LSP_FLAG_FPM);
@@ -4229,24 +4256,22 @@ static void fpm_lsp_send(struct event *t)
 	struct fpm_lsp_arg fla;
 
 	fla.fnc = fnc;
-	fla.ctx = dplane_ctx_alloc();
-	fla.complete = true;
+	fla.enqueue_status = fpm_replay_buffer_status(fnc);
+	if (!fla.enqueue_status) {
+		fla.ctx = dplane_ctx_alloc();
+		hash_walk(zvrf->lsp_table, fpm_lsp_send_cb, &fla);
+		dplane_ctx_fini(&fla.ctx);
+	}
 
-	hash_walk(zvrf->lsp_table, fpm_lsp_send_cb, &fla);
-
-	dplane_ctx_fini(&fla.ctx);
-
-	if (fla.complete) {
+	if (!fla.enqueue_status) {
 		WALK_FINISH(fnc, FNE_LSP_FINISHED);
 
 		/* Now move onto routes */
 		event_add_timer(zrouter.master, fpm_nhg_reset, fnc, 0,
 				 &fnc->t_nhgreset);
-	} else {
-		/* Didn't finish - reschedule LSP walk */
-		event_add_timer(zrouter.master, fpm_lsp_send, fnc, 0,
-				 &fnc->t_lspwalk);
-	}
+	} else if (fla.enqueue_status == -EAGAIN)
+		event_add_timer_msec(zrouter.master, fpm_lsp_send, fnc,
+				     DPLANE_FPM_NL_WALK_RETRY_MSEC, &fnc->t_lspwalk);
 }
 
 /*
@@ -4255,7 +4280,7 @@ static void fpm_lsp_send(struct event *t)
 struct fpm_nhg_arg {
 	struct zebra_dplane_ctx *ctx;
 	struct fpm_nl_ctx *fnc;
-	bool complete;
+	int enqueue_status;
 };
 
 static int fpm_nhg_send_cb(struct hash_bucket *bucket, void *arg)
@@ -4270,11 +4295,9 @@ static int fpm_nhg_send_cb(struct hash_bucket *bucket, void *arg)
 	/* Reset ctx to reuse allocated memory, take a snapshot and send it. */
 	dplane_ctx_reset(fna->ctx);
 	dplane_ctx_nexthop_init(fna->ctx, DPLANE_OP_NH_INSTALL, nhe);
-	if (fpm_nl_enqueue(fna->fnc, fna->ctx) == -1) {
-		/* Our buffers are full, lets give it some cycles. */
-		fna->complete = false;
+	fna->enqueue_status = fpm_nl_enqueue(fna->fnc, fna->ctx, true);
+	if (fna->enqueue_status)
 		return HASHWALK_ABORT;
-	}
 
 	/* Mark group as sent, so it doesn't get sent again. */
 	SET_FLAG(nhe->flags, NEXTHOP_GROUP_FPM);
@@ -4285,27 +4308,26 @@ static int fpm_nhg_send_cb(struct hash_bucket *bucket, void *arg)
 static void fpm_nhg_send(struct event *t)
 {
 	struct fpm_nl_ctx *fnc = EVENT_ARG(t);
-	struct fpm_nhg_arg fna;
-
-	fna.fnc = fnc;
-	fna.ctx = dplane_ctx_alloc();
-	fna.complete = true;
+	struct fpm_nhg_arg fna = { .fnc = fnc };
 
 	/* Send next hops. */
-	if (fnc->use_nhg)
-		hash_walk(zrouter.nhgs_id, fpm_nhg_send_cb, &fna);
-
-	/* `free()` allocated memory. */
-	dplane_ctx_fini(&fna.ctx);
+	if (fnc->use_nhg) {
+		fna.enqueue_status = fpm_replay_buffer_status(fnc);
+		if (!fna.enqueue_status) {
+			fna.ctx = dplane_ctx_alloc();
+			hash_walk(zrouter.nhgs_id, fpm_nhg_send_cb, &fna);
+			dplane_ctx_fini(&fna.ctx);
+		}
+	}
 
 	/* We are done sending next hops, lets install the routes now. */
-	if (fna.complete) {
+	if (!fna.enqueue_status) {
 		WALK_FINISH(fnc, FNE_NHG_FINISHED);
 		event_add_timer(zrouter.master, fpm_rib_reset, fnc, 0,
 				 &fnc->t_ribreset);
-	} else /* Otherwise reschedule next hop group again. */
-		event_add_timer(zrouter.master, fpm_nhg_send, fnc, 0,
-				 &fnc->t_nhgwalk);
+	} else if (fna.enqueue_status == -EAGAIN)
+		event_add_timer_msec(zrouter.master, fpm_nhg_send, fnc,
+				     DPLANE_FPM_NL_WALK_RETRY_MSEC, &fnc->t_nhgwalk);
 }
 
 /**
@@ -4319,6 +4341,7 @@ static void fpm_rib_send(struct event *t)
 	struct route_table *rt;
 	struct zebra_dplane_ctx *ctx;
 	rib_tables_iter_t rt_iter;
+	int enqueue_status;
 
 	/* Allocate temporary context for all transactions. */
 	ctx = dplane_ctx_alloc();
@@ -4339,12 +4362,15 @@ static void fpm_rib_send(struct event *t)
 			dplane_ctx_reset(ctx);
 			dplane_ctx_route_init(ctx, DPLANE_OP_ROUTE_INSTALL, rn,
 					      dest->selected_fib);
-			if (fpm_nl_enqueue(fnc, ctx) == -1) {
-				/* Free the temporary allocated context. */
+			enqueue_status = fpm_nl_enqueue(fnc, ctx, true);
+			if (enqueue_status) {
+				/* The early return skips the iterator's unlock. */
+				route_unlock_node(rn);
 				dplane_ctx_fini(&ctx);
 
-				event_add_timer(zrouter.master, fpm_rib_send,
-						 fnc, 1, &fnc->t_ribwalk);
+				if (enqueue_status == -EAGAIN)
+					event_add_timer(zrouter.master, fpm_rib_send,
+							fnc, 1, &fnc->t_ribwalk);
 				return;
 			}
 
@@ -4371,7 +4397,7 @@ struct fpm_rmac_arg {
 	struct zebra_dplane_ctx *ctx;
 	struct fpm_nl_ctx *fnc;
 	struct zebra_l3vni *zl3vni;
-	bool complete;
+	int enqueue_status;
 };
 
 static void fpm_enqueue_rmac_table(struct hash_bucket *bucket, void *arg)
@@ -4386,7 +4412,7 @@ static void fpm_enqueue_rmac_table(struct hash_bucket *bucket, void *arg)
 	bool sticky;
 
 	/* Entry already sent. */
-	if (CHECK_FLAG(zrmac->flags, ZEBRA_MAC_FPM_SENT) || !fra->complete)
+	if (CHECK_FLAG(zrmac->flags, ZEBRA_MAC_FPM_SENT) || fra->enqueue_status)
 		return;
 
 	sticky = !!CHECK_FLAG(zrmac->flags,
@@ -4401,11 +4427,7 @@ static void fpm_enqueue_rmac_table(struct hash_bucket *bucket, void *arg)
 			zif->brslave_info.br_if, vid,
 			&zrmac->macaddr, vni->vni, &zrmac->fwd_info.r_vtep_ip, sticky,
 			0 /*nhg*/, DPLANE_MAC_REMOTE);
-	if (fpm_nl_enqueue(fra->fnc, fra->ctx) == -1) {
-		event_add_timer(zrouter.master, fpm_rmac_send,
-				 fra->fnc, 1, &fra->fnc->t_rmacwalk);
-		fra->complete = false;
-	}
+	fra->enqueue_status = fpm_nl_enqueue(fra->fnc, fra->ctx, true);
 }
 
 static void fpm_enqueue_l3vni_table(struct hash_bucket *bucket, void *arg)
@@ -4421,20 +4443,8 @@ struct fpm_rem_mac_walk {
 	struct fpm_nl_ctx *fnc;
 	struct zebra_vrf *zvrf;
 	struct zebra_dplane_ctx *ctx;
-	bool complete;
+	int enqueue_status;
 };
-
-/*
- * fpm_process_queue() takes a context once DPLANE_FPM_NL_BUF_SIZE bytes are
- * free and writes it without the lock held in between: leave it that room,
- * on top of this MAC's message.
- */
-static bool fpm_rem_mac_obuf_room(struct fpm_nl_ctx *fnc)
-{
-	frr_mutex_lock_autounlock(&fnc->obuf_mutex);
-
-	return STREAM_WRITEABLE(fnc->obuf) >= 2 * DPLANE_FPM_NL_BUF_SIZE;
-}
 
 /*
  * Send a MAC zebra installs as remote the way zebra_evpn_rem_mac_install()
@@ -4453,7 +4463,7 @@ static void fpm_rem_mac_replay_mac(struct hash_bucket *bucket, void *arg)
 	vlanid_t vid = 0;
 	bool sticky;
 
-	if (!walk->complete || !fpm_mac_sent_remote(zmac) ||
+	if (walk->enqueue_status || !fpm_mac_sent_remote(zmac) ||
 	    CHECK_FLAG(zmac->flags, ZEBRA_MAC_FPM_SENT) || !zevpn->vxlan_if)
 		return;
 
@@ -4489,10 +4499,8 @@ static void fpm_rem_mac_replay_mac(struct hash_bucket *bucket, void *arg)
 	dplane_mac_init(walk->ctx, zevpn->vxlan_if, zif->brslave_info.br_if,
 			vid, &zmac->macaddr, vni->vni, &vtep_ip, sticky, nhg_id,
 			DPLANE_MAC_REMOTE);
-	if (!fpm_rem_mac_obuf_room(walk->fnc) ||
-	    fpm_nl_enqueue(walk->fnc, walk->ctx) == -1)
-		walk->complete = false;
-	else
+	walk->enqueue_status = fpm_nl_enqueue(walk->fnc, walk->ctx, true);
+	if (!walk->enqueue_status)
 		SET_FLAG(zmac->flags, ZEBRA_MAC_FPM_SENT);
 }
 
@@ -4529,8 +4537,7 @@ static void fpm_rem_mac_unmark_evpn(struct hash_bucket *bucket, void *arg)
 static void fpm_rem_mac_replay(struct event *t)
 {
 	struct fpm_rem_mac_walk walk = { .fnc = EVENT_ARG(t),
-					 .zvrf = zebra_vrf_get_evpn(),
-					 .complete = true };
+					 .zvrf = zebra_vrf_get_evpn() };
 
 	if (!walk.zvrf || !walk.zvrf->evpn_table)
 		return;
@@ -4539,10 +4546,10 @@ static void fpm_rem_mac_replay(struct event *t)
 	hash_iterate(walk.zvrf->evpn_table, fpm_rem_mac_replay_evpn, &walk);
 	dplane_ctx_fini(&walk.ctx);
 
-	if (!walk.complete)
+	if (walk.enqueue_status == -EAGAIN)
 		event_add_timer(zrouter.master, fpm_rem_mac_replay, walk.fnc, 1,
 				&walk.fnc->t_remmacwalk);
-	else
+	else if (!walk.enqueue_status)
 		hash_iterate(walk.zvrf->evpn_table, fpm_rem_mac_unmark_evpn,
 			     NULL);
 }
@@ -4566,12 +4573,12 @@ static void fpm_rmac_send(struct event *t)
 
 	fra.fnc = EVENT_ARG(t);
 	fra.ctx = dplane_ctx_alloc();
-	fra.complete = true;
+	fra.enqueue_status = 0;
 	hash_iterate(zrouter.l3vni_table, fpm_enqueue_l3vni_table, &fra);
 	dplane_ctx_fini(&fra.ctx);
 
 	/* RMAC walk completed. */
-	if (fra.complete) {
+	if (!fra.enqueue_status) {
 		WALK_FINISH(fra.fnc, FNE_RMAC_FINISHED);
 		/* A retry left from before must not stand in for the replay. */
 		event_cancel(&fra.fnc->t_pinwalk);
@@ -4583,7 +4590,9 @@ static void fpm_rmac_send(struct event *t)
 		event_cancel(&fra.fnc->t_remmacwalk);
 		event_add_event(zrouter.master, fpm_rem_mac_replay_start,
 				fra.fnc, 0, &fra.fnc->t_remmacwalk);
-	}
+	} else if (fra.enqueue_status == -EAGAIN)
+		event_add_timer(zrouter.master, fpm_rmac_send, fra.fnc, 1,
+				&fra.fnc->t_rmacwalk);
 }
 
 /*
@@ -4723,13 +4732,11 @@ static void fpm_process_queue(struct event *t)
 			break;
 
 		/*
-		 * Intentionally ignoring the return value
-		 * as that we are ensuring that we can write to
-		 * the output data in the STREAM_WRITEABLE
-		 * check above, so we can ignore the return
+		 * Replay writers preserve the space checked above. If the session
+		 * is down, the next connection starts a new replay.
 		 */
 		if (fnc->socket != -1)
-			(void)fpm_nl_enqueue(fnc, ctx);
+			(void)fpm_nl_enqueue(fnc, ctx, false);
 
 		/* Account the processed entries. */
 		processed_contexts++;
@@ -4839,7 +4846,8 @@ static int fpm_nl_start(struct zebra_dplane_provider *prov)
 	fnc->ibuf = stream_new(DPLANE_FPM_NL_BUF_SIZE);
 	fnc->obuf = stream_new(DPLANE_FPM_NL_BUF_SIZE * 128);
 	pthread_mutex_init(&fnc->obuf_mutex, NULL);
-	fnc->socket = -1;
+	atomic_init(&fnc->socket, -1);
+	atomic_init(&fnc->connecting, false);
 	fnc->disabled = true;
 	fnc->prov = prov;
 	dplane_ctx_q_init(&fnc->ctxqueue);
@@ -4882,9 +4890,12 @@ static int fpm_nl_finish_early(struct fpm_nl_ctx *fnc)
 	event_cancel_async(fnc->fthread->master, &fnc->t_write, NULL);
 	event_cancel_async(fnc->fthread->master, &fnc->t_connect, NULL);
 
-	if (fnc->socket != -1) {
-		close(fnc->socket);
-		fnc->socket = -1;
+	frr_with_mutex (&fnc->obuf_mutex) {
+		if (fnc->socket != -1) {
+			close(fnc->socket);
+			fnc->socket = -1;
+		}
+		fnc->connecting = false;
 	}
 
 	/* Reset the barrier value */
