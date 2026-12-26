@@ -111,8 +111,6 @@ jobs:
           cache-version: "8.5.1"
       - name: Configure Bazel action memory budget
         run: python3 -B tools/bazel/ci/resources.py --configure
-      - name: Check image macro instance naming without building images
-        run: bazel query //tools/bazel/image/vs/macro_test:passed
       - name: Check AMD64 VS device-data package registration and installer selection
         if: matrix.architecture == 'amd64'
         run: sudo python3 -B tools/bazel/tests/device_data_install_test.py
@@ -129,6 +127,8 @@ jobs:
           mkdir -p artifacts/image-rule-actions
           git rev-parse HEAD > artifacts/image-rule-actions/revision.txt
           test ! -e MODULE.bazel.lock
+          # Loading the macro may create the resolution lock; check freshness first.
+          bazel query //tools/bazel/image/vs/macro_test:passed
           disk_targets=()
           if [ '${{ matrix.architecture }}' = amd64 ]; then
             disk_targets=(//tools/bazel/image/action_test:disk_action_test)
