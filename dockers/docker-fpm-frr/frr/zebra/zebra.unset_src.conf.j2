@@ -1,0 +1,6 @@
+!
+! Unset ip source for bgp learned routes
+!
+no ip{{ ip_proto }} protocol bgp route-map {{ rm_name }}
+no route-map {{ rm_name }} permit 10
+!
