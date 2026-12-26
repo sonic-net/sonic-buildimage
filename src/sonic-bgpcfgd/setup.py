@@ -4,7 +4,8 @@ import setuptools
 
 # Runtime dependencies, one per line; BUILD.bazel reads the same file
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
-    dependencies = f.read().splitlines()
+    lines = [line.strip() for line in f]
+dependencies = [d for d in lines if d and not d.startswith('#')]
 
 setuptools.setup(
     name = 'sonic-bgpcfgd',

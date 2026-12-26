@@ -9,7 +9,8 @@ from packaging import version
 
 # Runtime dependencies, one per line; BUILD.bazel reads the same file.
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
-    dependencies = f.read().splitlines()
+    lines = [line.strip() for line in f]
+dependencies = [d for d in lines if d and not d.startswith('#')]
 
 # sonic_dependencies, version requirement only supports '>='
 sonic_dependencies = [d for d in dependencies if d.startswith('sonic-')]
