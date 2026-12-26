@@ -439,7 +439,7 @@ sonic-utilities-data==1.0-1
 sqlite3==3.46.1-7+deb13u2
 squashfs-tools==1:4.6.1-1
 ssh==1:10.0p1-7+fips
-sudo==1.9.16p2-3+deb13u5
+sudo==1.9.16p2-3+deb13u9
 sx-kernel-main==1.mlnx.4.10.1144
 symcrypt-openssl==1.8.0-24-gd744cf2-4
 sysfsutils==2.1.1-7

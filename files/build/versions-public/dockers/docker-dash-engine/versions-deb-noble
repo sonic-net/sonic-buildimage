@@ -16,8 +16,8 @@ libblkid1==2.39.3-9ubuntu6.7
 libcryptsetup12==2:2.7.0-1ubuntu4.2
 libdevmapper1.02.1==2:1.02.185-3ubuntu3.2
 libestr0==0.1.11-1build1
-libexpat1==2.6.1-2ubuntu0.7
-libexpat1-dev==2.6.1-2ubuntu0.9
+libexpat1==2.6.1-2ubuntu0.10
+libexpat1-dev==2.6.1-2ubuntu0.10
 libfastjson4==1.2304.0-1build1
 libfdisk1==2.39.3-9ubuntu6.7
 libgirepository-1.0-1==1.80.1-1

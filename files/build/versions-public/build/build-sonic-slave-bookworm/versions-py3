@@ -16,7 +16,7 @@ ipaddress==1.0.23
 jinxed==2.1.1
 jsondiff==2.2.1
 jsonpatch==1.49
-jsonpointer==3.12
+jsonpointer==3.13
 jsonschema==2.6.0
 libyang==3.1.0
 natsort==8.4.0

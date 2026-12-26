@@ -12,7 +12,7 @@ inotify==0.2.12
 ipaddress==1.0.23
 jsondiff==2.2.1
 jsonpatch==1.49
-jsonpointer==3.12
+jsonpointer==3.13
 jsonschema==2.6.0
 lazy-object-proxy==1.13.1
 libyang==3.1.0
