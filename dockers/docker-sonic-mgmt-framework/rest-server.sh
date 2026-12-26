@@ -2,6 +2,7 @@
 
 # Startup script for SONiC Management REST Server
 EXIT_MGMT_VARS_FILE_NOT_FOUND=1
+EXIT_INVALID_CONFIG=2
 MGMT_VARS_FILE=/usr/share/sonic/templates/mgmt_vars.j2
 
 if [ ! -f "$MGMT_VARS_FILE" ]; then
@@ -23,6 +24,12 @@ if [ -n "$REST_SERVER" ]; then
     SERVER_CRT=$(echo $REST_SERVER | jq -r '.server_crt // empty')
     SERVER_KEY=$(echo $REST_SERVER | jq -r '.server_key // empty')
     CA_CRT=$(echo $REST_SERVER | jq -r '.ca_crt // empty')
+    CRL=$(echo $REST_SERVER | jq -r '.crl // empty')
+fi
+
+if [[ -n $CRL && ! $CRL =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+    echo "Invalid CRL path; expected an absolute path" >&2
+    exit $EXIT_INVALID_CONFIG
 fi
 
 # Default to user authentication when not explicitly configured
@@ -57,6 +64,7 @@ REST_SERVER_ARGS="-ui /rest_ui -logtostderr"
 [ ! -z $SERVER_CRT  ] && REST_SERVER_ARGS+=" -cert $SERVER_CRT"
 [ ! -z $SERVER_KEY  ] && REST_SERVER_ARGS+=" -key $SERVER_KEY"
 [ ! -z $CA_CRT      ] && REST_SERVER_ARGS+=" -cacert $CA_CRT"
+[ ! -z $CRL         ] && REST_SERVER_ARGS+=" -crl $CRL"
 
 echo "REST_SERVER_ARGS = $REST_SERVER_ARGS"
 
