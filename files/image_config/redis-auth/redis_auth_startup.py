@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the explicitly selected local Redis processes before database startup.
+"""Prepare the selected local Redis processes before database startup.
 
 Topology extensions qualify a deployment and discover its owned servers. Selection,
 credentials and runtime delivery consume that inventory through the common path.
@@ -26,6 +26,12 @@ RUNTIME = Path('/run/redis-auth')
 BUILD_SETTING = Path('/usr/share/sonic/redis-auth/build-enabled')
 CONFIG = Path('/etc/sonic')
 NETNS = Path('/run/netns')
+# Tuples contain platform, HwSKU, device role and ASIC count.
+SINGLE_ASIC_T0 = ('x86_64-kvm_x86_64-r0', 'Force10-S6000', 'ToRRouter', 1)
+DEFAULT_ENFORCE_LAYOUTS = {
+    'vs': {SINGLE_ASIC_T0, ('x86_64-kvm_x86_64_4_asic-r0', 'msft_four_asic_vs', 'LeafRouter', 4)},
+    'vpp': {SINGLE_ASIC_T0},
+}
 DATABASE_TEMPLATE = Path('/usr/share/sonic/redis-auth/database_config.json.j2')
 DATABASE_GLOBAL_TEMPLATE = DATABASE_TEMPLATE.with_name('database_global.json.j2')
 USERNAME = 'sonic-trusted-writer'
@@ -60,11 +66,11 @@ def build_enabled():
 
 
 def read_intent(path=INTENT):
-    """Read the common activation mode and optional TCP exceptions."""
+    """Read the saved activation policy, or return None if absent."""
     try:
         intent = json.loads(read_setting(path))
     except FileNotFoundError:
-        intent = {}
+        return None
     if not isinstance(intent, dict):
         raise CredentialStateError('expected a Redis activation object')
     exceptions = intent.get('tcp_exceptions', [])
@@ -109,7 +115,7 @@ def effective_override(name):
     return saved if os.path.lexists(saved) else CONFIG / name
 
 
-def check_topology():
+def check_topology(*, default_image=None):
     """Qualify a standalone NPU host and return its host/ASIC layout before startup.
 
     New topologies extend this boundary and configured_instances together. They
@@ -126,6 +132,11 @@ def check_topology():
             or metadata.get('switch_type', 'npu') != 'npu' or metadata.get('type') not in roles
             or metadata.get('subtype') not in (None, 'DualToR')):
         raise CredentialStateError('unsupported Redis device metadata')
+
+    if default_image is not None:
+        layout = (directory.name, metadata.get('hwsku'), metadata['type'], max(1, len(numbers) - 1))
+        if metadata.get('subtype') is not None or layout not in DEFAULT_ENFORCE_LAYOUTS[default_image]:
+            return []
 
     environment = directory / 'platform_env.conf'
     flags = platform_settings(environment) if os.path.lexists(environment) else {}
@@ -162,7 +173,7 @@ def check_topology():
     return numbers
 
 
-def configured_instances(numbers):
+def configured_instances(numbers, *, standard_only=False):
     """Discover owned local servers using the entrypoint's saved/current inputs.
 
     Return one endpoint record per owned process. Namespace support extends this
@@ -180,7 +191,7 @@ def configured_instances(numbers):
         instances = dict(database['INSTANCES'])
         # The entrypoint removes this unused standalone template reference.
         instances.pop('redis_chassis', None)
-        if not instances or (number and set(instances) != {'redis', 'redis_bmp'}):
+        if not instances or ((number or standard_only) and set(instances) != {'redis', 'redis_bmp'}):
             raise CredentialStateError('expected the standard local Redis namespace layout')
         for name, instance in sorted(instances.items()):
             path = instance['unix_socket_path']
@@ -196,12 +207,33 @@ def configured_instances(numbers):
     return result
 
 
+def default_instances():
+    """Discover the complete local inventory for a qualified virtual deployment."""
+    import yaml
+
+    try:
+        version = yaml.safe_load(read_setting(CONFIG / 'sonic_version.yml'))
+        image_type = version.get('asic_type') if isinstance(version, dict) else None
+        if not isinstance(image_type, str) or image_type not in DEFAULT_ENFORCE_LAYOUTS:
+            return {}
+        return configured_instances(check_topology(default_image=image_type), standard_only=True)
+    except (CredentialStateError, OSError, ValueError, KeyError, TypeError, configparser.Error, yaml.YAMLError):
+        # The image default requires known, complete deployment metadata.
+        return {}
+
+
 def selection(path=INTENT):
     intent = read_intent(path)
-    if intent['mode'] == 'legacy':
+    if intent is None:
+        instances = default_instances()
+        if not instances:
+            return [], {}
+        exceptions = set()
+    elif intent['mode'] == 'legacy':
         return [], {}
-    instances = configured_instances(check_topology())
-    exceptions = set(intent['tcp_exceptions'])
+    else:
+        instances = configured_instances(check_topology())
+        exceptions = set(intent['tcp_exceptions'])
     names = {identity.rsplit('/', 1)[-1] for identity in instances}
     if exceptions - names:
         raise CredentialStateError('TCP exceptions must name configured TCP processes')
