@@ -379,16 +379,23 @@ configuration; an empty value does not disable Bazel or its own local caches.
 
 ### Reuse prepared repositories across local builds
 
-Direct `bazel build` commands in the buildimage workspace and Bazel-backed
-`make` targets use `~/.cache/sonic/bazel-repo-contents` on the developer's
-host by default. Make mounts it at `/bazel_repo_contents_cache` inside the
-builder. A fresh worktree or builder can reuse an extracted dependency such
-as the SymCrypt LLVM toolchain when Bazel verifies that its inputs still match.
+Bazel can reuse extracted dependencies such as the SymCrypt LLVM toolchain
+across fresh worktrees and builders when their inputs match.
 
-To choose another location for a direct Bazel build, pass
-`--repo_contents_cache=/absolute/path`. For Make, point
-`SONIC_BAZEL_REPO_CONTENTS_SOURCE` at an existing writable host directory.
-To disable this cache for a Bazel invocation, pass `--repo_contents_cache=`.
+With `BUILD_WITH_BAZEL_WHEN_AVAILABLE=y`, Make creates `repo-contents` under
+the mounted `SONIC_BAZEL_CACHE_SOURCE` and binds it at
+`/bazel_repo_contents_cache` in the builder. For example, setting
+`SONIC_BAZEL_CACHE_SOURCE=/nobackup/bazel-cache` puts prepared repositories
+in `/nobackup/bazel-cache/repo-contents`. With the selector off or the parent
+cache unmounted, Make skips this automatic mount.
+
+In either mode, set `SONIC_BAZEL_REPO_CONTENTS_SOURCE` to an existing writable
+directory to mount it independently, or set it empty to skip the mount.
+
+Direct `bazel build` commands default to `~/.cache/sonic/bazel-repo-contents`.
+To share prepared repositories with Make, pass
+`--repo_contents_cache=/nobackup/bazel-cache/repo-contents` for the example
+above. To disable this cache for a Bazel invocation, pass `--repo_contents_cache=`.
 
 ### Read the remote cache from Make image builds
 

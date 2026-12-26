@@ -127,8 +127,7 @@ print(json.dumps({'output': str(args.output)}))
         config = (ROOT / "rules/config").read_text().splitlines()
         defaults = "\n".join(line for line in config if line.startswith(
             ("BUILD_WITH_BAZEL_WHEN_AVAILABLE ?=", "SONIC_BAZEL_CACHE_SOURCE ?=",
-             "SONIC_DPKG_CACHE_SOURCE ?=", "sonic_bazel_dev_repo_contents =",
-             "SONIC_BAZEL_REPO_CONTENTS_SOURCE ?=")))
+             "SONIC_DPKG_CACHE_SOURCE ?=", "SONIC_BAZEL_REPO_CONTENTS_SOURCE ?=")))
         environment = dict(os.environ)
         # The real Makefile sets USER from id -un before it reads the defaults.
         uid = os.geteuid() if run_as is None else run_as.pw_uid
@@ -136,11 +135,12 @@ print(json.dumps({'output': str(args.output)}))
         for name in ("BUILD_WITH_BAZEL_WHEN_AVAILABLE", "SONIC_BAZEL_CACHE_SOURCE",
                      "SONIC_DPKG_CACHE_SOURCE", "SONIC_BAZEL_REPO_CONTENTS_SOURCE", "MAKEFLAGS", "MFLAGS"):
             environment.pop(name, None)
+        if source is not None:
+            environment["SONIC_BAZEL_CACHE_SOURCE"] = str(source)
         credentials = ({} if run_as is None else
                        {"user": run_as.pw_uid, "group": run_as.pw_gid, "extra_groups": []})
         return subprocess.run(
             ["make", "--no-print-directory", "-f", "-", "check", f"BUILD_WITH_BAZEL_WHEN_AVAILABLE={mode}"]
-            + ([] if source is None else [f"SONIC_BAZEL_CACHE_SOURCE={source}"])
             + ([] if package_cache is None else [f"SONIC_DPKG_CACHE_SOURCE={package_cache}"])
             + ([] if repo_contents is None else [f"SONIC_BAZEL_REPO_CONTENTS_SOURCE={repo_contents}"])
             + ([] if developer_home is None else [f"HOME={developer_home}"]),
@@ -211,9 +211,12 @@ check:
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
                 source = directory / "builder's `printf SHOULD_NOT_EXPAND` cache"
+                # Reproduce a CI home that cannot contain a cache, even as root.
+                (directory / "developer's home").touch()
                 result = self.cache_mount(directory, mode, source)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 record = json.loads(result.stdout)
+                self.assert_prepared_mount(record, mode, source)
                 self.assertTrue(record["source_exists"])
                 self.assertEqual(record["source_owner"], os.getuid())
                 self.assertEqual(record["mounts"]["/bazel_cache"], [str(source), "rw"])
@@ -221,6 +224,19 @@ check:
                 self.assertFalse(any(arg.startswith("BAZEL_CONTAINER_CACHE_DIR=") for arg in record["args"]))
                 self.assert_system_cache_settings(record)
                 self.assertTrue((source / "container-cache-write").is_file())
+
+    def assert_prepared_mount(self, record, mode, source):
+        mounts = record["mounts"]
+        prepared = source / "repo-contents"
+        rc = "/etc/sonic-buildimage/repo-contents.bazelrc"
+        if mode == "y":
+            self.assertEqual(mounts["/bazel_repo_contents_cache"], [str(prepared), "rw"])
+            self.assertEqual(mounts[rc], [str(ROOT / "tools/bazel/slave-repo-contents.bazelrc"), "ro"])
+            self.assertEqual(prepared.stat().st_mode & 0o777, 0o700)
+        else:
+            self.assertNotIn("/bazel_repo_contents_cache", mounts)
+            self.assertNotIn(rc, mounts)
+            self.assertFalse(prepared.exists())
 
     def assert_system_cache_settings(self, record):
         self.assertEqual(record["mounts"]["/etc/bazel.bazelrc"],
@@ -243,20 +259,28 @@ check:
                 result = self.cache_mount(directory, mode, package_cache=package_cache)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 record = json.loads(result.stdout)
-                prepared = directory / "developer's home/.cache/sonic/bazel-repo-contents"
-                self.assertEqual(record["mounts"]["/bazel_repo_contents_cache"], [str(prepared), "rw"])
-                self.assertEqual(prepared.stat().st_mode & 0o777, 0o700)
-                self.assertEqual(record["mounts"]["/etc/sonic-buildimage/repo-contents.bazelrc"],
-                                 [str(ROOT / "tools/bazel/slave-repo-contents.bazelrc"), "ro"])
-                self.assertFalse(record["reused_prepared"])
-                repeat = self.cache_mount(directory, mode, package_cache=package_cache)
-                self.assertEqual(repeat.returncode, 0, repeat.stderr)
-                self.assertTrue(json.loads(repeat.stdout)["reused_prepared"])
+                self.assert_prepared_mount(record, mode, source)
+                self.assertFalse((directory / "developer's home").exists())
+                if mode == "y":
+                    self.assertFalse(record["reused_prepared"])
+                    repeat = self.cache_mount(directory, mode, package_cache=package_cache)
+                    self.assertEqual(repeat.returncode, 0, repeat.stderr)
+                    self.assertTrue(json.loads(repeat.stdout)["reused_prepared"])
                 self.assertEqual(record["mounts"]["/bazel_cache"], [str(source), "rw"])
                 self.assertEqual(record["source_owner"], os.getuid())
                 self.assertEqual(source.stat().st_mode & 0o777, 0o700)
                 self.assertTrue((source / "container-cache-write").is_file())
                 self.assert_system_cache_settings(record)
+
+    def test_unavailable_default_cache_skips_prepared_mount(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            blocked = directory / "packages"
+            blocked.touch()
+            result = self.cache_mount(directory, "y", package_cache=blocked)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["mounts"], {})
+            self.assertFalse((directory / "developer's home").exists())
 
     def test_prepared_repository_mount_is_separate_from_action_and_download_caches(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -264,25 +288,30 @@ check:
             cache = directory / "existing caches"
             prepared = directory / "runner's prepared repositories"
             prepared.mkdir()
-            result = self.cache_mount(directory, source=cache, repo_contents=prepared)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            mounts = json.loads(result.stdout)["mounts"]
-            self.assertEqual(mounts["/bazel_cache"], [str(cache), "rw"])
-            self.assertEqual(mounts["/bazel_repo_contents_cache"], [str(prepared), "rw"])
+            for mode, source in (("n", cache), ("y", cache), ("y", "")):
+                result = self.cache_mount(directory, mode, source, repo_contents=prepared)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                mounts = json.loads(result.stdout)["mounts"]
+                if source:
+                    self.assertEqual(mounts["/bazel_cache"], [str(cache), "rw"])
+                else:
+                    self.assertNotIn("/bazel_cache", mounts)
+                self.assertEqual(mounts["/bazel_repo_contents_cache"], [str(prepared), "rw"])
+            self.assertFalse((cache / "repo-contents").exists())
             self.assertFalse((directory / "developer's home").exists())
 
     def test_empty_or_missing_prepared_cache_override(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             cache = directory / "cache"
-            disabled = self.cache_mount(directory, source=cache, repo_contents="")
+            disabled = self.cache_mount(directory, "y", source=cache, repo_contents="")
             self.assertEqual(disabled.returncode, 0, disabled.stderr)
             mounts = json.loads(disabled.stdout)["mounts"]
             self.assertIn("/bazel_cache", mounts)
             self.assertNotIn("/bazel_repo_contents_cache", mounts)
             self.assertNotIn("/etc/sonic-buildimage/repo-contents.bazelrc", mounts)
-            missing = directory / "unmounted cache"
-            failed = self.cache_mount(directory, source=cache, repo_contents=missing)
+            missing = cache / "repo-contents"
+            failed = self.cache_mount(directory, "y", source=cache, repo_contents=missing)
             self.assertNotEqual(failed.returncode, 0)
             self.assertFalse(missing.exists())
 

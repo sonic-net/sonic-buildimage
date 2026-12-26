@@ -201,11 +201,10 @@ SONIC_ENABLE_DEBUG_LAYER ?= n
 # back to container-local caches. Explicit paths are mounted as supplied.
 SONIC_BAZEL_CACHE_SOURCE ?= $(SONIC_DPKG_CACHE_SOURCE)/bazel/$(USER)
 
-# Reuse prepared external repositories across native buildimage commands and
-# disposable builders on this host. Make creates the per-user default. Set an
-# existing writable directory to use another location, or empty to skip the mount.
-sonic_bazel_dev_repo_contents = $(HOME)/.cache/sonic/bazel-repo-contents
-SONIC_BAZEL_REPO_CONTENTS_SOURCE ?= $(if $(strip $(SONIC_BAZEL_CACHE_SOURCE)),$(sonic_bazel_dev_repo_contents))
+# With BUILD_WITH_BAZEL_WHEN_AVAILABLE=y, Makefile.work also creates
+# repo-contents under the mounted Bazel cache for prepared repositories.
+# In either mode, set SONIC_BAZEL_REPO_CONTENTS_SOURCE to an existing writable
+# directory to override the default, or set it empty to skip this mount.
 
 # Independent Bazel builds can share completed actions. Opt in to remote writes
 # separately. The kernel launcher also supports its existing per-kernel override.
