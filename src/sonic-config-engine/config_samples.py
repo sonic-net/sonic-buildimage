@@ -21,6 +21,14 @@ def generate_common_config(data):
             'POLL_INTERVAL': '10000'
         }
     }
+    # use eth0 as default management port
+    data['MGMT_PORT'] = {
+        'eth0': {
+            'alias': 'eth0',
+            'admin_status': 'up',
+            'description': 'Management Port'
+        }
+    }
     return data
 
 # The following config generation methods exits:
@@ -222,7 +230,10 @@ def generate_t1_smartswitch_sample_config(data):
     return generate_t1_smartswitch_switch_sample_config(data, ss_config)
 
 def generate_empty_config(data):
-    new_data = {'DEVICE_METADATA': data['DEVICE_METADATA']}
+    new_data = {
+        'DEVICE_METADATA': data['DEVICE_METADATA'],
+        'MGMT_PORT': data['MGMT_PORT']
+    }
     if 'hostname' not in new_data['DEVICE_METADATA']['localhost']:
         new_data['DEVICE_METADATA']['localhost']['hostname'] = 'sonic'
     if 'type' not in new_data['DEVICE_METADATA']['localhost']:

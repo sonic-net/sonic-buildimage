@@ -299,6 +299,13 @@
 			"type": "LeafRouter"
 		}
 	},
+	"MGMT_PORT": {
+		"eth0": {
+			"alias": "eth0",
+			"admin_status": "up",
+			"description": "Management Port"
+		}
+	},
 	"DEVICE_NEIGHBOR": {},
 	"DHCP_SERVER_IPV4": {
 		"bridge-midplane": {

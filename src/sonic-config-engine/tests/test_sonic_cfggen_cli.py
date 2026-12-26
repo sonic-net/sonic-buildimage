@@ -63,6 +63,28 @@ class CfggenCliTest(unittest.TestCase):
             with self.subTest(module=name):
                 importlib.import_module(name)
 
+    def test_empty_preset_preserves_default_management_port(self):
+        from config_samples import generate_sample_config
+
+        data = {
+            "DEVICE_METADATA": {
+                "localhost": {
+                    "hostname": "sonic",
+                    "type": "LeafRouter",
+                },
+            },
+        }
+
+        result = generate_sample_config(data, "empty")
+
+        self.assertEqual(result["MGMT_PORT"], {
+            "eth0": {
+                "alias": "eth0",
+                "admin_status": "up",
+                "description": "Management Port",
+            },
+        })
+
     def test_json_yaml_and_additional_data_merge(self):
         initial = self.write(
             "initial.json",
