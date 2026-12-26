@@ -94,7 +94,6 @@ _SOURCES = [
     "@sonic_yang_models//:sonic-yang-models.runtime",
     ":platform_common_runtime",
     ":utilities_runtime",
-    "//src/system-health:system_health.runtime",
     "//src/sonic-ctrmgrd:ctrmgrd.runtime",
     "@sonic_host_services//:sonic-host-services.runtime",
     "@bitarray//:bitarray.runtime",
@@ -106,7 +105,7 @@ _SOURCES = [
 ]
 _SOURCE_NAMES = [
     "sonic-py-common", "sonic-config-engine", "sonic-yang-mgmt", "sonic-yang-models",
-    "sonic-platform-common", "sonic-utilities", "system-health", "sonic-ctrmgrd", "sonic-host-services", "bitarray", "pycairo", "blkinfo", "ipaddr", "redis-dump-load", "www-authenticate",
+    "sonic-platform-common", "sonic-utilities", "sonic-ctrmgrd", "sonic-host-services", "bitarray", "pycairo", "blkinfo", "ipaddr", "redis-dump-load", "www-authenticate",
 ]
 python_runtime_plan(
     name = "plan",
