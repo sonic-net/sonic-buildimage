@@ -39,9 +39,8 @@ relay_type_option = click.option(
 
 def check_sonic_dhcpv4_relay_flag(db):
     table = db.cfgdb.get_entry("DEVICE_METADATA", "localhost")
-    if('has_sonic_dhcpv4_relay' in table and table['has_sonic_dhcpv4_relay'] == 'True'):
-        return True
-    return False
+    return table.get('has_sonic_dhcpv4_relay', 'True') == 'True'
+
 
 def validate_ips(ctx, ips, ip_version):
     for ip in ips:

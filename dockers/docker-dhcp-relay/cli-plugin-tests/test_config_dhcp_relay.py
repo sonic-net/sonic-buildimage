@@ -140,14 +140,34 @@ class TestConfigDhcpRelay(object):
         cli = mock.MagicMock()
         dhcp_relay.register(cli)
 
-    def test_config_dhcp_relay_add_del_with_nonexist_vlanid_ipv4(self, op):
+    @pytest.mark.parametrize("metadata,table,field,restarts", [
+        ({}, "DHCPV4_RELAY", "dhcpv4_servers", 0),
+        ({"has_sonic_dhcpv4_relay": "False"}, "VLAN", "dhcp_servers", 3),
+    ])
+    def test_ipv4_helper_add_respects_relay_default(self, mock_cfgdb, metadata, table, field, restarts):
+        db = Db()
+        db.cfgdb = mock_cfgdb
+        db.cfgdb.set_entry("DEVICE_METADATA", "localhost", metadata)
+        db.cfgdb.set_entry("DHCPV4_RELAY", "Vlan1000", None)
+
+        with mock.patch("utilities_common.cli.run_command") as run_command:
+            result = CliRunner().invoke(dhcp_relay.dhcp_relay,
+                                        ["ipv4", "helper", "add", "1000", "192.0.2.10"], obj=db)
+
+        assert result.exit_code == 0, result.output
+        assert "192.0.2.10" in db.cfgdb.get_entry(table, "Vlan1000")[field]
+        assert run_command.call_count == restarts
+
+    def test_config_dhcp_relay_add_del_with_nonexist_vlanid_ipv4(self, mock_cfgdb, op):
         runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
 
         ip_version = "ipv4"
         with mock.patch("utilities_common.cli.run_command") as mock_run_command:
             result = runner.invoke(dhcp_relay.dhcp_relay.commands[ip_version]
                                    .commands[IP_VER_TEST_PARAM_MAP[ip_version]["command"]]
-                                   .commands[op], ["1001", IP_VER_TEST_PARAM_MAP[ip_version]["ips"][0]])
+                                   .commands[op], ["1001", IP_VER_TEST_PARAM_MAP[ip_version]["ips"][0]], obj=db)
             print(result.exit_code)
             print(result.stdout)
             assert result.exit_code != 0
@@ -177,10 +197,12 @@ class TestConfigDhcpRelay(object):
         ip_version = "ipv6" if version == "ipv6" else "ipv4"
         if version == "ipv4_dhcp":
             db.cfgdb.set_entry('DEVICE_METADATA', 'localhost', {'has_sonic_dhcpv4_relay': 'True'})
+            if op == "add":
+                db.cfgdb.set_entry("DHCPV4_RELAY", "Vlan1000", None)
         with mock.patch("utilities_common.cli.run_command") as mock_run_command:
             result = runner.invoke(dhcp_relay.dhcp_relay.commands[ip_version]
                                    .commands[IP_VER_TEST_PARAM_MAP[version]["command"]]
-                                   .commands[op], ["1000", invalid_ip])
+                                   .commands[op], ["1000", invalid_ip], obj=db)
             print(result.exit_code)
             print(result.output)
             assert result.exit_code != 0
