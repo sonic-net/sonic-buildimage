@@ -1,0 +1,216 @@
+{
+    "VRRP_VALID": {
+        "sonic-vrrp:sonic-vrrp": {
+            "sonic-vrrp:VRRP": {
+                "VRRP_LIST": [
+                    {
+                        "ifname": "Vlan100",
+                        "idkey": 1,
+                        "vrid": 1,
+                        "version": "3",
+                        "priority": 100,
+                        "adv_interval": 1,
+                        "vip": [
+                            "192.0.2.1"
+                        ]
+                    }
+                ]
+            }
+        },
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            },
+            "sonic-vlan:VLAN_INTERFACE": {
+                "VLAN_INTERFACE_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            }
+        }
+    },
+    "VRRP_INVALID_VERSION": {
+        "sonic-vrrp:sonic-vrrp": {
+            "sonic-vrrp:VRRP": {
+                "VRRP_LIST": [
+                    {
+                        "ifname": "Vlan100",
+                        "idkey": 1,
+                        "vrid": 1,
+                        "version": "4",
+                        "priority": 100,
+                        "adv_interval": 1,
+                        "vip": [
+                            "192.0.2.1"
+                        ]
+                    }
+                ]
+            }
+        },
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            },
+            "sonic-vlan:VLAN_INTERFACE": {
+                "VLAN_INTERFACE_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            }
+        }
+    },
+    "VRRP_PRIORITY_OUT_OF_RANGE": {
+        "sonic-vrrp:sonic-vrrp": {
+            "sonic-vrrp:VRRP": {
+                "VRRP_LIST": [
+                    {
+                        "ifname": "Vlan100",
+                        "idkey": 1,
+                        "vrid": 1,
+                        "version": "3",
+                        "priority": 255,
+                        "adv_interval": 1,
+                        "vip": [
+                            "192.0.2.1"
+                        ]
+                    }
+                ]
+            }
+        },
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            },
+            "sonic-vlan:VLAN_INTERFACE": {
+                "VLAN_INTERFACE_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            }
+        }
+    },
+    "VRRP_ADV_INTERVAL_OUT_OF_RANGE": {
+        "sonic-vrrp:sonic-vrrp": {
+            "sonic-vrrp:VRRP": {
+                "VRRP_LIST": [
+                    {
+                        "ifname": "Vlan100",
+                        "idkey": 1,
+                        "vrid": 1,
+                        "version": "3",
+                        "priority": 100,
+                        "adv_interval": 0,
+                        "vip": [
+                            "192.0.2.1"
+                        ]
+                    }
+                ]
+            }
+        },
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            },
+            "sonic-vlan:VLAN_INTERFACE": {
+                "VLAN_INTERFACE_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            }
+        }
+    },
+    "VRRP_VRID_OUT_OF_RANGE": {
+        "sonic-vrrp:sonic-vrrp": {
+            "sonic-vrrp:VRRP": {
+                "VRRP_LIST": [
+                    {
+                        "ifname": "Vlan100",
+                        "idkey": 1,
+                        "vrid": 0,
+                        "version": "3",
+                        "priority": 100,
+                        "adv_interval": 1,
+                        "vip": [
+                            "192.0.2.1"
+                        ]
+                    }
+                ]
+            }
+        },
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            },
+            "sonic-vlan:VLAN_INTERFACE": {
+                "VLAN_INTERFACE_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            }
+        }
+    },
+    "VRRP_TOO_MANY_VIPS": {
+        "sonic-vrrp:sonic-vrrp": {
+            "sonic-vrrp:VRRP": {
+                "VRRP_LIST": [
+                    {
+                        "ifname": "Vlan100",
+                        "idkey": 1,
+                        "vrid": 1,
+                        "version": "3",
+                        "priority": 100,
+                        "adv_interval": 1,
+                        "vip": [
+                            "192.0.2.1",
+                            "192.0.2.2",
+                            "192.0.2.3",
+                            "192.0.2.4",
+                            "192.0.2.5"
+                        ]
+                    }
+                ]
+            }
+        },
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            },
+            "sonic-vlan:VLAN_INTERFACE": {
+                "VLAN_INTERFACE_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            }
+        }
+    }
+}
