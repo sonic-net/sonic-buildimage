@@ -28,6 +28,7 @@ DEBUG_ONLY_PAYLOADS = {
                      "docker-gnmi-watchdog", "docker-bmp-watchdog"), ("all-debug.tar",)),
     "docker-orchagent": ("openssh.source.tar",),
     "docker-dhcp-relay": ("all-debug.tar",),
+    "docker-hft": ("all-debug.tar", "openssh.source.tar"),
     "docker-sonic-p4rt": ("p4rt.debug.tar", "sairedis.source.tar", "saimetadata.source.tar"),
 }
 
