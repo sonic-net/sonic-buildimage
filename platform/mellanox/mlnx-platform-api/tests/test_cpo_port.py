@@ -29,9 +29,11 @@ engine, EEPROM reaching the module through it, the engine carrying the port's
 bank and the laser source its single one.
 """
 
+import fcntl
 import inspect
 import os
 import sys
+import threading
 if sys.version_info.major == 3:
     from unittest import mock
 else:
@@ -59,6 +61,7 @@ from sonic_platform.sfp import SFP
 # upstream means adding it here; the point of the list is that the addition is
 # a deliberate edit rather than a surprise in pmon.
 CALLED_BY_XCVRD = (
+    'freeze_vdm_stats',
     'get_lpmode',
     'get_presence',
     'get_temperature',
@@ -79,6 +82,7 @@ CALLED_BY_XCVRD = (
     'is_vdm_statistic_supported',
     'remove_xcvr_api',
     'set_lpmode',
+    'unfreeze_vdm_stats',
     'write_eeprom',
 )
 
@@ -292,6 +296,221 @@ class TestComposition:
         # identity, which hw-management's per-ASIC tree consumes.
         assert port.get_asic_index() == 1
         assert port._module_attr_path('status') == '/sys/module/sx_core/asic0/module5/status'
+
+
+class TestElsUnsupportedControls:
+    """The ELS has no reset or low-power control on this platform.
+
+    The base class would forward both to the ELSFP API, which writes the
+    module control byte and reports success for a module that ignores it.
+    """
+
+    @pytest.mark.parametrize('method, args', [
+        ('reset', ()),
+        ('set_lpmode', (True,)),
+        ('set_lpmode', (False,)),
+    ])
+    def test_the_els_refuses_the_control_without_touching_the_api(self, method, args):
+        els = NvidiaSysfsElsfp(mock.MagicMock(), sdk_index=0)
+        with mock.patch.object(NvidiaSysfsElsfp, 'get_api') as get_api:
+            with pytest.raises(NotImplementedError):
+                getattr(els, method)(*args)
+        get_api.assert_not_called()
+
+    def test_the_oe_reset_is_not_affected(self):
+        assert 'reset' in NvidiaSysfsOe.__dict__
+        assert NvidiaSysfsOe.reset is not NvidiaSysfsElsfp.reset
+
+
+class TestCdbLock:
+    def test_the_firmware_lock_is_the_cdb_lock_of_the_module(self, cpo):
+        assert cpo.oe.CDB_LOCK_DIR == cpo.elsfp.CDB_LOCK_DIR == '/var/lock/nvidia-cpo'
+        assert cpo.oe.FIRMWARE_CDB_LOCK_TIMEOUT == cpo.elsfp.FIRMWARE_CDB_LOCK_TIMEOUT == 2
+
+    @staticmethod
+    def _device(kind, index):
+        device_class = NvidiaSysfsOe if kind == 'oe' else NvidiaSysfsElsfp
+        return device_class(mock.MagicMock(), sdk_index=index)
+
+    @staticmethod
+    def _held_by_another_process(lock_file):
+        fd = os.open(lock_file, os.O_RDWR | os.O_CREAT)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return False
+        except BlockingIOError:
+            return True
+        finally:
+            os.close(fd)
+
+    @pytest.mark.parametrize('first, second, blocked', [
+        (('els', 0), ('els', 0), True),
+        (('els', 0), ('oe', 0), True),
+        (('oe', 0), ('oe', 0), True),
+        (('els', 0), ('els', 1), False),
+        (('els', 0), ('oe', 1), False),
+        (('oe', 0), ('oe', 1), False),
+    ])
+    def test_one_firmware_operation_per_module(self, tmp_path, first, second, blocked):
+        """Run in another thread, as another process would, the second waits 0.1 s and fails."""
+        result = []
+
+        def second_operation():
+            try:
+                with self._device(*second)._firmware_lock():
+                    result.append('ran')
+            except RuntimeError as err:
+                result.append(str(err))
+
+        with mock.patch.object(NvidiaSysfsOe, 'CDB_LOCK_DIR', str(tmp_path)), \
+                mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)), \
+                mock.patch.object(NvidiaSysfsOe, 'FIRMWARE_CDB_LOCK_TIMEOUT', 0.1), \
+                mock.patch.object(NvidiaSysfsElsfp, 'FIRMWARE_CDB_LOCK_TIMEOUT', 0.1):
+            with self._device(*first)._firmware_lock():
+                thread = threading.Thread(target=second_operation)
+                thread.start()
+                thread.join(5)
+        if blocked:
+            assert result == ['The CDB of the module is busy: another firmware operation is in progress']
+        else:
+            assert result == ['ran']
+
+    def test_a_firmware_operation_holds_the_cdb_lock_file_of_its_module(self, tmp_path):
+        elsfp = self._device('els', 9)
+        with mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)):
+            with elsfp._firmware_lock():
+                assert self._held_by_another_process(str(tmp_path / 'cdb9.lock'))
+                assert not self._held_by_another_process(str(tmp_path / 'cdb8.lock'))
+            assert not self._held_by_another_process(str(tmp_path / 'cdb9.lock'))
+
+    def test_a_firmware_operation_waits_for_a_command_of_another_process(self, tmp_path):
+        lock_file = str(tmp_path / 'cdb9.lock')
+        fd = os.open(lock_file, os.O_RDWR | os.O_CREAT)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        timer = threading.Timer(0.3, os.close, (fd,))
+        timer.start()
+        with mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)):
+            with self._device('els', 9)._firmware_lock():
+                pass
+        timer.join()
+
+    @pytest.mark.parametrize('method, args', [
+        ('download_firmware', ('/tmp/fw.bin',)),
+        ('upgrade_firmware', ('/tmp/fw.bin',)),
+        ('run_firmware', ()),
+        ('commit_firmware', ()),
+        ('get_firmware_info', ()),
+    ])
+    def test_each_firmware_operation_holds_the_lock_throughout(self, tmp_path, method, args):
+        from sonic_platform_base.sonic_xcvr.cdb_firmware import CdbFirmwareMixin
+
+        lock_file = str(tmp_path / 'cdb9.lock')
+        held = []
+
+        def operation(device, *args):
+            held.append(self._held_by_another_process(lock_file))
+            return True
+
+        def blocks(device, *args):
+            for block in (1, 2):
+                held.append(self._held_by_another_process(lock_file))
+                yield block
+
+        generator = method in ('download_firmware', 'upgrade_firmware')
+        with mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)), \
+                mock.patch.object(CdbFirmwareMixin, method, blocks if generator else operation), \
+                mock.patch.object(NvidiaSysfsElsfp, '_is_sw_control', return_value=True):
+            result = getattr(self._device('els', 9), method)(*args)
+            if generator:
+                assert list(result) == [1, 2]
+            else:
+                assert result is True
+        assert held and all(held)
+        assert not self._held_by_another_process(lock_file)
+
+    def test_the_commands_of_a_firmware_operation_reenter_its_lock(self, tmp_path):
+        from sonic_platform_base.sonic_xcvr.api.nvidia.cpo_els import NvidiaCpoElsCmisApi
+
+        elsfp = self._device('els', 9)
+        api = NvidiaCpoElsCmisApi.__new__(NvidiaCpoElsCmisApi)
+        api.xcvr_eeprom = mock.MagicMock(reader=elsfp.read_eeprom, writer=elsfp.write_eeprom)
+        with mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', str(tmp_path)):
+            with elsfp._firmware_lock():
+                with api.cdb_lock():
+                    pass
+                assert self._held_by_another_process(str(tmp_path / 'cdb9.lock'))
+
+
+class TestFirmwareManagement:
+    @pytest.mark.parametrize('caller', ('oe', 'port'))
+    def test_lpmode_configuration_is_rejected_under_firmware_control(self, cpo, caller):
+        cpo.oe.get_api = mock.MagicMock()
+        with mock.patch.object(cpo.oe, '_is_sw_control', return_value=False):
+            with pytest.raises(
+                    OSError,
+                    match='lpmode configuration is not supported on firmware control'):
+                (cpo.oe if caller == 'oe' else cpo).set_lpmode(True)
+        cpo.oe.get_api.assert_not_called()
+
+    @pytest.mark.parametrize('operation', [
+        lambda oe: list(oe.download_firmware('/tmp/fw.bin')),
+        lambda oe: list(oe.upgrade_firmware('/tmp/fw.bin')),
+        lambda oe: oe.run_firmware(),
+        lambda oe: oe.commit_firmware(),
+    ])
+    def test_the_engine_has_no_firmware_management(self, operation, cpo):
+        cpo.oe.get_api = mock.MagicMock()
+        with pytest.raises(NotImplementedError):
+            operation(cpo.oe)
+        cpo.oe.get_api.assert_not_called()
+
+    @pytest.mark.parametrize('method, args', [
+        ('download_firmware', ('/tmp/fw.bin',)),
+        ('upgrade_firmware', ('/tmp/fw.bin',)),
+        ('run_firmware', ()),
+        ('commit_firmware', ()),
+    ])
+    @pytest.mark.parametrize('host_mgmt, control, sw_control', [
+        (True, 1, True),
+        # A module that was not ready at detection stays under firmware control.
+        (True, 0, False),
+        (False, 1, False),
+    ])
+    def test_els_firmware_operations_require_sw_control(self, cpo, method, args, host_mgmt, control, sw_control):
+        cpo.elsfp.get_api = mock.MagicMock()
+        cpo.elsfp._get_cdb_fw_api = mock.MagicMock(side_effect=RuntimeError('reached the device'))
+        with mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode',
+                        return_value=host_mgmt), \
+                mock.patch('sonic_platform.utils.read_int_from_file', return_value=control), \
+                mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', None):
+            with pytest.raises(RuntimeError) as exc:
+                result = getattr(cpo.elsfp, method)(*args)
+                if inspect.isgenerator(result):
+                    list(result)
+        if sw_control:
+            assert str(exc.value) == 'reached the device'
+        else:
+            assert str(exc.value) == 'Firmware operations require the module to be under software control'
+            cpo.elsfp._get_cdb_fw_api.assert_not_called()
+            cpo.elsfp.get_api.assert_not_called()
+
+    def test_firmware_info_does_not_require_sw_control(self, cpo):
+        api = mock.MagicMock()
+        api.get_module_fw_info.return_value = {'status': True, 'info': 'Active Firmware: 42.50.1003\n'}
+        cpo.elsfp.get_api = mock.MagicMock(return_value=api)
+        with mock.patch('sonic_platform.device_data.DeviceDataManager.is_module_host_management_mode',
+                        return_value=False), \
+                mock.patch.object(NvidiaSysfsElsfp, 'CDB_LOCK_DIR', None):
+            assert cpo.elsfp.get_firmware_info() == {'Active Firmware': '42.50.1003'}
+
+    def test_the_engine_reports_its_firmware_info(self, cpo):
+        api = mock.MagicMock()
+        api.get_module_fw_info.return_value = {
+            'status': True, 'info': 'Active Firmware: 95.10.762\nInactive Firmware: 95.5.762\n', 'result': ()}
+        cpo.oe.get_api = mock.MagicMock(return_value=api)
+        with mock.patch.object(NvidiaSysfsOe, 'CDB_LOCK_DIR', None):
+            info = cpo.oe.get_firmware_info()
+        assert info == {'Active Firmware': '95.10.762', 'Inactive Firmware': '95.5.762'}
 
 
 class TestEeprom:
