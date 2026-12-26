@@ -111,6 +111,8 @@ jobs:
           cache-version: "8.5.1"
       - name: Configure Bazel action memory budget
         run: python3 -B tools/bazel/ci/resources.py --configure
+      - name: Check image macro instance naming without building images
+        run: bazel query //tools/bazel/image/vs/macro_test:passed
       - name: Check AMD64 VS device-data package registration and installer selection
         if: matrix.architecture == 'amd64'
         run: sudo python3 -B tools/bazel/tests/device_data_install_test.py
