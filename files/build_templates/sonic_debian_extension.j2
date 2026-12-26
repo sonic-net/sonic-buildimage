@@ -199,8 +199,12 @@ sudo chmod 755 $FILESYSTEM_ROOT/usr/bin/bmc_fw_update.py
 sudo cp $IMAGE_CONFIGS/environment/environment $FILESYSTEM_ROOT/etc/
 sudo cp $IMAGE_CONFIGS/environment/motd $FILESYSTEM_ROOT/etc/
 sudo cp $IMAGE_CONFIGS/environment/logout_message $FILESYSTEM_ROOT/etc/
-# Create a default copy of motd for factory reset
+# Create default copies of the banner files for factory reset and for banner-config.sh,
+# which restores them when the banner feature is not enabled
 sudo cp $IMAGE_CONFIGS/environment/motd $FILESYSTEM_ROOT/etc/motd_factory_default
+sudo cp $IMAGE_CONFIGS/environment/logout_message $FILESYSTEM_ROOT/etc/logout_message_factory_default
+sudo cp $FILESYSTEM_ROOT/etc/issue $FILESYSTEM_ROOT/etc/issue_factory_default
+sudo cp $FILESYSTEM_ROOT/etc/issue.net $FILESYSTEM_ROOT/etc/issue.net_factory_default
 
 # Create all needed directories
 sudo mkdir -p $FILESYSTEM_ROOT/etc/sonic/
