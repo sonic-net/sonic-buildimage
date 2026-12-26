@@ -66,7 +66,7 @@ futures-core = "0.3"
 futures-util = "0.3"
 chrono = "0.4"
 enumset = "1"
-bollard = { version = "0.17.1", features = ["chrono"] }
+bollard = { version = "0.22.0", features = ["chrono"] }
 uuid = { version = "1.15", features = ["v4"] }
 
 # Dev dependencies
