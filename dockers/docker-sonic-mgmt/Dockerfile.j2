@@ -220,6 +220,12 @@ RUN site_packages_dir=$(/opt/venv/bin/python3 -c "import site; print(site.getsit
     && patch --batch --forward --fuzz=0 "$site_packages_dir/pygnmi/client.py" -i /tmp/0005-pygnmi-support-double-val.patch \
     && rm -f /tmp/*.patch
 
+# Remove any top-level tests/ package installed by third-party wheels (e.g. textfsm 2.1.1)
+# so it cannot shadow sonic-mgmt's own tests/ package.
+RUN site_packages_dir=$(/opt/venv/bin/python3 -c "import site; print(site.getsitepackages()[0])") \
+    && rm -rf "$site_packages_dir/tests" \
+    && /opt/venv/bin/python3 -B -c "import importlib.util; assert importlib.util.find_spec('tests') is None, 'site-packages must not ship a top-level tests package'"
+
 RUN mkdir /var/run/sshd
 EXPOSE 22
 
