@@ -2236,7 +2236,8 @@
                 "supp_system_capabilities_tlv": "false",
                 "mgmt_addr_interface": "Loopback0",
                 "system_name": "sonic",
-                "system_description": "sonic-system"
+                "system_description": "sonic-system",
+                "custom_tlv_names": ["vendor-serial"]
             }
         },
         "LLDP_CUSTOM_TLV": {
@@ -2245,12 +2246,18 @@
                 "oui": "00:90:69",
                 "oui_subtype": "1",
                 "value": "435530323133353130363530"
+            },
+            "rack-id": {
+                "oui": "00:11:22",
+                "oui_subtype": "1",
+                "value": "48656c6c6f"
             }
         },
         "LLDP_PORT": {
             "Ethernet0": {
                 "mode": "TRANSMIT",
-                "enabled": "true"
+                "enabled": "true",
+                "custom_tlv_names": ["rack-id"]
             }
         },
         "FEATURE": {

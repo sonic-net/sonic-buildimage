@@ -55,5 +55,24 @@
         "desc": "LLDP custom TLV with oui_subtype out of range",
         "eStrKey": "Bounds",
         "eStr": ["oui_subtype"]
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_NAME": {
+        "desc": "LLDP custom TLV with a list separator in the name",
+        "eStr": ["Invalid TLV name"]
+    },
+    "LLDP_CUSTOM_TLV_TEST_DUPLICATE_OUI_SUBTYPE": {
+        "desc": "Two LLDP custom TLVs with the same OUI and subtype",
+        "eStr": ["Unique data leaf", "oui oui_subtype"]
+    },
+    "LLDP_CUSTOM_TLV_TEST_SELECTION": {
+        "desc": "LLDP custom TLVs selected globally and on a port"
+    },
+    "LLDP_CUSTOM_TLV_TEST_GLOBAL_UNKNOWN_NAME": {
+        "desc": "LLDP|GLOBAL selecting a custom TLV which is not defined",
+        "eStrKey": "LeafRef"
+    },
+    "LLDP_CUSTOM_TLV_TEST_PORT_UNKNOWN_NAME": {
+        "desc": "LLDP_PORT selecting a custom TLV which is not defined",
+        "eStrKey": "LeafRef"
     }
 }

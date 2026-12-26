@@ -292,5 +292,138 @@
                 ]
             }
         }
+    },
+    "LLDP_CUSTOM_TLV_TEST_INVALID_NAME": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "a,b",
+                        "oui": "00:11:22",
+                        "oui_subtype": "1"
+                    }
+                ]
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_DUPLICATE_OUI_SUBTYPE": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "first",
+                        "oui": "00:90:69",
+                        "oui_subtype": "1",
+                        "value": "01"
+                    },
+                    {
+                        "name": "second",
+                        "oui": "00:90:69",
+                        "oui_subtype": "1",
+                        "value": "02"
+                    }
+                ]
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_SELECTION": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "site-id",
+                        "oui": "00:11:22",
+                        "oui_subtype": "1"
+                    },
+                    {
+                        "name": "rack-id",
+                        "oui": "00:11:22",
+                        "oui_subtype": "2"
+                    }
+                ]
+            },
+            "sonic-lldp:LLDP": {
+                "sonic-lldp:GLOBAL": {
+                    "custom_tlv_names": ["site-id"]
+                }
+            },
+            "sonic-lldp:LLDP_PORT": {
+                "LLDP_PORT_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "custom_tlv_names": ["rack-id"]
+                    }
+                ]
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_GLOBAL_UNKNOWN_NAME": {
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "site-id",
+                        "oui": "00:11:22",
+                        "oui_subtype": "1"
+                    }
+                ]
+            },
+            "sonic-lldp:LLDP": {
+                "sonic-lldp:GLOBAL": {
+                    "custom_tlv_names": ["missing"]
+                }
+            }
+        }
+    },
+    "LLDP_CUSTOM_TLV_TEST_PORT_UNKNOWN_NAME": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth0",
+                        "description": "Ethernet0",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-lldp:sonic-lldp": {
+            "sonic-lldp:LLDP_CUSTOM_TLV": {
+                "LLDP_CUSTOM_TLV_LIST": [
+                    {
+                        "name": "site-id",
+                        "oui": "00:11:22",
+                        "oui_subtype": "1"
+                    }
+                ]
+            },
+            "sonic-lldp:LLDP_PORT": {
+                "LLDP_PORT_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "custom_tlv_names": ["missing"]
+                    }
+                ]
+            }
+        }
     }
 }

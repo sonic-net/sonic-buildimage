@@ -34,8 +34,9 @@ module sonic-lldp {
 
     revision 2026-12-01 {
         description
-            "Add LLDP_CUSTOM_TLV table for globally advertised
-            organizationally specific TLVs.";
+            "Add LLDP_CUSTOM_TLV table of organizationally specific TLV
+            definitions, and custom_tlv_names in LLDP|GLOBAL and LLDP_PORT
+            to select the TLVs to advertise.";
     }
 
     revision 2021-07-08 {
@@ -59,6 +60,16 @@ module sonic-lldp {
 
             description
                 "RX/TX mode for LLDP frames";
+        }
+    }
+
+    grouping lldp_custom_tlv_selection {
+        leaf-list custom_tlv_names {
+            type leafref {
+                path "/slldp:sonic-lldp/slldp:LLDP_CUSTOM_TLV/slldp:LLDP_CUSTOM_TLV_LIST/slldp:name";
+            }
+            description
+                "Names of the LLDP_CUSTOM_TLV entries to advertise.";
         }
     }
 
@@ -146,20 +157,32 @@ module sonic-lldp {
                 }
 
                 uses lldp_mode_config;
+
+                // custom_tlv_names here are advertised on every port.
+                uses lldp_custom_tlv_selection;
             }
         }
 
         container LLDP_CUSTOM_TLV {
             description
-                "Globally advertised organizationally specific (type 127)
-                LLDP TLVs. Applied with 'lldpcli configure lldp custom-tlv'.";
+                "Definitions of organizationally specific (type 127) LLDP
+                TLVs. A TLV is advertised only when it is selected by
+                custom_tlv_names in LLDP|GLOBAL or LLDP_PORT.";
 
             list LLDP_CUSTOM_TLV_LIST {
                 key "name";
 
+                // Compares the OUI as written: 'config lldp' and the OpenConfig
+                // transformer also reject an OUI differing only in letter case.
+                unique "oui oui_subtype";
+
                 leaf name {
                     type string {
                         length "1..64";
+                        // ',' separates list items in CONFIG_DB and '|' separates keys.
+                        pattern '[^,|]+' {
+                            error-message "Invalid TLV name, ',' and '|' are not allowed.";
+                        }
                     }
                     description
                         "Administrative name of the custom TLV. It is not sent
@@ -217,6 +240,9 @@ module sonic-lldp {
                 }
 
                 uses lldp_mode_config;
+
+                // Advertised on this port in addition to the LLDP|GLOBAL ones.
+                uses lldp_custom_tlv_selection;
             }
         }
     }

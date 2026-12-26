@@ -92,38 +92,243 @@ class TestBuildCustomTlvCliCommands(TestCase):
         self.assertEqual(cmds[1][-2:], ["subtype", "0"])
 
 
-class TestApplyCustomTlvConfig(TestCase):
-    def _make_mgr(self, entries):
-        mgr = lldpmgrd.LldpManager("test")
-        table = mock.MagicMock()
-        table.getKeys.return_value = list(entries)
-        table.get.side_effect = lambda name: (name in entries, list(entries.get(name, {}).items()))
-        mgr.lldp_custom_tlv_table = table
-        return mgr
+def _table(entries):
+    """Mock swsscommon.Table backed by {key: {field: value}}."""
+    table = mock.MagicMock()
+    table.getKeys.side_effect = lambda: list(entries)
+    table.get.side_effect = lambda key: (key in entries, list(entries.get(key, {}).items()))
+    return table
 
-    def test_applies_every_entry(self):
-        mgr = self._make_mgr({
-            "b": {"oui": "00:11:22", "oui_subtype": "2"},
-            "a": {"oui": "00:90:69", "oui_subtype": "1", "value": "aabb"},
-        })
-        with mock.patch.object(lldpmgrd, "run_cmd", return_value=(0, "")) as run_cmd:
-            mgr.apply_custom_tlv_config()
-        cmds = [call.args[1] for call in run_cmd.call_args_list]
-        self.assertEqual(cmds, lldpmgrd.build_custom_tlv_cli_commands([
-            {"oui": "00:90:69", "oui_subtype": "1", "value": "aabb"},
-            {"oui": "00:11:22", "oui_subtype": "2"},
-        ]))
+
+SITE = {"oui": "00:11:22", "oui_subtype": "1", "value": "aabb"}
+RACK = {"oui": "00:11:22", "oui_subtype": "2"}
+SLOT = {"oui": "00:11:22", "oui_subtype": "3"}
+
+
+def _clear(port=None):
+    ports = ["ports", port] if port else []
+    return ["lldpcli", "unconfigure"] + ports + ["lldp", "custom-tlv"]
+
+
+def _add(fields, port=None):
+    return lldpmgrd.build_custom_tlv_cli_commands([fields], port)[1]
+
+
+class TestCustomTlvNames(TestCase):
+    def test_list_field(self):
+        self.assertEqual(lldpmgrd.custom_tlv_names_from_cfg({"custom_tlv_names": "a,b"}), ["a", "b"])
+
+    def test_list_field_with_config_db_suffix(self):
+        self.assertEqual(lldpmgrd.custom_tlv_names_from_cfg({"custom_tlv_names@": "a,b"}), ["a", "b"])
+
+    def test_absent_or_empty(self):
+        self.assertEqual(lldpmgrd.custom_tlv_names_from_cfg({}), [])
+        self.assertEqual(lldpmgrd.custom_tlv_names_from_cfg({"custom_tlv_names@": ""}), [])
+
+
+class TestBuildPortCustomTlvCliCommands(TestCase):
+    def test_commands_are_restricted_to_the_port(self):
+        self.assertEqual(lldpmgrd.build_custom_tlv_cli_commands([RACK], "Ethernet0"), [
+            ["lldpcli", "unconfigure", "ports", "Ethernet0", "lldp", "custom-tlv"],
+            ["lldpcli", "configure", "ports", "Ethernet0", "lldp", "custom-tlv", "add",
+             "oui", "00,11,22", "subtype", "2"]])
+
+
+class CustomTlvMgrTestCase(TestCase):
+    def setUp(self):
+        self.definitions = {"site": dict(SITE), "rack": dict(RACK), "slot": dict(SLOT)}
+        self.glob = {}
+        self.ports = {}
+        self.mgr = lldpmgrd.LldpManager("test")
+        self.mgr.lldp_custom_tlv_table = _table(self.definitions)
+        self.mgr.lldp_global_table = _table(self.glob)
+        self.mgr.lldp_port_table = _table(self.ports)
+        self.app_ports = {"Ethernet0": {"alias": "etp0"}, "Ethernet4": {"alias": "etp4"}}
+        self.mgr.app_port_table = _table(self.app_ports)
+        for name in ("inband_prefix", "recirc_prefix", "backplane_prefix"):
+            mock.patch.object(lldpmgrd, name, return_value="Ethernet-" + name).start()
+        self.mgr.is_port_up = mock.MagicMock(return_value=True)
+        self.run_cmd = mock.patch.object(lldpmgrd, "run_cmd", return_value=(0, "")).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def select_global(self, names):
+        self.glob["GLOBAL"] = {"custom_tlv_names": names}
+
+    def select_port(self, port, names):
+        self.ports[port] = {"custom_tlv_names": names}
+
+    def apply(self):
+        """Apply the configuration and return the custom TLV commands run."""
+        self.run_cmd.reset_mock()
+        self.mgr.apply_custom_tlv_config()
+        self.mgr.process_pending_cmds()
+        return [call.args[1] for call in self.run_cmd.call_args_list if "custom-tlv" in call.args[1]]
+
+    def queued_tlv_cmds(self, port):
+        return [cmd for cmd in self.mgr.pending_cmds[port]["cmds"] if "custom-tlv" in cmd]
+
+
+class TestApplyCustomTlvConfig(CustomTlvMgrTestCase):
+    def test_definitions_alone_are_not_advertised(self):
+        self.assertEqual(self.apply(), [_clear()])
+
+    def test_nothing_configured_leaves_lldpd_alone(self):
+        self.definitions.clear()
+        self.assertEqual(self.apply(), [])
+
+    def test_global_selection_covers_every_port(self):
+        self.select_global("site,rack")
+        self.assertEqual(self.apply(), [_clear(), _add(RACK), _add(SITE)])
+
+    def test_port_advertises_global_and_own_tlvs(self):
+        self.select_global("site")
+        self.select_port("Ethernet0", "rack")
+        self.assertEqual(self.apply(), [
+            _clear(), _add(SITE),
+            _clear("Ethernet0"), _add(SITE, "Ethernet0"), _add(RACK, "Ethernet0")])
+
+    def test_tlv_selected_globally_and_on_a_port_is_sent_once(self):
+        self.select_global("site")
+        self.select_port("Ethernet0", "site")
+        self.assertEqual(self.apply(), [_clear(), _add(SITE)])
+
+    def test_port_change_only_touches_that_port(self):
+        self.select_global("site")
+        self.select_port("Ethernet0", "rack")
+        self.select_port("Ethernet4", "rack")
+        self.apply()
+        self.select_port("Ethernet0", "slot")
+        self.assertEqual(self.apply(), [
+            _clear("Ethernet0"), _add(SITE, "Ethernet0"), _add(SLOT, "Ethernet0")])
+
+    def test_removed_port_selection_reverts_to_global(self):
+        self.select_global("site")
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        del self.ports["Ethernet0"]
+        self.assertEqual(self.apply(), [_clear("Ethernet0"), _add(SITE, "Ethernet0")])
+
+    def test_unchanged_config_runs_nothing(self):
+        self.select_global("site")
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        self.assertEqual(self.apply(), [])
+
+    def test_definition_change_is_reapplied(self):
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        self.definitions["rack"]["value"] = "cc"
+        self.assertEqual(self.apply(), [
+            _clear("Ethernet0"), _add(self.definitions["rack"], "Ethernet0")])
+
+    def test_global_change_reapplies_port_tlvs(self):
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        self.select_global("site")
+        self.assertEqual(self.apply(), [
+            _clear(), _add(SITE),
+            _clear("Ethernet0"), _add(SITE, "Ethernet0"), _add(RACK, "Ethernet0")])
 
     def test_all_entries_removed_clears_tlvs(self):
-        mgr = self._make_mgr({})
-        with mock.patch.object(lldpmgrd, "run_cmd", return_value=(0, "")) as run_cmd:
-            mgr.apply_custom_tlv_config()
-        run_cmd.assert_called_once_with(mgr, ["lldpcli", "unconfigure", "lldp", "custom-tlv"])
+        self.select_global("site")
+        self.apply()
+        self.definitions.clear()
+        self.glob.clear()
+        self.assertEqual(self.apply(), [_clear()])
+
+    def test_undefined_name_is_skipped(self):
+        self.select_global("missing,site")
+        with mock.patch.object(self.mgr, "log_warning") as log_warning:
+            self.assertEqual(self.apply(), [_clear(), _add(SITE)])
+        log_warning.assert_called_once()
 
     def test_command_failure_is_logged_and_does_not_stop(self):
-        mgr = self._make_mgr({"a": {"oui": "00:90:69", "oui_subtype": "1"}})
-        with mock.patch.object(lldpmgrd, "run_cmd", return_value=(1, "error")) as run_cmd:
-            with mock.patch.object(mgr, "log_warning") as log_warning:
-                mgr.apply_custom_tlv_config()
-        self.assertEqual(run_cmd.call_count, 2)
+        self.select_global("site")
+        self.run_cmd.return_value = (1, "error")
+        with mock.patch.object(self.mgr, "log_warning") as log_warning:
+            self.assertEqual(len(self.apply()), 2)
         self.assertEqual(log_warning.call_count, 2)
+
+
+class TestPortCustomTlvsAndPortState(CustomTlvMgrTestCase):
+    def test_down_port_is_configured_when_it_comes_up(self):
+        self.mgr.is_port_up.return_value = False
+        self.select_port("Ethernet0", "rack")
+        self.assertEqual(self.apply(), [_clear()])
+
+        self.mgr.is_port_up.return_value = True
+        self.assertEqual(self.apply(), [_clear("Ethernet0"), _add(RACK, "Ethernet0")])
+        self.assertEqual(self.mgr.pending_cmds, {})
+
+    def test_port_not_in_appl_db_waits_for_its_port_event(self):
+        del self.app_ports["Ethernet0"]
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        self.assertEqual(self.mgr.pending_cmds, {})
+        self.mgr.generate_pending_lldp_config_cmd_for_port("Ethernet0", {})
+        self.assertEqual(self.queued_tlv_cmds("Ethernet0"),
+                         [_clear("Ethernet0"), _add(RACK, "Ethernet0")])
+
+    def test_port_id_command_goes_first(self):
+        # Only that command fails for a port lldpd does not know yet.
+        self.mgr.is_port_up.return_value = False
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        self.assertEqual(self.mgr.pending_cmds["Ethernet0"]["cmds"][0],
+                         ["lldpcli", "configure", "ports", "Ethernet0", "lldp", "portidsubtype",
+                          "local", "etp0"])
+
+    def test_unknown_port_is_retried_without_touching_its_tlvs(self):
+        self.run_cmd.side_effect = lambda mgr, cmd: (1 if "portidsubtype" in cmd else 0, "")
+        self.select_port("Ethernet0", "rack")
+        self.assertEqual(self.apply(), [_clear()])
+        self.assertEqual(self.mgr.pending_cmds["Ethernet0"]["failed_count"], 1)
+
+    def test_port_coming_up_again_gets_its_tlvs_again(self):
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        self.mgr.generate_pending_lldp_config_cmd_for_port("Ethernet0", {})
+        self.assertEqual(self.queued_tlv_cmds("Ethernet0"),
+                         [_clear("Ethernet0"), _add(RACK, "Ethernet0")])
+
+    def test_selection_removed_while_down_is_cleared_when_up(self):
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        self.mgr.is_port_up.return_value = False
+        del self.ports["Ethernet0"]
+        self.apply()
+        self.mgr.lldp_process_port_table_event("Ethernet0", "SET", [("oper_status", "down")])
+        self.mgr.generate_pending_lldp_config_cmd_for_port("Ethernet0", {})
+        self.assertEqual(self.queued_tlv_cmds("Ethernet0"), [_clear("Ethernet0")])
+
+    def test_global_change_replaces_stale_pending_tlvs(self):
+        self.mgr.is_port_up.return_value = False
+        self.select_port("Ethernet0", "rack")
+        self.apply()
+        del self.ports["Ethernet0"]
+        self.select_global("site")
+        self.apply()
+        self.assertEqual(self.queued_tlv_cmds("Ethernet0"), [])
+
+    def test_port_without_own_tlvs_gets_no_tlv_commands(self):
+        self.select_global("site")
+        self.apply()
+        self.mgr.generate_pending_lldp_config_cmd_for_port("Ethernet0", {})
+        self.assertEqual(self.queued_tlv_cmds("Ethernet0"), [])
+
+
+class TestPortEntryWithoutStatus(CustomTlvMgrTestCase):
+    """An LLDP_PORT entry holding only custom_tlv_names keeps the global status."""
+
+    def test_event_inherits_global_status(self):
+        self.mgr.global_status = "disabled"
+        self.mgr.lldp_process_lldp_port_event("Ethernet0", "SET", [("custom_tlv_names", "rack")])
+        self.run_cmd.assert_called_once_with(
+            self.mgr, ["lldpcli", "configure", "ports", "Ethernet0", "lldp", "status", "disabled"])
+
+    def test_port_up_inherits_global_status(self):
+        self.mgr.global_status = "rx-only"
+        self.select_port("Ethernet0", "rack")
+        self.mgr.generate_pending_lldp_config_cmd_for_port("Ethernet0", {})
+        self.assertIn(["lldpcli", "configure", "ports", "Ethernet0", "lldp", "status", "rx-only"],
+                      self.mgr.pending_cmds["Ethernet0"]["cmds"])

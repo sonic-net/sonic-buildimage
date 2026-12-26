@@ -46,8 +46,10 @@ LLDP_DEFAULT_SUPP_SYS_CAP_TLV = False
 # Rendered lldpd config; carries the SONiC default 'configure system description'.
 LLDPD_CONF_PATH = "/etc/lldpd.conf"
 
-# Globally advertised organizationally specific TLVs (sonic-lldp.yang).
+# Organizationally specific TLV definitions (sonic-lldp.yang). LLDP|GLOBAL and
+# LLDP_PORT select the ones to advertise with custom_tlv_names.
 CFG_LLDP_CUSTOM_TLV_TABLE_NAME = "LLDP_CUSTOM_TLV"
+CUSTOM_TLV_NAMES_FIELD = "custom_tlv_names"
 
 
 def hex_bytes_for_lldpcli(value):
@@ -67,21 +69,33 @@ def hex_bytes_for_lldpcli(value):
     return ",".join(cleaned[i:i + 2] for i in range(0, len(cleaned), 2))
 
 
-def build_custom_tlv_cli_commands(entries):
+def custom_tlv_names_from_cfg(fvp_dict):
+    """Return the custom_tlv_names of a CONFIG_DB entry as read by swsscommon:
+    a comma separated string, under the field name with or without the '@'
+    which CONFIG_DB appends to list fields.
+    """
+    value = (fvp_dict.get(CUSTOM_TLV_NAMES_FIELD)
+             or fvp_dict.get(CUSTOM_TLV_NAMES_FIELD + "@") or "")
+    return [name for name in value.split(",") if name]
+
+
+def build_custom_tlv_cli_commands(entries, port_name=None):
     """Build the lldpcli commands that replace the advertised custom TLVs.
 
     entries is a list of LLDP_CUSTOM_TLV field maps. The first command clears
     the TLVs lldpd currently advertises; entries without a valid OUI or subtype
-    are skipped.
+    are skipped. Without port_name the commands cover every port, including
+    the default port from which lldpd creates new ones.
     """
-    commands = [["lldpcli", "unconfigure", "lldp", "custom-tlv"]]
+    ports = ["ports", port_name] if port_name else []
+    commands = [["lldpcli", "unconfigure"] + ports + ["lldp", "custom-tlv"]]
     for fields in entries:
         oui = hex_bytes_for_lldpcli(fields.get("oui", ""))
         subtype = fields.get("oui_subtype", "")
         if not oui or subtype == "":
             continue
-        cmd = ["lldpcli", "configure", "lldp", "custom-tlv", "add",
-               "oui", oui, "subtype", str(subtype)]
+        cmd = ["lldpcli", "configure"] + ports + ["lldp", "custom-tlv", "add",
+                                                  "oui", oui, "subtype", str(subtype)]
         info = hex_bytes_for_lldpcli(fields.get("value", ""))
         if info:
             cmd.extend(["oui-info", info])
@@ -121,6 +135,13 @@ class LldpManager(daemon_base.DaemonBase):
                                               False)
         
         self.pending_cmds = {}
+        # Custom TLVs last applied to lldpd: the ones sent on every port (None
+        # until first applied) and the additional ones of each port.
+        self.custom_tlv_global = None
+        self.custom_tlv_ports = {}
+        # Ports whose TLVs in lldpd may differ from the global ones: those with
+        # their own, or which had them since the global set was last applied.
+        self.custom_tlv_dirty_ports = set()
         self.hostname = None
         self.mgmt_ip = "None"
         self.mgmt_addr_interface = None
@@ -132,6 +153,7 @@ class LldpManager(daemon_base.DaemonBase):
         self.device_table = swsscommon.Table(self.config_db, swsscommon.CFG_DEVICE_METADATA_TABLE_NAME)
         self.port_table = swsscommon.Table(self.config_db, swsscommon.CFG_PORT_TABLE_NAME)
         self.lldp_port_table = swsscommon.Table(self.config_db, swsscommon.CFG_LLDP_PORT_TABLE_NAME)
+        self.lldp_global_table = swsscommon.Table(self.config_db, swsscommon.CFG_LLDP_TABLE_NAME)
         self.lldp_custom_tlv_table = swsscommon.Table(self.config_db, CFG_LLDP_CUSTOM_TLV_TABLE_NAME)
         self.mgmt_table = swsscommon.Table(self.config_db, swsscommon.CFG_MGMT_INTERFACE_TABLE_NAME)
         self.app_port_table = swsscommon.Table(self.appl_db, swsscommon.APP_PORT_TABLE_NAME)
@@ -237,8 +259,15 @@ class LldpManager(daemon_base.DaemonBase):
         # portid command until lldpd knows the port).
         exists, fvp = self.lldp_port_table.get(port_name)
         if exists:
-            status = self._lldp_status_from_cfg(dict(fvp) if fvp else {})
+            status = self._lldp_port_status(dict(fvp) if fvp else {})
             cmds.append(["lldpcli", "configure", "ports", port_name, "lldp", "status", status])
+
+        # lldpd creates a port with the global custom TLVs only. These come after
+        # the portidsubtype command, which is the one that fails (and so gets the
+        # list retried) while lldpd does not know the port yet.
+        if port_name in self.custom_tlv_dirty_ports:
+            entries = self.custom_tlv_global + self.custom_tlv_ports.get(port_name, [])
+            cmds.extend(build_custom_tlv_cli_commands(entries, port_name))
 
         # Add the commands to our dictionary of pending commands, overwriting any
         # previous pending command for this port
@@ -428,6 +457,15 @@ class LldpManager(daemon_base.DaemonBase):
             return "tx-only"
         return LLDP_DEFAULT_STATUS
 
+    def _lldp_port_status(self, fvp_dict):
+        """
+        Status of a port having an LLDP_PORT entry. An entry without enabled or
+        mode (for example only custom_tlv_names) inherits the global status.
+        """
+        if "enabled" not in fvp_dict and "mode" not in fvp_dict:
+            return self.global_status
+        return self._lldp_status_from_cfg(fvp_dict)
+
     def default_sys_descr_cmd(self):
         # Revert system description to the SONiC default rendered in lldpd.conf
         # (lldpcli 'unconfigure' would drop to lldpd's built-in kernel string).
@@ -463,7 +501,7 @@ class LldpManager(daemon_base.DaemonBase):
         if op == "DEL":
             status = self.global_status  # inherit current global admin status
         elif op == "SET":
-            status = self._lldp_status_from_cfg(dict(fvp) if fvp else {})
+            status = self._lldp_port_status(dict(fvp) if fvp else {})
         else:
             self.log_error("LLDP_PORT unknown op '{}'".format(op))
             return
@@ -474,21 +512,77 @@ class LldpManager(daemon_base.DaemonBase):
         if rc != 0:
             self.log_warning("Command failed '{}': {}".format(cmd, stderr))
 
+    def _custom_tlvs_by_name(self, names, definitions, where):
+        entries = []
+        for name in sorted(set(names)):
+            if name in definitions:
+                entries.append(definitions[name])
+            else:
+                self.log_warning("{} selects undefined custom TLV '{}'".format(where, name))
+        return entries
+
+    def read_custom_tlv_selection(self, definitions):
+        """
+        Return the custom TLVs to advertise on every port, and a dictionary of
+        the ones each port advertises in addition to those.
+        """
+        status, fvp = self.lldp_global_table.get("GLOBAL")
+        global_names = custom_tlv_names_from_cfg(dict(fvp)) if status else []
+        global_tlvs = self._custom_tlvs_by_name(global_names, definitions, "LLDP|GLOBAL")
+
+        port_tlvs = {}
+        for port_name in self.lldp_port_table.getKeys():
+            status, fvp = self.lldp_port_table.get(port_name)
+            if not status:
+                continue
+            names = set(custom_tlv_names_from_cfg(dict(fvp))) - set(global_names)
+            entries = self._custom_tlvs_by_name(names, definitions, "LLDP_PORT|" + port_name)
+            if entries:
+                port_tlvs[port_name] = entries
+        return global_tlvs, port_tlvs
+
+    def queue_port_config(self, port_name):
+        # A port not yet in APPL_DB is configured by its first PORT event.
+        status, fvp = self.app_port_table.get(port_name)
+        if status:
+            self.generate_pending_lldp_config_cmd_for_port(port_name, dict(fvp))
+
     def apply_custom_tlv_config(self):
         """
-        Replace the custom TLVs advertised by lldpd with the LLDP_CUSTOM_TLV
-        entries of CONFIG_DB.
+        Bring the custom TLVs advertised by lldpd in line with CONFIG_DB. A
+        change of the global set replaces the TLVs of every port; otherwise
+        only the ports whose own selection changed are touched.
         """
-        entries = []
-        for name in sorted(self.lldp_custom_tlv_table.getKeys()):
+        definitions = {}
+        for name in self.lldp_custom_tlv_table.getKeys():
             status, fvp = self.lldp_custom_tlv_table.get(name)
             if status and fvp:
-                entries.append(dict(fvp))
-        for cmd in build_custom_tlv_cli_commands(entries):
-            self.log_info("LLDP_CUSTOM_TLV applying: {}".format(cmd))
-            rc, stderr = run_cmd(self, cmd)
-            if rc != 0:
-                self.log_warning("Command failed '{}': {}".format(cmd, stderr))
+                definitions[name] = dict(fvp)
+        # Leave lldpd alone while custom TLVs have never been configured.
+        if not definitions and self.custom_tlv_global is None:
+            return
+
+        global_tlvs, port_tlvs = self.read_custom_tlv_selection(definitions)
+        if global_tlvs != self.custom_tlv_global:
+            for cmd in build_custom_tlv_cli_commands(global_tlvs):
+                self.log_info("LLDP_CUSTOM_TLV applying: {}".format(cmd))
+                rc, stderr = run_cmd(self, cmd)
+                if rc != 0:
+                    self.log_warning("Command failed '{}': {}".format(cmd, stderr))
+            # The global commands dropped what every port had of its own, and
+            # any of those still pending now holds the previous global set.
+            stale_ports = self.custom_tlv_dirty_ports & set(self.pending_cmds)
+            changed_ports = set(port_tlvs) | stale_ports
+            self.custom_tlv_dirty_ports = set(port_tlvs)
+        else:
+            changed_ports = {port_name for port_name in set(port_tlvs) | set(self.custom_tlv_ports)
+                             if port_tlvs.get(port_name) != self.custom_tlv_ports.get(port_name)}
+            self.custom_tlv_dirty_ports |= changed_ports
+
+        self.custom_tlv_global = global_tlvs
+        self.custom_tlv_ports = port_tlvs
+        for port_name in sorted(changed_ports):
+            self.queue_port_config(port_name)
 
     def lldp_process_lldp_global_event(self, key, op, fvp):
         """
@@ -649,9 +743,11 @@ class LldpManager(daemon_base.DaemonBase):
                 elif selectableObj.getFd() == sst_lldp_port_confdb.getFd():
                     (key, op, fvp) = sst_lldp_port_confdb.pop()
                     self.lldp_process_lldp_port_event(key, op, fvp)
+                    self.apply_custom_tlv_config()
                 elif selectableObj.getFd() == sst_lldp_global_confdb.getFd():
                     (key, op, fvp) = sst_lldp_global_confdb.pop()
                     self.lldp_process_lldp_global_event(key, op, fvp)
+                    self.apply_custom_tlv_config()
                 elif selectableObj.getFd() == sst_lldp_custom_tlv_confdb.getFd():
                     # Entries are re-read from CONFIG_DB, so the event content is not needed.
                     sst_lldp_custom_tlv_confdb.pop()
