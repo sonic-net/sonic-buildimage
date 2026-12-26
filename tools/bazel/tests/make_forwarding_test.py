@@ -31,6 +31,8 @@ ARTIFACTS = (
     "target/docker-mux-dbg.gz",
     "target/docker-gbsyncd-vs.gz",
     "target/docker-gbsyncd-vs-dbg.gz",
+    "target/docker-iccpd.gz",
+    "target/docker-iccpd-dbg.gz",
     "target/sonic-vs.bin",
     "target/sonic-vs.img.gz",
     "target/sonic-vs.raw",
