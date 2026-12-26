@@ -12,6 +12,7 @@ src/sonic-mgmt-framework
 src/sonic-p4rt/sonic-pins
 src/sonic-platform-common
 src/sonic-platform-daemons
+src/sonic-redfish
 src/sonic-sairedis
 src/sonic-snmpagent
 src/sonic-swss
