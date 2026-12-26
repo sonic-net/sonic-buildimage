@@ -127,6 +127,8 @@ jobs:
           mkdir -p artifacts/image-rule-actions
           git rev-parse HEAD > artifacts/image-rule-actions/revision.txt
           test ! -e MODULE.bazel.lock
+          # Loading the macro may create the resolution lock; check freshness first.
+          bazel query //tools/bazel/image/vs/macro_test:passed
           disk_targets=()
           if [ '${{ matrix.architecture }}' = amd64 ]; then
             disk_targets=(//tools/bazel/image/action_test:disk_action_test)

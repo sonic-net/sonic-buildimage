@@ -62,10 +62,18 @@ def vs_host_layers(name, apt_packages, source_payloads, source_metadata, direct_
     effects += ["//tools/bazel/image/vs/host:host_locale"]
     return struct(layers = layers, unpacked = ":" + name + "_unpacked", effects = effects)
 
-def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_controls, fips_payloads, fips_controls, python_runtime, images, local_images, debug, image_version, build_identity, build_values, platform_archive, platforms_asic):
-    """Default mainline VS/AMD64/Trixie/FIPS/DASH ONIE installer assembly."""
+def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_controls, fips_payloads, fips_controls, python_runtime, images, local_images, debug, image_version, build_identity, build_values, platform_archive, platforms_asic, containers = "//tools/bazel/image/vs/metadata:containers.json", machine_conf = ":machine_conf", platform = "vs", legacy_names = False):
+    """Assemble an installer with instance-scoped intermediate targets and outputs.
+
+    legacy_names is reserved for the existing tools/bazel/image/vs instance:
+    it preserves its public intermediate labels and artifact paths. At most one
+    instance per package may opt in; all new instances should use the default.
+    Installed paths and the final installer filename are independent of this
+    build-graph namespace.
+    """
+    prefix = "" if legacy_names else name + "_"
     host = vs_host_layers(
-        name = "host",
+        name = prefix + "host",
         apt_packages = apt_packages,
         source_payloads = source_payloads,
         source_metadata = source_metadata,
@@ -76,7 +84,7 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         kernel_runtime = "//tools/bazel/image/kernel:runtime",
         kernel_control = "//tools/bazel/image/kernel:control",
         kernel_metadata = "//tools/bazel/image/kernel:metadata",
-        containers = "//tools/bazel/image/vs/metadata:containers.json",
+        containers = containers,
         local_images = local_images,
         images = images,
         image_version = image_version,
@@ -86,7 +94,7 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
     )
     layers = host.layers
     sonic_initramfs(
-        name = "initramfs",
+        name = prefix + "initramfs",
         package_layers = layers,
         layers = [],
         kernel_metadata = "//tools/bazel/image/kernel:metadata",
@@ -95,15 +103,15 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         depmod = "@sonic_build_infra//tools/build_tools:depmod",
         zstd = "@sonic_build_infra//tools/build_tools:zstd",
         compression = "zstd",
-        out = "initrd.img",
+        out = prefix + "initrd.img",
     )
-    native.filegroup(name = "module_indexes", srcs = [":initramfs"], output_group = "module_indexes")
-    native.filegroup(name = "kernel_links", srcs = [":initramfs"], output_group = "kernel_links")
-    crash_layers = layers + [":module_indexes", ":kernel_links"]
-    kdump_configuration(name = "kdump_configuration", layers = crash_layers, kernel_metadata = "//tools/bazel/image/kernel:metadata")
+    native.filegroup(name = prefix + "module_indexes", srcs = [":" + prefix + "initramfs"], output_group = "module_indexes")
+    native.filegroup(name = prefix + "kernel_links", srcs = [":" + prefix + "initramfs"], output_group = "kernel_links")
+    crash_layers = layers + [":" + prefix + "module_indexes", ":" + prefix + "kernel_links"]
+    kdump_configuration(name = prefix + "kdump_configuration", layers = crash_layers, kernel_metadata = "//tools/bazel/image/kernel:metadata")
     sonic_initramfs(
-        name = "kdump_initramfs",
-        package_layers = crash_layers + [":kdump_configuration"],
+        name = prefix + "kdump_initramfs",
+        package_layers = crash_layers + [":" + prefix + "kdump_configuration"],
         layers = [],
         kernel_metadata = "//tools/bazel/image/kernel:metadata",
         config_dir = "/var/lib/kdump/initramfs-tools",
@@ -112,48 +120,48 @@ def sonic_vs_image(name, apt_packages, source_payloads, source_metadata, direct_
         depmod = "@sonic_build_infra//tools/build_tools:depmod",
         zstd = "@sonic_build_infra//tools/build_tools:zstd",
         compression = "zstd",
-        out = "kdump-initrd.img",
+        out = prefix + "kdump-initrd.img",
     )
-    kdump_installed(name = "kdump_installed", initramfs = ":kdump_initramfs", kernel_metadata = "//tools/bazel/image/kernel:metadata", sysctl = "@kdump_tools//:sysctl.conf")
-    host_dpkg_configured(name = "host_installed", unpacked = host.unpacked,
-                         effects = host.effects + [":module_indexes", ":kernel_links", ":kdump_configuration", ":kdump_installed"])
+    kdump_installed(name = prefix + "kdump_installed", initramfs = ":" + prefix + "kdump_initramfs", kernel_metadata = "//tools/bazel/image/kernel:metadata", sysctl = "@kdump_tools//:sysctl.conf")
+    host_dpkg_configured(name = prefix + "host_installed", unpacked = host.unpacked,
+                         effects = host.effects + [":" + prefix + "module_indexes", ":" + prefix + "kernel_links", ":" + prefix + "kdump_configuration", ":" + prefix + "kdump_installed"])
     sonic_squashfs(
-        name = "squashfs",
-        layers = layers + [":module_indexes", ":kernel_links", ":kdump_configuration", ":kdump_installed", ":host_installed", "//tools/bazel/image/vs/host:final_cleanup"],
+        name = prefix + "squashfs",
+        layers = layers + [":" + prefix + "module_indexes", ":" + prefix + "kernel_links", ":" + prefix + "kdump_configuration", ":" + prefix + "kdump_installed", ":" + prefix + "host_installed", "//tools/bazel/image/vs/host:final_cleanup"],
         excludes = ["boot", "var/lib/docker", "platform"],
         compression = "zstd",
         block_size = 1048576,
-        out = "sonic-vs.squashfs",
+        out = prefix + "sonic-%s.squashfs" % platform,
         mksquashfs = "@sonic_build_infra//tools/build_tools:mksquashfs",
     )
     docker_overlay2_store(
-        name = "docker_store",
+        name = prefix + "docker_store",
         images = images,
         platform = "linux/amd64",
         version_file = image_version,
         tar_split_json = "//tools/bazel/image/tar_split_json:tar_split_json",
         compression = "none",
-        out = "dockerfs.tar",
+        out = prefix + "dockerfs.tar",
     )
     onie_installer(
         name = name,
-        squashfs = ":squashfs",
+        squashfs = ":" + prefix + "squashfs",
         boot_files = "//tools/bazel/image/kernel:boot",
         kernel_metadata = "//tools/bazel/image/kernel:metadata",
-        initrd = ":initramfs",
+        initrd = ":" + prefix + "initramfs",
         platform_archive = platform_archive,
-        dockerfs = ":docker_store",
+        dockerfs = ":" + prefix + "docker_store",
         version_file = image_version,
         dockerfs_compression = "none",
         platform_compression = "none",
         install_sh = "//:installer/install.sh",
         sharch_body = "//:installer/sharch_body.sh",
-        machine_conf = ":machine_conf",
+        machine_conf = machine_conf,
         default_platform_conf = "//:installer/default_platform.conf",
         onie_image_conf = "//:onie-image.conf",
         platforms_asic = platforms_asic,
         efi_sbatlevel = "//:installer/efi_sbatlevel.py",
-        installer_variables = {"ARCH": "amd64", "DEMO_TYPE": "OS", "ONIE_IMAGE_PART_SIZE": "32768", "EXTRA_CMDLINE_LINUX": "", "OUTPUT_RAW_IMAGE": "target/sonic-vs.raw"},
+        installer_variables = {"ARCH": "amd64", "DEMO_TYPE": "OS", "ONIE_IMAGE_PART_SIZE": "32768", "EXTRA_CMDLINE_LINUX": "", "OUTPUT_RAW_IMAGE": "target/sonic-%s.raw" % platform},
         signing_mode = "no_sign",
         out = name,
     )
