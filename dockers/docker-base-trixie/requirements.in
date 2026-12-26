@@ -4,7 +4,7 @@ supervisord-dependent-startup==1.4.0
 # Existing Make pins for the new base-only transitive dependencies.
 attrs==26.1.0
 jinjanator-plugins==25.1.0
-pluggy==1.6.0
+pluggy==1.7.0
 python-dotenv==1.2.3
 toposort==1.10
-typing-extensions==4.13.2
+typing-extensions==4.16.0
