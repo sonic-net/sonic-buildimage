@@ -1951,8 +1951,8 @@ class BGPConfigDaemon:
                       ('admin_status|ipv4',                                 '{no:no-prefix}neighbor {} activate', hdl_admin_status),
                       ('admin_status|ipv6',                                 '{no:no-prefix}neighbor {} activate', hdl_admin_status),
                       ('admin_status|l2vpn',                                '{no:no-prefix}neighbor {} activate', hdl_admin_status),
+                      # default_rmap only qualifies default-originate; send_default_route enables it, as in nbr_af.j2
                       (['send_default_route', '+default_rmap'],             '{no:no-prefix}neighbor {} default-originate {:default-rmap}', ['true', 'false']),
-                      ('default_rmap',                                      '{no:no-prefix}neighbor {} default-originate route-map {}'),
                       (['max_prefix_limit', '++max_prefix_warning_threshold',
                         '+max_prefix_restart_interval&max_prefix_warning_only'], '{no:no-prefix}neighbor {} maximum-prefix {} {} {:restart}'),
                       ('route_map_in',                                      '{no:no-prefix}neighbor {} route-map {} in'),
