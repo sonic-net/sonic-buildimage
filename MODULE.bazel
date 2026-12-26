@@ -193,6 +193,14 @@ pip.parse(
     python_version = "3.13",
     requirements_lock = "//src/sonic-config-engine:requirements_lock.txt",
 )
+# The gNOI generator is a build tool with its own lock, apart from the runtime.
+pip.parse(
+    hub_name = "gnoi_generator_pip",
+    python_version = "3.13",
+    requirements_lock = "//src/sonic-py-common:generator/requirements_lock.txt",
+)
+use_repo(pip, "gnoi_generator_pip")
+
 # Build/test imports for the DHCP utilities producer. Image runtime resolution
 # is owned separately by the consuming Docker target.
 pip.parse(
