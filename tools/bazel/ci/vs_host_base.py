@@ -59,6 +59,17 @@ def check(condition, message):
         raise ValueError(message)
 
 
+def native_failure(log, message, lines=200):
+    """Show the end of a native producer log, which CI does not otherwise publish."""
+    try:
+        tail = log.read_bytes().splitlines()[-lines:]
+    except OSError as error:
+        tail = [f"(cannot read {log}: {error})".encode()]
+    sys.stderr.buffer.write(b"".join(line + b"\n" for line in [f"===== last {lines} lines of {log} =====".encode(), *tail]))
+    sys.stderr.flush()
+    return RuntimeError(message)
+
+
 def data_bytes(value):
     return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
 
@@ -308,7 +319,8 @@ def cached_build(repo, root, binary, identity):
             # finishes. Never mask a native failure or retain a partial target.
             if (work / "started").exists():
                 (repo / IMAGE).unlink(missing_ok=True)
-                raise RuntimeError("VS host-base producer failed; see target/vs-host-base-native.log") from exc
+                raise native_failure(repo / "target/vs-host-base-native.log",
+                                     "VS host-base producer failed; see target/vs-host-base-native.log") from exc
             raise
         native_seconds = 0 if hit else float((work / "native-seconds").read_text())
     return {"identity_sha256": key, "cache_hit": hit, "builder": identity["builder"], "outputs": hashes,
