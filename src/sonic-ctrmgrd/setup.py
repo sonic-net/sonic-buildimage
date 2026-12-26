@@ -1,8 +1,15 @@
+import os
+
 from setuptools import setup, find_packages
 
 setup_requirements = ['pytest-runner']
 
 test_requirements = ['pytest>=3']
+
+# Runtime dependencies, one per line; BUILD.bazel reads the same file
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
+    lines = [line.strip() for line in f]
+dependencies = [d for d in lines if d and not d.startswith('#')]
 
 # read me
 with open('README.rst') as readme_file:
@@ -26,7 +33,7 @@ setup(
         'pytest-cov',
         'sonic-py-common',
     ],
-    install_requires=['netaddr==0.8.0', 'pyyaml', 'docker'],
+    install_requires=dependencies,
     license="GNU General Public License v3",
     long_description=readme + '\n\n',
     include_package_data=True,

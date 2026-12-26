@@ -27,6 +27,9 @@ bazel_dep(name = "googletest", version = "1.14.0.bcr.1", repo_name = "com_google
 single_version_override(
     module_name = "sonic-build-infra",
     version = "0.0.46-be56281eb6c0a868f663ca0167e12c95d014e108",
+    # Stand-in for site_packages requires_file until a sonic-build-infra release has it.
+    patches = ["//:site-packages-requires-file.patch"],
+    patch_strip = 1,
 )
 
 single_version_override(
