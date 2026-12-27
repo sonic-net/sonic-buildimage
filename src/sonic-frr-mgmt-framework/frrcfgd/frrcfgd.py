@@ -2967,13 +2967,11 @@ class BGPConfigDaemon:
             chk_attrs = ['asn', 'peer_type', 'peer_group_name']
         else:
             chk_attrs = ['peer_group_name']
-        for attr in chk_attrs:
-            val = data.get(attr, None)
-            if val is not None:
-                if val.op == CachedDataWithOp.OP_ADD:
-                    return 'apply'
-                elif val.op == CachedDataWithOp.OP_DELETE:
-                    return 'delete'
+        ops = {data[attr].op for attr in chk_attrs if attr in data}
+        if CachedDataWithOp.OP_DELETE in ops:
+            return 'recreate' if CachedDataWithOp.OP_ADD in ops else 'delete'
+        if CachedDataWithOp.OP_ADD in ops:
+            return 'apply'
         return None
 
     def __apply_config_op_success(self, data, cfg_data={}):
@@ -3267,6 +3265,12 @@ class BGPConfigDaemon:
                         elif is_peer_group:
                             # clear associated neighbor list in cache
                             self.__delete_pg_neighbors(vrf, key)
+                    elif nbr_action == 'recreate':
+                        # bgpd dropped the peer with its old remote-as: render the row again
+                        if is_peer_group:
+                            self.__delete_pg_neighbors(vrf, key)
+                        self.__delete_vrf_neighbor(vrf, key, data, is_peer_group)
+                        self.__apply_dep_vrf_table(vrf, table, key)
                     elif nbr_action == 'apply':
                         if is_peer_group:
                             self.__reapply_peer_group(vrf, key)
