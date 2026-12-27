@@ -360,31 +360,6 @@ def test_failed_replay_leaves_nothing_for_the_retry_to_double(run_cmd):
 
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
-def test_replay_reads_the_prefix_table_once_per_batch(run_cmd):
-    """P registrations must not cost P full PREFIX table reads.
-
-    get_table is a keys() scan plus one hgetall per row on the single listener
-    thread, so re-reading it per prefix-set is P x (N+1) round trips.
-    """
-    db = {
-        'PREFIX': {
-            ('PFS_A', '10', '10.1.0.0/16', 'exact'): {},
-            ('PFS_B', '10', '10.2.0.0/16', 'exact'): {},
-        },
-    }
-    daemon = make_daemon(run_cmd, db_tables=db)
-    daemon.bgp_message.put(('PFS_A', False, 'PREFIX_SET', {}))
-    daemon.bgp_message.put(('PFS_B', False, 'PREFIX_SET', {}))
-    daemon._BGPConfigDaemon__update_bgp([])
-
-    prefix_reads = [c for c in daemon.config_db.get_table.call_args_list
-                    if c[0][0] == 'PREFIX']
-    assert len(prefix_reads) == 1, prefix_reads
-    assert 'PFS_A' in daemon.prefix_set_list and 'PFS_B' in daemon.prefix_set_list
-
-
-@patch.dict('sys.modules', **mockmapping)
-@patch('frrcfgd.frrcfgd.g_run_command')
 def test_replay_skips_prefix_of_the_wrong_address_family(run_cmd):
     """A v6 prefix filed under a v4 set is skipped, not fatal to the replay."""
     db = {
@@ -432,6 +407,33 @@ def test_startup_cache_applies_both_defaults(run_cmd):
     assert len(pfx_list) == 1, list(map(str, pfx_list))
     assert str(pfx_list[0]) == 'seq 10 permit 10.3.0.0/16', str(pfx_list[0])
     assert daemon.prefix_set_list['PFS_EMPTY'].af == socket.AF_INET
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_rewriting_a_keys_only_row_loaded_at_startup_changes_nothing(run_cmd):
+    """A keys-only row present at startup is held once, however often it is written."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon, ExtConfigDBConnector
+
+    run_cmd.return_value = True
+    tables = {
+        'PREFIX_SET': {'PFS_BOOT': {'mode': 'IPv4'}},
+        'PREFIX': {('PFS_BOOT', '10', '10.3.0.0/16', 'exact'): {}},
+    }
+    with patch.object(ExtConfigDBConnector, 'get_table', create=True,
+                      side_effect=lambda table: tables.get(table, {})), \
+         patch.object(ExtConfigDBConnector, 'serialize_key', create=True,
+                      side_effect=lambda key: '|'.join(key) if isinstance(key, tuple) else key):
+        daemon = BGPConfigDaemon()
+
+    key = 'PFS_BOOT|10|10.3.0.0/16|exact'
+    assert handle(daemon, run_cmd, 'PREFIX', key, {}) == []
+    assert len(daemon.prefix_set_list['PFS_BOOT']) == 1
+
+    calls = handle(daemon, run_cmd, 'PREFIX', key, None)
+    assert calls == ['vtysh -c configure terminal '
+                     '-c no ip prefix-list PFS_BOOT seq 10 permit 10.3.0.0/16'], calls
+    assert len(daemon.prefix_set_list['PFS_BOOT']) == 0
 
 
 def restored_daemon(run_cmd, tables):

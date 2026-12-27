@@ -2668,8 +2668,11 @@ class BGPConfigDaemon:
         # Type-3 ES interfaces taking es-sys-mac from PORTCHANNEL -> the system_mac last used.
         self.evpn_es_pc_mac = {}
         self.table_data_cache = self.config_db.get_table_data([tbl for tbl, _ in self.table_handler_list])
-        # PREFIX rows read once per __update_bgp batch; see __batch_prefix_table.
-        self.batch_prefix_table = None
+        # Without the default here, rewriting a keys-only row would add it to
+        # prefix_set_list a second time.
+        for key, entry in self.table_data_cache.items():
+            if key.startswith(ExtConfigDBConnector.get_table_key('PREFIX', '')):
+                entry.setdefault('action', PREFIX_ACTION_DEFAULT)
         syslog.syslog(syslog.LOG_DEBUG, 'Init Cached DB data')
         for key, entry in self.table_data_cache.items():
             syslog.syslog(syslog.LOG_DEBUG, '  %-20s : %s' % (key, entry))
@@ -2882,20 +2885,6 @@ class BGPConfigDaemon:
     def __vrf_based_table(table_name):
         return table_name in BGPConfigDaemon.vrf_tables
 
-    def __batch_prefix_table(self):
-        """The PREFIX table, read at most once per __update_bgp batch.
-
-        __replay_prefixes runs on every prefix-set registration, and
-        ConfigDBConnector.get_table is a keys() scan plus one hgetall per row,
-        so reading it per registration costs P x (N+1) round trips on the single
-        listener thread.  A row written after the read still arrives as its own
-        keyspace event and is programmed on the ordinary path, so a batch-old
-        copy cannot lose one.
-        """
-        if self.batch_prefix_table is None:
-            self.batch_prefix_table = self.config_db.get_table('PREFIX')
-        return self.batch_prefix_table
-
     def __replay_prefixes(self, pfx_set_name):
         """Program prefixes already in CONFIG_DB for a just-registered prefix-set.
 
@@ -2907,7 +2896,7 @@ class BGPConfigDaemon:
         pfx_list = self.prefix_set_list.get(pfx_set_name, None)
         if pfx_list is None:
             return
-        for key, entry in self.__batch_prefix_table().items():
+        for key, entry in self.config_db.get_table('PREFIX').items():
             if len(key) == 4:
                 set_name, seq, ip_pfx, len_range = key
             elif len(key) == 3:
@@ -3089,9 +3078,6 @@ class BGPConfigDaemon:
         return cmd_suffix, None
 
     def __update_bgp(self, data_list):
-        # Dropped per batch so a registration later in the queue sees the rows
-        # written since the previous one.
-        self.batch_prefix_table = None
         while not self.bgp_message.empty():
             key, del_table, table, data = self.bgp_message.get()
             if table == 'STATIC_ROUTE' and len(key.split('|')) == 1:
