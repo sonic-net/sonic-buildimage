@@ -209,6 +209,7 @@ module sonic-copp {
 					type leafref {
 						path /port:sonic-port/port:PORT/port:PORT_LIST/port:name;
 					}
+					ordered-by user;
 					description
 						"Ports the traps do not apply to. Physical ports only.
 						PortChannel members are skipped. May be empty, so breakout
@@ -262,6 +263,7 @@ module sonic-copp {
 						enum bfdv6_micro;
 						enum neighbor_miss;
 					}
+					ordered-by user;
 					description
 						"Trap ids the rule covers, as named by copporch. A rule
 						without traps covers every trap.";
