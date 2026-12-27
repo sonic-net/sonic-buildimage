@@ -7,7 +7,7 @@ module sonic-gearbox-sensors {
     prefix stypes;
   }
 
-  description "GEARBOX SENSORs config yang Module for SONiC OS";
+  description "GEARBOX SENSORS configuration";
 
   revision 2026-08-17 {
     description "First Revision";

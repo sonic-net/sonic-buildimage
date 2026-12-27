@@ -16,7 +16,7 @@ module sonic-nexthop-tracking {
         "SONiC";
 
     description
-        "SONiC next-hop tracking (NHT) route resolution settings for zebra.";
+        "Next-hop tracking (NHT) route resolution settings for zebra.";
 
     revision 2026-12-08 {
         description
