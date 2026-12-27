@@ -83,7 +83,9 @@ class SysLogger:
             # tools importing a platform module) and while the database is down
             # at boot or reboot. Not a fault: the current level stays in effect.
             msg = f'Failed to refresh log configuration - {e}'
-            self.log_info(msg)
+            # Not log_info(): a subclass's log() may use attributes it sets only
+            # after this __init__.
+            self.logger.log(logging.INFO, msg)
             return False, msg
 
         try:
@@ -93,12 +95,17 @@ class SysLogger:
                 FIELD_LOG_OUTPUT: 'SYSLOG',
                 FIELD_REQUIRE_REFRESH: 'true'
             }
-            db.hmset(STATE_DB, f'{STATE_LOGGER_TABLE}|{self.log_identifier}', data)
+            key = f'{STATE_LOGGER_TABLE}|{self.log_identifier}'
+            # With Redis write protection, an unprivileged process sharing a
+            # daemon's identifier (e.g. a CLI tool importing a platform module)
+            # may only read, and a denied write is logged at ERR.
+            if db.get_all(STATE_DB, key) != data:
+                db.hmset(STATE_DB, key, data)
         except Exception as e:
             # Without this row, `config syslog level` does not
             # SIGHUP this process, so later level changes are silently ignored.
             msg = f'Failed to refresh log configuration - {e}'
-            self.log_error(msg)
+            self.logger.log(logging.ERROR, msg)
             return False, msg
         return True, ''
 

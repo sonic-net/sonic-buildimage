@@ -153,16 +153,14 @@ class TestSysLogger:
         mock_db.hmset = mock.MagicMock(side_effect=Exception('STATE_DB unavailable'))
         mock_connector.return_value = mock_db
         expected = 'Failed to refresh log configuration - STATE_DB unavailable'
-        with mock.patch.object(syslogger.SysLogger, 'log_error') as mock_log_error, \
-                mock.patch.object(syslogger.SysLogger, 'log_info') as mock_log_info:
+        with mock.patch('logging.Logger.log') as mock_log:
             log = syslogger.SysLogger(log_identifier='log3', enable_runtime_config=True)
-            mock_log_error.assert_called_once_with(expected)
+            mock_log.assert_called_once_with(logging.ERROR, expected)
             assert log.logger.level == logging.DEBUG
 
             # A later refresh (xcvrd calls this on SIGHUP) logs too
             assert log.update_log_level() == (False, expected)
-            assert mock_log_error.call_args_list == [mock.call(expected)] * 2
-            mock_log_info.assert_not_called()
+            assert mock_log.call_args_list == [mock.call(logging.ERROR, expected)] * 2
         assert log.logger.level == logging.DEBUG
 
     @pytest.mark.parametrize('failing_step', ['connector', 'connect', 'get'])
@@ -180,14 +178,45 @@ class TestSysLogger:
             mock_db.get = mock.MagicMock(side_effect=Exception(reason))
 
         expected = f'Failed to refresh log configuration - {reason}'
-        with mock.patch.object(syslogger.SysLogger, 'log_info') as mock_log_info, \
-                mock.patch.object(syslogger.SysLogger, 'log_error') as mock_log_error:
+        with mock.patch('logging.Logger.log') as mock_log:
             log = syslogger.SysLogger(log_identifier='log4', enable_runtime_config=True, log_level=logging.INFO)
-            mock_log_info.assert_called_once_with(expected)
+            mock_log.assert_called_once_with(logging.INFO, expected)
             assert log.logger.level == logging.INFO
 
             # A later refresh (xcvrd calls this on SIGHUP) logs too
             assert log.update_log_level() == (False, expected)
-            assert mock_log_info.call_args_list == [mock.call(expected)] * 2
-            mock_log_error.assert_not_called()
+            assert mock_log.call_args_list == [mock.call(logging.INFO, expected)] * 2
         mock_db.hmset.assert_not_called()
+
+    @mock.patch('swsscommon.swsscommon.SonicV2Connector')
+    def test_runtime_config_unchanged_row_is_not_written(self, mock_connector):
+        """A process that may only read STATE_DB does not attempt a write the daemon already made."""
+        mock_db = mock_connector.return_value
+        mock_db.get.return_value = 'DEBUG'
+        mock_db.get_all.return_value = {
+            'LOGLEVEL': 'DEBUG',
+            'LOGOUTPUT': 'SYSLOG',
+            'require_manual_refresh': 'true'
+        }
+        log = syslogger.SysLogger(log_identifier='log5', enable_runtime_config=True)
+        assert log.logger.level == logging.DEBUG
+        assert mock_db.connect.call_args_list == [
+            mock.call('CONFIG_DB', retry_on=False), mock.call('STATE_DB', retry_on=False)]
+        mock_db.hmset.assert_not_called()
+
+        mock_db.get.return_value = 'INFO'
+        assert log.update_log_level() == (True, '')
+        mock_db.hmset.assert_called_once()
+
+    @mock.patch('swsscommon.swsscommon.SonicV2Connector', side_effect=RuntimeError('Redis unavailable'))
+    def test_runtime_config_failure_with_subclass_log(self, mock_connector):
+        """A failed refresh during __init__ does not call a log() that needs the subclass's own state."""
+        class PrefixLogger(syslogger.SysLogger):
+            def __init__(self):
+                super().__init__(log_identifier='log6', enable_runtime_config=True)
+                self.prefix = 'prefix'
+
+            def log(self, priority, msg, also_print_to_console=False):
+                super().log(priority, f'{self.prefix}: {msg}', also_print_to_console)
+
+        PrefixLogger()
