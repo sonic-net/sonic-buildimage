@@ -1829,7 +1829,7 @@ SONIC_INSTALLER_IMAGE_DEBS = $(INITRAMFS_TOOLS) \
         $(if $(findstring y,$(INCLUDE_FIPS)),$(SYMCRYPT_OPENSSL)) \
         $(if $(findstring amd64,$(CONFIGURED_ARCH)),$(RASDAEMON)) \
         $(FIPS_BASEIMAGE_INSTALLERS) \
-        $(if $(filter grub,$(TARGET_BOOTLOADER)),$(GRUB2_COMMON))
+        $(if $(filter grub dev prod,$(TARGET_BOOTLOADER) $(subst ",,$(SECURE_UPGRADE_MODE))),$(GRUB2_COMMON))
 
 # targets for building installers with base image
 $(addprefix $(TARGET_PATH)/, $(SONIC_INSTALLERS)) : private export PASSWORD := $(PASSWORD)

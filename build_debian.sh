@@ -875,8 +875,9 @@ if [[ $SECURE_UPGRADE_MODE == 'dev' || $SECURE_UPGRADE_MODE == "prod" ]]; then
     echo "Secure Boot support build stage: Starting .."
 
 	[ -n "$GRUB2_VERSION" ] || { echo "Error: GRUB2_VERSION is not set"; exit 1; }
-	sudo cp $debs_path/grub-efi*$grub_deb_suffix $FILESYSTEM_ROOT
-	basename_deb_packages=$(basename -a $debs_path/grub-efi*$grub_deb_suffix | sed 's,^,./,')
+	# An image without grub as its bootloader has no grub-common or grub2-common yet, and grub-efi needs this version.
+	sudo cp $debs_path/{grub-common,grub2-common,grub-efi*}$grub_deb_suffix $FILESYSTEM_ROOT
+	basename_deb_packages=$(basename -a $debs_path/{grub-common,grub2-common,grub-efi*}$grub_deb_suffix | sed 's,^,./,')
 	sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt -y --allow-downgrades install $basename_deb_packages
 	( cd $FILESYSTEM_ROOT; sudo rm -f $basename_deb_packages )
 
