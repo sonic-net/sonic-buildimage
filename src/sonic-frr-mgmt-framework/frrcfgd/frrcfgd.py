@@ -2971,19 +2971,18 @@ class BGPConfigDaemon:
 
     @staticmethod
     def __nbr_impl_action(data, peer, is_pg):
-        if is_pg:
-            chk_attrs = ['asn', 'peer_type']
-        elif BGPConfigDaemon.__peer_is_ip(peer):
-            chk_attrs = ['asn', 'peer_type', 'peer_group_name']
-        else:
-            chk_attrs = ['peer_group_name']
-        ops = {data[attr].op for attr in chk_attrs if attr in data}
+        attrs = ['asn', 'peer_type'] if is_pg else ['asn', 'peer_type', 'peer_group_name']
+        ops = {data[attr].op for attr in attrs if attr in data}
         if CachedDataWithOp.OP_DELETE in ops:
-            # 'no neighbor X remote-as' and 'no neighbor X peer-group' both make bgpd drop
-            # the peer: if the row still names a remote-as, type or group, render it again
-            keep_attrs = ['asn', 'peer_type'] if is_pg else ['asn', 'peer_type', 'peer_group_name']
-            kept = {data[attr].op for attr in keep_attrs if attr in data} - {CachedDataWithOp.OP_DELETE}
-            return 'recreate' if kept else 'delete'
+            # 'no neighbor X remote-as' and 'no neighbor X peer-group' make bgpd drop the peer,
+            # or leave an interface peer without a remote-as: if the row still names a
+            # remote-as, type or group, create it again
+            if ops != {CachedDataWithOp.OP_DELETE}:
+                return 'recreate'
+            if not is_pg and not BGPConfigDaemon.__peer_is_ip(peer) and 'peer_group_name' not in data:
+                # bgpd keeps an interface peer that only lost its remote-as
+                return None
+            return 'delete'
         if CachedDataWithOp.OP_ADD in ops:
             return 'apply'
         return None
@@ -3290,9 +3289,18 @@ class BGPConfigDaemon:
                             # clear associated neighbor list in cache
                             self.__delete_pg_neighbors(vrf, key)
                     elif nbr_action == 'recreate':
-                        # bgpd dropped the peer with its old remote-as: render the row again
+                        # the peer is gone, or useless without its remote-as: render the row again
                         if is_peer_group:
                             self.__delete_pg_neighbors(vrf, key)
+                        elif (not self.__peer_is_ip(key) and
+                              not ('peer_group_name' in data and data['peer_group_name'].op == CachedDataWithOp.OP_DELETE)):
+                            # 'no neighbor X remote-as' keeps an interface peer, and binding it again to
+                            # the group it is already in does not restore the group's remote-as: drop it
+                            command = ['vtysh', '-c', 'configure terminal',
+                                       '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
+                                       '-c', 'no neighbor {}'.format(key)]
+                            if not self.__run_command(table, command):
+                                syslog.syslog(syslog.LOG_ERR, 'failed to delete VRF %s bgp neighbor %s' % (vrf, key))
                         self.__delete_vrf_neighbor(vrf, key, data, is_peer_group)
                         self.__apply_dep_vrf_table(vrf, table, key)
                     elif nbr_action == 'apply':

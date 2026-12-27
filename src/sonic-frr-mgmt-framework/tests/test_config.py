@@ -1538,11 +1538,16 @@ def test_peer_drop_recreates_remaining_row(run_cmd):
             ('10.0.0.1', {'asn': '300', 'peer_group_name': 'PG1'}, {'peer_group_name': 'PG1'},
              ['neighbor 10.0.0.1 peer-group PG1']),
             ('Ethernet0', {'peer_group_name': 'PG1'}, {'peer_type': 'external'},
-             ['neighbor Ethernet0 interface', 'neighbor Ethernet0 remote-as external'])]:
+             ['neighbor Ethernet0 interface', 'neighbor Ethernet0 remote-as external']),
+            ('Ethernet0', {'asn': '300'}, {'peer_type': 'external'},
+             ['no neighbor Ethernet0', 'neighbor Ethernet0 interface', 'neighbor Ethernet0 remote-as external']),
+            ('Ethernet0', {'asn': '300', 'peer_group_name': 'PG1'}, {'peer_group_name': 'PG1'},
+             ['no neighbor Ethernet0', 'neighbor Ethernet0 interface', 'neighbor Ethernet0 peer-group PG1'])]:
         run_cmd.reset_mock()
         daemon = _make_daemon()
         old_row, new_row = dict(old, local_addr='1.1.1.1'), dict(new, local_addr='1.1.1.1')
-        db = {'BGP_NEIGHBOR': {('default', peer): old_row}}
+        db = {'BGP_NEIGHBOR': {('default', peer): old_row},
+              'BGP_NEIGHBOR_AF': {('default', peer, 'ipv4_unicast'): {'admin_status': 'true'}}}
         _fake_config_db(daemon, db)
         _seed_bgp_asn(daemon, '100')
         _handler(daemon, 'BGP_PEER_GROUP')('BGP_PEER_GROUP', 'default|PG1', {'asn': '200'})
@@ -1553,8 +1558,10 @@ def test_peer_drop_recreates_remaining_row(run_cmd):
         db['BGP_NEIGHBOR'][('default', peer)] = new_row
         nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, dict(new_row))
         lines = _collect_vtysh_lines(run_cmd)
-        for line in expect + ['neighbor {} update-source 1.1.1.1'.format(peer)]:
+        for line in expect + ['neighbor {} update-source 1.1.1.1'.format(peer),
+                              'neighbor {} activate'.format(peer)]:
             assert line in lines, (peer, old, new, lines)
+        assert [line for line in lines if line in expect][-len(expect):] == expect, (peer, old, new, lines)
         assert daemon.table_data_cache['BGP_NEIGHBOR&&default|' + peer] == new_row, (peer, old)
 
 
