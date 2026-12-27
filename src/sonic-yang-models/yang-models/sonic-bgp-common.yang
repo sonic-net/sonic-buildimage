@@ -48,6 +48,11 @@ module sonic-bgp-common {
     description
         "SONIC BGP common YANG attributes for Neighbors and Peer group";
 
+    revision 2026-12-27 {
+        description
+            "Add the bgp_afi_safi typedef and use it for the afi_safi list keys.";
+    }
+
     revision 2026-11-19 {
         description
             "local_addr names a VLAN by leafref to VLAN, so it cannot name a VLAN that does not
@@ -63,6 +68,24 @@ module sonic-bgp-common {
     revision 2021-02-26 {
         description
             "Initial revision.";
+    }
+
+    typedef bgp_afi_safi {
+        type enumeration {
+            enum ipv4_unicast {
+                description "IPv4 unicast address family";
+            }
+            enum ipv6_unicast {
+                description "IPv6 unicast address family";
+            }
+            enum l2vpn_evpn {
+                description "L2VPN EVPN address family";
+            }
+        }
+        description
+            "Address family identifier and subsequent address family identifier, as stored
+             in CONFIG_DB. The underscore-separated form is canonical; hyphenated spellings
+             such as 'ipv4-unicast' are not valid.";
     }
 
     typedef bgp_peer_type {
@@ -349,7 +372,7 @@ module sonic-bgp-common {
     grouping sonic-bgp-cmn-af {
 
         leaf afi_safi {
-            type string;
+            type bgp_afi_safi;
             description "Address family";
         }
 
