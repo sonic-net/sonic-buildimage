@@ -206,6 +206,51 @@ class HftValidationTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "inherit the selected parent's layers"):
                         standalone.verify_full_parent(directory, {"image": HFT}, variant, "unused")
 
+    def test_runtime_only_rejects_each_hft_debug_policy_path(self):
+        required = json.loads((OWNER / "debug_source_paths.json").read_bytes())["packages"]["openssh-client"]["required_paths"]
+        self.assertTrue(required)
+        symbols = "usr/lib/debug/.build-id/aa/bb.debug"
+        native = {"usr/bin/countersyncd": NATIVE}
+        # No debug owner inventory exists when the companion is disabled.
+        for source_native in (native, {}):
+            probe.verify_debug_separation(HFT, "runtime", source_native, {}, set(native))
+            for path in required:
+                with self.subTest(path=path, native=bool(source_native)):
+                    with self.assertRaisesRegex(ValueError, "runtime contains debug-only files") as error:
+                        probe.verify_debug_separation(HFT, "runtime", source_native, {}, {*native, path})
+                    self.assertIn(path, str(error.exception))
+        with self.assertRaisesRegex(ValueError, "runtime contains debug-only files"):
+            probe.verify_debug_separation(HFT, "runtime", native, {}, {*native, symbols})
+
+    def test_runtime_only_reads_the_owner_policy_instead_of_fixed_paths(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            policy_file = root / "dockers/docker-hft/debug_source_paths.json"
+            policy_file.parent.mkdir(parents=True)
+            declared = "usr/libexec/hft-debug-only-fixture"
+            policy_file.write_text(json.dumps({"packages": {"openssh-client": {"required_paths": [declared]}}}))
+            with patch.object(probe, "ROOT", root):
+                probe.verify_debug_separation(HFT, "runtime", {}, {}, {"usr/bin/countersyncd"})
+                with self.assertRaisesRegex(ValueError, declared):
+                    probe.verify_debug_separation(HFT, "runtime", {}, {}, {declared})
+                policy_file.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    probe.verify_debug_separation(HFT, "runtime", {}, {}, set())
+
+    def test_paired_debug_keeps_complete_owner_inventory_checks(self):
+        required = json.loads((OWNER / "debug_source_paths.json").read_bytes())["packages"]["openssh-client"]["required_paths"]
+        symbols = "usr/lib/debug/.build-id/aa/bb.debug"
+        extra_owner_path = "usr/libexec/openssh-owner-fixture"
+        owners = {"all-debug.tar": {symbols: {}}, "openssh.source.tar": [*required, extra_owner_path]}
+        native = {"usr/bin/countersyncd": NATIVE}
+        # Paired mode must continue using the complete selected owner inventory,
+        # not replace it with the runtime-only required-path subset.
+        with tempfile.TemporaryDirectory() as temporary, patch.object(probe, "ROOT", Path(temporary)):
+            probe.verify_debug_separation(HFT, "debug", native, owners, set(native))
+            for path in (symbols, *required, extra_owner_path):
+                with self.subTest(path=path), self.assertRaisesRegex(ValueError, "runtime contains debug-only files"):
+                    probe.verify_debug_separation(HFT, "debug", native, owners, {*native, path})
+
     def test_debug_payload_is_not_allowed_in_runtime(self):
         symbols = "usr/lib/debug/.build-id/aa/bb.debug"
         native = {"usr/bin/countersyncd": NATIVE}
