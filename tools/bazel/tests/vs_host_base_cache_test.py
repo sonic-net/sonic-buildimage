@@ -57,7 +57,8 @@ class VsHostBaseCacheTest(unittest.TestCase):
         for name in (MODULES, "files/initramfs-tools/arista-convertfs", "files/initramfs-tools/union-mount",
                      "target/versions/default/versions-mirror", "src/sonic-build-hooks/buildinfo/config/buildinfo.config",
                      "src/sonic-build-hooks/buildinfo/sonic-build-hooks_1.0_all.deb", DEBS / KERNEL,
-                     DEBS / INITRAMFS, DEBS / "initramfs-tools-core_0.148_all.deb"):
+                     DEBS / INITRAMFS, DEBS / "initramfs-tools-core_0.148_all.deb",
+                     *(DEBS / f"{name}_2.14-5_amd64.deb" for name in host.GRUB_DEBS)):
             put(self.repo, name, "fixture\n")
         put(self.repo, "src/sonic-build-hooks/buildinfo/config/buildinfo.config", "export DISTRO=trixie\n")
         put(self.repo, MODULES, "squashfs\noverlay\n")
@@ -84,6 +85,7 @@ echo base-files=1 > target/versions/host-base-image/versions-deb-trixie-amd64
             RFS_SQUASHFS_NAME="sonic-vs.bin__vs__rfs.squashfs", RFS_SPLIT_FIRST_STAGE="y",
             RFS_SPLIT_LAST_STAGE="n", USERNAME="admin", debs_path=str(DEBS), kversion="6.12.41+deb13-sonic-amd64",
             linux_kernel=str(DEBS / KERNEL), initramfs_tools=str(DEBS / INITRAMFS),
+            GRUB2_VERSION="2.14-5",
             sonicadmin_user="admin", sonic_asic_platform="vs", image_type="onie", MIRROR_SNAPSHOT="y",
             BUILD_SNAPSHOT_URL="http://packages.trafficmanager.net/snapshot",
             BUILD_PUBLIC_URL="https://packages.trafficmanager.net/public",
@@ -102,6 +104,11 @@ echo base-files=1 > target/versions/host-base-image/versions-deb-trixie-amd64
         (self.repo / DEBS / KERNEL).write_bytes(b"changed package, same filename")
         self.assertNotEqual(identity(), original)
         (self.repo / DEBS / KERNEL).write_text("fixture\n")
+        self.assertEqual(identity(), original)
+        grub = self.repo / DEBS / "grub-efi-amd64-bin_2.14-5_amd64.deb"
+        grub.write_bytes(b"changed grub patch, same version")
+        self.assertNotEqual(identity(), original)
+        grub.write_text("fixture\n")
         self.assertEqual(identity(), original)
         self.assertNotEqual(host.inputs(self.repo, self.config, "sha256:" + "b" * 64), original)
         put(self.repo, "target/versions/default/versions-mirror", "different snapshot\n")

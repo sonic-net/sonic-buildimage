@@ -502,6 +502,7 @@ RFS_DEP_FILES := dockers/docker-base-trixie/reserve-redis-identity.sh $(wildcard
 		scripts/installer_rootfs_handoff.py scripts/image_timing.py) \
 	scripts/validate_sonic_version.py scripts/installer_step_timing.py \
 	$(addprefix $(IMAGE_DISTRO_DEBS_PATH)/,$(INITRAMFS_TOOLS) $(LINUX_KERNEL)) \
+	$(if $(filter grub,$(TARGET_BOOTLOADER)),rules/grub2.mk $(shell git ls-files src/grub2)) \
 	$(shell git ls-files files/initramfs-tools) \
 	$(shell git ls-files files/image_config) \
 	$(shell git ls-files files/apparmor) \
