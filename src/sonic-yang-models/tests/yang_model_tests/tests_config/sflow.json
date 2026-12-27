@@ -322,5 +322,209 @@
                 }
             }
         }
+    },
+    "SFLOW_TEST_UP_WITH_PORT_MIRROR_SAMPLE_UP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet0",
+                        "lanes": "65",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-mirror-session:sonic-mirror-session": {
+            "sonic-mirror-session:MIRROR_SESSION": {
+                "MIRROR_SESSION_LIST": [
+                    {
+                        "name": "export1",
+                        "type": "ERSPAN"
+                    }
+                ]
+            },
+            "sonic-mirror-session:PORT_MIRROR_SAMPLE": {
+                "PORT_MIRROR_SAMPLE_LIST": [
+                    {
+                        "port": "Ethernet0",
+                        "direction": "rx",
+                        "mirror_session": "export1",
+                        "sample_rate": "5000",
+                        "admin_state": "up"
+                    }
+                ]
+            }
+        },
+        "sonic-sflow:sonic-sflow": {
+            "sonic-sflow:SFLOW": {
+                "global": {
+                    "admin_state": "up"
+                }
+            }
+        }
+    },
+    "SFLOW_TEST_UP_WITH_PORT_MIRROR_SAMPLE_DOWN": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet0",
+                        "lanes": "65",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-mirror-session:sonic-mirror-session": {
+            "sonic-mirror-session:MIRROR_SESSION": {
+                "MIRROR_SESSION_LIST": [
+                    {
+                        "name": "export1",
+                        "type": "ERSPAN"
+                    }
+                ]
+            },
+            "sonic-mirror-session:PORT_MIRROR_SAMPLE": {
+                "PORT_MIRROR_SAMPLE_LIST": [
+                    {
+                        "port": "Ethernet0",
+                        "direction": "rx",
+                        "mirror_session": "export1",
+                        "sample_rate": "5000",
+                        "admin_state": "down"
+                    }
+                ]
+            }
+        },
+        "sonic-sflow:sonic-sflow": {
+            "sonic-sflow:SFLOW": {
+                "global": {
+                    "admin_state": "up"
+                }
+            }
+        }
+    },
+    "SFLOW_TEST_UP_WITH_PORT_MIRROR_SAMPLE_DEFAULT_ADMIN_STATE": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet0",
+                        "lanes": "65",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-mirror-session:sonic-mirror-session": {
+            "sonic-mirror-session:MIRROR_SESSION": {
+                "MIRROR_SESSION_LIST": [
+                    {
+                        "name": "export1",
+                        "type": "ERSPAN"
+                    }
+                ]
+            },
+            "sonic-mirror-session:PORT_MIRROR_SAMPLE": {
+                "PORT_MIRROR_SAMPLE_LIST": [
+                    {
+                        "port": "Ethernet0",
+                        "direction": "rx",
+                        "mirror_session": "export1",
+                        "sample_rate": "5000"
+                    }
+                ]
+            }
+        },
+        "sonic-sflow:sonic-sflow": {
+            "sonic-sflow:SFLOW": {
+                "global": {
+                    "admin_state": "up"
+                }
+            }
+        }
+    },
+    "SFLOW_TEST_DOWN_WITH_PORT_MIRROR_SAMPLE_UP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet0",
+                        "lanes": "65",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-mirror-session:sonic-mirror-session": {
+            "sonic-mirror-session:MIRROR_SESSION": {
+                "MIRROR_SESSION_LIST": [
+                    {
+                        "name": "export1",
+                        "type": "ERSPAN"
+                    }
+                ]
+            },
+            "sonic-mirror-session:PORT_MIRROR_SAMPLE": {
+                "PORT_MIRROR_SAMPLE_LIST": [
+                    {
+                        "port": "Ethernet0",
+                        "direction": "rx",
+                        "mirror_session": "export1",
+                        "sample_rate": "5000",
+                        "admin_state": "up"
+                    }
+                ]
+            }
+        },
+        "sonic-sflow:sonic-sflow": {
+            "sonic-sflow:SFLOW": {
+                "global": {
+                    "admin_state": "down"
+                }
+            }
+        }
+    },
+    "SFLOW_TEST_DEFAULT_ADMIN_STATE_WITH_PORT_MIRROR_SAMPLE_UP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet0",
+                        "lanes": "65",
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-mirror-session:sonic-mirror-session": {
+            "sonic-mirror-session:MIRROR_SESSION": {
+                "MIRROR_SESSION_LIST": [
+                    {
+                        "name": "export1",
+                        "type": "ERSPAN"
+                    }
+                ]
+            },
+            "sonic-mirror-session:PORT_MIRROR_SAMPLE": {
+                "PORT_MIRROR_SAMPLE_LIST": [
+                    {
+                        "port": "Ethernet0",
+                        "direction": "rx",
+                        "mirror_session": "export1",
+                        "sample_rate": "5000",
+                        "admin_state": "up"
+                    }
+                ]
+            }
+        },
+        "sonic-sflow:sonic-sflow": {
+            "sonic-sflow:SFLOW": {
+                "global": {
+                    "polling_interval": "20"
+                }
+            }
+        }
     }
 }
