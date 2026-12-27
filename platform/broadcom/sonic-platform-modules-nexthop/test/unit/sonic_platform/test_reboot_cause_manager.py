@@ -2,6 +2,9 @@
 
 import dataclasses
 import datetime
+import os
+import time
+
 import pytest
 import sys
 
@@ -1268,3 +1271,155 @@ class TestRebootCauseManager:
                     chassis_reboot_cause_category="REBOOT_CAUSE_POWER_LOSS",
                 ),
             ]
+
+
+class TestSwCauseTimeZone:
+    """The SW cause time is stamped by `date` in the zone the system had at that moment."""
+
+    # POSIX TZ strings, so the tests need no zoneinfo database.
+    UTC_ZONE = "UTC0"
+    INDIA = "IST-5:30"
+
+    @pytest.fixture
+    def system_zone(self, monkeypatch):
+        def set_zone(zone):
+            monkeypatch.setenv("TZ", zone)
+            time.tzset()
+
+        yield set_zone
+        monkeypatch.undo()
+        time.tzset()
+
+    @pytest.fixture
+    def real_dateutil(self, reboot_cause_manager_module, monkeypatch):
+        """Replaces the unit tests' stand-in parser, which knows no zone but UTC, with dateutil's."""
+        monkeypatch.delitem(sys.modules, "dateutil", raising=False)
+        monkeypatch.delitem(sys.modules, "dateutil.parser", raising=False)
+        monkeypatch.setattr(reboot_cause_manager_module, "parser", pytest.importorskip("dateutil.parser"))
+
+    @pytest.mark.parametrize(
+        "zone, text",
+        [
+            pytest.param(UTC_ZONE, "Tue Dec 22 05:20:00 PM UTC 2026", id="utc"),
+            pytest.param(INDIA, "Tue Dec 22 10:50:00 PM IST 2026", id="system"),
+            pytest.param(UTC_ZONE, "Tue Dec 22 09:20:00 PM +04 2026", id="numeric"),
+        ],
+    )
+    def test_time_in_a_zone_dateutil_resolves_is_converted_to_utc(
+        self, reboot_cause_manager_module, real_dateutil, system_zone, zone, text
+    ):
+        system_zone(zone)
+
+        timestamp = reboot_cause_manager_module.parse_timestamp(text)
+
+        assert timestamp == datetime.datetime(2026, 12, 22, 17, 20, tzinfo=datetime.timezone.utc)
+        assert timestamp.tzinfo is datetime.timezone.utc
+
+    @pytest.mark.parametrize("parser", ["stand-in", "dateutil"])
+    @pytest.mark.parametrize(
+        "zone, text, written_at, expected",
+        [
+            pytest.param(
+                UTC_ZONE, "Tue Dec 22 10:50:00 PM IST 2026", datetime.datetime(2026, 12, 22, 17, 20, 4, 900000, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2026, 12, 22, 17, 20, 4, tzinfo=datetime.timezone.utc), id="east-of-utc-whole-seconds",
+            ),
+            pytest.param(
+                INDIA, "Tue Dec 22 09:20:00 AM PST 2026", datetime.datetime(2026, 12, 22, 17, 20, 4, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2026, 12, 22, 17, 20, 4, tzinfo=datetime.timezone.utc), id="west-of-utc",
+            ),
+            pytest.param(
+                UTC_ZONE, "Tue Dec 22 10:50:00 PM IST 2026", None,
+                datetime.datetime(2026, 12, 22, 22, 50, tzinfo=datetime.timezone.utc), id="write-time-unknown",
+            ),
+            pytest.param(
+                UTC_ZONE, "Tue Dec 22 10:50:00 PM IST 2026", datetime.datetime(2026, 12, 25, 1, 2, 3, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2026, 12, 22, 22, 50, tzinfo=datetime.timezone.utc), id="written-days-later",
+            ),
+        ],
+    )
+    def test_time_in_a_zone_dateutil_cannot_resolve_is_the_write_time_else_taken_as_utc(
+        self, reboot_cause_manager_module, request, system_zone, parser, zone, text, written_at, expected
+    ):
+        if parser == "dateutil":
+            request.getfixturevalue("real_dateutil")
+        system_zone(zone)
+
+        timestamp = reboot_cause_manager_module.parse_timestamp(text, written_at)
+
+        assert timestamp == expected
+        assert timestamp.tzinfo is datetime.timezone.utc
+
+    @pytest.mark.parametrize("cycle_after_write_s", [1, 100], ids=["1s-later", "100s-later"])
+    def test_sw_reboot_timed_by_its_write_absorbs_its_power_cycle(
+        self, reboot_cause_manager_module, system_zone, cycle_after_write_s
+    ):
+        rcm = reboot_cause_manager_module
+        system_zone(self.UTC_ZONE)
+        written_at = datetime.datetime(2026, 12, 22, 17, 20, 7, 900000, tzinfo=datetime.timezone.utc)  # 7 s after the stamp
+        sw = rcm.RebootCause(
+            type=rcm.RebootCause.Type.SOFTWARE, source="SW",
+            timestamp=rcm.parse_timestamp("Tue Dec 22 10:50:00 PM IST 2026", written_at), cause="reboot",
+            description="reboot", chassis_reboot_cause_category="REBOOT_CAUSE_NON_HARDWARE",
+        )
+        cycle = rcm.RebootCause(
+            type=rcm.RebootCause.Type.HARDWARE, source="dpm",
+            timestamp=written_at.replace(microsecond=0) + datetime.timedelta(seconds=cycle_after_write_s), cause="CYCLE",
+            description="CYCLE_DESC", chassis_reboot_cause_category="REBOOT_CAUSE_HARDWARE_OTHER",
+        )
+
+        assert rcm.squash_sw_and_hw_causes(rcm.merge_sw_and_hw_causes(sw, [cycle])) == [sw]
+
+    @pytest.mark.parametrize(
+        "written_at, logged, not_logged, message",
+        [
+            (datetime.datetime(2026, 12, 22, 17, 20, 4, tzinfo=datetime.timezone.utc), "log_notice", "log_warning", "2026-12-22 17:20:04 UTC"),
+            (None, "log_warning", "log_notice", "taking it as UTC"),
+        ],
+        ids=["write-time", "taken-as-utc"],
+    )
+    def test_how_the_zone_was_settled_is_logged(
+        self, reboot_cause_manager_module, system_zone, written_at, logged, not_logged, message
+    ):
+        system_zone(self.UTC_ZONE)
+        logger = reboot_cause_manager_module.logger
+
+        with (
+            patch.object(logger, logged, create=True) as log,
+            patch.object(logger, not_logged, create=True) as other_log,
+        ):
+            reboot_cause_manager_module.parse_timestamp("Tue Dec 22 09:20:00 AM PST 2026", written_at)
+
+        other_log.assert_not_called()
+        log.assert_called_once()
+        assert message in log.call_args.args[0]
+
+    @pytest.mark.parametrize("text", ["not a time", "0001-01-01T00:00:00+05:30"], ids=["unparsable", "out-of-range"])
+    def test_time_that_cannot_be_given_in_utc_is_unknown(self, reboot_cause_manager_module, text):
+        assert (
+            reboot_cause_manager_module.parse_timestamp(text, datetime.datetime(2026, 12, 22, tzinfo=datetime.timezone.utc))
+            == reboot_cause_manager_module.UNKNOWN_TIMESTAMP
+        )
+
+    @pytest.mark.parametrize(
+        "sw_cause",
+        [
+            "User issued 'reboot' command [User: admin, Time: Tue Dec 22 10:50:00 PM IST 2026]",
+            "Kernel Panic [Time: Tue Dec 22 10:50:00 PM IST 2026]",
+        ],
+        ids=["reboot", "kernel-panic"],
+    )
+    def test_sw_cause_stamped_in_another_zone_is_read_in_utc(
+        self, reboot_cause_manager_module, system_zone, sw_cause
+    ):
+        # Given a cause stamped in IST and decoded after the system came up in UTC
+        with temp_file(content=sw_cause) as sw_reboot_cause_filepath:
+            written_at = datetime.datetime(2026, 12, 22, 17, 20, 3, tzinfo=datetime.timezone.utc).timestamp()
+            os.utime(sw_reboot_cause_filepath, (written_at, written_at))
+            pddf_plugin_data = {"REBOOT_CAUSE": {"reboot_cause_file": sw_reboot_cause_filepath}}
+            reboot_cause_manager = reboot_cause_manager_module.RebootCauseManager({}, pddf_plugin_data)
+            system_zone(self.UTC_ZONE)
+
+            sw_cause_read = reboot_cause_manager.summarize_reboot_causes()[0]
+
+        assert sw_cause_read.timestamp == datetime.datetime(2026, 12, 22, 17, 20, 3, tzinfo=datetime.timezone.utc)
+        assert reboot_cause_manager_module.timestamp_as_string(sw_cause_read.timestamp) == "2026-12-22 17:20:03 UTC"
