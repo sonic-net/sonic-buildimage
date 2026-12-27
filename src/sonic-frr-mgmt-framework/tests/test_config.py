@@ -1437,12 +1437,12 @@ def _fake_config_db(daemon, db):
 class _FakeBgpd:
     """Fails 'neighbor <peer> peer-group <pg>' as bgpd does when <pg> does not exist,
     when the peer is in another group, or when neither the peer nor the group has a remote-as.
-    Fails 'no neighbor <pg>' while <pg> has a listen range."""
+    Fails 'no neighbor <pg>' while <pg> has a listen range, and a listen range that is in another group."""
     def __init__(self):
         self.groups = set()
         self.remote_as = set()
         self.members = {}
-        self.listen_groups = set()
+        self.listen_ranges = {}
 
     def __call__(self, table, argv, *args, **kwargs):
         cmd = argv[-1].strip() if isinstance(argv, list) else ''
@@ -1457,14 +1457,18 @@ class _FakeBgpd:
         elif len(words) == 4 and words[0] == 'neighbor' and words[2] == 'remote-as':
             self.remote_as.add(words[1])
         elif len(words) == 3 and words[:2] == ['no', 'neighbor']:
-            if words[2] in self.listen_groups:
+            if words[2] in self.listen_ranges.values():
                 return False
             self.remote_as.discard(words[2])
             self.members = {nbr: pg for nbr, pg in self.members.items() if words[2] not in (nbr, pg)}
         elif words[:2] == ['no', 'neighbor'] and words[3] == 'remote-as':
             self.remote_as.discard(words[2])
         elif words[:3] == ['bgp', 'listen', 'range']:
-            self.listen_groups.add(words[5])
+            return words[5] in self.groups and self.listen_ranges.setdefault(words[3], words[5]) == words[5]
+        elif words[:4] == ['no', 'bgp', 'listen', 'range']:
+            if self.listen_ranges.get(words[4]) != words[6]:
+                return False
+            del self.listen_ranges[words[4]]
         return True
 
 
@@ -1645,6 +1649,64 @@ def test_peer_group_change_after_old_group_change(run_cmd, peer, pg1):
     pg_hdlr('BGP_PEER_GROUP', 'default|PG2', {'asn': '300'})
     nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, dict(new_row))
     assert bgpd.members == {peer: 'PG2'}, _collect_vtysh_lines(run_cmd)
+
+
+@pytest.mark.parametrize('peer', ['10.0.0.1', 'Ethernet0'])
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_peer_group_removal_after_group_lost_remote_as(run_cmd, peer):
+    """bgpd keeps the members of a group that loses its remote-as, so a neighbor that then
+    leaves the group must be deleted and rendered again."""
+    bgpd = run_cmd.side_effect = _FakeBgpd()
+    daemon = _make_daemon()
+    db = {'BGP_NEIGHBOR': {('default', peer): {'asn': '300'}},
+          'BGP_NEIGHBOR_AF': {('default', peer, 'ipv4_unicast'): {'admin_status': 'true'}}}
+    _fake_config_db(daemon, db)
+    _seed_bgp_asn(daemon, '100')
+    pg_hdlr, nbr_hdlr = _handler(daemon, 'BGP_PEER_GROUP'), _handler(daemon, 'BGP_NEIGHBOR')
+    pg_hdlr('BGP_PEER_GROUP', 'default|PG1', {'asn': '200'})
+    nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, {'asn': '300', 'peer_group_name': 'PG1'})
+    pg_hdlr('BGP_PEER_GROUP', 'default|PG1', {'local_addr': '2.2.2.2'})
+    assert bgpd.members == {peer: 'PG1'}
+
+    run_cmd.reset_mock()
+    nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, {'asn': '300'})
+    lines = _collect_vtysh_lines(run_cmd)
+    assert bgpd.members == {}, lines
+    lines = lines[lines.index('no neighbor ' + peer):]
+    assert 'neighbor {} remote-as 300'.format(peer) in lines, lines
+    assert 'neighbor {} activate'.format(peer) in lines, lines
+
+
+@pytest.mark.parametrize('first', ['group exists', 'range', 'group'])
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_listen_range_peer_group_change(run_cmd, first):
+    """bgpd refuses a listen range that is in another peer-group, so it must be removed from the
+    old one, whichever of the new group and the range frrcfgd sees first."""
+    bgpd = run_cmd.side_effect = _FakeBgpd()
+    daemon = _make_daemon()
+    db = {}
+    _fake_config_db(daemon, db)
+    _seed_bgp_asn(daemon, '100')
+    pg_hdlr = _handler(daemon, 'BGP_PEER_GROUP')
+    set_range = lambda pg: _handler(daemon, 'BGP_GLOBALS_LISTEN_PREFIX')(
+        'BGP_GLOBALS_LISTEN_PREFIX', 'default|10.9.0.0/24', {'peer_group': pg})
+    pg_hdlr('BGP_PEER_GROUP', 'default|PG1', {'asn': '200'})
+    set_range('PG1')
+    assert bgpd.listen_ranges == {'10.9.0.0/24': 'PG1'}
+
+    events = [lambda: pg_hdlr('BGP_PEER_GROUP', 'default|PG2', {'asn': '300'}), lambda: set_range('PG2')]
+    if first == 'group exists':
+        events.pop(0)()
+    elif first == 'range':
+        events.reverse()
+    db['BGP_GLOBALS_LISTEN_PREFIX'] = {('default', '10.9.0.0/24'): {'peer_group': 'PG2'}}
+    for event in events:
+        event()
+    assert bgpd.listen_ranges == {'10.9.0.0/24': 'PG2'}, _collect_vtysh_lines(run_cmd)
+    set_range('PG1')
+    assert bgpd.listen_ranges == {'10.9.0.0/24': 'PG1'}
 
 
 @patch.dict('sys.modules', **mockmapping)

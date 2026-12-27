@@ -2922,10 +2922,11 @@ class BGPConfigDaemon:
             syslog.syslog(syslog.LOG_ERR, 'failed to delete VRF %s bgp neighbor %s' % (vrf, peer))
 
     def __nbr_group_changed(self, vrf, peer, data):
+        old_group = self.bgp_nbr_group.get((vrf, peer))
         group = data.get('peer_group_name')
-        if group is None or group.op == CachedDataWithOp.OP_DELETE:
+        if old_group is None or (group is not None and group.op == CachedDataWithOp.OP_DELETE):
             return False
-        return self.bgp_nbr_group.get((vrf, peer), group.data) != group.data
+        return group is None or group.data != old_group
 
     def __delete_pg_neighbors(self, vrf, pg_name):
         syslog.syslog(syslog.LOG_DEBUG,
@@ -3242,6 +3243,17 @@ class BGPConfigDaemon:
                 syslog.syslog(syslog.LOG_INFO, 'Set BGP listen prefix {}'.format(key))
                 cmd_prefix = ['configure terminal',
                               'router bgp {} vrf {}'.format(local_asn, vrf)]
+                cached = self.table_data_cache.get(ExtConfigDBConnector.get_table_key(table,
+                                                   self.config_db.serialize_key((vrf, key))), {})
+                if (not del_table and 'peer_group' in data and
+                    data['peer_group'].data != cached.get('peer_group', data['peer_group'].data)):
+                    # bgpd refuses to move a listen range to another peer-group: remove it from the old one.
+                    # Forget it too, so that a failed add is tried again.
+                    command = ['vtysh', '-c', 'configure terminal',
+                               '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
+                               '-c', 'no bgp listen range {} peer-group {}'.format(key, cached.pop('peer_group'))]
+                    if not self.__run_command(table, command):
+                        syslog.syslog(syslog.LOG_ERR, 'failed to remove VRF %s listen range %s' % (vrf, key))
                 if not key_map.run_command(self, table, data, cmd_prefix, key):
                     syslog.syslog(syslog.LOG_ERR, 'failed running BGP global listen prefix config command')
                     continue
@@ -3249,7 +3261,8 @@ class BGPConfigDaemon:
                 is_peer_group = table == 'BGP_PEER_GROUP'
                 if not del_table:
                     if not is_peer_group and self.__nbr_group_changed(vrf, key, data):
-                        # bgpd refuses to move a peer to another peer-group: delete it and render the row again
+                        # bgpd refuses to move a peer to another peer-group, and a row without a group
+                        # does not take it out of one: delete it and render the row again
                         self.__drop_neighbor(table, vrf, local_asn, key)
                         self.__delete_vrf_neighbor(vrf, key, data, False)
                         self.__apply_dep_vrf_table(vrf, table, key)
