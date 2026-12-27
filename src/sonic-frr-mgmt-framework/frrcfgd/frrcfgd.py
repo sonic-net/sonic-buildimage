@@ -2508,6 +2508,9 @@ class BGPConfigDaemon:
         self.bgp_peer_group = {}
         # VRF ==> set of interface neighbor
         self.bgp_intf_nbr = {}
+        # (VRF, neighbor) ==> peer-group bgpd has it in, which outlives its cache row and ref_nbrs entry:
+        # bgpd keeps the members of a group that loses its remote-as or that it refuses to delete
+        self.bgp_nbr_group = {}
         nbr_table = self.config_db.get_table('BGP_NEIGHBOR')
         pg_table = self.config_db.get_table('BGP_PEER_GROUP')
         for key, entry in pg_table.items():
@@ -2520,6 +2523,7 @@ class BGPConfigDaemon:
             vrf, peer = key
             if 'peer_group_name' in entry:
                 pg_name = entry['peer_group_name']
+                self.bgp_nbr_group[(vrf, peer)] = pg_name
                 if vrf in self.bgp_peer_group and pg_name in self.bgp_peer_group[vrf]:
                     self.bgp_peer_group[vrf][pg_name].ref_nbrs.add(peer)
                     syslog.syslog(syslog.LOG_DEBUG, 'Init Config DB Data: VRF %s Neighbor %s Peer_Group %s' %
@@ -2897,6 +2901,7 @@ class BGPConfigDaemon:
             if vrf in self.bgp_peer_group and peer in self.bgp_peer_group[vrf]:
                 del(self.bgp_peer_group[vrf][peer])
         else:
+            self.bgp_nbr_group.pop((vrf, peer), None)
             if vrf in self.bgp_peer_group:
                 for _, peer_grp in self.bgp_peer_group[vrf].items():
                     if peer in peer_grp.ref_nbrs:
@@ -2908,6 +2913,19 @@ class BGPConfigDaemon:
             # bypass cache update because cache entry was removed
             dval.status = CachedDataWithOp.STAT_SUCC
             dval.op = CachedDataWithOp.OP_NONE
+
+    def __drop_neighbor(self, table, vrf, local_asn, peer):
+        command = ['vtysh', '-c', 'configure terminal',
+                   '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
+                   '-c', 'no neighbor {}'.format(peer)]
+        if not self.__run_command(table, command):
+            syslog.syslog(syslog.LOG_ERR, 'failed to delete VRF %s bgp neighbor %s' % (vrf, peer))
+
+    def __nbr_group_changed(self, vrf, peer, data):
+        group = data.get('peer_group_name')
+        if group is None or group.op == CachedDataWithOp.OP_DELETE:
+            return False
+        return self.bgp_nbr_group.get((vrf, peer), group.data) != group.data
 
     def __delete_pg_neighbors(self, vrf, pg_name):
         syslog.syslog(syslog.LOG_DEBUG,
@@ -3230,6 +3248,12 @@ class BGPConfigDaemon:
             elif table == 'BGP_NEIGHBOR' or table == 'BGP_PEER_GROUP':
                 is_peer_group = table == 'BGP_PEER_GROUP'
                 if not del_table:
+                    if not is_peer_group and self.__nbr_group_changed(vrf, key, data):
+                        # bgpd refuses to move a peer to another peer-group: delete it and render the row again
+                        self.__drop_neighbor(table, vrf, local_asn, key)
+                        self.__delete_vrf_neighbor(vrf, key, data, False)
+                        self.__apply_dep_vrf_table(vrf, table, key)
+                        continue
                     pg_created = False
                     if is_peer_group:
                         # if peer group is not created, create it before setting other attributes
@@ -3264,6 +3288,10 @@ class BGPConfigDaemon:
                             # The group exists in bgpd; later writes to it will not see it as new.
                             self.__reapply_peer_group(vrf, key)
                         continue
+                    if (not is_peer_group and 'peer_group_name' in data and
+                        data['peer_group_name'].op != CachedDataWithOp.OP_DELETE and
+                        data['peer_group_name'].status == CachedDataWithOp.STAT_SUCC):
+                        self.bgp_nbr_group[(vrf, key)] = data['peer_group_name'].data
                     if ('peer_group_name' in data and
                         (data['peer_group_name'].op == CachedDataWithOp.OP_ADD or
                          data['peer_group_name'].op == CachedDataWithOp.OP_DELETE)):
@@ -3296,11 +3324,7 @@ class BGPConfigDaemon:
                               not ('peer_group_name' in data and data['peer_group_name'].op == CachedDataWithOp.OP_DELETE)):
                             # 'no neighbor X remote-as' keeps an interface peer, and binding it again to
                             # the group it is already in does not restore the group's remote-as: drop it
-                            command = ['vtysh', '-c', 'configure terminal',
-                                       '-c', 'router bgp {} vrf {}'.format(local_asn, vrf),
-                                       '-c', 'no neighbor {}'.format(key)]
-                            if not self.__run_command(table, command):
-                                syslog.syslog(syslog.LOG_ERR, 'failed to delete VRF %s bgp neighbor %s' % (vrf, key))
+                            self.__drop_neighbor(table, vrf, local_asn, key)
                         self.__delete_vrf_neighbor(vrf, key, data, is_peer_group)
                         self.__apply_dep_vrf_table(vrf, table, key)
                     elif nbr_action == 'apply':
@@ -3320,6 +3344,9 @@ class BGPConfigDaemon:
                                '-c', 'no neighbor {}'.format(key)]
                     if not self.__run_command(table, command):
                         syslog.syslog(syslog.LOG_ERR, 'failed to delete VRF %s bgp neigbor %s' % (vrf, key))
+                    elif is_peer_group:
+                        self.bgp_nbr_group = {nbr: pg for nbr, pg in self.bgp_nbr_group.items()
+                                              if (nbr[0], pg) != (vrf, key)}
                     self.__delete_vrf_neighbor(vrf, key, data, is_peer_group)
             elif table == 'BGP_NEIGHBOR_AF' or table == 'BGP_PEER_GROUP_AF':
                 nbr, af_type = key.split('|')

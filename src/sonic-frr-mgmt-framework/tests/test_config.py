@@ -1436,10 +1436,13 @@ def _fake_config_db(daemon, db):
 
 class _FakeBgpd:
     """Fails 'neighbor <peer> peer-group <pg>' as bgpd does when <pg> does not exist,
-    or when neither the peer nor the group has a remote-as."""
+    when the peer is in another group, or when neither the peer nor the group has a remote-as.
+    Fails 'no neighbor <pg>' while <pg> has a listen range."""
     def __init__(self):
         self.groups = set()
         self.remote_as = set()
+        self.members = {}
+        self.listen_groups = set()
 
     def __call__(self, table, argv, *args, **kwargs):
         cmd = argv[-1].strip() if isinstance(argv, list) else ''
@@ -1447,9 +1450,21 @@ class _FakeBgpd:
         if len(words) == 3 and words[0] == 'neighbor' and words[2] == 'peer-group':
             self.groups.add(words[1])
         elif len(words) == 4 and words[0] == 'neighbor' and words[2] == 'peer-group':
-            return words[3] in self.groups and bool({words[1], words[3]} & self.remote_as)
+            if (words[3] not in self.groups or not {words[1], words[3]} & self.remote_as or
+                    self.members.get(words[1], words[3]) != words[3]):
+                return False
+            self.members[words[1]] = words[3]
         elif len(words) == 4 and words[0] == 'neighbor' and words[2] == 'remote-as':
             self.remote_as.add(words[1])
+        elif len(words) == 3 and words[:2] == ['no', 'neighbor']:
+            if words[2] in self.listen_groups:
+                return False
+            self.remote_as.discard(words[2])
+            self.members = {nbr: pg for nbr, pg in self.members.items() if words[2] not in (nbr, pg)}
+        elif words[:2] == ['no', 'neighbor'] and words[3] == 'remote-as':
+            self.remote_as.discard(words[2])
+        elif words[:3] == ['bgp', 'listen', 'range']:
+            self.listen_groups.add(words[5])
         return True
 
 
@@ -1563,6 +1578,73 @@ def test_peer_drop_recreates_remaining_row(run_cmd):
             assert line in lines, (peer, old, new, lines)
         assert [line for line in lines if line in expect][-len(expect):] == expect, (peer, old, new, lines)
         assert daemon.table_data_cache['BGP_NEIGHBOR&&default|' + peer] == new_row, (peer, old)
+
+
+@pytest.mark.parametrize('first', ['group exists', 'neighbor', 'group'])
+@pytest.mark.parametrize('nbr_asn, pg2', [({}, {'asn': '300'}), ({'asn': '300'}, {'local_addr': '2.2.2.2'})])
+@pytest.mark.parametrize('peer', ['10.0.0.1', 'Ethernet0'])
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_peer_group_change_recreates(run_cmd, peer, nbr_asn, pg2, first):
+    """bgpd refuses to move a peer to another peer-group, so the neighbor must be deleted and
+    rendered again, whichever of the new group and the neighbor frrcfgd sees first."""
+    bgpd = run_cmd.side_effect = _FakeBgpd()
+    daemon = _make_daemon()
+    old_row = dict(nbr_asn, peer_group_name='PG1', local_addr='1.1.1.1')
+    new_row = dict(old_row, peer_group_name='PG2')
+    db = {'BGP_NEIGHBOR': {('default', peer): old_row},
+          'BGP_NEIGHBOR_AF': {('default', peer, 'ipv4_unicast'): {'admin_status': 'true'}}}
+    _fake_config_db(daemon, db)
+    _seed_bgp_asn(daemon, '100')
+    pg_hdlr, nbr_hdlr = _handler(daemon, 'BGP_PEER_GROUP'), _handler(daemon, 'BGP_NEIGHBOR')
+    pg_hdlr('BGP_PEER_GROUP', 'default|PG1', {'asn': '200'})
+    nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, dict(old_row))
+    assert bgpd.members == {peer: 'PG1'}
+
+    events = [lambda: pg_hdlr('BGP_PEER_GROUP', 'default|PG2', dict(pg2)),
+              lambda: nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, dict(new_row))]
+    if first == 'group exists':
+        events.pop(0)()
+    elif first == 'neighbor':
+        events.reverse()
+    run_cmd.reset_mock()
+    db['BGP_NEIGHBOR'][('default', peer)] = new_row
+    for event in events:
+        event()
+    lines = _collect_vtysh_lines(run_cmd)
+    assert bgpd.members == {peer: 'PG2'}, lines
+    assert lines.count('no neighbor ' + peer) == 1, lines
+    lines = lines[lines.index('no neighbor ' + peer):]
+    assert 'neighbor {} update-source 1.1.1.1'.format(peer) in lines, lines
+    assert 'neighbor {} activate'.format(peer) in lines, lines
+    assert daemon.bgp_peer_group['default']['PG1'].ref_nbrs == set()
+    assert daemon.bgp_peer_group['default']['PG2'].ref_nbrs == {peer}
+    assert daemon.table_data_cache['BGP_NEIGHBOR&&default|' + peer] == new_row
+
+
+@pytest.mark.parametrize('pg1', [{'local_addr': '2.2.2.2'}, {'peer_type': 'external'}, None])
+@pytest.mark.parametrize('peer', ['10.0.0.1', 'Ethernet0'])
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_peer_group_change_after_old_group_change(run_cmd, peer, pg1):
+    """bgpd keeps the members of a group that loses or swaps its remote-as, or that it refuses
+    to delete because of a listen range, so moving one still needs a delete."""
+    bgpd = run_cmd.side_effect = _FakeBgpd()
+    daemon = _make_daemon()
+    new_row = {'asn': '300', 'peer_group_name': 'PG2'}
+    db = {'BGP_NEIGHBOR': {('default', peer): new_row}}
+    _fake_config_db(daemon, db)
+    _seed_bgp_asn(daemon, '100')
+    pg_hdlr, nbr_hdlr = _handler(daemon, 'BGP_PEER_GROUP'), _handler(daemon, 'BGP_NEIGHBOR')
+    pg_hdlr('BGP_PEER_GROUP', 'default|PG1', {'asn': '200'})
+    _handler(daemon, 'BGP_GLOBALS_LISTEN_PREFIX')(
+        'BGP_GLOBALS_LISTEN_PREFIX', 'default|10.9.0.0/24', {'peer_group': 'PG1'})
+    nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, {'asn': '300', 'peer_group_name': 'PG1'})
+    pg_hdlr('BGP_PEER_GROUP', 'default|PG1', pg1)
+    assert bgpd.members == {peer: 'PG1'}
+    pg_hdlr('BGP_PEER_GROUP', 'default|PG2', {'asn': '300'})
+    nbr_hdlr('BGP_NEIGHBOR', 'default|' + peer, dict(new_row))
+    assert bgpd.members == {peer: 'PG2'}, _collect_vtysh_lines(run_cmd)
 
 
 @patch.dict('sys.modules', **mockmapping)
