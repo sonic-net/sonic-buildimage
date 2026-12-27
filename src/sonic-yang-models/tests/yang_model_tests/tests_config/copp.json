@@ -145,94 +145,348 @@
         }
     },
 
-    "COPP_TRAP_EXCLUDE_PORTS_ALL_VALID": {
+    "COPP_TRAP_EXCLUDE_ALL_TRAPS": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
                 "PORT_LIST": [
                     {
                         "admin_status": "up",
-                        "alias": "eth0",
+                        "alias": "eth65",
                         "description": "Ethernet0",
                         "mtu": 9000,
                         "name": "Ethernet0",
                         "speed": 25000,
                         "lanes": "65"
+                    },
+                    {
+                        "admin_status": "up",
+                        "alias": "eth69",
+                        "description": "Ethernet4",
+                        "mtu": 9000,
+                        "name": "Ethernet4",
+                        "speed": 25000,
+                        "lanes": "69"
                     }
                 ]
             }
         },
         "sonic-copp:sonic-copp": {
-            "sonic-copp:COPP_TRAP_EXCLUDE_PORTS": {
-                "GLOBAL": {
-                    "ports": [
-                       "Ethernet0"
-                    ]
-                }
+            "sonic-copp:COPP_TRAP_EXCLUDE": {
+                "COPP_TRAP_EXCLUDE_LIST": [
+                    {
+                        "name": "fanout",
+                        "ports": [
+                            "Ethernet0",
+                            "Ethernet4"
+                        ]
+                    }
+                ]
             }
         }
     },
 
-    "COPP_TRAP_EXCLUDE_PORT_INVALID_PORT": {
-        "sonic-copp:sonic-copp": {
-            "sonic-copp:COPP_TRAP_EXCLUDE_PORTS": {
-                "GLOBAL": {
-                    "ports": [
-                       "Ethernet0"
-                    ]
-                }
-            }
-        }
-    },
-
-    "COPP_TRAP_EXCLUDE_PORTS_DUPLICATE_PORT": {
+    "COPP_TRAP_EXCLUDE_PER_TRAP": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
                 "PORT_LIST": [
                     {
                         "admin_status": "up",
-                        "alias": "eth0",
+                        "alias": "eth65",
                         "description": "Ethernet0",
                         "mtu": 9000,
                         "name": "Ethernet0",
                         "speed": 25000,
                         "lanes": "65"
+                    },
+                    {
+                        "admin_status": "up",
+                        "alias": "eth69",
+                        "description": "Ethernet4",
+                        "mtu": 9000,
+                        "name": "Ethernet4",
+                        "speed": 25000,
+                        "lanes": "69"
                     }
                 ]
             }
         },
         "sonic-copp:sonic-copp": {
-            "sonic-copp:COPP_TRAP_EXCLUDE_PORTS": {
-                "GLOBAL": {
-                    "ports": [
-                       "Ethernet0",
-                       "Ethernet0"
-                    ]
-                }
+            "sonic-copp:COPP_TRAP_EXCLUDE": {
+                "COPP_TRAP_EXCLUDE_LIST": [
+                    {
+                        "name": "no-dhcp",
+                        "ports": [
+                            "Ethernet0"
+                        ],
+                        "traps": [
+                            "dhcp",
+                            "dhcpv6",
+                            "ttl_error"
+                        ]
+                    }
+                ]
             }
         }
     },
 
-    "COPP_TRAP_EXCLUDE_PORTS_EMPTY": {
+    "COPP_TRAP_EXCLUDE_OVERLAPPING_RULES": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
                 "PORT_LIST": [
                     {
                         "admin_status": "up",
-                        "alias": "eth0",
+                        "alias": "eth65",
                         "description": "Ethernet0",
                         "mtu": 9000,
                         "name": "Ethernet0",
                         "speed": 25000,
                         "lanes": "65"
+                    },
+                    {
+                        "admin_status": "up",
+                        "alias": "eth69",
+                        "description": "Ethernet4",
+                        "mtu": 9000,
+                        "name": "Ethernet4",
+                        "speed": 25000,
+                        "lanes": "69"
                     }
                 ]
             }
         },
         "sonic-copp:sonic-copp": {
-            "sonic-copp:COPP_TRAP_EXCLUDE_PORTS": {
-                "GLOBAL": {
-                    "ports": []
-                }
+            "sonic-copp:COPP_TRAP_EXCLUDE": {
+                "COPP_TRAP_EXCLUDE_LIST": [
+                    {
+                        "name": "fanout",
+                        "ports": [
+                            "Ethernet0"
+                        ]
+                    },
+                    {
+                        "name": "no-dhcp",
+                        "ports": [
+                            "Ethernet0",
+                            "Ethernet4"
+                        ],
+                        "traps": [
+                            "dhcp",
+                            "dhcpv6"
+                        ]
+                    },
+                    {
+                        "name": "no-dhcp-lldp",
+                        "ports": [
+                            "Ethernet4"
+                        ],
+                        "traps": [
+                            "dhcp",
+                            "lldp"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "COPP_TRAP_EXCLUDE_EMPTY_PORTS": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth65",
+                        "description": "Ethernet0",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000,
+                        "lanes": "65"
+                    },
+                    {
+                        "admin_status": "up",
+                        "alias": "eth69",
+                        "description": "Ethernet4",
+                        "mtu": 9000,
+                        "name": "Ethernet4",
+                        "speed": 25000,
+                        "lanes": "69"
+                    }
+                ]
+            }
+        },
+        "sonic-copp:sonic-copp": {
+            "sonic-copp:COPP_TRAP_EXCLUDE": {
+                "COPP_TRAP_EXCLUDE_LIST": [
+                    {
+                        "name": "fanout",
+                        "ports": []
+                    }
+                ]
+            }
+        }
+    },
+
+    "COPP_TRAP_EXCLUDE_UNKNOWN_TRAP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth65",
+                        "description": "Ethernet0",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000,
+                        "lanes": "65"
+                    },
+                    {
+                        "admin_status": "up",
+                        "alias": "eth69",
+                        "description": "Ethernet4",
+                        "mtu": 9000,
+                        "name": "Ethernet4",
+                        "speed": 25000,
+                        "lanes": "69"
+                    }
+                ]
+            }
+        },
+        "sonic-copp:sonic-copp": {
+            "sonic-copp:COPP_TRAP_EXCLUDE": {
+                "COPP_TRAP_EXCLUDE_LIST": [
+                    {
+                        "name": "bad",
+                        "ports": [
+                            "Ethernet0"
+                        ],
+                        "traps": [
+                            "dhcp",
+                            "no_such_trap"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "COPP_TRAP_EXCLUDE_UNKNOWN_PORT": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth65",
+                        "description": "Ethernet0",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000,
+                        "lanes": "65"
+                    },
+                    {
+                        "admin_status": "up",
+                        "alias": "eth69",
+                        "description": "Ethernet4",
+                        "mtu": 9000,
+                        "name": "Ethernet4",
+                        "speed": 25000,
+                        "lanes": "69"
+                    }
+                ]
+            }
+        },
+        "sonic-copp:sonic-copp": {
+            "sonic-copp:COPP_TRAP_EXCLUDE": {
+                "COPP_TRAP_EXCLUDE_LIST": [
+                    {
+                        "name": "bad",
+                        "ports": [
+                            "Ethernet8"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "COPP_TRAP_EXCLUDE_DUPLICATE_PORT": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth65",
+                        "description": "Ethernet0",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000,
+                        "lanes": "65"
+                    },
+                    {
+                        "admin_status": "up",
+                        "alias": "eth69",
+                        "description": "Ethernet4",
+                        "mtu": 9000,
+                        "name": "Ethernet4",
+                        "speed": 25000,
+                        "lanes": "69"
+                    }
+                ]
+            }
+        },
+        "sonic-copp:sonic-copp": {
+            "sonic-copp:COPP_TRAP_EXCLUDE": {
+                "COPP_TRAP_EXCLUDE_LIST": [
+                    {
+                        "name": "bad",
+                        "ports": [
+                            "Ethernet0",
+                            "Ethernet0"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "COPP_TRAP_EXCLUDE_DUPLICATE_TRAP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "admin_status": "up",
+                        "alias": "eth65",
+                        "description": "Ethernet0",
+                        "mtu": 9000,
+                        "name": "Ethernet0",
+                        "speed": 25000,
+                        "lanes": "65"
+                    },
+                    {
+                        "admin_status": "up",
+                        "alias": "eth69",
+                        "description": "Ethernet4",
+                        "mtu": 9000,
+                        "name": "Ethernet4",
+                        "speed": 25000,
+                        "lanes": "69"
+                    }
+                ]
+            }
+        },
+        "sonic-copp:sonic-copp": {
+            "sonic-copp:COPP_TRAP_EXCLUDE": {
+                "COPP_TRAP_EXCLUDE_LIST": [
+                    {
+                        "name": "bad",
+                        "ports": [
+                            "Ethernet0"
+                        ],
+                        "traps": [
+                            "dhcp",
+                            "dhcp"
+                        ]
+                    }
+                ]
             }
         }
     }

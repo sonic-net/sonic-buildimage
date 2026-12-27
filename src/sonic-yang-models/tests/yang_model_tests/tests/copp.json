@@ -26,18 +26,32 @@
     "desc": "Configure COPP_GROUP with srtcm and pir.",
     "eStrKey" : "When"
     },
-    "COPP_TRAP_EXCLUDE_PORTS_ALL_VALID": {
-        "desc": "Configure CoPP trap exclusion list valid ports."
+    "COPP_TRAP_EXCLUDE_ALL_TRAPS": {
+        "desc": "Exclusion rule without traps covers every trap."
     },
-    "COPP_TRAP_EXCLUDE_PORT_INVALID_PORT": {
-        "desc": "Reference invalid port",
+    "COPP_TRAP_EXCLUDE_PER_TRAP": {
+        "desc": "Exclusion rule for the listed traps."
+    },
+    "COPP_TRAP_EXCLUDE_OVERLAPPING_RULES": {
+        "desc": "Several exclusion rules cover the same trap and port."
+    },
+    "COPP_TRAP_EXCLUDE_EMPTY_PORTS": {
+        "desc": "Exclusion rule whose last port was removed, as breakout does."
+    },
+    "COPP_TRAP_EXCLUDE_UNKNOWN_TRAP": {
+        "desc": "Exclusion rule names an unknown trap.",
+        "eStrKey": "InvalidValue"
+    },
+    "COPP_TRAP_EXCLUDE_UNKNOWN_PORT": {
+        "desc": "Exclusion rule names a port that is not in PORT.",
         "eStrKey": "LeafRef"
     },
-    "COPP_TRAP_EXCLUDE_PORTS_DUPLICATE_PORT": {
-        "desc": "Same port listed twice.",
+    "COPP_TRAP_EXCLUDE_DUPLICATE_PORT": {
+        "desc": "Same port listed twice in one rule.",
         "eStr": ["Duplicate instance"]
     },
-    "COPP_TRAP_EXCLUDE_PORTS_EMPTY": {
-        "desc": "Empty exclusion list."
+    "COPP_TRAP_EXCLUDE_DUPLICATE_TRAP": {
+        "desc": "Same trap listed twice in one rule.",
+        "eStr": ["Duplicate instance"]
     }
 }
