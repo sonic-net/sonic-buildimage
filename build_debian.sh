@@ -544,7 +544,6 @@ if [[ $TARGET_BOOTLOADER == grub ]]; then
 	basename_deb_packages=$(basename -a $debs_path/grub-common$grub_deb_suffix $debs_path/grub2-common$grub_deb_suffix | sed 's,^,./,')
 	sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt -y --allow-downgrades install $basename_deb_packages
 	( cd $FILESYSTEM_ROOT; sudo rm -f $basename_deb_packages )
-	( cd $FILESYSTEM_ROOT; sudo rm -f $basename_deb_packages )
 
     if [[ $CONFIGURED_ARCH == amd64 ]]; then
         GRUB_PKGS='grub-efi-amd64-bin grub-efi-amd64-unsigned grub-pc-bin'
