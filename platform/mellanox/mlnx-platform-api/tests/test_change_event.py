@@ -123,6 +123,7 @@ class TestChangeEventSeekFailure:
     @mock.patch('sonic_platform.chassis.extract_RJ45_ports_index', mock.MagicMock(return_value=[]))
     @mock.patch('sonic_platform.chassis.extract_cpo_ports_index', mock.MagicMock(return_value=[]))
     @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
+    @mock.patch('sonic_platform.chassis.Chassis.capture_current_asic_states', mock.MagicMock(return_value={'asic1_ready': '1'}))
     def test_get_change_event_module_host_management_seek_fails(
         self, mock_time, mock_sleep, mock_create_poll, mock_get_fd, mock_ready, mock_get_asic_event,
     ):
@@ -281,6 +282,7 @@ class TestChangeEvent:
     @mock.patch('sonic_platform.chassis.extract_RJ45_ports_index', mock.MagicMock(return_value=[]))
     @mock.patch('sonic_platform.chassis.extract_cpo_ports_index', mock.MagicMock(return_value=[]))
     @mock.patch('sonic_platform.module_host_mgmt_initializer.ModuleHostMgmtInitializer.initialize', mock.MagicMock())
+    @mock.patch('sonic_platform.chassis.Chassis.capture_current_asic_states', mock.MagicMock(return_value={'asic1_ready': '1'}))
     def test_get_change_event_for_module_host_management_mode(self, mock_time, mock_create_poll, mock_get_fd, mock_ready, mock_get_asic_event):
         """Test steps:
             1. Simulate polling with no event
