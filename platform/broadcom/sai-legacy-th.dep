@@ -1,0 +1,10 @@
+LEGACY_TH_DEP_FILES := $(SONIC_COMMON_FILES_LIST) platform/broadcom/sai-legacy-th.mk platform/broadcom/sai-legacy-th.dep
+LEGACY_TH_DEP_FILES += $(SONIC_COMMON_BASE_FILES_LIST)
+
+# Include the remote artifact metadata because the package URL may be mutable.
+LEGACY_TH_SAI_FLAGS := $(shell SKIP_BUILD_HOOK=y wget --spider --server-response $($(BRCM_LEGACY_TH_SAI)_URL) 2>&1 \
+				 | grep -Ev -- '--|Date:|x-ms-request-id' | sha256sum | awk '{print $$1}')
+
+$(BRCM_LEGACY_TH_SAI)_CACHE_MODE := GIT_CONTENT_SHA
+$(BRCM_LEGACY_TH_SAI)_DEP_FLAGS  := $(SONIC_COMMON_FLAGS_LIST) $(LEGACY_TH_SAI_FLAGS)
+$(BRCM_LEGACY_TH_SAI)_DEP_FILES  := $(LEGACY_TH_DEP_FILES)

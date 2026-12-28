@@ -118,7 +118,7 @@ class StaticRouteBfd(object):
         self.local_db[LOCAL_INTERFACE_TABLE] = defaultdict(dict)
 
         self.config_db  = swsscommon.DBConnector(CONFIG_DB_NAME, 0, False)
-        self.appl_db = swsscommon.DBConnector(APPL_DB_NAME, 0, False)
+        self.appl_db = swsscommon.DBConnector(APPL_DB_NAME, 0, False, "", True)
         self.state_db = swsscommon.DBConnector(STATE_DB_NAME, 0, False)
 
         self.bfd_appl_tbl = swsscommon.ProducerStateTable(self.appl_db, BFD_SESSION_TABLE_NAME)
@@ -272,7 +272,7 @@ class StaticRouteBfd(object):
 
     def reconciliation(self):
         #to use SonicV2Connector get_all method, DBConnector doesn't have get_all
-        db = swsscommon.SonicV2Connector()
+        db = swsscommon.SonicV2Connector(use_unix_socket_path=True)
         db.connect(db.CONFIG_DB)
         db.connect(db.APPL_DB)
         db.connect(db.STATE_DB)

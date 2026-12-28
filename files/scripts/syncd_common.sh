@@ -52,7 +52,7 @@ function check_warm_boot()
 
 function check_fast_boot()
 {
-    SYSTEM_FAST_REBOOT=`sonic-db-cli STATE_DB hget "FAST_RESTART_ENABLE_TABLE|system" enable`
+    SYSTEM_FAST_REBOOT=`$SONIC_DB_CLI STATE_DB hget "FAST_RESTART_ENABLE_TABLE|system" enable`
     if [[ x"${SYSTEM_FAST_REBOOT}" == x"true" ]]; then
         FAST_BOOT="true"
     else
@@ -60,17 +60,33 @@ function check_fast_boot()
     fi
 }
 
+function wait_for_config_db_initialization()
+{
+    until [[ $($SONIC_DB_CLI CONFIG_DB GET "CONFIG_DB_INITIALIZED") == "1" ]]; do
+        sleep 1
+    done
+}
+
 function wait_for_database_service()
 {
+    local ping_cli="$SONIC_DB_CLI"
+
+    if [[ "$SERVICE" == "syncd" && -z "$NET_NS" ]]; then
+        # Wait for the device metadata before selecting the aggregate probe.
+        wait_for_config_db_initialization
+        # A SmartSwitch DPU's aggregate PING includes a TCP-only midplane Redis instance.
+        if [[ $($SONIC_DB_CLI CONFIG_DB HGET 'DEVICE_METADATA|localhost' switch_type) == "dpu" ||
+              $($SONIC_DB_CLI CONFIG_DB HGET 'DEVICE_METADATA|localhost' type) == "SmartSwitchDPU" ]]; then
+            ping_cli="sonic-db-cli"
+        fi
+    fi
+
     # Wait for redis server start before database clean
-    until [[ $($SONIC_DB_CLI PING | grep -c PONG) -gt 0 ]]; do
+    until [[ $($ping_cli PING | grep -c PONG) -gt 0 ]]; do
       sleep 1;
     done
 
-    # Wait for configDB initialization
-    until [[ $($SONIC_DB_CLI CONFIG_DB GET "CONFIG_DB_INITIALIZED") -eq 1 ]];
-        do sleep 1;
-    done
+    wait_for_config_db_initialization
 }
 
 function getBootType()
@@ -88,7 +104,7 @@ function getBootType()
         ;;
     *SONIC_BOOT_TYPE=fast*|*fast-reboot*)
         # check that the key exists
-        SYSTEM_FAST_REBOOT=`sonic-db-cli STATE_DB hget "FAST_RESTART_ENABLE_TABLE|system" enable`
+        SYSTEM_FAST_REBOOT=`$SONIC_DB_CLI STATE_DB hget "FAST_RESTART_ENABLE_TABLE|system" enable`
         if [[ x"${SYSTEM_FAST_REBOOT}" == x"true" ]]; then
             TYPE='fast'
         else

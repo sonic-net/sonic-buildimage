@@ -4,7 +4,7 @@
 arp_update_checker
 
 This script is intended to be run by Monit. It will write an alerting message into
-syslog if it finds arp_update script stuck on ping command.
+syslog if it finds arp_update stuck on arping, ndisc6, or a timeout-wrapped ping.
 Then it will attempt to restart arp_update script.
 
 The following is an example in Monit configuration file to show how Monit will run
@@ -30,29 +30,76 @@ def log_error(message):
     syslog.syslog(syslog.LOG_ERR, message)
 
 def is_process_running(process_name):
-    """Check if there is any running process that contains the given name."""
+    """Return (True, pid) if a process with the given comm name is running, else (False, None)."""
     try:
-        # Use pgrep to check if the process is running
-        output = subprocess.check_output(["pgrep", "-f", process_name])
-        return bool(output.strip())
+        output = subprocess.check_output(["ps", "-C", process_name, "-o", "pid="])
+        pids = output.strip().decode('utf-8').split()
+        if not pids:
+            return False, None
+        return True, pids[0]
     except subprocess.CalledProcessError:
+        return False, None
+
+def get_slow_children(parent_pid, timeout):
+    """Return (pid, elapsed seconds) for children older than timeout."""
+    try:
+        output = subprocess.check_output(["ps", "-o", "pid=,etimes=", "--ppid", parent_pid])
+    except subprocess.CalledProcessError:
+        # ps exits nonzero when the parent no longer has children.
+        return []
+
+    children = []
+    for line in output.decode().splitlines():
+        pid, etimes = line.split()
+        elapsed = int(etimes)
+        if elapsed > timeout:
+            children.append((pid, elapsed))
+    return children
+
+def snapshot_process_names():
+    """Map PID to COMMAND for all processes in one top snapshot."""
+    try:
+        output = subprocess.check_output(["top", "-b", "-n", "1", "-w", "512"])
+    except subprocess.CalledProcessError:
+        return {}
+
+    lines = iter(output.decode(errors="replace").splitlines())
+    for line in lines:
+        columns = line.split()
+        if "PID" in columns and "COMMAND" in columns:
+            break
+    else:
+        return {}
+
+    pid_col = columns.index("PID")
+    name_col = columns.index("COMMAND")
+    names = {}
+    for line in lines:
+        fields = line.split(None, len(columns) - 1)
+        if len(fields) == len(columns) and fields[pid_col].isdigit():
+            names[fields[pid_col]] = fields[name_col].rstrip()
+    return names
+
+def is_arp_update_stuck(arp_update_pid, timeout=TIMEOUT):
+    """Check for a slow direct arping/ndisc6 or a slow ping under a slow timeout."""
+    slow_children = get_slow_children(arp_update_pid, timeout)
+    if not slow_children:
         return False
 
-def is_arp_update_stuck(timeout=TIMEOUT):
-    """Check if arp_update is stuck by looking for a ping command running longer than the specified timeout. (Default 1sec)"""
-    try:
-        arp_update_pid = subprocess.check_output(["pgrep", "-x", "arp_update"]).strip().decode('utf-8')
-        child_pids = subprocess.check_output(["pgrep", "-P", arp_update_pid]).strip().decode('utf-8').split()
-        for pid in child_pids:
-            (cmd, elapsed_time)=subprocess.check_output(["ps", "-p", "1550527", "-o", "comm=,etimes="]).strip().decode('utf-8').split()
+    names = snapshot_process_names()
+    timeout_pids = []
+    for pid, _elapsed in slow_children:
+        name = names.get(pid, "")
+        if "arping" in name or "ndisc6" in name:
+            return True
+        if name == "timeout":
+            timeout_pids.append(pid)
 
-            if "ping" in cmd:
-                # Check if the elapsed time is greater than the timeout
-                if elapsed_time > timeout:
-                    return True
-        return False
-    except subprocess.CalledProcessError:
-        return False
+    for timeout_pid in timeout_pids:
+        for pid, _ in get_slow_children(timeout_pid, timeout):
+            if "ping" in names.get(pid, ""):  # Includes ping6.
+                return True
+    return False
 
 def restart_arp_update():
     """Restart the arp_update process."""
@@ -71,8 +118,9 @@ def main():
     """
     This function will check if arp_update script is stuck and restart the script if needed.
     """
-    if is_process_running("arp_update"):
-        if is_arp_update_stuck():
+    running, arp_update_pid = is_process_running("arp_update")
+    if running:
+        if is_arp_update_stuck(arp_update_pid):
             log_warning("arp_update process is stuck. Restarting...")
             restart_arp_update()
             sys.exit(1)

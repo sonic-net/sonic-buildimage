@@ -50,6 +50,8 @@ class TestBMPCfgDaemon(TestCase):
         self.test_data['BMP']['table']['bgp_neighbor_table'] = 'true'
         MockConfigDb.set_config_db(self.test_data)
         bmp_config_daemon = bmpcfgd.BMPCfgDaemon()
+        self.assertTrue(bmp_config_daemon.state_db_conn.use_unix_socket_path)
+        self.assertTrue(bmp_config_daemon.state_db_conn.authenticate)
         bmp_config_daemon.register_callbacks()
         bmp_config_daemon.bmp_handler("BMP", self.test_data)
         expected_calls = [
@@ -64,6 +66,8 @@ class TestBMPCfgDaemon(TestCase):
         self.test_data['BMP']['table']['bgp_rib_in_table'] = 'true'
         MockConfigDb.set_config_db(self.test_data)
         bmp_config_daemon = bmpcfgd.BMPCfgDaemon()
+        self.assertTrue(bmp_config_daemon.state_db_conn.use_unix_socket_path)
+        self.assertTrue(bmp_config_daemon.state_db_conn.authenticate)
         bmp_config_daemon.bmp_handler("BMP", self.test_data)
         expected_calls = [
             mock.call(["supervisorctl", "stop", "openbmpd"]),
@@ -77,6 +81,8 @@ class TestBMPCfgDaemon(TestCase):
         self.test_data['BMP']['table']['bgp_rib_out_table'] = 'true'
         MockConfigDb.set_config_db(self.test_data)
         bmp_config_daemon = bmpcfgd.BMPCfgDaemon()
+        self.assertTrue(bmp_config_daemon.state_db_conn.use_unix_socket_path)
+        self.assertTrue(bmp_config_daemon.state_db_conn.authenticate)
         bmp_config_daemon.bmp_handler("BMP", self.test_data)
         expected_calls = [
             mock.call(["supervisorctl", "stop", "openbmpd"]),

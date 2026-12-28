@@ -169,8 +169,11 @@ def config_pddf_utils():
     SONIC_PLATFORM_BSP_WHL_PKG = "/".join([device_path, 'sonic_platform-1.0-py3-none-any.whl'])
     SONIC_PLATFORM_PDDF_WHL_PKG = "/".join([device_path, 'pddf', 'sonic_platform-1.0-py3-none-any.whl'])
     SONIC_PLATFORM_BSP_WHL_PKG_BK = "/".join([device_path, 'sonic_platform-1.0-py3-none-any.whl.orig'])
-    status, output = log_os_system("pip3 show sonic-platform > /dev/null 2>&1")
-    if status:
+    SKIP_WHL_INSTALL = "/".join([device_path, 'pddf', 'skip_whl_install'])
+    if os.path.exists(SKIP_WHL_INSTALL):
+        # The platform installs sonic_platform on the host and for pmon itself
+        logger.info("%s exists, leaving the sonic_platform whl packages alone", SKIP_WHL_INSTALL)
+    elif log_os_system("pip3 show sonic-platform > /dev/null 2>&1")[0]:
         if os.path.exists(SONIC_PLATFORM_PDDF_WHL_PKG):
             # Platform API 2.0 is supported
             if os.path.exists(SONIC_PLATFORM_BSP_WHL_PKG):
@@ -218,7 +221,7 @@ def config_pddf_utils():
                 shutil.copy(SONIC_PLATFORM_PDDF_WHL_PKG, SONIC_PLATFORM_BSP_WHL_PKG)
                 log_os_system('sync')
                 # uninstall the existing bsp whl pkg
-                status, output = log_os_system("pip3 uninstall sonic-platform -y &> /dev/null")
+                status, output = log_os_system("pip3 uninstall sonic-platform -y > /dev/null 2>&1")
                 if status:
                     logger.error("Unable to uninstall BSP sonic-platform whl package")
                     return status
@@ -267,9 +270,11 @@ def cleanup_pddf_utils():
     SONIC_PLATFORM_BSP_WHL_PKG = "/".join([device_path, 'sonic_platform-1.0-py3-none-any.whl'])
     SONIC_PLATFORM_PDDF_WHL_PKG = "/".join([device_path, 'pddf', 'sonic_platform-1.0-py3-none-any.whl'])
     SONIC_PLATFORM_BSP_WHL_PKG_BK = "/".join([device_path, 'sonic_platform-1.0-py3-none-any.whl.orig'])
+    SKIP_WHL_INSTALL = "/".join([device_path, 'pddf', 'skip_whl_install'])
     # ##########################################################################
-    status, output = log_os_system("pip3 show sonic-platform > /dev/null 2>&1")
-    if status:
+    if os.path.exists(SKIP_WHL_INSTALL):
+        logger.info("%s exists, leaving the sonic_platform whl packages alone", SKIP_WHL_INSTALL)
+    elif log_os_system("pip3 show sonic-platform > /dev/null 2>&1")[0]:
         # PDDF Platform API 2.0 is not supported but system is in PDDF mode, hence PDDF 1.0 plugins are present
         device_plugin_path = "/".join([device_path, "plugins"])
         backup_path = "/".join([device_plugin_path, "orig"])
@@ -289,7 +294,7 @@ def cleanup_pddf_utils():
             if os.path.exists(SONIC_PLATFORM_BSP_WHL_PKG_BK):
                 # platform is 2.0 compliant and original bsp 2.0 whl package exist
                 log_os_system('mv '+SONIC_PLATFORM_BSP_WHL_PKG_BK+' '+SONIC_PLATFORM_BSP_WHL_PKG)
-                status, output = log_os_system("pip3 uninstall sonic-platform -y &> /dev/null")
+                status, output = log_os_system("pip3 uninstall sonic-platform -y > /dev/null 2>&1")
                 if status:
                     logger.error("Unable to uninstall PDDF sonic-platform whl package")
                     return status
@@ -305,7 +310,7 @@ def cleanup_pddf_utils():
                 # remove and uninstall the PDDF whl package
                 if os.path.exists(SONIC_PLATFORM_BSP_WHL_PKG):
                     os.remove(SONIC_PLATFORM_BSP_WHL_PKG)
-                status, output = log_os_system("pip3 uninstall sonic-platform -y &> /dev/null")
+                status, output = log_os_system("pip3 uninstall sonic-platform -y > /dev/null 2>&1")
                 if status:
                     logger.error("Unable to uninstall PDDF sonic-platform whl package")
                     return status
@@ -392,6 +397,19 @@ def driver_install():
     logger.info("PDDF driver_install: completed successfully")
     return 0
     
+def unload_module(mod):
+    """Unload `mod` after the modules that still hold it.
+
+    modprobe -r refuses a module that other modules use. Some of those are not in the
+    platform's module lists (they are loaded as dependencies), so clean would otherwise
+    never remove them, and install skips loading drivers while any PDDF module is resident.
+    """
+    holders = "/sys/module/{}/holders".format(mod.replace("-", "_"))
+    if os.path.isdir(holders):
+        for holder in os.listdir(holders):
+            unload_module(holder)
+    return log_os_system("modprobe -rq " + mod)
+
 def driver_uninstall():
     global FORCE
 
@@ -399,12 +417,14 @@ def driver_uninstall():
     if status:
         logger.error("cleanup_pddf_utils failed (rc=%d)", status)
 
-    for mod in std_kos + custom_kos:
+    # Unload in the reverse of the load order: a module loaded later can depend on one loaded
+    # earlier, and modprobe -r refuses a module that still has users.
+    for mod in reversed(std_kos + custom_kos):
         # do not remove i2c-i801 modules
         if "i2c-i801" in mod:
             continue
 
-        status, output = log_os_system("modprobe -rq " + mod)
+        status, output = unload_module(mod)
         if status:
             logger.error("module unload failed (rc=%d)", status)
             if FORCE == 0:        

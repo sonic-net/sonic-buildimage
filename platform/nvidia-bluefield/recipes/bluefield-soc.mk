@@ -17,7 +17,7 @@
 
 # Bluefied Software Distribution Version
 BFSOC_VERSION = 4.14.0
-BFSOC_REVISION = 13938
+BFSOC_REVISION = 14161
 BFB_IMG_TYPE = prod
 BFSOC_BUILD_DATE =
 
@@ -37,9 +37,21 @@ BSD_BASE_SOURCE_URL = $(BSD_BASE_URL)/install/distro/SRPMS/
 QP_BOOTIMAGES_BASE_URL = $(BSD_BASE_URL)/install/distro/DEBS/
 DEV_BOOTIMAGES_BASE_URL = $(BSD_BASE_URL)/install/distro/dev-release/DEBS/
 PROD_BOOTIMAGES_BASE_URL = $(BSD_BASE_URL)/install/distro/ga-release/DEBS/
+
+# The Mellanox/pka commit this BFSoC build was made with, from its manifest.
+# The mlxbf-pka package is built with the PKA library sources at this commit,
+# and the commit is part of that package's cache key. Stop the build if the
+# manifest cannot be downloaded or does not list one full pka commit hash.
+BFSOC_MANIFEST_URL = $(BSD_BASE_URL)/install/bluefield_manifest
+BFSOC_PKA_COMMIT := $(shell manifest=$$(curl -fsSL --retry 7 --retry-connrefused --max-time 300 --retry-max-time 600 \
+		$(BFSOC_MANIFEST_URL)) && \
+	printf '%s\n' "$$manifest" | awk '$$1 == "pka:" { print $$2 }' | grep -xE '[0-9a-f]{40}')
+ifneq ($(words $(BFSOC_PKA_COMMIT)),1)
+$(error Cannot get the pka commit from the BFSoC manifest $(BFSOC_MANIFEST_URL))
+endif
 endif
 
-export BFSOC_VERSION BFSOC_REVISION BSD_BASE_URL BSD_BASE_SOURCE_URL BFB_IMG_TYPE BFSOC_FROM_INTERNAL PLATFORM_PATH
+export BFSOC_VERSION BFSOC_REVISION BFSOC_PKA_COMMIT BSD_BASE_URL BSD_BASE_SOURCE_URL BFB_IMG_TYPE BFSOC_FROM_INTERNAL PLATFORM_PATH
 
 define make_url_bfsoc
 	$(1)_URL="https://github.com/Mellanox/sonic-bluefield-packages/releases/download/dpu-bfsoc-$(BFSOC_VERSION)-$(BFSOC_REVISION)-$(BLDENV)/$(1)"

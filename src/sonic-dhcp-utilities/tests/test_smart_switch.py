@@ -1,5 +1,6 @@
 import json
 import pytest
+from pathlib import Path
 from common_utils import MockConfigDb, dhcprelayd_refresh_dhcrelay_test, dhcprelayd_proceed_with_check_res_test
 from dhcp_utilities.dhcpservd.dhcp_lease import KeaDhcp4LeaseHandler
 from dhcp_utilities.dhcprelayd.dhcprelayd import DHCP_SERVER_CHECKER, MID_PLANE_CHECKER
@@ -11,6 +12,9 @@ MOCK_CONFIG_DB_PATH_SMART_SWITCH = "tests/test_data/mock_config_db_smart_switch.
 expected_kea_config = {
     "Dhcp4": {
         "hooks-libraries": [
+            {
+                "library": "/usr/local/lib/kea/hooks/libdhcp_lease_cmds.so"
+            },
             {
                 "library": "/usr/local/lib/kea/hooks/libdhcp_run_script.so",
                 "parameters": {
@@ -151,14 +155,17 @@ def test_dhcp_dhcp_cfggen_generate(mock_swsscommon_dbconnector_init, mock_parse_
         dhcp_db_connector = DhcpDbConnector()
         dhcp_cfg_generator = DhcpServCfgGenerator(dhcp_db_connector, "/usr/local/lib/kea/hooks/libdhcp_run_script.so",
                                                   kea_conf_template_path="tests/test_data/kea-dhcp4.conf.j2")
-        kea_dhcp4_config, used_ranges, enabled_dhcp_interfaces, used_options, subscribe_table = \
-            dhcp_cfg_generator.generate()
+        kea_dhcp4_config, used_ranges, enabled_dhcp_interfaces, used_options, subscribe_table, \
+            enabled_port_interfaces, enabled_match_interfaces, used_matches = dhcp_cfg_generator.generate()
         print(json.loads(kea_dhcp4_config))
         print(expected_kea_config)
         assert json.loads(kea_dhcp4_config) == expected_kea_config
         assert used_ranges == set()
         assert enabled_dhcp_interfaces == set(["bridge-midplane"])
+        assert enabled_port_interfaces == set(["bridge-midplane"])
+        assert enabled_match_interfaces == set()
         assert used_options == set(["option60", "option223"])
+        assert used_matches == set()
         expected_tables = set(["DpusTableEventChecker", "MidPlaneTableEventChecker", "VlanTableEventChecker",
                                "VlanIntfTableEventChecker", "DhcpRangeTableEventChecker", "VlanMemberTableEventChecker",
                                "DhcpOptionTableEventChecker", "DhcpPortTableEventChecker",
@@ -171,10 +178,12 @@ def mock_get_config_db_table(table_name):
     return mock_config_db.get_config_db_table(table_name)
 
 
-def test_read_kea_lease(mock_swsscommon_dbconnector_init):
+def test_read_kea_lease(mock_swsscommon_dbconnector_init, tmp_path):
+    lease_file = tmp_path / "kea-lease_smart_switch.csv"
+    lease_file.write_bytes(Path("tests/test_data/kea-lease_smart_switch.csv").read_bytes() + b"\n")
     with patch.object(DhcpDbConnector, "get_config_db_table", side_effect=mock_get_config_db_table):
         db_connector = DhcpDbConnector()
-        kea_lease_handler = KeaDhcp4LeaseHandler(db_connector, lease_file="tests/test_data/kea-lease_smart_switch.csv")
+        kea_lease_handler = KeaDhcp4LeaseHandler(db_connector, lease_file=lease_file)
         # Verify whether lease information read is as expected
         lease = kea_lease_handler._read()
         assert lease == expected_lease

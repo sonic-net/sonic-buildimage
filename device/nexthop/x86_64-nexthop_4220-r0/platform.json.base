@@ -838,6 +838,15 @@
             },
             {
                 "name": "NVMe"
+            },
+            {
+                "name": "MGMT_SWITCH"
+            },
+            {
+                "name": "PSU1"
+            },
+            {
+                "name": "PSU2"
             }
         ],
         "fans": [

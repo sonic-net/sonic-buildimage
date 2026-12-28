@@ -26,7 +26,20 @@ module sonic-vlan-sub-interface {
         prefix svnet;
     }
 
+    import ietf-inet-types {
+        prefix inet;
+    }
+
+    import sonic-ipv6-nd-common {
+        prefix ipv6nd;
+    }
+
     description "VLAN sub-interface configuration for dot1q encapsulated sub-ports on physical or PortChannel interfaces";
+
+    revision 2026-12-02 {
+        description
+            "Add IPv6 ND Router Advertisement leaves and the VLAN_SUB_INTERFACE_ND_PREFIX table.";
+    }
 
     revision 2026-07-20 {
         description "Add leaf ipv6_use_link_local_only";
@@ -113,6 +126,8 @@ module sonic-vlan-sub-interface {
                         range 1..4094;
                     }
                 }
+
+                uses ipv6nd:ipv6-nd-ra-interface;
             }
 
             list VLAN_SUB_INTERFACE_IPPREFIX_LIST {
@@ -134,5 +149,33 @@ module sonic-vlan-sub-interface {
                 }
             }
         }
+
+        container VLAN_SUB_INTERFACE_ND_PREFIX {
+
+            description "Per-prefix IPv6 ND Router Advertisement attributes for VLAN sub-interfaces";
+
+            list VLAN_SUB_INTERFACE_ND_PREFIX_LIST {
+
+                description "Per-prefix IPv6 ND Router Advertisement attributes for a VLAN sub-interface. These prefixes are advertised in RAs independently of interface address assignment.";
+
+                key "name ip-prefix";
+
+                leaf name {
+                    description "Reference to a VLAN sub-interface in VLAN_SUB_INTERFACE_LIST";
+                    type leafref {
+                        path "/vlan-sub-interface:sonic-vlan-sub-interface/vlan-sub-interface:VLAN_SUB_INTERFACE/vlan-sub-interface:VLAN_SUB_INTERFACE_LIST/vlan-sub-interface:name";
+                    }
+                }
+
+                leaf ip-prefix {
+                    description "IPv6 address prefix to advertise in Router Advertisements";
+                    type inet:ipv6-prefix;
+                }
+
+                uses ipv6nd:ipv6-nd-ra-prefix;
+            }
+            /* end of VLAN_SUB_INTERFACE_ND_PREFIX_LIST */
+        }
+        /* end of VLAN_SUB_INTERFACE_ND_PREFIX container */
     }
 }

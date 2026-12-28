@@ -3,8 +3,21 @@
 mkdir -p /etc/frr
 mkdir -p /etc/supervisor/conf.d
 
+get_restart_enable()
+{
+    local value
+    if ! value=$(sonic-db-cli -s STATE_DB hget "$1" enable); then
+        logger -p error "Failed to read '$1' from STATE_DB, assuming it is not enabled"
+    fi
+    echo "$value"
+}
+
+SYSTEM_WARM_START=$(get_restart_enable "WARM_RESTART_ENABLE_TABLE|system")
+BGP_WARM_START=$(get_restart_enable "WARM_RESTART_ENABLE_TABLE|bgp")
+SYSTEM_FAST_REBOOT=$(get_restart_enable "FAST_RESTART_ENABLE_TABLE|system")
+
 CFGGEN_PARAMS=" \
-    -d \
+    -d --redis-unix-socket \
     -y /etc/sonic/constants.yml \
     -t /usr/share/sonic/templates/frr_vars.j2 \
     -t /usr/share/sonic/templates/supervisord/supervisord.conf.j2,/etc/supervisor/conf.d/supervisord.conf \
@@ -58,7 +71,7 @@ fi
 
 if [ -z "$CONFIG_TYPE" ] || [ "$CONFIG_TYPE" == "separated" ]; then
     CFGGEN_PARAMS=" \
-        -d \
+        -d --redis-unix-socket \
         -y /etc/sonic/constants.yml \
         -t /usr/share/sonic/templates/bgpd/gen_bgpd.conf.j2,/etc/frr/bgpd.conf \
         -t /usr/share/sonic/templates/zebra/zebra.conf.j2,/etc/frr/zebra.conf \
@@ -68,7 +81,7 @@ if [ -z "$CONFIG_TYPE" ] || [ "$CONFIG_TYPE" == "separated" ]; then
     MGMT_FRAMEWORK_CONFIG=$(echo $FRR_VARS | jq -r '.frr_mgmt_framework_config')
     if [ -n "$MGMT_FRAMEWORK_CONFIG" ] && [ "$MGMT_FRAMEWORK_CONFIG" != "false" ]; then
         CFGGEN_PARAMS=" \
-            -d \
+            -d --redis-unix-socket \
             -y /etc/sonic/constants.yml \
             -T /usr/local/sonic/frrcfgd \
             -t /usr/share/sonic/templates/gen_frr.conf.j2,/etc/frr/frr.conf \
@@ -95,7 +108,7 @@ elif [ "$CONFIG_TYPE" == "split-unified" ]; then
     write_default_zebra_config /etc/frr/frr.conf
 elif [ "$CONFIG_TYPE" == "unified" ]; then
     CFGGEN_PARAMS=" \
-        -d \
+        -d --redis-unix-socket \
         -y /etc/sonic/constants.yml \
         -T /usr/local/sonic/frrcfgd \
         -t /usr/share/sonic/templates/gen_frr.conf.j2,/etc/frr/frr.conf \
@@ -126,5 +139,15 @@ chmod 0755 /usr/sbin/bgp-unisolate
 
 mkdir -p /var/sonic
 echo "# Config files managed by sonic-config-engine" > /var/sonic/config_status
+
+# This value reflects the reboot state and the rendered FRR config at container startup.
+BGPD_GRACEFUL_RESTART_ARG=""
+if grep -qsE '^\s*bgp graceful-restart\s*$' /etc/frr/bgpd.conf /etc/frr/frr.conf &&
+   { [[ "$SYSTEM_WARM_START" == "true" ]] ||
+     [[ "$SYSTEM_FAST_REBOOT" == "true" ]] ||
+     [[ "$BGP_WARM_START" == "true" ]]; }; then
+    BGPD_GRACEFUL_RESTART_ARG="-K"
+fi
+export BGPD_GRACEFUL_RESTART_ARG
 
 exec /usr/local/bin/supervisord
