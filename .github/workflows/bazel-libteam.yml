@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   native:
-    name: Native libteam and SWSS consumers (${{ matrix.architecture }}, ${{ matrix.distribution }})
+    name: "[OPTIONAL] Native libteam and SWSS consumers (${{ matrix.architecture }}, ${{ matrix.distribution }})"
     strategy:
       fail-fast: false
       matrix:

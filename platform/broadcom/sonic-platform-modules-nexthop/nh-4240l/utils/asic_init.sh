@@ -55,7 +55,6 @@ fpga_read() {
 }
 
 function cleanup() {
-  nh_asic_powercycle --end
   /usr/bin/flock -u ${LOCKFD}
   logger -t $LOG_TAG -p $LOG_PRIO "Released ${LOCKFILE}"
 }
@@ -86,7 +85,6 @@ if [ "$IS_OPENNSL_INITIALLY_LOADED" -eq 0 ]; then
   /etc/init.d/opennsl-modules stop
 fi
 
-LOG_TAG="$LOG_TAG" nh_asic_powercycle --begin --xcvr-cache
 
 fpga_write 0x90  0x1 "9:9"
 
@@ -120,11 +118,9 @@ for attempt in {0..2}; do
     output=$(lspci -vvv 2>/dev/null | grep -i -e '^0' -e 'CESta' | grep -B 1 -e 'CESta' | grep -B 1 -e '+ ' -e '+$')
     logger -t $LOG_TAG -p $LOG_PRIO "lspci Errors: ${output}"
 
-    if [ "$IS_OPENNSL_INITIALLY_LOADED" -eq 0 ]; then
-      logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules: $(lsmod | grep linux_ngbde)"
-      /etc/init.d/opennsl-modules start
-      logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules done: $(lsmod | grep linux_ngbde)"
-    fi
+    logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules: $(lsmod | grep linux_ngbde)"
+    /etc/init.d/opennsl-modules start
+    logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules done: $(lsmod | grep linux_ngbde)"
 
     exit 0
   fi

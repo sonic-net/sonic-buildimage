@@ -129,6 +129,57 @@ sudo() {
                            cwd=self.work, check=True, capture_output=True, timeout=10)
         self.assertEqual((self.work / "builds").read_text().splitlines(), ["built", "built"])
 
+    def configured_host_export_makefile(self):
+        source = (ROOT / "slave.mk").read_text()
+        start = source.index("\n\texport SONIC_VS_BATCH_PACKAGES=")
+        block = source[start:source.index("\n\t# The receipt is private;", start)]
+        targets = (
+            "target/sonic-vs.bin target/sonic-broadcom.bin "
+            "target/sonic-cisco-8000.bin"
+        )
+        inputs = "target/debs/host.deb target/wheels/helper.whl target/docker.gz"
+        (self.work / "Makefile").write_text(
+            ".ONESHELL:\nSHELL=/bin/bash\n"
+            f".PHONY: {targets} {inputs}\n"
+            f"{targets}: {inputs}\n"
+            '\t@if [ -n "$(TEST_CACHE_FLAG)" ]; then\n'
+            '\t\texport SONIC_VS_CONFIGURED_HOST_CACHE="$(TEST_CACHE_FLAG)"\n'
+            "\tfi" + block
+            + '\n\tprintf \'%s\\n\' "$${SONIC_CONFIGURED_HOST_PACKAGES-unset}"\n'
+        )
+
+    def test_configured_host_packages_are_not_expanded_for_asic_installers(self):
+        self.configured_host_export_makefile()
+        for platform in ("broadcom", "cisco-8000"):
+            with self.subTest(platform=platform):
+                result = subprocess.run(
+                    ["make", "--no-print-directory", "-n", f"target/sonic-{platform}.bin"],
+                    cwd=self.work, check=True, capture_output=True, text=True, timeout=10,
+                )
+                self.assertNotIn("export SONIC_CONFIGURED_HOST_PACKAGES=", result.stdout)
+                self.assertNotIn("target/debs/host.deb", result.stdout)
+
+    def test_configured_host_export_preserves_runtime_cache_flag(self):
+        self.configured_host_export_makefile()
+        environment = {
+            "PATH": os.environ.get("PATH", os.defpath),
+            "SONIC_CONFIGURED_HOST_PACKAGES": "preexisting",
+        }
+        for platform in ("broadcom", "cisco-8000", "vs"):
+            for flag in ("", "n", "y"):
+                with self.subTest(platform=platform, cache_flag=flag):
+                    result = subprocess.run(
+                        ["make", "--no-print-directory", f"target/sonic-{platform}.bin",
+                         "TEST_CACHE_FLAG=" + flag],
+                        cwd=self.work, env=environment, check=True,
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    expected = (
+                        "target/debs/host.deb target/wheels/helper.whl"
+                        if platform == "vs" and flag == "y" else "preexisting"
+                    )
+                    self.assertEqual(result.stdout.strip(), expected)
+
 
 if __name__ == "__main__":
     unittest.main()

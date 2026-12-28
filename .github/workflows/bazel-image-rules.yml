@@ -56,7 +56,7 @@ permissions:
 
 jobs:
   device-data-cache:
-    name: VS device data TAR (${{ inputs.device_data_cache }})
+    name: "[OPTIONAL] VS device data TAR (${{ inputs.device_data_cache }})"
     if: github.event_name == 'workflow_dispatch' && (inputs.device_data_cache == 'populate' || inputs.device_data_cache == 'restore')
     runs-on: [self-hosted, Linux, X64, sonic-slave-container-k3s]
     timeout-minutes: 45
@@ -83,7 +83,7 @@ jobs:
 
   contracts:
     if: github.event_name != 'workflow_dispatch' || inputs.device_data_cache == 'off'
-    name: Image assembly contracts (${{ matrix.architecture }})
+    name: "[OPTIONAL] Image assembly contracts (${{ matrix.architecture }})"
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           compression-level: 1
 
   native-vs-installer:
-    name: Native Bazel VS installer (AMD64)
+    name: "[OPTIONAL] Native Bazel VS installer (AMD64)"
     # Run this installer on explicit dispatch. The regular VS build runs in the SONiC slave.
     if: github.event_name == 'workflow_dispatch' && inputs.device_data_cache == 'off'
     runs-on: [self-hosted, linux, bazel-x64]

@@ -63,7 +63,7 @@ def main():
                 validate_runtime.verify_loaded_image(loaded, config, expected["config_digest"])
                 check.require(config["rootfs"] == expected["rootfs"], "loaded layers differ from validated OCI")
                 command = ["docker", "run", "--rm", "--name", container_name, "--network=none", "--cap-drop=ALL",
-                           "--security-opt=no-new-privileges", "--read-only", "--user=100:101",
+                           "--security-opt=no-new-privileges", "--read-only", "--user=400:400",
                            "--pids-limit=128", "--memory=4g", "--cpus=2",
                            "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=256m,mode=1777",
                            "--tmpfs", "/run/redis:rw,nosuid,nodev,noexec,size=16m,mode=1777",

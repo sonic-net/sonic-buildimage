@@ -1,4 +1,5 @@
 load(":locale.bzl","host_locale")
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@config_engine_pip//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
@@ -113,7 +114,29 @@ py_test(
     deps = ["//tools/bazel/image:assembly_lib", "//tools/bazel/image:ldcache"],
 )
 
-# The Make installer installs these checked-in files directly. Values are
+# Match the Make build gate. Runtime enforcement still requires explicit
+# activation on the installed image.
+string_flag(
+    name = "enable_redis_write_protection",
+    build_setting_default = "y",
+    values = ["y", "n"],
+)
+
+config_setting(
+    name = "redis_write_protection_disabled",
+    flag_values = {":enable_redis_write_protection": "n"},
+)
+
+write_file(
+    name = "redis_auth_build_marker",
+    out = "redis-auth-build-enabled",
+    content = select({
+        ":redis_write_protection_disabled": ["n", ""],
+        "//conditions:default": ["y", ""],
+    }),
+)
+
+# The Make installer installs these files directly. Values are
 # destination path and final mode after its explicit chmod operations.
 _FILES = [
     (":hostname", "etc/hostname", "0644"),
@@ -178,6 +201,12 @@ _FILES = [
     ("//files/image_config:system-health/system-health.service", "usr/lib/systemd/system/system-health.service", "0644"),
     ("//files/image_config:logrotate/logrotate.d/wtmp", "etc/logrotate.d/wtmp", "0644"),
     ("//files/image_config:logrotate/logrotate.d/monit", "etc/logrotate.d/monit", "0644"),
+    ("//files/image_config:redis-auth/redis_auth_prepare.py", "usr/bin/redis_auth_prepare.py", "0644"),
+    ("//files/image_config:redis-auth/redis_auth_startup.py", "usr/bin/redis_auth_startup.py", "0755"),
+    ("//files/image_config:redis-auth/redis-auth-prepare.service", "usr/lib/systemd/system/redis-auth-prepare.service", "0644"),
+    ("//dockers/docker-database:database_config.json.j2", "usr/share/sonic/redis-auth/database_config.json.j2", "0644"),
+    ("//dockers/docker-database:database_global.json.j2", "usr/share/sonic/redis-auth/database_global.json.j2", "0644"),
+    (":redis_auth_build_marker", "usr/share/sonic/redis-auth/build-enabled", "0644"),
     ("//files/image_config:logrotate/logrotate.d/dpkg", "etc/logrotate.d/dpkg", "0644"),
     ("//files/image_config:logrotate/logrotate.d/btmp", "etc/logrotate.d/btmp", "0644"),
     ("//files/image_config:logrotate/logrotate.d/bmc-event", "etc/logrotate.d/bmc-event", "0644"),

@@ -115,7 +115,7 @@ filegroup(
 _SOURCE_DISTRIBUTION = "sonic-config-engine"
 
 _SOURCE_REQUIRES = [
-    "bitarray==2.8.1",
+    "bitarray==2.8.5",
     "lxml>=4.9.1",
     "netaddr==0.8.0",
     "Jinja2>=2.10",

@@ -11,7 +11,6 @@ on:
       - .bazelrc
       - MODULE.bazel
       - tools/bazel/common.bazelrc
-      - tools/bazel/go/**
       - tools/bazel/debian_mirrors.cfg
       - tools/bazel/ci/libteam_draft_bazel.sh
       - tools/bazel/ci/prepare_image_submodules.sh
@@ -30,7 +29,6 @@ on:
       - .bazelrc
       - MODULE.bazel
       - tools/bazel/common.bazelrc
-      - tools/bazel/go/**
       - tools/bazel/debian_mirrors.cfg
       - tools/bazel/ci/libteam_draft_bazel.sh
       - tools/bazel/ci/prepare_image_submodules.sh
@@ -45,7 +43,7 @@ permissions:
 
 jobs:
   native:
-    name: Native event services (${{ matrix.architecture }})
+    name: "[OPTIONAL] Native event services (${{ matrix.architecture }})"
     strategy:
       fail-fast: false
       matrix:

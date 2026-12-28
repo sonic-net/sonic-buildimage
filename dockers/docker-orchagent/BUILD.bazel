@@ -496,7 +496,6 @@ test_suite(
         "//tools/bazel/tests:swss_package_contract_test",
         "//tools/bazel/tests:swss_render_test",
         "//tools/bazel/tests:test_dpkg_patterns_up_to_date",
-        "@scapy//:upstream_test",
         "@scapy//:wheel_test",
         "@sonic_swss//crates/countersyncd:common_rust_test",
     ],

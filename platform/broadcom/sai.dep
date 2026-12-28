@@ -1,2 +1,3 @@
 include $(PLATFORM_PATH)/sai-xgs.dep
 include $(PLATFORM_PATH)/sai-dnx.dep
+include $(PLATFORM_PATH)/sai-legacy-th.dep

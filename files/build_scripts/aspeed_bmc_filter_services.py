@@ -38,6 +38,12 @@ BMC_EXCLUDED_SERVICES = {
     'uuidd.service',                 # UUID daemon - kernel provides UUID generation
     'uuidd.socket',                  # UUID daemon socket activation
 
+    # SMART disk monitoring - BMC storage is eMMC, which has no SMART support.
+    # smartd is configured to exit when it finds no device, so it stops
+    # cleanly at boot, and system-health then reports the inactive unit as
+    # Down, so sysready-status never reaches ready.
+    'smartmontools.service',
+
     # Console - not needed if no local display
     'getty@tty1.service',            # Local console - only if VGA/HDMI available
 

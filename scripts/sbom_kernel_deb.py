@@ -54,9 +54,12 @@ REGISTRY_OVERLAY_COMMITS = {
 }
 # Later registry recipes can retain the exact overlay files from an earlier
 # public recipe. Link to their original immutable publication in the SBOM.
-SPEAKUP_RELEASE = "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f"
+SPEAKUP_RELEASES = frozenset({
+    "0.0.7-966f3fa27cb8298fd6875fe7b538c9ecb392284f",
+    "0.0.8-2d2023d61328643314b6cfcc8ef34a0035ae1abb",
+})
 PATCH_SOURCE_RELEASE = {
-    SPEAKUP_RELEASE: "0.0.6-966f3fa27cb8298fd6875fe7b538c9ecb392284f",
+    release: "0.0.6-966f3fa27cb8298fd6875fe7b538c9ecb392284f" for release in SPEAKUP_RELEASES
 }
 REGISTRY_PATCH_HASHES = {
     "patches-debian/bazel-install-outputs.patch": "ce84bcecd9c98abcdd5c4d7e65e4cc57c66f97fb8f654c78604ab066201a4611",
@@ -87,7 +90,7 @@ def _patches(workspace, manifest, commit, module_version=None):
         prefix = (f"https://github.com/{owner}/sonic-bazel-registry/blob/{revision}/"
                   f"modules/sonic-linux-kernel/{patch_release}/overlay/")
         overlays = {path: (digest, prefix + path) for path, digest in REGISTRY_PATCH_HASHES.items()}
-    if module_version == SPEAKUP_RELEASE:
+    if module_version in SPEAKUP_RELEASES:
         overlays[SPEAKUP_PATCH] = (SPEAKUP_PATCH_SHA256,
                                    f"{source_url}/blob/{SPEAKUP_PATCH_COMMIT}/{SPEAKUP_PATCH}")
     patch_sources = []

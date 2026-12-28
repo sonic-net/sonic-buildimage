@@ -88,6 +88,16 @@ link_selection as enable, vrf_selection as enable, server_id_override as enable,
 Agent Relay Mode as discard, Max Hop Count as 8 to Vlan200
 """
 
+config_dhcpv4_relay_inactive_notice = \
+    "New DHCPv4 Relay feature is not enabled, config is updated but has no effect until it is enabled\n"
+
+
+@pytest.fixture(autouse=True)
+def enable_sonic_dhcpv4_relay(mock_cfgdb):
+    # These cases cover the SONiC DHCPv4 relay configuration, so run them with that relay running
+    mock_cfgdb.set_entry('DEVICE_METADATA', 'localhost', {'has_sonic_dhcpv4_relay': 'True'})
+
+
 class TestConfigDhcpv4Relay(object):
     def test_plugin_registration(self):
         cli = mock.MagicMock()
@@ -559,6 +569,37 @@ class TestConfigDhcpv4Relay(object):
             assert mock_run_command.call_count == 0
 
         db.cfgdb.set_entry.reset_mock()
+
+    def test_config_dhcpv4_relay_with_legacy_relay_running(self, mock_cfgdb):
+        """Configuration is updated but has no effect while the legacy relay runs"""
+        runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
+        mock_cfgdb.set_entry('DEVICE_METADATA', 'localhost', {'has_sonic_dhcpv4_relay': 'False'})
+
+        with mock.patch("utilities_common.cli.run_command") as mock_run_command:
+            result = runner.invoke(dhcp_relay.dhcpv4_relay.commands["add"],
+                                   ["--dhcpv4-servers", "3.3.3.3", "Vlan200"], obj=db)
+            assert result.exit_code == 0
+            assert result.output == config_dhcpv4_relay_add_output + config_dhcpv4_relay_inactive_notice
+            assert mock_cfgdb.get_entry("DHCPV4_RELAY", "Vlan200") == {"dhcpv4_servers": ["3.3.3.3"]}
+            assert mock_run_command.call_count == 0
+
+    def test_config_dhcpv4_relay_with_dhcp_server_enabled(self, mock_cfgdb):
+        runner = CliRunner()
+        db = Db()
+        db.cfgdb = mock_cfgdb
+        mock_cfgdb.set_entry.reset_mock()
+
+        with mock.patch.object(dhcp_relay, "is_dhcp_server_enabled", return_value=True):
+            for command, args in [("add", ["--dhcpv4-servers", "3.3.3.3", "Vlan200"]),
+                                  ("update", ["--dhcpv4-servers", "4.4.4.4", "Vlan1000"]),
+                                  ("del", ["Vlan1000"])]:
+                result = runner.invoke(dhcp_relay.dhcpv4_relay.commands[command], args, obj=db)
+                assert result.exit_code != 0
+                assert "Cannot change ipv4 dhcp_relay configuration when dhcp_server feature is enabled" \
+                    in result.output
+        mock_cfgdb.set_entry.assert_not_called()
 
     def test_config_dhcpv4_relay_add_and_delete(self, mock_cfgdb):
         runner = CliRunner()

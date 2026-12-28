@@ -43,7 +43,7 @@ RUN apt-get update && \
         ethtool \
         pciutils
 
-RUN pip3 install ctypeslib2 clang==14
+RUN pip3 install ctypeslib2 clang==14.0.6
 
 {% if docker_syncd_bluefield_debs.strip() -%}
 # Copy locally-built Debian package dependencies

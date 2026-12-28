@@ -18,7 +18,10 @@ load("//tools/bazel/oci:sonic_docker_archive.bzl", "sonic_docker_archive")
 
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["integration/frr_python_wheel_probe.py"])
+exports_files([
+    "integration/frr_python_wheel_probe.py",
+    "swsssdk.BUILD.bazel",
+])
 
 py_test(
     name = "shared_runtime_base_test",
@@ -442,12 +445,12 @@ py_test(
     python_version = "3.13",
     deps = [
         "//src/sonic-py-common:sonic_py_common",
+        "@legacy_swsssdk//:swsssdk",
         requirement("mock"),
         requirement("mockredispy"),
         requirement("pytest"),
         requirement("redis"),
         requirement("supervisor"),
-        requirement("swsssdk"),
     ],
 )
 
@@ -550,11 +553,11 @@ py_test(
     python_version = "3.13",
     deps = [
         "//src/sonic-config-engine:sonic_config_engine",
+        "@legacy_swsssdk//:swsssdk",
         requirement("mock"),
         requirement("mockredispy"),
         requirement("pytest"),
         requirement("redis"),
-        requirement("swsssdk"),
     ],
 )
 
@@ -576,27 +579,31 @@ py_test(
     srcs = ["integration/component_pytest_runner.py"],
     args = [
         "--component-setup=$(rootpath //src/sonic-py-common:setup.py)",
+        "--dependency-wheel=$(rootpath @redis_dump_load//:wheel)",
         "--redis-server=$(rootpath :py_common_redis_runtime)/bin/redis-server",
     ],
     data = [
         ":py_common_redis_runtime",
         "//src/sonic-py-common:setup.py",
         "//src/sonic-py-common:test_sources",
+        "@redis_dump_load//:wheel",
     ],
     legacy_create_init = False,
     main = "integration/component_pytest_runner.py",
     python_version = "3.13",
     deps = [
+        ":wheel_test_helpers",
         "//src/sonic-py-common:sonic_py_common",
+        "@legacy_swsssdk//:swsssdk",
         requirement("grpcio"),
         requirement("grpcio-tools"),
+        requirement("ijson"),
         requirement("mock"),
         requirement("packaging"),
         requirement("protobuf"),
         requirement("pytest"),
         requirement("pytest-runner"),
         requirement("setuptools"),
-        requirement("swsssdk"),
         requirement("wheel"),
     ],
 )

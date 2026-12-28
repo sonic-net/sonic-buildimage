@@ -1,0 +1,10 @@
+{% macro generate_port_qos_map_per_sku(ports, direction) %}
+{% for port in ports.split(',') %}
+"{{ port }}": {"tc_to_queue_map": "{{ direction }}"}
+{% if not loop.last %},{% endif %}
+{% endfor %}
+{% endmacro %}
+{% macro generate_direction_based_queue_per_sku(port, direction) %}
+"{{ port }}|0": {"scheduler": "scheduler_q0_{{ direction }}"}
+{% endmacro %}
+{% include 'qos_config.j2' %}

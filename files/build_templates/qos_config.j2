@@ -107,10 +107,10 @@
             {%- if DEVICE_NEIGHBOR.get(port) and DEVICE_NEIGHBOR[port].name is defined and DEVICE_NEIGHBOR_METADATA is defined and DEVICE_NEIGHBOR[port].name in DEVICE_NEIGHBOR_METADATA %}
                 {%- set neighbor_info = DEVICE_NEIGHBOR_METADATA[DEVICE_NEIGHBOR[port].name] %}
                 {%- if 'LeafRouter' in local_router_type %}
-                    {%- if 'ToRRouter' in neighbor_info.type %}
-                        {%- if PORT_DOWNLINK.append(port) %}{%- endif %}
-                    {%- elif 'SpineRouter' in neighbor_info.type %}
+                    {%- if 'SpineRouter' in neighbor_info.type %}
                         {%- if PORT_UPLINK.append(port) %}{%- endif %}
+                    {%- else %}
+                        {%- if PORT_DOWNLINK.append(port) %}{%- endif %}
                     {%- endif %}
                 {%- elif 'ToRRouter' in local_router_type %}
                     {%- if 'LeafRouter' in neighbor_info.type %}

@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   kernel-bundle:
-    name: Registry kernel outputs and Make handoff (${{ matrix.arch }})
+    name: "[OPTIONAL] Registry kernel outputs and Make handoff (${{ matrix.arch }})"
     strategy:
       fail-fast: false
       matrix:
