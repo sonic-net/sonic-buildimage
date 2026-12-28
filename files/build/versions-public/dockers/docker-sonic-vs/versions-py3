@@ -31,7 +31,7 @@ ptyprocess==0.7.0
 pyangbind==0.8.1
 pycairo==1.26.1
 pycparser==3.0
-pygments==2.21.0
+pygments==2.21.1
 pygobject==3.42.2
 pynacl==1.6.2
 pyproject-metadata==0.12.1

@@ -410,8 +410,8 @@ libbsd-dev==0.11.7-2
 libbsd0==0.11.7-2
 libbsh-java==2.0b4-20
 libbz2-dev==1.0.8-5+b1
-libc-ares-dev==1.18.1-3
-libc-ares2==1.18.1-3
+libc-ares-dev==1.18.1-3+deb12u1
+libc-ares2==1.18.1-3+deb12u1
 libc-dev-bin==2.36-9+deb12u15
 libc-devtools==2.36-9+deb12u15
 libc-l10n==2.36-9+deb12u15
