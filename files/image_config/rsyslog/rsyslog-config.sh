@@ -40,18 +40,8 @@ if [ -z "$syslog_counter" ]; then
     syslog_counter="false"
 fi
 
-# Generate config to a temp file so we can compare before restarting.
-# On Debian 13 (Trixie), rsyslog.service has systemd sandboxing directives
-# (PrivateTmp, ProtectSystem, etc.) that add ~4 seconds of overhead per
-# restart due to namespace setup/teardown.  Skipping the restart when the
-# config is unchanged avoids this delay on warm/fast reboot and config_reload
-# where nothing actually changed.
-#
-# When the config IS unchanged we still send SIGHUP so rsyslog re-opens its
-# log files (needed after log rotation or /var/log remounts).
-#
-# See: https://github.com/sonic-net/sonic-buildimage/issues/25382
-
+# Generate temporary config to validate output before overwriting
+# /etc/rsyslog.conf
 TMPFILE=$(mktemp /tmp/rsyslog.conf.XXXXXX)
 trap 'rm -f "$TMPFILE"' EXIT
 
@@ -64,12 +54,10 @@ sonic-cfggen -d -t /usr/share/sonic/templates/rsyslog.conf.j2 \
 DOCKER0_INPUTS_DIR=/run/sonic-rsyslog
 DOCKER0_INPUTS="$DOCKER0_INPUTS_DIR/docker0-inputs.conf"
 docker0_inputs_failed=false
-docker0_inputs_changed=false
 if [ -n "$docker0_ip" ] && [ "$docker0_ip" != "$udp_server_ip" ]; then
     docker0_inputs=$(printf 'input(type="imudp" address="%s" port="514")\ninput(type="imrelp" address="%s" port="2514")' \
         "$docker0_ip" "$docker0_ip")
     if [ "$(cat "$DOCKER0_INPUTS" 2>/dev/null)" != "$docker0_inputs" ]; then
-        docker0_inputs_changed=true
         if ! { mkdir -p "$DOCKER0_INPUTS_DIR" && \
                printf '%s\n' "$docker0_inputs" > "$DOCKER0_INPUTS"; }; then
             rm -f "$DOCKER0_INPUTS"
@@ -79,26 +67,14 @@ if [ -n "$docker0_ip" ] && [ "$docker0_ip" != "$udp_server_ip" ]; then
     fi
 elif [ -f "$DOCKER0_INPUTS" ]; then
     rm -f "$DOCKER0_INPUTS"
-    docker0_inputs_changed=true
 fi
 
-if [ ! -f /etc/rsyslog.conf ] || ! cmp -s "$TMPFILE" /etc/rsyslog.conf; then
-    # Config changed (or first boot) — install and restart
-    if cp "$TMPFILE" /etc/rsyslog.conf; then
-        systemctl restart rsyslog
-    else
-        echo "Failed to update /etc/rsyslog.conf; not restarting rsyslog" >&2
-        exit 1
-    fi
-else
-    if [[ ($NUM_ASIC -gt 1) || -n "$docker0_ip" ]] || $docker0_inputs_changed; then
-        # Restart to load runtime inputs or recover sockets unavailable at boot.
-        systemctl restart rsyslog
-    else
-        # Config unchanged — just signal rsyslog to re-open log files
-        systemctl kill -s HUP rsyslog
-    fi
+if ! cp "$TMPFILE" /etc/rsyslog.conf; then
+    echo "Failed to update /etc/rsyslog.conf; not restarting rsyslog" >&2
+    exit 1
 fi
+
+systemctl restart rsyslog
 rsyslog_status=$?
 
 # Fail the unit only after the restart above, so loopback logging keeps working.
