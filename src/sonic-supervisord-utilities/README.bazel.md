@@ -32,8 +32,8 @@ installed script and checks the command's rejection of a missing container name.
 Bazel runfiles; py-common must import from the installed wheel.
 
 `requirements.in` pins Supervisor 4.3.0, the version already tracked by the
-Make-built Trixie base image. Config-engine includes this file in its single
-checked-in `requirements_lock.txt`. Normal builds consume that lock; do not add
+Make-built Trixie base image. Config-engine's single checked-in
+`requirements_lock.txt` names this file as a source. Normal builds consume that lock; do not add
 a second supervisor lock. This package adds no independent runtime library.
 
 The native AMD64/ARM64 archive jobs publish the wheel, hashes and test

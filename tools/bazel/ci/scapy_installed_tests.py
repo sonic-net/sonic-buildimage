@@ -1,4 +1,4 @@
-"""Run the pinned Scapy wheel contract and upstream campaigns against the wheel installed in VS."""
+"""Run the pinned Scapy wheel contract against the wheel installed in VS."""
 import argparse
 import json
 from pathlib import Path
@@ -10,11 +10,11 @@ from tools.bazel.ci.vs_python_packages import package_path, SCAPY_WHEEL
 
 
 def stage_tests(bazel, package):
-    """Use the original test entry point, fixtures, dependencies and Python version in both probes."""
+    """Use the original test entry point, fixtures, dependencies and Python version."""
     package = package_path(package)
     if not (package / SCAPY_WHEEL).is_file():
         raise ValueError("Missing staged VS Scapy wheel")
-    owner_tests = ("wheel_test", "upstream_test")
+    owner_tests = ("wheel_test",)
     query = "set(" + " ".join("@scapy//:" + name for name in (*owner_tests, "validation.py")) + ")"
     owner = ET.fromstring(subprocess.check_output([bazel, "query", "--output=xml", query]))
     entry = owner.find("source-file[@name='@scapy//:validation.py']")

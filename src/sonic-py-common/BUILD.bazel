@@ -105,7 +105,7 @@ _SOURCE_ENTRY_POINTS = {
 
 _SOURCE_EXTRA_DISTINFO_FILES = {"proto/LICENSE": "licenses/proto/LICENSE"}
 
-_SOURCE_EXTRA_REQUIRES = {"testing": ["pytest"]}
+_SOURCE_EXTRA_REQUIRES = {"testing": ["pytest", "ijson"]}
 
 _SOURCE_LICENSE = "Apache 2.0"
 

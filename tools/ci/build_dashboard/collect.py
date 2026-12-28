@@ -112,7 +112,7 @@ def phase(name, job_name=None):
     if lower.startswith(("post ", "remove ", "complete job")):
         return "other"
     if "upload" in lower or (
-        job_name == "VS installer in SONiC slave (AMD64)"
+        (job_name or "").removeprefix("[OPTIONAL] ") == "VS installer in SONiC slave (AMD64)"
         and name in (
             "Publish the installer and matching container archives",
             "Preserve build receipts",
@@ -133,6 +133,7 @@ def phase(name, job_name=None):
 
 
 def job_kind(name):
+    name = name.removeprefix("[OPTIONAL] ")
     if name in IMAGE_JOBS:
         return IMAGE_JOBS[name]
     if name.startswith(("Container archive (", "Syncd OCI contracts (")):
@@ -575,7 +576,7 @@ def step_identity(step):
 
 def recipe_steps(job):
     """Match the unique native installer build and its subsequent diagnostic step."""
-    if job.get("name") != "VS installer in SONiC slave (AMD64)" or job.get("kind") != "make-vs":
+    if (job.get("name") or "").removeprefix("[OPTIONAL] ") != "VS installer in SONiC slave (AMD64)" or job.get("kind") != "make-vs":
         return None
     builds = [s for s in job["steps"] if s.get("name") == HOST_VS_BUILD]
     summaries = [s for s in job["steps"] if isinstance(s.get("name"), str)

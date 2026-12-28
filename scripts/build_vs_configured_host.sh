@@ -50,8 +50,10 @@ if [[ ${1:-} == --configure ]]; then
         'APT::Update::Error-Mode "any";' > "$root/etc/apt/apt.conf.d/99vs-configured-host"
     python3 tools/bazel/ci/vs_host_pypi.py "$root"
     ./sonic_debian_extension.sh "$root" platform trixie configure-host 2>&1 | tee "$work/configure.log"
-    if grep -Fq 'try to install with the original command' "$work/configure.log"; then
-        fail "pip retried without its constraints"
+    # Every frozen version must hold here. The pip build hook reports each pin it
+    # releases, whether the install's requirements rule it out or the resolver names it.
+    if grep -Eq 'pip build hook: .*releasing' "$work/configure.log"; then
+        fail "pip released a frozen version"
     fi
     python3 tools/bazel/ci/vs_host_pypi.py --remove "$root"
     rm -- "$root/etc/apt/apt.conf.d/99vs-configured-host"

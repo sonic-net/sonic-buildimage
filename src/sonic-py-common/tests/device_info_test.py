@@ -89,9 +89,9 @@ class TestDeviceInfo(object):
 
     @pytest.fixture(autouse=True)
     def clear_chassis_info(self):
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         yield
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
 
     def test_get_machine_info(self):
         with mock.patch("os.path.isfile") as mock_isfile:
@@ -108,9 +108,11 @@ class TestDeviceInfo(object):
             result = device_info.get_platform()
             assert result == "x86_64-mlnx_msn2700-r0"
 
-    def test_get_chassis_info(self):
-        with mock.patch("sonic_py_common.device_info.SonicV2Connector", new=SonicV2Connector):
-            result = device_info.get_chassis_info()
+    @pytest.mark.parametrize("options,native_options", [({}, False), ({"use_tcp": False}, True)])
+    def test_get_chassis_info(self, options, native_options):
+        with mock.patch.object(device_info, "SonicV2Connector", return_value=SonicV2Connector()) as connector:
+            result = device_info.get_chassis_info(**options)
+            connector.assert_called_once_with(use_unix_socket_path=native_options)
             truth = {"serial": SonicV2Connector.TEST_SERIAL,
                      "model": SonicV2Connector.TEST_MODEL,
                      "revision": SonicV2Connector.TEST_REV,
@@ -127,100 +129,91 @@ class TestDeviceInfo(object):
             # Assert the file was read only once
             open_mocked.assert_called_once_with(device_info.SONIC_VERSION_YAML_PATH)
 
+    @mock.patch("sonic_py_common.device_info._get_localhost_metadata")
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent")
-    @mock.patch("sonic_py_common.device_info.get_platform_info")
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info")
     @mock.patch("sonic_py_common.device_info.get_localhost_info")
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis")
-    def test_is_chassis(self, mock_is_disaggregated_chassis, mock_localhost_info, mock_platform_info, mock_is_chassis_config_absent):
-        # is_chassis() reads DEVICE_METADATA once; mirror the value mocked for
-        # get_localhost_info() into both the device type and the switch type.
+    def test_is_chassis(self, mock_is_disaggregated_chassis, mock_localhost_info,
+                        mock_version_info, mock_is_chassis_config_absent, mock_metadata):
         def metadata():
             value = mock_localhost_info.return_value
             return {"type": value, "switch_type": value} if value else None
 
-        with mock.patch("sonic_py_common.device_info._get_localhost_metadata", side_effect=metadata):
-            self._check_is_chassis(mock_is_disaggregated_chassis, mock_localhost_info,
-                                   mock_platform_info, mock_is_chassis_config_absent)
-
-    def _check_is_chassis(self, mock_is_disaggregated_chassis, mock_localhost_info, mock_platform_info, mock_is_chassis_config_absent):
+        mock_metadata.side_effect = metadata
         mock_localhost_info.return_value = "npu"
-        mock_platform_info.return_value = {"switch_type": "npu"}
+        mock_version_info.return_value = {"asic_type": "mellanox"}
         mock_is_disaggregated_chassis.return_value = False
         mock_is_chassis_config_absent.return_value = False
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         assert device_info.is_chassis() == False
         assert device_info.is_voq_chassis() == False
         assert device_info.is_packet_chassis() == False
 
         mock_localhost_info.return_value = "voq"
-        mock_platform_info.return_value = {"switch_type": "voq"}
         mock_is_disaggregated_chassis.return_value = False
         mock_is_chassis_config_absent.return_value = False
         assert device_info.is_voq_chassis() == True
         assert device_info.is_packet_chassis() == False
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         assert device_info.is_chassis() == True
 
         mock_localhost_info.return_value = "voq"
-        mock_platform_info.return_value = {"switch_type": "voq"}
         mock_is_disaggregated_chassis.return_value = True
         mock_is_chassis_config_absent.return_value = False
         assert device_info.is_voq_chassis() == True
         assert device_info.is_packet_chassis() == False
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         assert device_info.is_chassis() == False
 
         mock_localhost_info.return_value = "voq"
-        mock_platform_info.return_value = {"switch_type": "voq"}
         mock_is_disaggregated_chassis.return_value = False
         mock_is_chassis_config_absent.return_value = True
         assert device_info.is_voq_chassis() == False
         assert device_info.is_packet_chassis() == False
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         assert device_info.is_chassis() == False
 
         mock_localhost_info.return_value = "chassis-packet"
-        mock_platform_info.return_value = {"switch_type": "chassis-packet"}
         mock_is_disaggregated_chassis.return_value = False
         mock_is_chassis_config_absent.return_value = False
         assert device_info.is_voq_chassis() == False
         assert device_info.is_packet_chassis() == True
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         assert device_info.is_chassis() == True
 
         mock_localhost_info.return_value = "SpineRouter"
-        mock_platform_info.return_value = {}
         mock_is_disaggregated_chassis.return_value = False
         mock_is_chassis_config_absent.return_value = False
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         assert device_info.is_chassis() == True
 
         mock_localhost_info.return_value = "dummy-sup"
-        mock_platform_info.return_value = {"switch_type": "dummy-sup", "asic_type": "vs"}
+        mock_version_info.return_value = {"asic_type": "vs"}
         mock_is_disaggregated_chassis.return_value = False
         mock_is_chassis_config_absent.return_value = False
         assert device_info.is_voq_chassis() == False
         assert device_info.is_packet_chassis() == False
         assert device_info.is_virtual_chassis() == True
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         assert device_info.is_chassis() == True
 
         mock_localhost_info.return_value = None
-        mock_platform_info.return_value = {}
+        mock_version_info.return_value = None
         mock_is_disaggregated_chassis.return_value = False
         mock_is_chassis_config_absent.return_value = False
         assert device_info.is_voq_chassis() == False
         assert device_info.is_packet_chassis() == False
-        device_info.is_chassis_info = None
+        device_info.clear_is_chassis_cache()
         assert device_info.is_chassis() == False
 
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent")
-    @mock.patch("sonic_py_common.device_info.get_platform_info")
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info")
     @mock.patch("sonic_py_common.device_info.get_localhost_info")
-    def test_is_virtual_chassis_single_node(self, mock_localhost_info, mock_platform_info, mock_is_chassis_config_absent):
+    def test_is_virtual_chassis_single_node(self, mock_localhost_info, mock_version_info, mock_is_chassis_config_absent):
         # A single-node vlab has no chassisdb.conf, so it is not a virtual
         # chassis regardless of its switch_type
-        mock_platform_info.return_value = {"asic_type": "vs"}
+        mock_version_info.return_value = {"asic_type": "vs"}
         mock_is_chassis_config_absent.return_value = True
         for switch_type in ["dummy-sup", "voq", "chassis-packet"]:
             mock_localhost_info.return_value = switch_type
@@ -239,7 +232,7 @@ class TestDeviceInfo(object):
             mock_localhost_info.return_value = "Mellanox-SN2700"
             for _ in range(5):
                 assert device_info.get_hwsku() == "Mellanox-SN2700"
-            mock_localhost_info.assert_called_once_with("hwsku")
+            mock_localhost_info.assert_called_once_with("hwsku", use_tcp=True)
         finally:
             device_info.hwsku_info = None
 
@@ -263,11 +256,50 @@ class TestDeviceInfo(object):
         finally:
             device_info.hwsku_info = None
 
+    @pytest.mark.parametrize("lookup, kwargs, expected_cache", [
+        pytest.param("get_path_to_platform_dir", {}, None, id="platform-dir"),
+        pytest.param("get_paths_to_platform_and_hwsku_dirs", {}, "test-sku", id="platform-and-hwsku-dirs"),
+        pytest.param("get_path_to_port_config_file", {}, "test-sku", id="port-config"),
+        pytest.param(
+            "get_path_to_port_config_file", {"hwsku": "test-sku"}, None,
+            id="port-config-explicit-hwsku",
+        ),
+    ])
+    def test_device_paths_read_cold_metadata_over_unix(self, lookup, kwargs, expected_cache, tmp_path, monkeypatch):
+        monkeypatch.delenv("PLATFORM", raising=False)
+        monkeypatch.setattr(device_info, "MACHINE_CONF_PATH", str(tmp_path / "machine.conf"))
+        monkeypatch.setattr(device_info, "HOST_DEVICE_PATH", str(tmp_path))
+        monkeypatch.setattr(device_info, "CONTAINER_PLATFORM_PATH", str(tmp_path / "container-platform"))
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        platform_dir = tmp_path / "test-platform"
+        hwsku_dir = platform_dir / "test-sku"
+        hwsku_dir.mkdir(parents=True)
+        port_config = hwsku_dir / "port_config.ini"
+        port_config.touch()
+        expected = {
+            "get_path_to_platform_dir": str(platform_dir),
+            "get_paths_to_platform_and_hwsku_dirs": (str(platform_dir), str(hwsku_dir)),
+            "get_path_to_port_config_file": str(port_config),
+        }
+        connector = mock.Mock()
+        db_hwsku = "database-sku" if "hwsku" in kwargs else "test-sku"
+        connector.return_value.get_table.return_value = {
+            "localhost": {"platform": "test-platform", "hwsku": db_hwsku},
+        }
+        monkeypatch.setattr(device_info, "ConfigDBConnector", connector)
+
+        assert getattr(device_info, lookup)(use_tcp=False, **kwargs) == expected[lookup]
+        assert connector.call_args_list
+        assert all(
+            call == mock.call(use_unix_socket_path=True) for call in connector.call_args_list
+        ), connector.call_args_list
+        assert device_info.hwsku_info == expected_cache
+
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
-    @mock.patch("sonic_py_common.device_info.get_platform_info", return_value={})
-    def test_is_chassis_is_cached(self, mock_platform_info, mock_config_absent,
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
+    def test_is_chassis_is_cached(self, mock_version_info, mock_config_absent,
                                   mock_disaggregated, mock_cfg_db):
         """is_chassis() is called once per port by some CLI commands. A non-chassis
            answer is cached too, so CONFIG_DB is not read again on every call."""
@@ -285,8 +317,8 @@ class TestDeviceInfo(object):
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
-    @mock.patch("sonic_py_common.device_info.get_platform_info", return_value={})
-    def test_is_chassis_does_not_cache_failure(self, mock_platform_info, mock_config_absent,
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
+    def test_is_chassis_does_not_cache_failure(self, mock_version_info, mock_config_absent,
                                                mock_disaggregated, mock_cfg_db):
         """A failed lookup must be retried, not cached, so a transient CONFIG_DB error
            does not pin a wrong answer for the lifetime of the process."""
@@ -294,7 +326,7 @@ class TestDeviceInfo(object):
         good = mock.MagicMock()
         good.get_table.return_value = {"localhost": {"type": "LeafRouter", "switch_type": "chassis-packet"}}
 
-        def connector():
+        def connector(**kwargs):
             if not reachable:
                 raise Exception("CONFIG_DB not reachable")
             return good
@@ -316,8 +348,8 @@ class TestDeviceInfo(object):
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
-    @mock.patch("sonic_py_common.device_info.get_platform_info", return_value={})
-    def test_is_chassis_does_not_cache_partial_failure(self, mock_platform_info, mock_config_absent,
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
+    def test_is_chassis_does_not_cache_partial_failure(self, mock_version_info, mock_config_absent,
                                                        mock_disaggregated, mock_cfg_db):
         """A read that fails after a successful one must not pin a wrong answer. The type and
            the switch type come from the same snapshot, so a failure on a later connection
@@ -336,8 +368,8 @@ class TestDeviceInfo(object):
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
-    @mock.patch("sonic_py_common.device_info.get_platform_info", return_value={})
-    def test_is_chassis_caches_absent_switch_type(self, mock_platform_info, mock_config_absent,
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
+    def test_is_chassis_caches_absent_switch_type(self, mock_version_info, mock_config_absent,
                                                   mock_disaggregated, mock_cfg_db):
         """A switch_type that is unset in a successfully read snapshot is a real answer,
            unlike a failed read, and is cached."""
@@ -348,8 +380,8 @@ class TestDeviceInfo(object):
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
-    @mock.patch("sonic_py_common.device_info.get_platform_info", return_value={})
-    def test_is_chassis_does_not_cache_snapshot_without_type(self, mock_platform_info, mock_config_absent,
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
+    def test_is_chassis_does_not_cache_snapshot_without_type(self, mock_version_info, mock_config_absent,
                                                              mock_disaggregated, mock_cfg_db):
         """get_table() can return an incomplete table; without the device type the snapshot
            is treated as incomplete and retried."""
@@ -361,9 +393,9 @@ class TestDeviceInfo(object):
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
-    @mock.patch("sonic_py_common.device_info.get_platform_info", return_value={})
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
     def test_is_chassis_later_connection_failure_cannot_poison_cache(
-            self, mock_platform_info, mock_config_absent, mock_disaggregated, mock_cfg_db, switch_type):
+            self, mock_version_info, mock_config_absent, mock_disaggregated, mock_cfg_db, switch_type):
         """The device type is read successfully and a later CONFIG_DB connection fails. The
            switch_type checks reuse the snapshot instead of opening that connection, so the
            failure is never seen and cannot turn a chassis into a cached False."""
@@ -383,54 +415,97 @@ class TestDeviceInfo(object):
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
-    @mock.patch("sonic_py_common.device_info.get_platform_info", return_value={})
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
     @mock.patch("sonic_py_common.device_info.get_localhost_info")
-    def test_is_chassis_passes_snapshot_switch_type_to_checks(
-            self, mock_localhost_info, mock_platform_info, mock_config_absent,
+    def test_is_chassis_passes_snapshot_to_checks(
+            self, mock_localhost_info, mock_version_info, mock_config_absent,
             mock_disaggregated, mock_cfg_db):
-        """The checks receive the snapshot's switch_type and do not read CONFIG_DB again."""
-        mock_cfg_db.return_value.get_table.return_value = {
-            "localhost": {"type": "LeafRouter", "switch_type": "voq"}}
+        """The checks receive the metadata snapshot without another CONFIG_DB read."""
+        metadata = {"type": "LeafRouter", "switch_type": "voq"}
+        mock_cfg_db.return_value.get_table.return_value = {"localhost": metadata}
         with mock.patch("sonic_py_common.device_info.is_voq_chassis", return_value=False) as voq, \
              mock.patch("sonic_py_common.device_info.is_packet_chassis", return_value=False) as packet, \
              mock.patch("sonic_py_common.device_info.is_virtual_chassis", return_value=False) as virtual:
             assert device_info.is_chassis() is False
-        voq.assert_called_once_with("voq")
-        packet.assert_called_once_with("voq")
-        virtual.assert_called_once_with("voq")
+        voq.assert_called_once_with(metadata)
+        packet.assert_called_once_with(metadata)
+        virtual.assert_called_once_with(metadata)
         mock_localhost_info.assert_not_called()
 
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
-    def test_is_chassis_follows_is_voq_chassis(self, mock_disaggregated, mock_cfg_db):
-        """Tests of other packages make a device a chassis by patching is_voq_chassis()
-           alone. is_chassis() must keep going through it."""
+    @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
+    def test_clear_is_chassis_cache_isolates_patched_helpers(
+            self, mock_version_info, mock_config_absent, mock_disaggregated, mock_cfg_db):
+        """Clearing the cache lets each test scenario use its own chassis helpers."""
         mock_cfg_db.return_value.get_table.return_value = {"localhost": {"type": "LeafRouter"}}
+        assert device_info.is_chassis() is False
         with mock.patch.object(device_info, "is_voq_chassis", mock.MagicMock(return_value=True)):
+            device_info.clear_is_chassis_cache()
             assert device_info.is_chassis() is True
+        device_info.clear_is_chassis_cache()
+        assert device_info.is_chassis() is False
 
-    @mock.patch("sonic_py_common.device_info.get_platform_info", return_value={"asic_type": "vs"})
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={"asic_type": "vs"})
     @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
     @mock.patch("sonic_py_common.device_info.get_localhost_info")
-    def test_chassis_checks_use_given_switch_type(self, mock_localhost_info, mock_config_absent,
-                                                  mock_platform_info):
-        """A switch_type passed in is used as is, including None, which means unset and must
-           not trigger a CONFIG_DB read. Without the argument the value is read as before."""
-        assert device_info.is_voq_chassis("voq") is True
-        assert device_info.is_voq_chassis("fabric") is True
-        assert device_info.is_voq_chassis("chassis-packet") is False
-        assert device_info.is_packet_chassis("chassis-packet") is True
-        assert device_info.is_packet_chassis("voq") is False
-        assert device_info.is_virtual_chassis("dummy-sup") is True
-        assert device_info.is_virtual_chassis("npu") is False
+    def test_chassis_checks_use_given_metadata(self, mock_localhost_info, mock_config_absent,
+                                              mock_version_info):
+        """Supplied metadata is used directly, including an absent switch_type."""
+        assert device_info.is_voq_chassis({"switch_type": "voq"}) is True
+        assert device_info.is_voq_chassis({"switch_type": "fabric"}) is True
+        assert device_info.is_voq_chassis({"switch_type": "chassis-packet"}) is False
+        assert device_info.is_packet_chassis({"switch_type": "chassis-packet"}) is True
+        assert device_info.is_packet_chassis({"switch_type": "voq"}) is False
+        assert device_info.is_virtual_chassis({"switch_type": "dummy-sup"}) is True
+        assert device_info.is_virtual_chassis({"switch_type": "npu"}) is False
         for check in (device_info.is_voq_chassis, device_info.is_packet_chassis,
                       device_info.is_virtual_chassis):
-            assert check(None) is False
+            assert check({}) is False
+            assert check({"switch_type": None}) is False
         mock_localhost_info.assert_not_called()
 
         mock_localhost_info.return_value = "voq"
         assert device_info.is_voq_chassis() is True
         mock_localhost_info.assert_called_once_with("switch_type")
+
+    @pytest.mark.parametrize("cached_result", [None, False, True])
+    @pytest.mark.parametrize("metadata, expected", [
+        ({}, False),
+        ({"type": "LeafRouter"}, False),
+        ({"type": "SpineRouter"}, True),
+        ({"type": "LeafRouter", "switch_type": "voq"}, True),
+        ({"type": "LeafRouter", "switch_type": "chassis-packet"}, True),
+    ])
+    @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
+    @mock.patch("sonic_py_common.device_info.get_localhost_info")
+    @mock.patch("sonic_py_common.device_info.is_disaggregated_chassis", return_value=False)
+    @mock.patch("sonic_py_common.device_info.is_chassis_config_absent", return_value=False)
+    @mock.patch("sonic_py_common.device_info.get_sonic_version_info", return_value={})
+    def test_is_chassis_uses_explicit_metadata(
+            self, mock_version_info, mock_config_absent, mock_disaggregated,
+            mock_localhost_info, mock_cfg_db, metadata, expected, cached_result):
+        """A supplied snapshot bypasses the cache and does not seed or overwrite it."""
+        device_info.is_chassis_info = cached_result
+
+        assert device_info.is_chassis(localhost_metadata=metadata) is expected
+
+        assert device_info.is_chassis_info is cached_result
+        mock_cfg_db.assert_not_called()
+        mock_localhost_info.assert_not_called()
+
+    @pytest.mark.parametrize("options, native_options", [({}, False), ({"use_tcp": False}, True)])
+    @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
+    def test_get_localhost_metadata_uses_requested_transport(self, mock_cfg_db, options, native_options):
+        metadata = {"type": "LeafRouter"}
+        mock_cfg_db.return_value.get_table.return_value = {"localhost": metadata}
+
+        assert device_info._get_localhost_metadata(**options) is metadata
+
+        mock_cfg_db.assert_called_once_with(use_unix_socket_path=native_options)
+        mock_cfg_db.return_value.connect.assert_called_once_with()
+        mock_cfg_db.return_value.get_table.assert_called_once_with("DEVICE_METADATA")
 
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     def test_get_localhost_info_is_not_cached(self, mock_cfg_db):
@@ -444,13 +519,13 @@ class TestDeviceInfo(object):
     @mock.patch("sonic_py_common.device_info.ConfigDBConnector", autospec=True)
     @mock.patch("sonic_py_common.device_info.get_sonic_version_info")
     @mock.patch("sonic_py_common.device_info.get_machine_info")
-    @mock.patch("sonic_py_common.device_info.get_hwsku")
-    def test_get_platform_info(self, mock_hwsku, mock_machine_info, mock_sonic_ver, mock_cfg_db):
+    def test_get_platform_info(self, mock_machine_info, mock_sonic_ver, mock_cfg_db, monkeypatch):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
         mock_cfg_inst = mock_cfg_db.return_value
-        mock_cfg_inst.get_table.return_value = {"localhost": {"switch_type": "npu"}}
+        mock_cfg_inst.get_table.return_value = {"localhost": {"switch_type": "npu", "hwsku": "Mellanox-SN2700"}}
         mock_sonic_ver.return_value = SONIC_VERISON_YML_RESULT
         mock_machine_info.return_value = {"onie_platform" : "x86_64-mlnx_msn2700-r0"}
-        mock_hwsku.return_value = "Mellanox-SN2700"
         for _ in range(0,5):
             hw_info_dict = device_info.get_platform_info()
             assert hw_info_dict["asic_type"] == "mellanox"
@@ -458,10 +533,126 @@ class TestDeviceInfo(object):
             assert hw_info_dict["hwsku"] == "Mellanox-SN2700"
             assert hw_info_dict["switch_type"] == "npu"
         mock_sonic_ver.assert_called_once()
-        # TODO(trixie): Figure out why this is failing
-        # mock_machine_info.assert_called_once()
-        mock_hwsku.assert_called_once()
         mock_cfg_inst.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    def test_get_platform_info_uses_unix_for_all_metadata(self, monkeypatch):
+        monkeypatch.delenv("PLATFORM", raising=False)
+        monkeypatch.setattr(device_info, "get_machine_info", lambda: {})
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        unix_db = mock.Mock()
+        unix_db.get_table.return_value = {
+            "localhost": {"platform": "test-platform", "hwsku": "test-sku", "switch_type": "dpu"}
+        }
+
+        with mock.patch.object(device_info, "ConfigDBConnector", return_value=unix_db) as connector:
+            info = device_info.get_platform_info(use_tcp=False)
+        connector.assert_called_once_with(use_unix_socket_path=True)
+        unix_db.connect.assert_called_once_with()
+        assert info["platform"] == "test-platform"
+        assert info["hwsku"] == "test-sku"
+        assert info["switch_type"] == "dpu"
+        unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize(
+        "metadata,expected_hwsku",
+        [({}, "cached-sku"), ({"hwsku": ""}, "cached-sku"), ({"hwsku": "current-sku"}, "current-sku")],
+        ids=["missing", "empty", "current"],
+    )
+    def test_get_platform_info_uses_cached_hwsku_as_fallback(self, monkeypatch, metadata, expected_hwsku):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", "cached-sku")
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        unix_db = mock.Mock()
+        unix_db.get_table.return_value = {"localhost": metadata}
+
+        with mock.patch.object(device_info, "ConfigDBConnector", return_value=unix_db) as connector:
+            info = device_info.get_platform_info(use_tcp=False)
+            assert info["hwsku"] == expected_hwsku
+            assert device_info.get_platform_info(use_tcp=False) is info
+
+        connector.assert_called_once_with(use_unix_socket_path=True)
+        unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize("host_platform", ["host-platform", None])
+    def test_get_platform_info_uses_host_platform_and_hwsku_with_supplied_connector(self, monkeypatch, host_platform):
+        monkeypatch.delenv("PLATFORM", raising=False)
+        monkeypatch.setattr(device_info, "get_machine_info", lambda: {})
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        host_db = mock.Mock()
+        host_metadata = {"hwsku": "host-sku", "switch_type": "npu"}
+        if host_platform is not None:
+            host_metadata["platform"] = host_platform
+        host_db.get_table.return_value = {"localhost": host_metadata}
+        asic_db = mock.Mock()
+        asic_db.get_table.return_value = {
+            "localhost": {"platform": "asic-platform", "hwsku": "asic-sku", "switch_type": "voq"}
+        }
+        monkeypatch.setattr(device_info, "ConfigDBConnector", mock.Mock(return_value=host_db))
+
+        info = device_info.get_platform_info(config_db=asic_db)
+        assert info["platform"] == host_platform
+        assert info["hwsku"] == "host-sku"
+        assert info["switch_type"] == "voq"
+        assert not device_info.hw_info_dict
+        assert device_info.get_hwsku() == "host-sku"
+        asic_db.connect.assert_not_called()
+        asic_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize("read_host_first", [False, True])
+    def test_platform_info_keeps_supplied_connector_out_of_host_cache(self, monkeypatch, read_host_first):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        monkeypatch.setattr(device_info, "get_hwsku", mock.Mock(return_value="test-sku"))
+        host_db = mock.Mock()
+        host_db.get_table.return_value = {"localhost": {"switch_type": "npu", "hwsku": "test-sku"}}
+        supplied_db = mock.Mock()
+        supplied_db.get_table.return_value = {"localhost": {"switch_type": "voq"}}
+        monkeypatch.setattr(device_info, "ConfigDBConnector", mock.Mock(return_value=host_db))
+
+        if read_host_first:
+            assert device_info.get_platform_info()["switch_type"] == "npu"
+        assert device_info.get_platform_info(config_db=supplied_db)["switch_type"] == "voq"
+        assert device_info.get_platform_info()["switch_type"] == "npu"
+        supplied_db.connect.assert_not_called()
+        supplied_db.get_table.assert_called_once_with("DEVICE_METADATA")
+        host_db.get_table.assert_called_once_with("DEVICE_METADATA")
+
+    @pytest.mark.parametrize(
+        "first_metadata",
+        [None, {"localhost": {"switch_type": "npu"}}],
+        ids=["connection-failed", "incomplete-metadata"],
+    )
+    def test_platform_info_retries_failed_host_lookup(self, monkeypatch, first_metadata):
+        monkeypatch.setattr(device_info, "hw_info_dict", {})
+        monkeypatch.setattr(device_info, "hwsku_info", None)
+        monkeypatch.setattr(device_info, "get_platform", mock.Mock(return_value="test-platform"))
+        first_db = mock.Mock()
+        if first_metadata is None:
+            first_db.connect.side_effect = ConnectionError("CONFIG_DB unavailable")
+        else:
+            first_db.get_table.return_value = first_metadata
+        unix_db = mock.Mock()
+        unix_db.get_table.return_value = {"localhost": {"switch_type": "npu", "hwsku": "test-sku"}}
+        connector = mock.Mock(side_effect=[first_db, unix_db])
+        monkeypatch.setattr(device_info, "ConfigDBConnector", connector)
+
+        partial_info = device_info.get_platform_info()
+        assert partial_info["hwsku"] is None
+        assert not device_info.hw_info_dict
+
+        info = device_info.get_platform_info(use_tcp=False)
+        assert info["hwsku"] == "test-sku"
+        assert info["switch_type"] == "npu"
+        assert device_info.get_platform_info() is info
+        assert connector.call_args_list == [
+            mock.call(use_unix_socket_path=False),
+            mock.call(use_unix_socket_path=True),
+        ]
+        unix_db.connect.assert_called_once_with()
+        unix_db.get_table.assert_called_once_with("DEVICE_METADATA")
 
     @mock.patch("os.path.isfile")
     @mock.patch("{}.open".format(BUILTINS))
@@ -946,3 +1137,19 @@ liquid_cooled=true
     @classmethod
     def teardown_class(cls):
         print("TEARDOWN")
+
+
+def test_runtime_metadata_uses_supplied_hwsku(monkeypatch, tmp_path):
+    monkeypatch.setattr(device_info, "is_chassis", lambda: False)
+    monkeypatch.setattr(device_info, "is_multi_npu", lambda: False)
+    monkeypatch.setattr(device_info, "is_macsec_supported", lambda: 0)
+    monkeypatch.setattr(device_info, "get_platform", lambda *, use_tcp=True: "test-platform")
+    monkeypatch.setattr(device_info, "get_path_to_platform_dir", lambda *, use_tcp=True: str(tmp_path))
+    sku_path = tmp_path / "test-sku"
+    sku_path.mkdir()
+    (sku_path / "port_config.ini").touch()
+
+    with mock.patch.object(device_info, "get_hwsku", side_effect=AssertionError("Unexpected CONFIG_DB read")):
+        metadata = device_info.get_device_runtime_metadata(hwsku="test-sku")
+
+    assert metadata["DEVICE_RUNTIME_METADATA"]["ETHERNET_PORTS_PRESENT"] is True

@@ -15,7 +15,6 @@ import os
 import stat
 import subprocess
 import sys
-import docker
 import importlib.util
 import importlib.machinery
 import pytest
@@ -24,13 +23,15 @@ from swsscommon import swsscommon
 from mock import Mock, MagicMock, patch, call
 from sonic_py_common import device_info, multi_asic
 
-from .mock_connector import MockConnector
+from .mock_connector import MockConnector, MockRedisTransactioner, MockRedisCommand
 
 swsscommon.SonicV2Connector = MockConnector
+swsscommon.RedisTransactioner = MockRedisTransactioner
+swsscommon.RedisCommand = MockRedisCommand
 swsscommon.RestartWaiter = MagicMock()
 
 test_path = os.path.dirname(os.path.abspath(__file__))
-telemetry_path = os.path.join(test_path, 'telemetry')
+gnmi_path = os.path.join(test_path, 'gnmi')
 dhcp_relay_path = os.path.join(test_path, 'dhcp_relay')
 modules_path = os.path.dirname(test_path)
 scripts_path = os.path.join(modules_path, 'scripts')
@@ -220,7 +221,7 @@ def test_sanitize_optional_containers():
 def test_optional_containers(mock_check_docker_image):
     feature_table = {
         container_name: {'state': 'enabled'}
-        for container_name in ('otel', 'hft', 'missing', 'present', 'invalid', 'regular')
+        for container_name in ('otel', 'hft', 'telemetry', 'missing', 'present', 'invalid', 'regular')
     }
     config = Config()
     config.optional_containers = {
@@ -237,6 +238,7 @@ def test_optional_containers(mock_check_docker_image):
     assert mock_check_docker_image.call_args_list == [
         call('docker-sonic-otel'),
         call('docker-hft'),
+        call('docker-sonic-telemetry'),
         call('docker-missing'),
         call('docker-present'),
     ]
@@ -451,12 +453,12 @@ def test_service_checker_group_expansion_retries_on_empty(mock_run, mock_docker_
 
 
 @patch('swsscommon.swsscommon.ConfigDBConnector.connect', MagicMock())
-@patch('health_checker.service_checker.ServiceChecker._get_container_folder', MagicMock(return_value=telemetry_path))
+@patch('health_checker.service_checker.ServiceChecker._get_container_folder', MagicMock(return_value=gnmi_path))
 @patch('sonic_py_common.multi_asic.is_multi_asic', MagicMock(return_value=False))
 @patch('docker.DockerClient')
 @patch('health_checker.utils.run_command')
 @patch('swsscommon.swsscommon.ConfigDBConnector')
-def test_service_checker_telemetry(mock_config_db, mock_run, mock_docker_client):
+def test_service_checker_gnmi(mock_config_db, mock_run, mock_docker_client):
     setup()
     mock_db_data = MagicMock()
     mock_get_table = MagicMock()
@@ -464,12 +466,6 @@ def test_service_checker_telemetry(mock_config_db, mock_run, mock_docker_client)
     mock_config_db.return_value = mock_db_data
     mock_get_table.return_value = {
         'gnmi': {
-            'state': 'enabled',
-            'has_global_scope': 'True',
-            'has_per_asic_scope': 'False',
-
-        },
-        'telemetry': {
             'state': 'enabled',
             'has_global_scope': 'True',
             'has_per_asic_scope': 'False',
@@ -483,10 +479,6 @@ def test_service_checker_telemetry(mock_config_db, mock_run, mock_docker_client)
     mock_docker_client_object = MagicMock()
     mock_docker_client.return_value = mock_docker_client_object
     mock_docker_client_object.containers = mock_containers
-    mock_docker_client_object.images = MagicMock()
-    mock_docker_client_object.images.get = MagicMock()
-    except_err = docker.errors.ImageNotFound("Unit test")
-    mock_docker_client_object.images.get.side_effect = [except_err, None]
 
     mock_run.return_value = "gnmi-native                       RUNNING   pid 67, uptime 1:03:56"
 
@@ -1433,7 +1425,7 @@ def test_get_all_service_list(mock_config_db, mock_run, mock_docker_client):
     mock_get_table = MagicMock()
     mock_db_data.get_table = mock_get_table
     mock_config_db.return_value = mock_db_data
-    mock_get_table.return_value = {
+    feature_table = {
         'radv': {
             'state': 'enabled',
             'has_global_scope': 'True',
@@ -1450,8 +1442,12 @@ def test_get_all_service_list(mock_config_db, mock_run, mock_docker_client):
             'has_per_asic_scope': 'False',
         }
     }
+    mock_get_table.side_effect = {
+        'FEATURE': feature_table,
+        'DEVICE_METADATA': {'localhost': {'hwsku': 'test-sku'}},
+    }.__getitem__
     sysmon = Sysmonitor()
-    print("mock get table:{}".format(mock_get_table.return_value))
+    print("mock get table:{}".format(feature_table))
     result = sysmon.get_all_service_list()
     print("result get all service list:{}".format(result))
     assert 'radv.service' in result
@@ -1839,6 +1835,108 @@ def test_get_service_from_feature_table():
     assert 'swss.service' not in dir_list
 
 
+def test_feature_rendering_on_supervisor_with_tcp_disabled(tmp_path, monkeypatch):
+    platform = tmp_path / 'test-platform'
+    hwsku = platform / 'test-sku'
+    hwsku.mkdir(parents=True)
+    (platform / 'platform_env.conf').write_text('supervisor=1\n')
+    (platform / 'chassisdb.conf').touch()
+    (hwsku / 'port_config.ini').touch()
+    monkeypatch.setattr(device_info, 'get_platform', lambda **kwargs: platform.name)
+    monkeypatch.setattr(device_info, 'HOST_DEVICE_PATH', str(tmp_path))
+    monkeypatch.setattr(device_info, 'CONTAINER_PLATFORM_PATH', str(tmp_path / 'unused'))
+    connector = MagicMock(side_effect=ConnectionError('TCP disabled'))
+    monkeypatch.setattr(device_info, 'ConfigDBConnector', connector)
+
+    monitor = Sysmonitor()
+    monitor.config_db = MagicMock()
+    port_service_state = (
+        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
+        "enabled{% else %}disabled{% endif %}"
+    )
+    supervisor_service_state = (
+        "{% if DEVICE_RUNTIME_METADATA.get('CHASSIS_METADATA', {}).get('module_type') == 'supervisor' %}"
+        "enabled{% else %}disabled{% endif %}"
+    )
+    monitor.config_db.get_table.side_effect = [
+        {'port-service': {'state': port_service_state},
+         'supervisor-service': {'state': supervisor_service_state}},
+        {'localhost': {'type': 'LeafRouter', 'switch_type': 'voq', 'hwsku': hwsku.name}},
+    ]
+
+    services = []
+    monitor.get_service_from_feature_table(services)
+
+    assert services == ['port-service.service', 'supervisor-service.service']
+    assert monitor.config_db.get_table.call_args_list == [call('FEATURE'), call('DEVICE_METADATA')]
+    connector.assert_not_called()
+
+
+@patch('health_checker.sysmonitor.time.sleep')
+def test_feature_rendering_retries_empty_startup_metadata(mock_sleep, tmp_path, monkeypatch):
+    platform = tmp_path / 'test-platform'
+    hwsku = platform / 'test-sku'
+    hwsku.mkdir(parents=True)
+    (hwsku / 'port_config.ini').touch()
+    monkeypatch.setattr(device_info, 'get_platform', lambda **kwargs: platform.name)
+    monkeypatch.setattr(device_info, 'HOST_DEVICE_PATH', str(tmp_path))
+    monkeypatch.setattr(device_info, 'CONTAINER_PLATFORM_PATH', str(tmp_path / 'unused'))
+    connector = MagicMock(side_effect=ConnectionError('TCP disabled'))
+    monkeypatch.setattr(device_info, 'ConfigDBConnector', connector)
+
+    monitor = Sysmonitor()
+    monitor.config_db = MagicMock()
+    state = (
+        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
+        "enabled{% else %}disabled{% endif %}"
+    )
+    feature_table = {'bgp': {'state': state}, 'teamd': {'state': state}}
+    metadata = {'localhost': {'type': 'ToRRouter', 'switch_type': 'npu', 'hwsku': hwsku.name}}
+    monitor.config_db.get_table.side_effect = [feature_table, {}, feature_table, metadata]
+
+    services = []
+    monitor.get_service_from_feature_table(services)
+
+    assert services == ['bgp.service', 'teamd.service']
+    assert monitor.config_db.get_table.call_args_list == [call('FEATURE'), call('DEVICE_METADATA')] * 2
+    mock_sleep.assert_called_once_with(1)
+    connector.assert_not_called()
+
+
+@pytest.mark.parametrize('hwsku_fields', [{}, {'hwsku': ''}], ids=['missing', 'empty'])
+def test_feature_rendering_keeps_hwsku_during_reload(tmp_path, monkeypatch, hwsku_fields):
+    platform = tmp_path / 'test-platform'
+    hwsku = platform / 'test-sku'
+    hwsku.mkdir(parents=True)
+    (hwsku / 'port_config.ini').touch()
+    monkeypatch.setattr(device_info, 'get_platform', lambda **kwargs: platform.name)
+    monkeypatch.setattr(device_info, 'HOST_DEVICE_PATH', str(tmp_path))
+    monkeypatch.setattr(device_info, 'CONTAINER_PLATFORM_PATH', str(tmp_path / 'unused'))
+    connector = MagicMock(side_effect=ConnectionError('TCP disabled'))
+    monkeypatch.setattr(device_info, 'ConfigDBConnector', connector)
+
+    monitor = Sysmonitor()
+    monitor.config_db = MagicMock()
+    state = (
+        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
+        "enabled{% else %}disabled{% endif %}"
+    )
+    feature_table = {'bgp': {'state': state}, 'teamd': {'state': state}}
+    metadata = {'type': 'ToRRouter', 'switch_type': 'npu'}
+    monitor.config_db.get_table.side_effect = [
+        feature_table, {'localhost': dict(metadata, hwsku=hwsku.name)},
+        feature_table, {'localhost': dict(metadata, **hwsku_fields)},
+    ]
+
+    for _ in range(2):
+        services = []
+        monitor.get_service_from_feature_table(services)
+        assert services == ['bgp.service', 'teamd.service']
+
+    assert monitor.config_db.get_table.call_args_list == [call('FEATURE'), call('DEVICE_METADATA')] * 2
+    connector.assert_not_called()
+
+
 @patch('healthd.time.time')
 @patch('healthd.HealthDaemon.log_notice', side_effect=lambda *args, **kwargs: None)
 @patch('healthd.HealthDaemon.log_warning', side_effect=lambda *args, **kwargs: None)
@@ -2004,7 +2102,7 @@ def test_get_all_service_list_multi_asic(mock_config_db, mock_run, mock_docker_c
     mock_get_table = MagicMock()
     mock_db_data.get_table = mock_get_table
     mock_config_db.return_value = mock_db_data
-    mock_get_table.return_value = {
+    feature_table = {
         'bgp': {
             'state': 'enabled',
             'has_global_scope': 'False',
@@ -2026,6 +2124,10 @@ def test_get_all_service_list_multi_asic(mock_config_db, mock_run, mock_docker_c
             'has_per_asic_scope': 'True',
         },
     }
+    mock_get_table.side_effect = {
+        'FEATURE': feature_table,
+        'DEVICE_METADATA': {'localhost': {'hwsku': 'test-sku'}},
+    }.__getitem__
     sysmon = Sysmonitor()
     result = sysmon.get_all_service_list()
     # Host-level services with has_global_scope=False should be pruned
@@ -2034,3 +2136,133 @@ def test_get_all_service_list_multi_asic(mock_config_db, mock_run, mock_docker_c
     # Global-scope services should remain
     assert 'radv.service' in result
     assert 'database.service' in result
+
+
+@patch('health_checker.bmc_checker.device_info')
+@patch('health_checker.bmc_checker.swsscommon')
+def test_bmc_checker(mock_swss, mock_devinfo):
+    from health_checker.bmc_checker import BmcChecker
+
+    # No address configured
+    mock_devinfo.get_bmc_address.return_value = None
+    checker = BmcChecker()
+    checker.check(Config())
+    assert checker._info['BMC']['status'] == 'Not OK'
+
+    # Link pre-check: link down
+    mock_devinfo.get_bmc_address.return_value = '169.254.100.1'
+    mock_swss.DBConnector.side_effect = None
+    checker = BmcChecker()
+    mock_chassis = MagicMock()
+    mock_chassis.get_bmc_if_link_status.return_value = (False, 'bmc0 link is down')
+    checker.check(Config(), mock_chassis)
+    assert checker._info['BMC-Connectivity']['status'] == 'Not OK'
+    assert 'bmc0 link is down' in checker._info['BMC-Connectivity']['message']
+
+    # Link pre-check: peer unreachable
+    mock_chassis.get_bmc_if_link_status.return_value = (
+        False, 'bmc0 peer 169.254.100.1 unreachable')
+    checker = BmcChecker()
+    checker.check(Config(), mock_chassis)
+    assert 'peer 169.254.100.1 unreachable' in checker._info['BMC-Connectivity']['message']
+
+    # Link OK, connection failure
+    mock_chassis.get_bmc_if_link_status.return_value = (True, '')
+    mock_swss.DBConnector.side_effect = Exception('Connection refused')
+    checker = BmcChecker()
+    checker.check(Config(), mock_chassis)
+    assert 'Cannot connect' in checker._info['BMC-Connectivity']['message']
+
+    # Link OK, successful pull with mixed status (flat hash)
+    mock_swss.DBConnector.side_effect = None
+    mock_db = MagicMock()
+    mock_db.hgetall.return_value = {
+        'summary': 'Not OK',
+        'last_updated': '2026-09-29T10:00:00Z',
+        'polling_interval': '300',
+        'database': '',
+        'pmon': 'pmon is not running',
+    }
+    mock_swss.DBConnector.return_value = mock_db
+    checker = BmcChecker()
+    checker.check(Config(), mock_chassis)
+    assert checker._info['database']['status'] == 'OK'
+    assert checker._info['pmon']['status'] == 'Not OK'
+    assert 'BMC-LastUpdate' in checker._info
+    assert 'BMC-RefreshInterval' in checker._info
+
+
+def test_get_bmc_if_link_status():
+    from unittest.mock import mock_open
+    from sonic_platform_base.chassis_base import ChassisBase
+
+    chassis = ChassisBase()
+    dev_patch = 'sonic_platform_base.chassis_base.device_info'
+    sub_patch = 'sonic_platform_base.chassis_base.subprocess.run'
+    bmc_data = {'bmc_if_name': 'bmc0', 'bmc_addr': '169.254.100.1'}
+
+    # Not a BMC platform
+    with patch(dev_patch) as m:
+        m.is_switch_host.return_value = False
+        m.is_switch_bmc.return_value = False
+        assert chassis.get_bmc_if_link_status() == (False, "Platform does not support BMC")
+
+    # BMC interface not configured
+    with patch(dev_patch) as m:
+        m.is_switch_host.return_value = True
+        m.is_switch_bmc.return_value = False
+        m.get_bmc_data.return_value = {}
+        assert chassis.get_bmc_if_link_status() == (False, "BMC interface not configured in bmc.json")
+
+    # bmc0 link down (sysfs operstate != up)
+    with patch(dev_patch) as m, \
+         patch('builtins.open', mock_open(read_data='down\n')):
+        m.is_switch_host.return_value = True
+        m.is_switch_bmc.return_value = False
+        m.get_bmc_data.return_value = bmc_data
+        link_state, message = chassis.get_bmc_if_link_status()
+        assert link_state is False
+        assert 'link is down' in message
+
+    # bmc0 link up, ping fails
+    with patch(dev_patch) as m, \
+         patch('builtins.open', mock_open(read_data='up\n')), \
+         patch(sub_patch, return_value=MagicMock(returncode=1)):
+        m.is_switch_host.return_value = True
+        m.is_switch_bmc.return_value = False
+        m.get_bmc_data.return_value = bmc_data
+        link_state, message = chassis.get_bmc_if_link_status()
+        assert link_state is False
+        assert 'unreachable' in message
+
+    # bmc0 link up, ping OK
+    with patch(dev_patch) as m, \
+         patch('builtins.open', mock_open(read_data='up\n')), \
+         patch(sub_patch, return_value=MagicMock(returncode=0)):
+        m.is_switch_host.return_value = True
+        m.is_switch_bmc.return_value = False
+        m.get_bmc_data.return_value = bmc_data
+        link_state, message = chassis.get_bmc_if_link_status()
+        assert link_state is True
+        assert message == ''
+
+
+def test_healthd_full_stats():
+    MockConnector.data = {}
+    daemon = HealthDaemon()
+    config = MagicMock()
+    config.interval = 60
+    stat = {
+        'Services': {
+            'redis': {'type': 'Process', 'status': 'OK', 'message': ''},
+            'syncd': {'type': 'Process', 'status': 'Not OK',
+                      'message': 'syncd is not running'},
+        },
+    }
+    daemon._process_stat(MagicMock(), config, stat)
+    table = MockConnector.data['SYSTEM_HEALTH_INFO']
+    assert table['redis'] == ''
+    assert table['syncd'] == 'syncd is not running'
+    assert table['summary'] in ('OK', 'Not OK')
+    assert 'last_updated' in table
+    assert table['polling_interval'] == '60'

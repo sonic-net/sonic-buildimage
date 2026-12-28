@@ -84,6 +84,11 @@ module sonic-acl {
 					}
 				}
 
+				leaf TC_ACTION {
+					description "Internal traffic class to set on matching packets. To align queue selection with DSCP_ACTION, configure the traffic class from the effective DSCP_TO_TC_MAP for the rewritten DSCP. Usable traffic classes and stage support are platform-dependent.";
+					type stypes:tc_type;
+				}
+
 				leaf MIRROR_INGRESS_ACTION {
 					description "Mirror session name for ingress traffic mirroring";
 					type leafref {

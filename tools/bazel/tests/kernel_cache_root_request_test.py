@@ -46,6 +46,8 @@ class RootKernelRequestTest(unittest.TestCase):
             "rules/linux-kernel.mk": "fixture\n", "tools/bazel/debian_mirrors.cfg": "# fixture\n",
             **{name: "# fixture\n" for name in request.CONSUMER_HELPERS},
             "tools/bazel/kernel/packages.py": "# fixture\n", "tools/bazel/kernel/root_resolution_registry.json": "{}",
+            "tools/bazel/kernel/registered.MODULE.bazel": 'module(name="sonic-linux-kernel")\n',
+            "tools/bazel/kernel/registered_source.json": json.dumps({"source_json_sha256": "1" * 64}),
             "tools/bazel/kernel/cache_wire.proto": "// fixture\n", "src/other/lock.txt": "abc\n",
             "src/other/deps.MODULE.bazel": 'register_toolchains("@infra//:cc")\n',
             "MODULE.bazel": f'bazel_dep(name="sonic-linux-kernel",version="{version}")\n'
@@ -105,6 +107,14 @@ class RootKernelRequestTest(unittest.TestCase):
         self.assertEqual(before, self.key(options=[*self.options[:-1], "--remote_upload_local_results=true"]))
         self.assertNotEqual(before, self.key(environment=dict(self.environment,
                             SONIC_HOSTBASE_BUILDER_ID="sha256:" + "b" * 64)))
+
+    def test_registry_patch_changes_key_at_same_kernel_revision_and_module_version(self):
+        before = self.key()
+        recipe = self.repo / "tools/bazel/kernel/registered_source.json"
+        recipe.write_text(json.dumps({"source_json_sha256": "2" * 64}))
+        git(self.repo, "add", str(recipe))
+        git(self.repo, "commit", "-qm", "Use the corrected packaging recipe")
+        self.assertNotEqual(self.key(), before)
 
     def test_local_override_and_root_label_changes_invalidate(self):
         original = self.key()

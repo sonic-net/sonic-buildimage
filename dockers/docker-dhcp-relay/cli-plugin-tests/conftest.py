@@ -25,6 +25,11 @@ def mock_cfgdb():
                 'dhcpv6_servers': ['fc02:2000::1']
             }
         },
+        'VLAN_INTERFACE': {
+            'Vlan1000': {},
+            ('Vlan1000', '192.168.0.1/21'): {},
+            ('Vlan1000', 'fc02:1000::1/64'): {},
+        },
         'DEVICE_METADATA': {
             'localhost': {
                 'has_sonic_dhcpv4_relay' : "False"

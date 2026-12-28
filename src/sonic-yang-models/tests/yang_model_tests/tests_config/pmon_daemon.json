@@ -1,0 +1,97 @@
+{
+    "PMON_DAEMON_VALID": {
+        "sonic-pmon-daemon:sonic-pmon-daemon": {
+            "sonic-pmon-daemon:PMON_DAEMON": {
+                "PMON_DAEMON_LIST": [
+                    {
+                        "name": "ycabled",
+                        "implementation": "rust"
+                    },
+                    {
+                        "name": "psud",
+                        "implementation": "rust",
+                        "platform_api": "native"
+                    },
+                    {
+                        "name": "thermalctld",
+                        "implementation": "python"
+                    }
+                ]
+            }
+        }
+    },
+    "PMON_DAEMON_ONLY_PLATFORM_API": {
+        "sonic-pmon-daemon:sonic-pmon-daemon": {
+            "sonic-pmon-daemon:PMON_DAEMON": {
+                "PMON_DAEMON_LIST": [
+                    {
+                        "name": "pcied",
+                        "platform_api": "pyo3"
+                    }
+                ]
+            }
+        }
+    },
+    "PMON_DAEMON_UNKNOWN_DAEMON": {
+        "sonic-pmon-daemon:sonic-pmon-daemon": {
+            "sonic-pmon-daemon:PMON_DAEMON": {
+                "PMON_DAEMON_LIST": [
+                    {
+                        "name": "xcvrd",
+                        "implementation": "rust"
+                    }
+                ]
+            }
+        }
+    },
+    "PMON_DAEMON_INVALID_NAME": {
+        "sonic-pmon-daemon:sonic-pmon-daemon": {
+            "sonic-pmon-daemon:PMON_DAEMON": {
+                "PMON_DAEMON_LIST": [
+                    {
+                        "name": "PSUD",
+                        "implementation": "rust"
+                    }
+                ]
+            }
+        }
+    },
+    "PMON_DAEMON_INVALID_IMPLEMENTATION": {
+        "sonic-pmon-daemon:sonic-pmon-daemon": {
+            "sonic-pmon-daemon:PMON_DAEMON": {
+                "PMON_DAEMON_LIST": [
+                    {
+                        "name": "psud",
+                        "implementation": "go"
+                    }
+                ]
+            }
+        }
+    },
+    "PMON_DAEMON_INVALID_PLATFORM_API": {
+        "sonic-pmon-daemon:sonic-pmon-daemon": {
+            "sonic-pmon-daemon:PMON_DAEMON": {
+                "PMON_DAEMON_LIST": [
+                    {
+                        "name": "psud",
+                        "implementation": "rust",
+                        "platform_api": "python"
+                    }
+                ]
+            }
+        }
+    },
+    "PMON_DAEMON_YCABLED_PLATFORM_API": {
+        "sonic-pmon-daemon:sonic-pmon-daemon": {
+            "sonic-pmon-daemon:PMON_DAEMON": {
+                "PMON_DAEMON_LIST": [
+                    {
+                        "name": "ycabled",
+                        "implementation": "rust",
+                        "platform_api": "native"
+                    }
+                ]
+            }
+        }
+    }
+}

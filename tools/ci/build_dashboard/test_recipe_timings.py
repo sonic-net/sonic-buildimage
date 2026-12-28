@@ -50,6 +50,17 @@ def api_with(raw, log_bytes):
 
 
 class RecipeTimingsTest(unittest.TestCase):
+    def test_optional_installer_label_preserves_recipe_enrichment(self):
+        raw = host_job()
+        original = collector.collect(api_with(raw, log([marker(payload())])), REPO, empty())["runs"][0]["jobs"][0]
+        raw["name"] = "[OPTIONAL] " + raw["name"]
+        api = api_with(raw, log([marker(payload())]))
+        labeled = collector.collect(api, REPO, empty())["runs"][0]["jobs"][0]
+        self.assertEqual(labeled, dict(original, name=raw["name"]))
+        self.assertEqual(labeled["image_recipe_timings"], dict(payload(), status="available"))
+        self.assertEqual(labeled["image_build_seconds"], 600)
+        self.assertEqual(api.log_calls, [(REPO, 99)])
+
     def test_cached_host_build_timing_is_recovered_even_when_later_validation_failed(self):
         for build_outcome, expected in (("success", 600), ("failure", None)):
             with self.subTest(build_outcome=build_outcome):

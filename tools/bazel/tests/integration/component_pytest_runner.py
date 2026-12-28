@@ -1,6 +1,7 @@
 """Run a component's complete existing pytest suite in writable declared inputs."""
 
 import argparse
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -37,10 +38,12 @@ class CollectionReceipt:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--component-setup", type=Path, required=True)
+    parser.add_argument("--redis-server", type=Path)
     parser.add_argument("--models", type=Path)
     parser.add_argument("--yang-config", type=Path)
     parser.add_argument("--cfggen", type=Path)
     parser.add_argument("--sibling-setup", type=Path, action="append", default=[])
+    parser.add_argument("--dependency-wheel", type=Path, action="append", default=[])
     args = parser.parse_args()
     # Preserve the runfiles path: resolving an individual source symlink would
     # copy undeclared files from the original checkout outside the sandbox.
@@ -57,6 +60,9 @@ def main():
     os.environ.pop("PYTHONSAFEPATH", None)
     os.environ["SONIC_TEST_PYTHON"] = sys.executable
     os.environ["SONIC_TEST_WRITABLE_FIXTURES"] = "1"
+    if args.redis_server:
+        commands = args.redis_server.resolve(strict=True).parent
+        os.environ["PATH"] = str(commands) + os.pathsep + os.environ.get("PATH", "")
     if models:
         os.environ["SONIC_TEST_YANG_MODELS"] = str(models)
     if args.yang_config:
@@ -67,8 +73,14 @@ def main():
     # same empty build-host context, then let individual tests supply them.
     for name in ("PLATFORM", "NAMESPACE_ID", "CFGGEN_UNIT_TESTING", "CFGGEN_UNIT_TESTING_TOPOLOGY"):
         os.environ.pop(name, None)
-    with tempfile.TemporaryDirectory(prefix="sonic-component-tests-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sonic-component-tests-") as temporary, ExitStack() as stack:
         root = Path(temporary)
+        if args.dependency_wheel:
+            from tools.bazel.tests.integration.installed_wheel_fixture import installed_wheels
+
+            dependency = stack.enter_context(installed_wheels(
+                [path.absolute() for path in args.dependency_wheel], exclude_source_roots=[]))
+            imports.insert(0, str(dependency.site))
         if cfggen:
             # Existing component tests invoke the installed command by name.
             commands = root / "bin"

@@ -170,7 +170,6 @@ def installed_startup(name, data, programs, config_db, counter_db, state_db):
                 require(pids() == observed, "daemon restarted during acceptance: " + name)
             return {"daemons": sorted(observed), "startup_cleared_counters": True, "stable_seconds": 10}
         finally:
-            transport.close()
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGTERM)
                 try:

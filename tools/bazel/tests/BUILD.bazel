@@ -8,6 +8,7 @@ load("@rules_oci//oci:defs.bzl", "oci_image")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@sonic_build_infra//python:source_package.bzl", "python_runtime_packages")
+load("@sonic_build_infra//tools/build_tools:defs.bzl", "build_tools_runtime")
 load("//src/sonic-config-engine:template.bzl", "sonic_cfggen_template")
 load("//tools/bazel/dpkg:defs.bzl", "PATH_INCLUDES", "dpkg_filter", "sonic_layer")
 load("//tools/bazel/oci:manifest_labels.bzl", "manifest_labels")
@@ -17,7 +18,10 @@ load("//tools/bazel/oci:sonic_docker_archive.bzl", "sonic_docker_archive")
 
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["integration/frr_python_wheel_probe.py"])
+exports_files([
+    "integration/frr_python_wheel_probe.py",
+    "swsssdk.BUILD.bazel",
+])
 
 py_test(
     name = "shared_runtime_base_test",
@@ -441,12 +445,12 @@ py_test(
     python_version = "3.13",
     deps = [
         "//src/sonic-py-common:sonic_py_common",
+        "@legacy_swsssdk//:swsssdk",
         requirement("mock"),
         requirement("mockredispy"),
         requirement("pytest"),
         requirement("redis"),
         requirement("supervisor"),
-        requirement("swsssdk"),
     ],
 )
 
@@ -549,37 +553,57 @@ py_test(
     python_version = "3.13",
     deps = [
         "//src/sonic-config-engine:sonic_config_engine",
+        "@legacy_swsssdk//:swsssdk",
         requirement("mock"),
         requirement("mockredispy"),
         requirement("pytest"),
         requirement("redis"),
-        requirement("swsssdk"),
     ],
+)
+
+build_tools_runtime(
+    name = "py_common_redis_runtime",
+    testonly = True,
+    architecture = select({
+        "@platforms//cpu:aarch64": "arm64",
+        "@platforms//cpu:x86_64": "amd64",
+    }),
+    elf_tools = {"redis-server": "usr/bin/redis-server"},
+    packages = ["@trixie//redis-server:raw_packages"],
+    profile = "elf",
 )
 
 py_test(
     name = "sonic_py_common_full_test",
     size = "large",
     srcs = ["integration/component_pytest_runner.py"],
-    args = ["--component-setup=$(rootpath //src/sonic-py-common:setup.py)"],
+    args = [
+        "--component-setup=$(rootpath //src/sonic-py-common:setup.py)",
+        "--dependency-wheel=$(rootpath @redis_dump_load//:wheel)",
+        "--redis-server=$(rootpath :py_common_redis_runtime)/bin/redis-server",
+    ],
     data = [
+        ":py_common_redis_runtime",
         "//src/sonic-py-common:setup.py",
         "//src/sonic-py-common:test_sources",
+        "@redis_dump_load//:wheel",
     ],
     legacy_create_init = False,
     main = "integration/component_pytest_runner.py",
     python_version = "3.13",
     deps = [
+        ":wheel_test_helpers",
         "//src/sonic-py-common:sonic_py_common",
+        "@legacy_swsssdk//:swsssdk",
         requirement("grpcio"),
         requirement("grpcio-tools"),
+        requirement("ijson"),
         requirement("mock"),
         requirement("packaging"),
         requirement("protobuf"),
         requirement("pytest"),
         requirement("pytest-runner"),
         requirement("setuptools"),
-        requirement("swsssdk"),
         requirement("wheel"),
     ],
 )

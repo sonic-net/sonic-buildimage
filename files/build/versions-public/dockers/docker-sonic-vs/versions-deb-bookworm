@@ -6,11 +6,11 @@ comerr-dev==2.1-1.47.0-2+b2
 conntrack==1:1.4.7-1+b2
 cron==3.0pl1-162
 cron-daemon-common==3.0pl1-162
-dbus==1.14.10-1~deb12u1
-dbus-bin==1.14.10-1~deb12u1
-dbus-daemon==1.14.10-1~deb12u1
-dbus-session-bus-common==1.14.10-1~deb12u1
-dbus-system-bus-common==1.14.10-1~deb12u1
+dbus==1.14.10-1~deb12u2
+dbus-bin==1.14.10-1~deb12u2
+dbus-daemon==1.14.10-1~deb12u2
+dbus-session-bus-common==1.14.10-1~deb12u2
+dbus-system-bus-common==1.14.10-1~deb12u2
 dirmngr==2.2.40-1.1+deb12u2
 dpkg-dev==1.21.23
 ethtool==1:6.1-1
@@ -37,8 +37,8 @@ libapparmor1==3.0.8-3
 libassuan0==2.5.5-5
 libbsd-dev==0.11.7-2
 libc-ares2==1.18.1-3
-libc-dev-bin==2.36-9+deb12u14
-libc6-dev==2.36-9+deb12u14
+libc-dev-bin==2.36-9+deb12u15
+libc6-dev==2.36-9+deb12u15
 libcbor0.8==0.8.0-2+b1
 libcrypt-dev==1:4.4.33-2
 libdbus-c++-1-0v5==0.9.0-11
@@ -98,7 +98,7 @@ libxml2==2.9.14+dfsg-1.3~deb12u6
 libxml2-dev==2.9.14+dfsg-1.3~deb12u6
 libyang3==3.12.2-1
 libzmq3-dev==4.3.4-6
-linux-libc-dev==6.1.192-3
+linux-libc-dev==6.1.195-1
 lldpd==1.0.16-1+deb12u1
 logrotate==3.21.0-1
 lsof==4.95.0-1
@@ -132,6 +132,6 @@ syncd-vs==1.0.0
 sysmgr==1.0.0
 tcpdump==4.99.3-1
 ucf==3.0043+nmu1+deb12u1
-uuid-dev==2.38.1-5+deb12u3
+uuid-dev==2.38.1-5+deb12u4
 x11-common==1:7.7+23
 xml-core==0.18+nmu1

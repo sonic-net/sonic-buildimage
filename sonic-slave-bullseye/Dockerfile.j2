@@ -188,13 +188,8 @@ RUN apt-get update && apt-get install -y eatmydata && eatmydata apt-get install 
 #{%- endif %}
         python3-twisted \
         libbit-vector-perl \
-        openjdk-11-jdk \
-        javahelper \
-        maven-debian-helper \
+        openjdk-11-jdk-headless \
         ant \
-        libhttpclient-java \
-        libslf4j-java \
-        libservlet3.1-java \
 # For mellanox sdk build
         libpcre3 \
         libpcre3-dev \
@@ -677,7 +672,6 @@ RUN pip3 install git+https://github.com/aristanetworks/swi-tools.git@bead66bf261
 
 {% if CONFIGURED_ARCH != "amd64" -%}
 # Install node.js for azure pipeline
-RUN curl -sL https://deb.nodesource.com/setup_14.x | bash -
 RUN eatmydata apt-get install -y nodejs
 
 {%- if CROSS_BUILD_ENVIRON == "y" %}

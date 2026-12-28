@@ -29,7 +29,7 @@ FIELDS = """
 TARGET_PATH TARGET_MACHINE TARGET_BOOTLOADER IMAGE_TYPE IMAGE_DISTRO CONFIGURED_PLATFORM
 CONFIGURED_ARCH BLDENV RFS_SQUASHFS_NAME RFS_SPLIT_FIRST_STAGE RFS_SPLIT_LAST_STAGE
 SONIC_VS_UNPERSONALIZED_BASE USERNAME debs_path kversion linux_kernel initramfs_tools
-sonicadmin_user sonic_asic_platform image_type INCLUDE_KUBERNETES INCLUDE_KUBERNETES_MASTER
+sonicadmin_user sonic_asic_platform image_type enable_ram2disk INCLUDE_KUBERNETES INCLUDE_KUBERNETES_MASTER
 MULTIARCH_QEMU_ENVIRON CROSS_BUILD_ENVIRON ENABLE_VERSION_CONTROL_DEB MIRROR_SNAPSHOT
 BUILD_PUBLIC_URL BUILD_SNAPSHOT_URL TRUSTED_GPG_URLS BUILD_PACKAGES_URL MIRROR_URLS
 MIRROR_SECURITY_URLS SONIC_VERSION_CONTROL_COMPONENTS SONIC_VERSION_CACHE ENABLE_SBOM APT_RETRIES_COUNT
@@ -39,6 +39,7 @@ PERSONAL_SETTINGS = ("PASSWORD", "DEFAULT_PASSWORD", "CHANGE_DEFAULT_PASSWORD", 
 
 SOURCE_PATHS = (
     "build_debian.sh", "functions.sh", "onie-image.conf", ".platform", ".arch",
+    "dockers/docker-base-trixie/reserve-redis-identity.sh",
     "scripts/vs_host_base_state.sh", "scripts/build_debian_base_system.sh",
     "scripts/prepare_debian_image_buildinfo.sh", "scripts/build_mirror_config.sh", "scripts/versions_manager.py",
     "files/initramfs-tools", "files/apt/apt.conf.d", "files/apt/sources.list.j2", "files/apt/apt-retries-count.j2",

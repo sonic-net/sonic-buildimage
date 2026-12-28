@@ -1,0 +1,92 @@
+{
+    "GLOBAL_MEDIA_SETTINGS": {
+        "1-64": {
+            "200G_SPEED": {
+                "PINEWAVE-T-RH8ENH-NMT": {
+                    "OutputAmplitudeTargetRx": {
+                        "OutputAmplitudeTargetRx1": 1,
+                        "OutputAmplitudeTargetRx2": 1,
+                        "OutputAmplitudeTargetRx3": 1,
+                        "OutputAmplitudeTargetRx4": 1,
+                        "OutputAmplitudeTargetRx5": 1,
+                        "OutputAmplitudeTargetRx6": 1,
+                        "OutputAmplitudeTargetRx7": 1,
+                        "OutputAmplitudeTargetRx8": 1
+                    },
+                    "OutputEqPreCursorTargetRx": {
+                        "OutputEqPreCursorTargetRx1": 0,
+                        "OutputEqPreCursorTargetRx2": 0,
+                        "OutputEqPreCursorTargetRx3": 0,
+                        "OutputEqPreCursorTargetRx4": 0,
+                        "OutputEqPreCursorTargetRx5": 0,
+                        "OutputEqPreCursorTargetRx6": 0,
+                        "OutputEqPreCursorTargetRx7": 0,
+                        "OutputEqPreCursorTargetRx8": 0
+                    },
+                    "OutputEqPostCursorTargetRx": {
+                        "OutputEqPostCursorTargetRx1": 0,
+                        "OutputEqPostCursorTargetRx2": 0,
+                        "OutputEqPostCursorTargetRx3": 0,
+                        "OutputEqPostCursorTargetRx4": 0,
+                        "OutputEqPostCursorTargetRx5": 0,
+                        "OutputEqPostCursorTargetRx6": 0,
+                        "OutputEqPostCursorTargetRx7": 0,
+                        "OutputEqPostCursorTargetRx8": 0
+                    },
+                    "CDREnableRx": {
+                        "CDREnableRx1": 1,
+                        "CDREnableRx2": 1,
+                        "CDREnableRx3": 1,
+                        "CDREnableRx4": 1,
+                        "CDREnableRx5": 1,
+                        "CDREnableRx6": 1,
+                        "CDREnableRx7": 1,
+                        "CDREnableRx8": 1
+                    }
+                },
+                "LUMENTUM-9653-E1-1012": {
+                    "OutputAmplitudeTargetRx": {
+                        "OutputAmplitudeTargetRx1": 0,
+                        "OutputAmplitudeTargetRx2": 0,
+                        "OutputAmplitudeTargetRx3": 0,
+                        "OutputAmplitudeTargetRx4": 0,
+                        "OutputAmplitudeTargetRx5": 0,
+                        "OutputAmplitudeTargetRx6": 0,
+                        "OutputAmplitudeTargetRx7": 0,
+                        "OutputAmplitudeTargetRx8": 0
+                    },
+                    "OutputEqPreCursorTargetRx": {
+                        "OutputEqPreCursorTargetRx1": 0,
+                        "OutputEqPreCursorTargetRx2": 0,
+                        "OutputEqPreCursorTargetRx3": 0,
+                        "OutputEqPreCursorTargetRx4": 0,
+                        "OutputEqPreCursorTargetRx5": 0,
+                        "OutputEqPreCursorTargetRx6": 0,
+                        "OutputEqPreCursorTargetRx7": 0,
+                        "OutputEqPreCursorTargetRx8": 0
+                    },
+                    "OutputEqPostCursorTargetRx": {
+                        "OutputEqPostCursorTargetRx1": 0,
+                        "OutputEqPostCursorTargetRx2": 0,
+                        "OutputEqPostCursorTargetRx3": 0,
+                        "OutputEqPostCursorTargetRx4": 0,
+                        "OutputEqPostCursorTargetRx5": 0,
+                        "OutputEqPostCursorTargetRx6": 0,
+                        "OutputEqPostCursorTargetRx7": 0,
+                        "OutputEqPostCursorTargetRx8": 0
+                    },
+                    "CDREnableRx": {
+                        "CDREnableRx1": 1,
+                        "CDREnableRx2": 1,
+                        "CDREnableRx3": 1,
+                        "CDREnableRx4": 1,
+                        "CDREnableRx5": 1,
+                        "CDREnableRx6": 1,
+                        "CDREnableRx7": 1,
+                        "CDREnableRx8": 1
+                    }
+                }
+            }
+        }
+    }
+}

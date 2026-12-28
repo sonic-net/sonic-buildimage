@@ -4,13 +4,13 @@ module(
 )
 
 # Match the image root's published native library and execution interfaces.
-bazel_dep(name = "libyang", version = "3.12.2.sonic.9")
+bazel_dep(name = "libyang", version = "3.12.2.sonic.10")
 bazel_dep(name = "libyang-python", version = "3.1.0.sonic.7", repo_name = "libyang_python")
-bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.26", repo_name = None)
+bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.27", repo_name = None)
 bazel_dep(name = "rules_python", version = "1.9.0.sonic.2")
 bazel_dep(
     name = "sonic-build-infra",
-    version = "0.0.45-77ef625a4ddafc8cdc15f3cc6aee31eabac8a5de",
+    version = "0.0.46-be56281eb6c0a868f663ca0167e12c95d014e108",
     repo_name = "sonic_build_infra",
 )
 
@@ -37,5 +37,5 @@ use_repo(pip, config_engine_pip = "sonic_yang_mgmt_pip")
 
 single_version_override(
     module_name = "sonic-build-infra",
-    version = "0.0.45-77ef625a4ddafc8cdc15f3cc6aee31eabac8a5de",
+    version = "0.0.46-be56281eb6c0a868f663ca0167e12c95d014e108",
 )

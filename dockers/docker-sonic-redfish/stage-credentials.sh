@@ -55,7 +55,7 @@ STATUS_KEY="REDFISH_CERT_STATUS|global"
 db_cmd() {
     local db="$1"
     shift
-    sonic-db-cli "${db}" "$@" 2>/dev/null
+    sonic-db-cli -s "${db}" "$@" 2>/dev/null
 }
 
 log() { logger -t stage-credentials "$*"; echo "stage-credentials: $*"; }
@@ -267,14 +267,14 @@ publish_status() {
     else
         mtls="false"
     fi
-    db_cmd STATE_DB HSET "${STATUS_KEY}" \
+    sonic-db-cli -s --authenticate STATE_DB HSET "${STATUS_KEY}" \
         source_fingerprint "${src_fp}" \
         applied_fingerprint "${applied}" \
         served_serial "${serial}" \
         in_sync "${in_sync}" \
         mtls_enforced "${mtls}" \
         last_update "${now}" \
-        last_error "${last_error}" >/dev/null || \
+        last_error "${last_error}" >/dev/null 2>&1 || \
         log "WARNING: could not publish cert status to STATE_DB"
 }
 

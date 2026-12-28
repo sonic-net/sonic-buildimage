@@ -884,6 +884,33 @@ dep_pkg_vars() {
         "$1" 2>/dev/null | sort -u
 }
 
+# A single y guard around a complete deb declaration selects whether the target
+# exists. Limit this to ordinary package assignments and its optional debug deb.
+flag_only_enables_package() {
+    local flag="$1" mk_file="$2" dep_file="$3" package rule body
+    package=$(dep_pkg_vars "$dep_file")
+    [[ "$package" =~ ^[A-Z][A-Z0-9_]*$ ]] || return 1
+    grep -qE '\\$' "$mk_file" && return 1
+
+    rule=$(sed -E 's/#.*//; s/^[[:space:]]+//; s/[[:space:]]+$//; /^$/d' "$mk_file")
+    [[ "$rule" == "ifeq (\$($flag), y)"$'\n'*$'\nendif' ]] || return 1
+    body=${rule#*$'\n'}
+    body=${body%$'\nendif'}
+
+    local ref='\$\('"$package"'\)' vars='\$\('"$package"'(_DBG)?\)'
+    local value='([[:alnum:]_./+[:space:]-]|\$\([A-Z][A-Z0-9_]*\))*'
+    grep -Fxq "SONIC_DPKG_DEBS += \$($package)" <<< "$body" || return 1
+    grep -qE "^$package = $value\.deb$" <<< "$body" || return 1
+
+    # Any other action could change a build that also exists with the flag off.
+    ! grep -qEv \
+        -e "^$package(_DBG)? = $value\.deb$" \
+        -e "^${vars}_(SRC_PATH|DEPENDS|RDEPENDS)[[:space:]]*\+?=[[:space:]]*$value$" \
+        -e "^SONIC_DPKG_DEBS \+= $ref$" \
+        -e '^\$\(eval \$\(call add_derived_package,'"$ref"',\$\('"${package}"'_DBG\)\)\)$' \
+        <<< "$body"
+}
+
 # Repo-relative source dir for a SPECIFIC package variable's *_SRC_PATH in a .mk,
 # resolving only the unambiguous $(SRC_PATH)/... and $(PLATFORM_PATH)/... forms
 # (else nothing). Used to prove two packages sharing one SPATH actually have
@@ -1089,6 +1116,11 @@ check_dep_flags_coverage() {
             # a cache-key gap. Data-driven — no variable allow-list.
             if [[ -z "$block_content" ]] && ! flag_affects_build "$flag"; then
                 log_verbose "$base: \$$flag has no build signal anywhere (assembly/inclusion only) — skipping"
+                continue
+            fi
+
+            if [[ -n "$block_content" ]] && flag_only_enables_package "$flag" "$mk_file" "$dep_file"; then
+                log_verbose "$base: \$$flag is fixed to y whenever the package is defined — skipping"
                 continue
             fi
 

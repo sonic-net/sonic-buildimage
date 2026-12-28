@@ -80,8 +80,7 @@ debug_symbols_layer(
     image = ":source_runtime",
 )
 
-# WPA's postinst creates netdev. The pinned base reserves users=100 and
-# redis=101, so Debian's first free system-group ID is 102.
+# Keep the netdev GID used by existing Bazel MACsec images.
 account_layer(
     name = "runtime_accounts",
     architecture = "amd64",

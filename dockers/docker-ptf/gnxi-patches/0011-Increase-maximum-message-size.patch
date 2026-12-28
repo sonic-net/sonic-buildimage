@@ -1,0 +1,54 @@
+From e1738f04993b10d30566735a3f9ce751d17f2a1c Mon Sep 17 00:00:00 2001
+From: Vitor Mendonca <vitor@arista.com>
+Date: Wed, 25 Nov 2026 17:34:02 +0000
+Subject: Increase max message size for the gRPC channel
+
+The default value of 4MB is too small for some messages, such as
+COUNTERS_DB requests in large topologies. Increase both the receive and
+send maximum message sizes to 8MB.
+---
+ gnmi_cli_py/py_gnmicli.py | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/gnmi_cli_py/py_gnmicli.py b/gnmi_cli_py/py_gnmicli.py
+index 73835ac..dfabb7d 100644
+--- a/gnmi_cli_py/py_gnmicli.py
++++ b/gnmi_cli_py/py_gnmicli.py
+@@ -61,6 +61,7 @@ _RE_PATH_COMPONENT = re.compile(r'''
+ ''', re.VERBOSE)
+ INVALID_GNMI_CLIENT_CONNECTION_NUMBER = 1
+ GNMI_SERVER_UNAVAILABLE = 2
++MAX_MESSAGE_SIZE = 8 * 1024 * 1024
+ 
+ class Error(Exception):
+   """Module-level Exception class."""
+@@ -230,14 +231,22 @@ def _create_stub(creds, target, port, host_override):
+   if ':' in target:
+     target = '[' + target + ']'
+ 
++  grpc_options = [
++    ('grpc.max_receive_message_length', MAX_MESSAGE_SIZE),
++    ('grpc.max_send_message_length', MAX_MESSAGE_SIZE),
++  ]
++
+   if creds:
+     if host_override:
+-      channel = gnmi_pb2_grpc.grpc.secure_channel(target + ':' + port, creds, ((
+-          'grpc.ssl_target_name_override', host_override,),))
++      grpc_options.append(('grpc.ssl_target_name_override', host_override))
++      channel = gnmi_pb2_grpc.grpc.secure_channel(target + ':' + port, creds,
++        options=tuple(grpc_options))
+     else:
+-      channel = gnmi_pb2_grpc.grpc.secure_channel(target + ':' + port, creds)
++      channel = gnmi_pb2_grpc.grpc.secure_channel(target + ':' + port, creds,
++        options=tuple(grpc_options))
+   else:
+-      channel = gnmi_pb2_grpc.grpc.insecure_channel(target + ':' + port)
++      channel = gnmi_pb2_grpc.grpc.insecure_channel(target + ':' + port,
++        options=tuple(grpc_options))
+   return gnmi_pb2_grpc.gNMIStub(channel)
+ 
+ 
+-- 
+2.47.3
+

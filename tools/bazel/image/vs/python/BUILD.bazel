@@ -1,7 +1,7 @@
 load("@vs_runtime_pip//:requirements.bzl", "all_whl_requirements")
 load(":update.bzl", "runtime_lock_update")
 load("@sonic_build_infra//python:runtime_lock.bzl", "checked_python_runtime", "python_runtime_plan")
-load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("@sonic_build_infra//python:wheel_layer.bzl", "wheel_layer")
 load("@sonic_build_infra//python:source_package.bzl", "python_runtime_packages")
 load(":apt_metadata.bzl", "apt_python_metadata")
@@ -138,6 +138,29 @@ checked_python_runtime(
 )
 
 runtime_lock_update(name = "update", plan = ":plan")
+
+py_test(
+    name = "runtime_lock_test",
+    srcs = ["runtime_lock_test.py"],
+    args = [
+        "$(location @sonic_build_infra//python:runtime_lock)",
+        "check",
+        "--plan", "$(location :plan)",
+        "--requirements", "$(location :requirements.in)",
+        "--lock", "$(location :requirements_lock.txt)",
+        "--inputs", "$(location :runtime.inputs.json)",
+        "--update-command='bazel run //tools/bazel/image/vs/python:update -- --uv /path/to/managed-uv-0.12.18'",
+    ],
+    data = [
+        ":plan",
+        "requirements.in",
+        "requirements_lock.txt",
+        "runtime.inputs.json",
+        "@sonic_build_infra//python:runtime_lock",
+    ],
+    python_version = "3.13",
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+)
 
 # Source installation trees are an optional source-only view, not a wheel installation view.
 filegroup(name = "source_trees", srcs = [":runtime_sources"], output_group = "installation_trees")

@@ -33,7 +33,6 @@ exports_files(
         "syncd.sh",
         "syncd_common.sh",
         "teamd.sh",
-        "telemetry.sh",
         "write_standby.py"
     ],
 )

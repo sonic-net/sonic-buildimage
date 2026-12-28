@@ -31,12 +31,11 @@ It loads the production YANG models, round-trips a valid ConfigDB entry and
 rejects an invalid port.
 
 ``requirements.in`` declares this package's Python dependencies. The standalone module uses
-its checked-in ``requirements_lock.txt``. Refresh it from the repository root
-with::
+its checked-in ``requirements_lock.txt``; config-engine's shared lock also names this
+``requirements.in`` as a source. After editing it, regenerate both locks from the
+repository root with::
 
-    uv pip compile src/sonic-yang-mgmt/requirements.in --python-version 3.13 \
-        --generate-hashes --no-emit-index-url \
-        --output-file src/sonic-yang-mgmt/requirements_lock.txt
+    python3 -B -m tools.bazel.ci.check_python_locks --write
 
 The ordinary Make build and installed paths remain available. Bazel's source
 suite supplies declared model and sample-config paths to the existing test

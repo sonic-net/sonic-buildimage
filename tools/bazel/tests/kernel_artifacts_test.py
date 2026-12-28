@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
@@ -90,6 +90,32 @@ class KernelArtifactsTest(unittest.TestCase):
                          set(self.fixture.packages) | {"summary.json"})
         for item in summary["artifacts"]:
             self.assertEqual(hashlib.sha256((self.output / item["name"]).read_bytes()).hexdigest(), item["sha256"])
+
+    def test_slow_checkout_audit_detects_submodule_changes(self):
+        root = self.fixture.root
+        source = self.fixture.source
+        kernel.git(root, "config", "submodule.sonic-linux-kernel.ignore", "all")
+        (source / "local-change").write_text("local source\n")
+        check_output = subprocess.check_output
+
+        def cold_scan(command, **kwargs):
+            if "diff" in command:
+                if kwargs["timeout"] < 75:
+                    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            else:
+                self.assertEqual(kwargs["timeout"], 60)
+            return check_output(command, **kwargs)
+
+        with patch.object(subprocess, "check_output", side_effect=cold_scan):
+            for change in ("untracked", "staged", "changed gitlink"):
+                with self.subTest(change=change):
+                    if change == "staged":
+                        kernel.git(source, "add", "local-change")
+                    elif change == "changed gitlink":
+                        self.fixture.commit(source, "Change the submodule HEAD")
+                    with self.assertRaisesRegex(ValueError, "original checkout"):
+                        kernel_artifacts.verify_make_handoff(root, self.fixture.bundle,
+                                                            self.fixture.architecture, {}, "")
 
     def write_records(self):
         fields = ("lock_sha256", "graph_sha256", "kernel_source_json_sha256", "infra_source_json_sha256")

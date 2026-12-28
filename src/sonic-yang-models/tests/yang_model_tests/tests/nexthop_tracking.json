@@ -1,0 +1,16 @@
+{
+    "NEXTHOP_TRACKING_VALID": {
+        "desc": "Configure next-hop tracking for the default VRF."
+    },
+    "NEXTHOP_TRACKING_USER_VRF_VALID": {
+        "desc": "Configure next-hop tracking for a VRF from the VRF table."
+    },
+    "NEXTHOP_TRACKING_VRF_NOT_EXIST": {
+        "desc": "Configure next-hop tracking for a VRF that is not in the VRF table.",
+        "eStrKey": "InvalidValue"
+    },
+    "NEXTHOP_TRACKING_INVALID_BOOLEAN": {
+        "desc": "Configure next-hop tracking with a non-boolean value.",
+        "eStrKey": "InvalidValue"
+    }
+}
