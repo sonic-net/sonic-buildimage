@@ -1,8 +1,3 @@
-parameters:
-- name: runCondition
-  type: string
-  default: always()
-
 steps:
 - script: |
     set -x
@@ -22,5 +17,5 @@ steps:
         pid=`sudo cat dockerfs/var/run/docker.pid` ; sudo kill $pid
     fi
     sudo rm -rf $(ls -A1)
-  condition: ${{ parameters.runCondition }}
+  condition: always()
   displayName: "Clean Workspace"
