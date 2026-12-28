@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Donald Sharp <sharpd@nvidia.com>
+Date: Thu, 15 Jan 2026 10:20:01 -0500
+Subject: [PATCH] bgpd: In batch clearing do not skip around
+
+The batch clearing code is using a bgp_node_match in clearing_dest_helper
+to grab the next node we want to work on.  Unfortunately this is not necessarily
+the node that was last used and it allows for skipping nodes and leaving
+some of the path_info's to stick around.  Modify the code to use bgp_node_get
+and to not increment to the next one, since walk_batch_table_helper is
+walking to the next node automatically.
+
+Here is an example of the problem:
+
+r1# show bgp ipv4 uni
+BGP table version is 200004, local router ID is 10.255.0.1, vrf id 0
+Default local pref 100, local AS 65001
+Status codes:  s suppressed, d damped, h history, u unsorted, * valid, > best, = multipath,
+               i internal, r RIB-failure, S Stale, R Removed
+Nexthop codes: @NNN nexthop's vrf id, < announce-nh-self
+Origin codes:  i - IGP, e - EGP, ? - incomplete
+RPKI validation codes: V valid, I invalid, N Not found
+
+Network          Next Hop            Metric LocPrf Weight Path
+ =  198.18.156.0/22  10.0.0.2                 0             0 65002 ?
+ =  198.18.172.0/22  10.0.0.2                 0             0 65002 ?
+ =  198.18.188.0/22  10.0.0.2                 0             0 65002 ?
+
+Displayed 3 routes and 3 total paths
+r1# show bgp ipv4 uni summ
+BGP router identifier 10.255.0.1, local AS number 65001 VRF default vrf-id 0
+BGP table version 200004
+RIB entries 1997, using 296 KiB of memory
+Peers 1, using 24 KiB of memory
+
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+10.255.0.2      4      65002        39        38        0    0    0 00:00:29       Active        0 N/A
+
+Total number of neighbors 1
+r1#
+
+This problem especially happens if you have a large set of routes in
+a table that have multiple levels of overlapping prefixes.
+
+The commit following this one will have a topotest that shows the
+problem is fixed.
+
+Signed-off-by: Donald Sharp <sharpd@nvidia.com>
+
+(cherry picked from commit a2fc3f19c8e09e6eed034cb0823ef62fed972a44)
+[Adapted for frr-10.4.1: resume block has no RD/debug branches here]
+---
+ bgpd/bgp_route.c | 12 ++----------
+ 1 file changed, 2 insertions(+), 10 deletions(-)
+
+diff --git a/bgpd/bgp_route.c b/bgpd/bgp_route.c
+index 0862131..cad269a 100644
+--- a/bgpd/bgp_route.c
++++ b/bgpd/bgp_route.c
+@@ -6604,16 +6604,8 @@ static struct bgp_dest *clearing_dest_helper(struct bgp_table *table,
+ 			pfx = &(cinfo->last_pfx);
+ 		}
+ 
+-		if (pfx) {
+-			dest = bgp_node_match(table, pfx);
+-			if (dest) {
+-				/* if 'dest' matches or precedes the 'last' prefix
+-				 * visited, then advance.
+-				 */
+-				while (dest && (prefix_cmp(&(dest->rn->p), pfx) <= 0))
+-					dest = bgp_route_next(dest);
+-			}
+-		}
++		if (pfx)
++			dest = bgp_node_get(table, pfx);
+ 	}
+ 
+ 	return dest;
+-- 
+2.34.1
+
