@@ -52,6 +52,12 @@ and `docker-sonic-p4rt-dbg.gz` in Docker and executes
 `tools/bazel/ci/p4rt_acceptance.py` verifies `p4rt_acceptance.json` contracts
 including `selected_modules` from `bazel mod graph`.
 
+The installed launcher requires a server certificate, private key, and client
+CA from `P4RT|certs` (or `DEVICE_METADATA|x509` when `P4RT|certs` is absent).
+Incomplete `P4RT|certs` does not fall back to `DEVICE_METADATA|x509`. The
+runtime probe uses disposable certificates to check mTLS and also exercises the
+existing Unix socket.
+
 ## Make Equivalence
 
 After preparing Make manifests, compare Make `BUILDING_DOCKER` outputs against

@@ -8,92 +8,78 @@ if [ ! -f "${P4RT_VARS_FILE}" ]; then
     exit ${EXIT_P4RT_VARS_FILE_NOT_FOUND}
 fi
 
-# Try to read p4rt and certs config from ConfigDB.
-# Use default value if no valid config exists
-P4RT_VARS=$(sonic-cfggen -d --redis-unix-socket -t ${P4RT_VARS_FILE})
+# Read P4RT and certificate configuration from ConfigDB.
+if ! P4RT_VARS=$(sonic-cfggen -d --redis-unix-socket -t "${P4RT_VARS_FILE}"); then
+    echo "Failed to read P4Runtime configuration" >&2
+    exit 1
+fi
 readonly P4RT_VARS=${P4RT_VARS//[\']/\"}
-readonly X509=$(echo ${P4RT_VARS} | jq -r '.x509')
-readonly P4RT=$(echo ${P4RT_VARS} | jq -r '.p4rt')
-readonly CERTS=$(echo ${P4RT_VARS} | jq -r '.certs')
 
-P4RT_ARGS=""
+if ! CERTS=$(jq -ce '
+    (if .certs == "" or .certs == null then .x509 else .certs end) | objects
+' <<< "${P4RT_VARS}"); then
+    echo "P4Runtime requires TLS credentials in ConfigDB" >&2
+    exit 1
+fi
 
-if [ -n "${CERTS}" ]; then
-    readonly SERVER_CRT=$(echo ${CERTS} | jq -r '.server_crt // empty')
-    readonly SERVER_KEY=$(echo ${CERTS} | jq -r '.server_key // empty')
-    if [ -z "${SERVER_CRT}"  ] || [ -z "${SERVER_KEY}"  ]; then
-        P4RT_ARGS+=" --use_insecure_server_credentials"
-    else
-        P4RT_ARGS+=" --server_certificate_file=${SERVER_CRT} --server_key_file=${SERVER_KEY}"
-    fi
-
-    readonly CA_CRT=$(echo ${CERTS} | jq -r '.ca_crt // empty')
-    if [ ! -z "${CA_CRT}" ]; then
-        P4RT_ARGS+=" --ca_certificate_file=${CA_CRT}"
-        readonly CRL=$(echo ${CERTS} | jq -r '.cert_crl_dir // empty')
-        if [ ! -z "$CRL" ]; then
-            P4RT_ARGS+=" --cert_crl_dir=${CRL}"
-        fi
-    fi
-elif [ -n "${X509}" ]; then
-    readonly SERVER_CRT=$(echo ${X509} | jq -r '.server_crt // empty')
-    readonly SERVER_KEY=$(echo ${X509} | jq -r '.server_key // empty')
-    if [ -z "${SERVER_CRT}"  ] || [ -z "${SERVER_KEY}"  ]; then
-        P4RT_ARGS+=" --use_insecure_server_credentials"
-    else
-        P4RT_ARGS+=" --server_certificate_file=${SERVER_CRT} --server_key_file=${SERVER_KEY}"
-    fi
-
-    readonly CA_CRT=$(echo ${X509} | jq -r '.ca_crt // empty')
-    if [ ! -z "${CA_CRT}" ]; then
-        P4RT_ARGS+=" --ca_certificate_file=${CA_CRT}"
-        readonly CRL=$(echo ${X509} | jq -r '.cert_crl_dir // empty')
-        if [ ! -z "$CRL" ]; then
-            P4RT_ARGS+=" --cert_crl_dir=${CRL}"
-        fi
-    fi
-else
-    P4RT_ARGS+=" --use_insecure_server_credentials"
+readonly SERVER_CRT=$(jq -r '.server_crt | strings' <<< "${CERTS}")
+readonly SERVER_KEY=$(jq -r '.server_key | strings' <<< "${CERTS}")
+readonly CA_CRT=$(jq -r '.ca_crt | strings' <<< "${CERTS}")
+if [ -z "${SERVER_CRT}" ] || [ -z "${SERVER_KEY}" ] || [ -z "${CA_CRT}" ]; then
+    echo "P4Runtime mutual TLS requires a server certificate, private key, and client CA certificate" >&2
+    exit 1
+fi
+P4RT_ARGS=("--server_certificate_file=${SERVER_CRT}" "--server_key_file=${SERVER_KEY}"
+           "--ca_certificate_file=${CA_CRT}")
+readonly CRL=$(jq -r '.cert_crl_dir // empty' <<< "${CERTS}")
+if [ -n "${CRL}" ]; then
+    P4RT_ARGS+=("--cert_crl_dir=${CRL}")
+fi
+if ! P4RT=$(jq -ce '
+    .p4rt | if . == "" or . == null then {} else objects end
+' <<< "${P4RT_VARS}"); then
+    echo "Invalid P4Runtime application configuration in ConfigDB" >&2
+    exit 1
 fi
 
 # Try to read P4RT authorization config from ConfigDB.
-readonly AUTHZ_FILE=$(echo ${P4RT} | jq -r '.authz_policy // empty')
+readonly AUTHZ_FILE=$(jq -r '.authz_policy // empty' <<< "${P4RT}")
 if [ ! -z "${AUTHZ_FILE}" ]; then
-    P4RT_ARGS+=" --authz_policy_enabled --authorization_policy_file=${AUTHZ_FILE}"
+    P4RT_ARGS+=(--authz_policy_enabled "--authorization_policy_file=${AUTHZ_FILE}")
 fi
 
 # Try to read P4RT port config from ConfigDB.
-readonly PORT=$(echo ${P4RT} | jq -r '.port // empty')
+readonly PORT=$(jq -r '.port // empty' <<< "${P4RT}")
 if [ ! -z "${PORT}" ]; then
-    P4RT_ARGS+=" --p4rt_grpc_port=${PORT}"
+    P4RT_ARGS+=("--p4rt_grpc_port=${PORT}")
 fi
 
 # Try to read P4RT genetlink config from ConfigDB.
-readonly GENETLINK=$(echo ${P4RT} | jq -r '.use_genetlink // empty')
+readonly GENETLINK=$(jq -r '.use_genetlink // empty' <<< "${P4RT}")
 if [ ! -z "${GENETLINK}" ]; then
-    P4RT_ARGS+=" --use_genetlink=${GENETLINK}"
+    P4RT_ARGS+=("--use_genetlink=${GENETLINK}")
 fi
 
 # Try to read P4RT port ID config from ConfigDB.
-readonly PORT_ID=$(echo ${P4RT} | jq -r '.use_port_ids // empty')
+readonly PORT_ID=$(jq -r '.use_port_ids // empty' <<< "${P4RT}")
 if [ ! -z "${PORT_ID}" ]; then
-    P4RT_ARGS+=" --use_port_ids=${PORT_ID}"
+    P4RT_ARGS+=("--use_port_ids=${PORT_ID}")
 fi
 
 # Try to read P4RT save forwarding config from ConfigDB.
-readonly SAVE_FORWARDING_CONFIG=$(echo ${P4RT} | jq -r '.save_forwarding_config_file // empty')
+readonly SAVE_FORWARDING_CONFIG=$(jq -r '.save_forwarding_config_file // empty' <<< "${P4RT}")
 if [ ! -z "${SAVE_FORWARDING_CONFIG}" ]; then
-    P4RT_ARGS+=" --save_forwarding_config_file=${SAVE_FORWARDING_CONFIG}"
+    P4RT_ARGS+=("--save_forwarding_config_file=${SAVE_FORWARDING_CONFIG}")
 fi
 
 # Try to read P4RT unix socket config from ConfigDB.
-readonly UNIX_SOCKET=$(echo ${P4RT} | jq -r '.p4rt_unix_socket // empty')
+readonly UNIX_SOCKET=$(jq -r '.p4rt_unix_socket // empty' <<< "${P4RT}")
 if [ ! -z "${UNIX_SOCKET}" ]; then
     SOCK_DIR="$(dirname "$UNIX_SOCKET")"
     if [ ! -d "$SOCK_DIR" ]; then
         mkdir -p "$SOCK_DIR"
     fi
-    P4RT_ARGS+=" --p4rt_unix_socket=${UNIX_SOCKET}"
+    P4RT_ARGS+=("--p4rt_unix_socket=${UNIX_SOCKET}")
 fi
 
-exec /usr/local/bin/p4rt ${P4RT_ARGS}
+exec /usr/local/bin/p4rt "${P4RT_ARGS[@]}"
