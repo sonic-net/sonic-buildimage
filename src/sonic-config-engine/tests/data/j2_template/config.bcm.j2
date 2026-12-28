@@ -25,8 +25,14 @@ l3_ecmp_levels=2' -%}
 {%- if SYSTEM_DEFAULTS is defined and 'tunnel_qos_remap' in SYSTEM_DEFAULTS and SYSTEM_DEFAULTS['tunnel_qos_remap']['status'] == 'enabled' -%}
 {%-     set pfcwd_sock =
 'hybrid_pfc_deadlock_enable=1
-pfc_deadlock_seq_control=1
-sai_pfc_dlr_init_capability=1' -%}
+pfc_deadlock_seq_control=1' -%}
+{%-     set hwsku = DEVICE_METADATA['localhost']['hwsku'] -%}
+{%-     if hwsku.startswith('Arista-7260CX3-') or
+           (hwsku.startswith(('Arista-7050CX3-32C-', 'Arista-7050CX3-32S-')) and
+            hwsku.endswith(('-C28S16', '-C28S4', '-C32', '-D48C8'))) -%}
+{%-         set pfcwd_sock = pfcwd_sock + '\nsai_pfc_dldr_capability=0' -%}
+{%-     endif -%}
+{%-     set pfcwd_sock = pfcwd_sock + '\nsai_pfc_dlr_init_capability=1' -%}
 {%- endif %}
 {# The following is the common soc properties that used to be named "th2-a7260cx3-64-64x100G-t1.config.bcm" #}
 

@@ -17,6 +17,7 @@ KERNEL = "linux-image-6.12.41+deb13-sonic-amd64-unsigned_6.12.41-1_amd64.deb"
 INITRAMFS = "initramfs-tools_0.148_all.deb"
 DEBS = Path("target/debs/trixie")
 MODULES = Path("files/initramfs-tools/modules")
+REDIS_IDENTITY_HELPER = Path("dockers/docker-base-trixie/reserve-redis-identity.sh")
 RECEIPT = Path("artifacts/vs/host-base-cache.json")
 BUILDER = "sha256:" + "a" * 64
 
@@ -60,6 +61,7 @@ class VsHostBaseCacheTest(unittest.TestCase):
             put(self.repo, name, "fixture\n")
         put(self.repo, "src/sonic-build-hooks/buildinfo/config/buildinfo.config", "export DISTRO=trixie\n")
         put(self.repo, MODULES, "squashfs\noverlay\n")
+        put(self.repo, REDIS_IDENTITY_HELPER, "Redis identity helper\n")
         for name in ("scripts/vs_host_base_state.sh", "tools/bazel/ci/vs_host_base.py", "tools/bazel/ci/vs_host_base.bzl"):
             target = self.repo / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -170,6 +172,12 @@ echo base-files=1 > target/versions/host-base-image/versions-deb-trixie-amd64
         self.assertFalse(changed["cache_hit"])
         self.assertNotEqual(changed["identity_sha256"], reused["identity_sha256"])
         self.assertNotEqual(changed_fs, reused_fs)
+
+        put(self.repo, REDIS_IDENTITY_HELPER, "Updated Redis identity helper\n")
+        redis_revision = commit(self.repo, "Update the Redis identity helper")
+        redis_changed, _ = build(redis_revision, "D")
+        self.assertFalse(redis_changed["cache_hit"])
+        self.assertNotEqual(redis_changed["identity_sha256"], changed["identity_sha256"])
 
 
 if __name__ == "__main__":

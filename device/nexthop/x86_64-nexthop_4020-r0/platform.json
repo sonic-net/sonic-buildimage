@@ -1,4 +1,8 @@
 {
+    "asic_sensors": {
+        "poll_interval": "5",
+        "poll_admin_status": "enable"
+    },
     "chassis": {
         "name": "NH-4020-F",
         "thermals": [
@@ -436,6 +440,9 @@
             },
             {
                 "name": "PSU2"
+            },
+            {
+                "name": "MGMT_SWITCH"
             }
         ],
         "fans": [

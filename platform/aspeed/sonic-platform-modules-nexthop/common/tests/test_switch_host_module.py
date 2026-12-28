@@ -302,11 +302,12 @@ def test_oper_status_reads_as_is(gpio):
     assert cmd[-1] == LINE
 
 
-def test_oper_status_fault_when_gpioget_fails(gpio):
+# Fault would report the Switch Host faulty; None lets show fall back to STATE_DB
+def test_oper_status_is_unknown_not_fault_when_gpioget_fails(gpio):
     gpio.get_rc = 1
-    assert shm.SwitchHostModule().get_oper_status() == "Fault"
+    assert shm.SwitchHostModule().get_oper_status() is None
 
 
-def test_oper_status_fault_on_unparseable_output(gpio):
+def test_oper_status_is_unknown_not_fault_on_unparseable_output(gpio):
     gpio.get_stdout = "active\n"
-    assert shm.SwitchHostModule().get_oper_status() == "Fault"
+    assert shm.SwitchHostModule().get_oper_status() is None

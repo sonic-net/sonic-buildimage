@@ -81,11 +81,11 @@ tar(
         for name in _TEMPLATES
     ] + [
         # Match redis-tools/postinst and redis-server/postinst using the
-        # redis100:101 and adm4 identities inherited from the checked base.
-        "etc/redis uid=100 gid=101 mode=2770 time=0 type=dir",
-        "etc/redis/redis.conf uid=100 gid=101 mode=0640 time=0 type=file content=$(location :redis_config)",
-        "var/lib/redis uid=100 gid=101 mode=0750 time=0 type=dir",
-        "var/log/redis uid=100 gid=4 mode=2750 time=0 type=dir",
+        # Redis (400:400) and adm (GID 4) accounts inherited from the base.
+        "etc/redis uid=400 gid=400 mode=2770 time=0 type=dir",
+        "etc/redis/redis.conf uid=400 gid=400 mode=0640 time=0 type=file content=$(location :redis_config)",
+        "var/lib/redis uid=400 gid=400 mode=0750 time=0 type=dir",
+        "var/log/redis uid=400 gid=4 mode=2750 time=0 type=dir",
         "var/lib/dpkg/statoverride uid=0 gid=0 mode=0644 time=0 type=file content=$(location statoverride)",
     ],
 )

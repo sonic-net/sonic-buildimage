@@ -4377,6 +4377,9 @@
                 "name": "ASIC_PCIE"
             },
             {
+                "name": "MGMT_SWITCH"
+            },
+            {
                 "name": "PSU1"
             },
             {

@@ -1,0 +1,25 @@
+{
+    "DEVICE_METADATA": {
+        "localhost": {
+            "cloudtype": "Public"
+        }
+    },
+    "NEXTHOP_TRACKING": {
+        "default": {
+            "ipv4_resolve_via_default": "true",
+            "ipv6_resolve_via_default": "true"
+        },
+        "Vrf_blue": {
+            "ipv4_resolve_via_default": "false",
+            "ipv6_resolve_via_default": "true"
+        },
+        "Vrf_green": {},
+        "Vrf_red": {
+            "ipv6_resolve_via_default": "false"
+        }
+    },
+    "INTERFACE": {
+        "Ethernet0|10.20.30.40/24": {}
+    },
+    "PORTCHANNEL": {}
+}

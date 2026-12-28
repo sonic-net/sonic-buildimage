@@ -62,6 +62,7 @@
   * [MUX_CABLE](#mux_cable)
   * [MUX_LINKMGR](#mux_linkmgr)
   * [NEIGH](#neigh)
+  * [NEXTHOP_TRACKING](#nexthop_tracking)
   * [NTP Global Configuration](#ntp-global-configuration)
   * [NTP Servers](#ntp-servers)
   * [Peer Switch](#peer-switch)
@@ -1752,6 +1753,31 @@ The **GNMI_CLIENT** table holds the credentials this device presents when it act
 }
 ```
 
+### GRPCCLIENT
+
+The **GRPCCLIENT** table configures the gRPC channel that ycabled opens to the SoC (`soc_ipv4` in **MUX_CABLE**) of each active-active port in a dual ToR.
+
+```
+{
+    "GRPCCLIENT": {
+        "config": {
+            "type": "secure",
+            "auth_level": "mutual"
+        },
+        "certs": {
+            "ca_crt": "/etc/sonic/credentials/ca.pem",
+            "client_crt": "/etc/sonic/credentials/grpcclient.crt",
+            "client_key": "/etc/sonic/credentials/grpcclient.key",
+            "grpc_ssl_credential": "soc.example.com"
+        }
+    }
+}
+```
+
+- `type`: `secure` for a TLS channel, `insecure` for a plaintext one. Without a `config` row, the channel is plaintext.
+- `auth_level`, for TLS: `server` verifies the SoC's certificate with `ca_crt`; `mutual` also presents `client_crt` and `client_key` to the SoC. ycabled does not recognize `client`, and sets up no channel with it.
+- `grpc_ssl_credential`, for TLS: the name the SoC's certificate must match.
+
 ### Hash
 
 Generic hash allows user to configure various aspects of hashing algorithm.
@@ -1949,6 +1975,50 @@ These tables have a number of shared attributes as described below:
             "vrf_name": "Blue",
             "vlan": "555",
             "ipv6_use_link_local_only": "enable"
+        }
+    }
+}
+```
+
+#### IPv6 Router Advertisement
+
+All four tables support IPv6 Neighbor Discovery Router Advertisement (RA) attributes:
+ * `nd_suppress_ra`: do not send RAs. Default `true`.
+ * `nd_managed_config_flag`, `nd_other_config_flag`: the M and O flags. Default `false`.
+ * `nd_ra_interval` (`1..1800` seconds) or `nd_ra_interval_msec` (`70..1800000` ms); only one can be set.
+ * `nd_ra_lifetime` (`0..9000` seconds): `0`, or at least the RA interval (600 seconds when no interval is set).
+ * `nd_router_preference` (`high`, `medium`, `low`). Default `medium`.
+ * `nd_adv_interval_option` (default `false`) and `nd_ra_fast_retrans` (default `true`).
+ * `nd_reachable_time`, `nd_ra_hop_limit`, `nd_ra_retrans_interval`, `nd_mtu`.
+
+These attributes are rendered into FRR zebra. Changes take effect at runtime only when frrcfgd is enabled (`DEVICE_METADATA|localhost` `frr_mgmt_framework_config: true`); otherwise they are applied when the bgp container starts.
+
+On VLAN interfaces, radvd also sends RAs while the `radv` feature is enabled, so set `nd_suppress_ra` to `false` there only when radvd is disabled.
+
+Prefixes to advertise are set per interface in **INTERFACE_ND_PREFIX**, **VLAN_INTERFACE_ND_PREFIX**,
+**PORTCHANNEL_INTERFACE_ND_PREFIX** and **VLAN_SUB_INTERFACE_ND_PREFIX**, keyed by
+`interface|ipv6-prefix`. The interface must have an entry in its L3 interface table. Attributes:
+ * `nd_prefix_valid_lifetime` and `nd_prefix_preferred_lifetime` (seconds, `4294967295` = infinite): set both or neither; preferred must not exceed valid.
+ * `nd_prefix_router_address`, `nd_prefix_off_link`, `disable_autoconfiguration`: prefix flags. Default `false`.
+ * `nd_prefix_no_advertise`: do not advertise the prefix; cannot be combined with lifetimes or with the flags above set to `true`.
+
+```json
+{
+    "INTERFACE": {
+        "Ethernet8": {
+            "nd_suppress_ra": "false",
+            "nd_ra_interval": "30",
+            "nd_ra_lifetime": "1800",
+            "nd_managed_config_flag": "true"
+        }
+    },
+    "INTERFACE_ND_PREFIX": {
+        "Ethernet8|2001:db8:100::/64": {
+            "nd_prefix_valid_lifetime": "3600",
+            "nd_prefix_preferred_lifetime": "1800"
+        },
+        "Ethernet8|2001:db8:200::/64": {
+            "nd_prefix_no_advertise": "true"
         }
     }
 }
@@ -2183,6 +2253,40 @@ Static Nbr:
         "Vlan100|100.1.1.5": {
             "neigh": "00:02:02:03:04:05",
             "family": "IPv4"
+        }
+    }
+}
+```
+
+### NEXTHOP_TRACKING
+
+The **NEXTHOP_TRACKING** table controls whether zebra resolves tracked next-hops
+through the default route. It is keyed by VRF name: `default` or a VRF from the
+**VRF** table. bgpcfgd applies it in the default config mode and frrcfgd when
+`frr_mgmt_framework_config` is enabled; the boot configuration renders it too.
+ * `ipv4_resolve_via_default`: allow IPv4 next-hops to resolve through the default route
+   (FRR `ip nht resolve-via-default`); `false` renders the `no` form.
+ * `ipv6_resolve_via_default`: the same for IPv6 (`ipv6 nht resolve-via-default`).
+
+When a field is not set, or is deleted, the default applies:
+
+| VRF | `ipv4_resolve_via_default` | `ipv6_resolve_via_default` |
+|---|---|---|
+| `default` | enabled, unless `DEVICE_METADATA` `cloudtype` is `Public` | disabled |
+| other VRFs | enabled | enabled |
+
+The default is worked out when the entry changes, so a change of `cloudtype` applies to
+unset fields after the next config reload or restart.
+
+```json
+{
+    "NEXTHOP_TRACKING": {
+        "default": {
+            "ipv4_resolve_via_default": "true",
+            "ipv6_resolve_via_default": "false"
+        },
+        "Vrf_blue": {
+            "ipv6_resolve_via_default": "false"
         }
     }
 }

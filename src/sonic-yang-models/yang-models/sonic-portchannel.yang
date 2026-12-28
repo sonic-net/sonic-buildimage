@@ -22,7 +22,19 @@ module sonic-portchannel {
         prefix vrf;
     }
 
+    import ietf-inet-types {
+        prefix inet;
+    }
+
+    import sonic-ipv6-nd-common {
+        prefix ipv6nd;
+    }
+
     description "Link Aggregation Group (LAG/PortChannel) configuration using LACP";
+
+    revision 2026-12-02 {
+        description "Add IPv6 ND Router Advertisement leaves and the PORTCHANNEL_INTERFACE_ND_PREFIX table.";
+    }
 
     revision 2025-06-24 {
         description "Add LACP System MAC address";
@@ -234,6 +246,8 @@ module sonic-portchannel {
 			default disable;
 		}
 
+		uses ipv6nd:ipv6-nd-ra-interface;
+
                 leaf mac_addr {
                     description "Assign administrator-provided MAC address to Interface";
                     type yang:mac-address;
@@ -263,6 +277,38 @@ module sonic-portchannel {
             } /* end of list PORTCHANNEL_INTERFACE_IPPREFIX_LIST */
 
         } /* end of container PORTCHANNEL_INTERFACE */
+
+        container PORTCHANNEL_INTERFACE_ND_PREFIX {
+
+            description "Per-prefix IPv6 ND Router Advertisement attributes for PortChannel interfaces";
+
+            list PORTCHANNEL_INTERFACE_ND_PREFIX_LIST {
+
+                description "Per-prefix IPv6 ND Router Advertisement attributes for a PortChannel interface. These prefixes are advertised in RAs independently of interface address assignment.";
+
+                key "name ip-prefix";
+
+                leaf name {
+                    description "Reference to the PortChannel interface";
+                    must "(current() = /lag:sonic-portchannel/lag:PORTCHANNEL_INTERFACE/lag:PORTCHANNEL_INTERFACE_LIST[lag:name=current()]/lag:name)"
+                    {
+                        error-message "Must condition not satisfied, the PORTCHANNEL_INTERFACE entry for this PortChannel is missing. Add it first, Example: 'PortChannel0001': {}";
+                    }
+
+                    type leafref {
+                        path "/lag:sonic-portchannel/lag:PORTCHANNEL/lag:PORTCHANNEL_LIST/lag:name";
+                    }
+                }
+
+                leaf ip-prefix {
+                    description "IPv6 address prefix to advertise in Router Advertisements";
+                    type inet:ipv6-prefix;
+                }
+
+                uses ipv6nd:ipv6-nd-ra-prefix;
+            } /* end of list PORTCHANNEL_INTERFACE_ND_PREFIX_LIST */
+
+        } /* end of container PORTCHANNEL_INTERFACE_ND_PREFIX */
 
     } /* end of container sonic-portchannel */
 

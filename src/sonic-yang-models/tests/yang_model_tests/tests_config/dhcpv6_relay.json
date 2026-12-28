@@ -22,6 +22,27 @@
             }
         }
     },
+    "DHCPV6_RELAY_WITH_MISSING_SERVER": {
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan500"
+                    }
+                ]
+            }
+        },
+        "sonic-dhcpv6-relay:sonic-dhcpv6-relay": {
+            "sonic-dhcpv6-relay:DHCP_RELAY": {
+                "DHCP_RELAY_LIST": [
+                    {
+                        "name": "Vlan500",
+                        "rfc6939_support": "true"
+                    }
+                ]
+            }
+        }
+    },
     "DHCPV6_SERVER_VALID_FORMAT": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
@@ -113,6 +134,9 @@
                 "DHCP_RELAY_LIST": [
                     {
                         "name": "Vlan100",
+                        "dhcpv6_servers": [
+                            "fc02:2000::1"
+                        ],
                         "rfc6939_support": "true"
                     }
                 ]

@@ -172,6 +172,11 @@ sudo mount proc /proc -t proc || true
 echo '[INFO] Build host debian base system...'
 TARGET_PATH=$TARGET_PATH scripts/build_debian_base_system.sh $CONFIGURED_ARCH $IMAGE_DISTRO $FILESYSTEM_ROOT $http_proxy
 
+## Reserve Redis before installing other service packages.
+sudo cp dockers/docker-base-trixie/reserve-redis-identity.sh "$FILESYSTEM_ROOT/tmp/"
+sudo LANG=C chroot "$FILESYSTEM_ROOT" sh /tmp/reserve-redis-identity.sh
+sudo rm "$FILESYSTEM_ROOT/tmp/reserve-redis-identity.sh"
+
 # Prepare buildinfo
 sudo SONIC_VERSION_CACHE=${SONIC_VERSION_CACHE} \
 	DBGOPT="${DBGOPT}" \
@@ -291,6 +296,10 @@ sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-premount/fsck-ro
 sudo cp files/initramfs-tools/union-mount $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/union-mount
 sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/union-mount
 sudo cp files/initramfs-tools/varlog $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/varlog
+if [ "${enable_ram2disk}" = "y" ]; then
+    # ram2disk needs the disk image even when /var/log is stored in memory.
+    sudo sed -i '/^\$logs_inram && exit 0$/d' $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/varlog
+fi
 sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/varlog
 sudo cp files/initramfs-tools/swi2bin $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/swi2bin
 sudo chmod +x $FILESYSTEM_ROOT/etc/initramfs-tools/scripts/init-bottom/swi2bin

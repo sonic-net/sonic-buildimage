@@ -1,7 +1,10 @@
 filegroup(
     name = "config_engine_test_data",
     testonly = True,
-    srcs = ["rsyslog/rsyslog-config.sh"] + glob([
+    srcs = [
+        "rsyslog/rsyslog-config.sh",
+        "topology/topology.sh",
+    ] + glob([
         "interfaces/*.j2",
         "resolv-config/*.j2",
         "rsyslog/*.j2",
