@@ -50,3 +50,10 @@ $(DOCKER_SYNCD_BASE)_RUN_OPT += --cap-add=IPC_LOCK --ulimit memlock=-1:-1
 # VFIO devices match 10:196
 # DOCA RDMA devices match 231:*
 $(DOCKER_SYNCD_BASE)_RUN_OPT += --device-cgroup-rule='a *:* rwm'
+
+# On ASAN builds LeakSanitizer ptrace-attaches to syncd's own threads when syncd
+# stops. With kernel.yama.ptrace_scope=2 that needs CAP_SYS_PTRACE, previously
+# provided implicitly by --privileged. Same as swss, bgp and teamd.
+ifeq ($(ENABLE_ASAN), y)
+$(DOCKER_SYNCD_BASE)_RUN_OPT += --cap-add=SYS_PTRACE
+endif
