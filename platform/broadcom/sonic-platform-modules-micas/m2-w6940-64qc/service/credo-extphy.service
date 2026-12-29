@@ -1,0 +1,26 @@
+[Unit]
+Description=Run extphy program and speed_monitor.py
+Requires=config-setup.service platform_driver.service syncd.service
+After=config-setup.service platform_driver.service syncd.service
+ConditionPathExists=/usr/share/sonic/hwsku/credo-extphy
+
+[Service]
+ExecCondition=/usr/bin/test /usr/share/sonic/hwsku -ef /usr/share/sonic/device/x86_64-micas_m2-w6940-64qc-r0/M2-W6940-64QC
+
+ExecStartPre=/bin/chmod +x /usr/share/sonic/hwsku/credo-extphy/extphy
+ExecStartPre=/bin/chmod +x /usr/share/sonic/hwsku/credo-extphy/start_extphy_with_delay.sh
+ExecStartPre=/usr/bin/python3 /usr/local/bin/x86_64_micas_m2_w6940_64qc_r0_config.py --init-kr-sfp
+ExecStart=/usr/share/sonic/hwsku/credo-extphy/start_extphy_with_delay.sh
+
+StandardOutput=append:/var/log/extphy.log
+StandardError=append:/var/log/extphy.log
+
+Restart=always
+RestartSec=5
+
+ProtectSystem=no
+ProtectHome=no
+PrivateTmp=no
+
+[Install]
+WantedBy=multi-user.target

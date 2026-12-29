@@ -1,0 +1,678 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M2-W6940-64QC: inventory from the 0x4158 S3IP configuration. -->
+<catalog>
+    <fans>
+        <fan id="fan1">
+            <property name="present" location="/sys/s3ip/fan/fan1/present" type="4" decode="fanpresent" default="1" />
+            <property name="status" location="/sys/s3ip/fan/fan1/motor1/status" type="4" decode="fanstatus" default="1" />
+            <property name="status2" location="/sys/s3ip/fan/fan1/motor2/status" type="4" decode="fanstatus" default="1" />
+            <property name="fru" e2type="fru" location="/sys/bus/i2c/devices/118-0050/eeprom" />
+            <property name="rotor1_speed" location="/sys/s3ip/fan/fan1/motor1/speed" />
+            <property name="rotor2_speed" location="/sys/s3ip/fan/fan1/motor2/speed" />
+        </fan>
+        <fan id="fan2">
+            <property name="present" location="/sys/s3ip/fan/fan2/present" type="4" decode="fanpresent" default="1" />
+            <property name="status" location="/sys/s3ip/fan/fan2/motor1/status" type="4" decode="fanstatus" default="1" />
+            <property name="status2" location="/sys/s3ip/fan/fan2/motor2/status" type="4" decode="fanstatus" default="1" />
+            <property name="fru" e2type="fru" location="/sys/bus/i2c/devices/119-0050/eeprom" />
+            <property name="rotor1_speed" location="/sys/s3ip/fan/fan2/motor1/speed" />
+            <property name="rotor2_speed" location="/sys/s3ip/fan/fan2/motor2/speed" />
+        </fan>
+        <fan id="fan3">
+            <property name="present" location="/sys/s3ip/fan/fan3/present" type="4" decode="fanpresent" default="1" />
+            <property name="status" location="/sys/s3ip/fan/fan3/motor1/status" type="4" decode="fanstatus" default="1" />
+            <property name="status2" location="/sys/s3ip/fan/fan3/motor2/status" type="4" decode="fanstatus" default="1" />
+            <property name="fru" e2type="fru" location="/sys/bus/i2c/devices/120-0050/eeprom" />
+            <property name="rotor1_speed" location="/sys/s3ip/fan/fan3/motor1/speed" />
+            <property name="rotor2_speed" location="/sys/s3ip/fan/fan3/motor2/speed" />
+        </fan>
+        <fan id="fan4">
+            <property name="present" location="/sys/s3ip/fan/fan4/present" type="4" decode="fanpresent" default="1" />
+            <property name="status" location="/sys/s3ip/fan/fan4/motor1/status" type="4" decode="fanstatus" default="1" />
+            <property name="status2" location="/sys/s3ip/fan/fan4/motor2/status" type="4" decode="fanstatus" default="1" />
+            <property name="fru" e2type="fru" location="/sys/bus/i2c/devices/121-0050/eeprom" />
+            <property name="rotor1_speed" location="/sys/s3ip/fan/fan4/motor1/speed" />
+            <property name="rotor2_speed" location="/sys/s3ip/fan/fan4/motor2/speed" />
+        </fan>
+    </fans>
+    <temps>
+        <temp id="air_outlet-1">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp1/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp1/max" type="1" />
+        </temp>
+        <temp id="air_outlet-2">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp2/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp2/max" type="1" />
+        </temp>
+        <temp id="air_inlet">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp3/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp3/max" type="1" />
+        </temp>
+        <temp id="board-1">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp4/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp4/max" type="1" />
+        </temp>
+        <temp id="board-2">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp5/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp5/max" type="1" />
+        </temp>
+        <temp id="board-3">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp6/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp6/max" type="1" />
+        </temp>
+        <temp id="board-4">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp7/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp7/max" type="1" />
+        </temp>
+        <temp id="switch-1">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp8/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp8/max" type="1" />
+        </temp>
+        <temp id="board-mos-1">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp9/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp9/max" type="1" />
+        </temp>
+        <temp id="board-mos-2">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp10/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp10/max" type="1" />
+        </temp>
+        <temp id="board-mos-3">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp11/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp11/max" type="1" />
+        </temp>
+        <temp id="cpu_temp">
+            <property name="temp1_input" location="/sys/s3ip/temp_sensor/temp12/value" type="1" />
+            <property name="temp1_max" location="/sys/s3ip/temp_sensor/temp12/max" type="1" />
+        </temp>
+    </temps>
+    <psus>
+        <psu id="psu1">
+            <property name="present" location="/sys/s3ip/psu/psu1/present" type="4" decode="psucheck" default="1" />
+            <property name="status" location="/sys/s3ip/psu/psu1/out_status" type="4" decode="psustatus" default="1" />
+            <property name="psu" e2type="fru" location="/sys/bus/i2c/devices/108-0050/eeprom" />
+            <property name="in_current" location="/sys/s3ip/psu/psu1/in_curr" type="1" />
+            <property name="in_voltage" location="/sys/s3ip/psu/psu1/in_vol" type="1" />
+            <property name="out_voltage" location="/sys/s3ip/psu/psu1/out_vol" type="1" />
+            <property name="out_current" location="/sys/s3ip/psu/psu1/out_curr" type="1" />
+            <property name="temp" location="/sys/s3ip/psu/psu1/temp1/value" type="1" />
+            <property name="fan_speed" location="/sys/s3ip/psu/psu1/fan_speed" />
+            <property name="in_power" location="/sys/s3ip/psu/psu1/in_power" type="5" />
+            <property name="out_power" location="/sys/s3ip/psu/psu1/out_power" type="5" />
+        </psu>
+        <psu id="psu2">
+            <property name="present" location="/sys/s3ip/psu/psu2/present" type="4" decode="psucheck" default="1" />
+            <property name="status" location="/sys/s3ip/psu/psu2/out_status" type="4" decode="psustatus" default="1" />
+            <property name="psu" e2type="fru" location="/sys/bus/i2c/devices/109-0050/eeprom" />
+            <property name="in_current" location="/sys/s3ip/psu/psu2/in_curr" type="1" />
+            <property name="in_voltage" location="/sys/s3ip/psu/psu2/in_vol" type="1" />
+            <property name="out_voltage" location="/sys/s3ip/psu/psu2/out_vol" type="1" />
+            <property name="out_current" location="/sys/s3ip/psu/psu2/out_curr" type="1" />
+            <property name="temp" location="/sys/s3ip/psu/psu2/temp1/value" type="1" />
+            <property name="fan_speed" location="/sys/s3ip/psu/psu2/fan_speed" />
+            <property name="in_power" location="/sys/s3ip/psu/psu2/in_power" type="5" />
+            <property name="out_power" location="/sys/s3ip/psu/psu2/out_power" type="5" />
+        </psu>
+    </psus>
+    <dcdcs>
+        <dcdc id="fana_vdd3.3v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol1/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol1/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol1/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="fanb_vdd3.3v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol2/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol2/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol2/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="fanc_vdd3.3v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol3/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol3/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol3/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="fand_vdd3.3v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol4/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol4/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol4/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="fan_vdd12v_0">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol5/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol5/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol5/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="fan_vdd12v_1">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol6/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol6/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol6/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="fan_vdd12v_2">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol7/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol7/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol7/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="fan_vdd12v_3">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol8/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol8/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol8/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mgmt_vdd3.3v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol9/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol9/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol9/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mgmt_vdd3.3v_phy">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol10/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol10/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol10/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mgmt_phy_vdd1_8v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol11/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol11/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol11/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mgmt_phy_vdd1_25v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol12/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol12/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol12/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mgmt_phy_vdd0_8v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol13/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol13/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol13/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="vdd12v_base">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol14/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol14/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol14/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="vdd3.3_stby">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol15/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol15/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol15/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="vdd5v_usb">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol16/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol16/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol16/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="phy_vdd1v0">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol17/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol17/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol17/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="vdd3.3v_base">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol18/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol18/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol18/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="vdd3.3_clk_base">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol19/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol19/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol19/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="bmc_vcc3.3v_out">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol20/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol20/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol20/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="ssd_vdd3.3v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol21/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol21/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol21/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="vdd3v8_clk_base">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol22/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol22/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol22/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_p1v05v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol23/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol23/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol23/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_vccin_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol24/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol24/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol24/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_p1v2_vddq_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol25/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol25/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol25/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_p1v8_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol26/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol26/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol26/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_pov6_vtt_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol27/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol27/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol27/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_vnn_pch_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol28/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol28/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol28/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_vnn_nac_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol29/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol29/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol29/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_p2v5_vpp_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol30/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol30/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol30/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_vcc_ana_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol31/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol31/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol31/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_p3v3_stby_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol32/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol32/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol32/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_psv_aux_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol33/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol33/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol33/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_p1v8_aux_nac_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol34/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol34/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol34/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_p3v3_aux_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol35/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol35/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol35/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_vccin_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol36/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol36/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol36/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_p1v8_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol37/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol37/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol37/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_p1v05_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol38/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol38/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol38/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_vnn_pch_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol39/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol39/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol39/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_p1v2_vddq_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol40/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol40/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol40/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_vnn_nac_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol41/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol41/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol41/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_vcc_ana_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol42/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol42/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol42/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd12v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol43/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol43/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol43/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd1v8_clk">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol44/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol44/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol44/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd3v3_clk">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol45/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol45/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol45/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd1v0_fpga">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol46/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol46/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol46/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd1v8_fpga">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol47/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol47/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol47/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd1v2_fpga">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol48/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol48/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol48/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd3v3">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol49/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol49/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol49/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vddo1v2">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol50/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol50/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol50/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vddo1v8">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol51/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol51/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol51/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd_core">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol52/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol52/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol52/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdda1v5">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol53/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol53/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol53/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v9_ang2">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol54/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol54/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol54/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v9_ang3">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol55/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol55/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol55/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v75_ang2">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol56/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol56/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol56/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v75_ang3">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol57/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol57/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol57/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v8">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol58/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol58/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol58/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd12v_1">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol59/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol59/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol59/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd3v3_stby">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol60/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol60/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol60/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd3v8_clk">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol61/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol61/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol61/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd5v_vr">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol62/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol62/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol62/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd1v5">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol63/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol63/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol63/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd1v2">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol64/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol64/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol64/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd_pll0">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol65/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol65/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol65/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd_pll1">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol66/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol66/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol66/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd_pll2">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol67/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol67/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol67/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd_pll3">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol68/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol68/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol68/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd3v3_qsfp4">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol69/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol69/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol69/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd3v3_qsfp5">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol70/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol70/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol70/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd3v3_qsfp6">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol71/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol71/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol71/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd3v3_qsfp7">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol72/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol72/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol72/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd_core_v">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol73/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol73/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol73/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v9_ang0">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol74/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol74/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol74/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v75_ang0">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol75/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol75/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol75/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v9_ang1">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol76/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol76/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol76/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="mac_vdd0v75_ang1">
+            <property name="dcdc_input" location="/sys/s3ip/vol_sensor/vol77/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/vol_sensor/vol77/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/vol_sensor/vol77/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="V" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_vccin_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr1/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr1/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr1/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_p1v8_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr2/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr2/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr2/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_p1v05_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr3/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr3/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr3/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_vnn_pch_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr4/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr4/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr4/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_p1v2_vddq_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr5/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr5/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr5/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_vnn_nac_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr6/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr6/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr6/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="cpu_xdpe_vcc_ana_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr7/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr7/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr7/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="mac_vdd_core_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr8/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr8/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr8/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="mac_0v9_ang0_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr9/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr9/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr9/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="mac_0v75_ang0_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr10/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr10/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr10/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="mac_0v9_ang1_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr11/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr11/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr11/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+        <dcdc id="mac_0v75_ang1_c">
+            <property name="dcdc_input" location="/sys/s3ip/curr_sensor/curr12/value" type="6" />
+            <property name="dcdc_max" location="/sys/s3ip/curr_sensor/curr12/max" type="6" />
+            <property name="dcdc_min" location="/sys/s3ip/curr_sensor/curr12/min" type="6" />
+            <property name="dcdc_unit" gettype="config" value="A" />
+        </dcdc>
+    </dcdcs>
+    <cpus location="/sys/bus/platform/devices/coretemp.0/hwmon/hwmon*" />
+    <decode>
+        <fanpresent>
+            <code key="1" value="PRESENT" />
+            <code key="0" value="ABSENT" />
+        </fanpresent>
+        <fanstatus>
+            <code key="1" value="OK" />
+            <code key="0" value="NOT OK" />
+        </fanstatus>
+        <psucheck>
+            <code key="1" value="PRESENT" />
+            <code key="0" value="ABSENT" />
+        </psucheck>
+        <psustatus>
+            <code key="1" value="OK" />
+            <code key="0" value="NOT OK" />
+        </psustatus>
+        <psutype>
+            <code key="ECDL3000123" value="PA3000I-F" />
+            <code key="CRPS3000CL" value="PA3000I-F" />
+        </psutype>
+        <fan_display_name>
+            <code key="FAN80-02-F" value="FAN80-02-F" />
+        </fan_display_name>
+    </decode>
+</catalog>

@@ -77,7 +77,10 @@ binary-indep: build
 	dh_installdocs
 	dh_systemd_enable
 	dh_installinit
-	dh_systemd_start
+	# 64QC Credo depends on config-setup, which follows rc-local.
+	dh_systemd_start -Nplatform-modules-micas-m2-w6940-64qc
+	dh_systemd_start -pplatform-modules-micas-m2-w6940-64qc -Xcredo-extphy.service
+	dh_systemd_start -pplatform-modules-micas-m2-w6940-64qc --no-start credo-extphy.service
 	dh_link
 	dh_fixperms
 	dh_compress

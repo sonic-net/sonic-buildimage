@@ -1,0 +1,23 @@
+#!/bin/sh
+# postinst
+
+kernel_version=$(uname -r)
+
+if [ -e /boot/System.map-${kernel_version} ]; then
+    depmod -a -F /boot/System.map-${kernel_version} ${kernel_version} || true
+fi
+
+#DEBHELPER#
+
+# First boot installs this package from rc.local. Queue Credo without
+# waiting for config-setup (and therefore for rc.local itself).
+if [ "$1" = configure ] && [ -z "${2:-}" ] && [ -z "${DPKG_ROOT:-}" ] &&
+   [ -d /run/systemd/system ] && systemctl --system --quiet is-enabled credo-extphy.service; then
+    policy_rc=0
+    if [ -x /usr/sbin/policy-rc.d ]; then
+        /usr/sbin/policy-rc.d credo-extphy.service start || policy_rc=$?
+    fi
+    case "$policy_rc" in
+        0|104) systemctl --system --no-block start credo-extphy.service || true ;;
+    esac
+fi
