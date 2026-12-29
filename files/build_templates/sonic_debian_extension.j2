@@ -545,6 +545,19 @@ sudo cp $IMAGE_CONFIGS/smartmontools/smartmontools $FILESYSTEM_ROOT/etc/default/
 # Install custom-built openssh sshd
 install_deb_package $debs_path/openssh-server_${OPENSSH_VERSION_FULL}_*.deb $debs_path/openssh-client_${OPENSSH_VERSION_FULL}_*.deb $debs_path/openssh-sftp-server_${OPENSSH_VERSION_FULL}_*.deb
 
+# Install the SONiC-built rsyslog on the host as well. The host runs the
+# imrelp listener that containers forward to, and the stock Debian build
+# can crash on shutdown (imrelp use-after-free, fixed in rsyslog 8.2510.0).
+# The version string matches Debian's, so dpkg -i replaces the stock files.
+install_deb_package $debs_path/rsyslog_${RSYSLOG_VERSION_FULL}_*.deb $debs_path/rsyslog-relp_${RSYSLOG_VERSION_FULL}_*.deb
+# Reinstalling the package restores Debian's rsyslog.service (ExecStart with
+# -iNONE, so no pid file), undoing build_debian.sh. Logrotate and monit use
+# /var/run/rsyslogd.pid, so set the arguments back to plain -n.
+sudo augtool -r $FILESYSTEM_ROOT --autosave "
+rm /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments
+set /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments/1 -n
+"
+
 # Allow TACACS+ authorization to receive a client-supplied trace ID.
 if ! sudo grep -Eq '^[[:space:]]*AcceptEnv[[:space:]]+([^#[:space:]]+[[:space:]]+)*SSH_CLIENT_TRACEID([[:space:]]|$)' "$FILESYSTEM_ROOT/etc/ssh/sshd_config"; then
     echo "AcceptEnv SSH_CLIENT_TRACEID" | sudo tee -a "$FILESYSTEM_ROOT/etc/ssh/sshd_config" > /dev/null
