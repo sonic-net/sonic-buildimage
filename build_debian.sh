@@ -876,6 +876,10 @@ if [[ $SECURE_UPGRADE_MODE == 'dev' || $SECURE_UPGRADE_MODE == "prod" ]]; then
         exit 1
     fi
 
+    # The amd64 kernel compiles in only its own build key: add this build's certs, before vmlinuz is signed
+    [[ $CONFIGURED_ARCH != amd64 ]] || sudo python3 src/sonic-linux-kernel/scripts/kernel-cert-slot.py insert \
+        $FILESYSTEM_ROOT/boot/vmlinuz-${LINUX_KERNEL_VERSION}-sonic-${CONFIGURED_ARCH} "$SECURE_UPGRADE_KERNEL_CAFILE"
+
     if [[ $SECURE_UPGRADE_MODE == 'dev' ]]; then
         # development signing & verification
 
@@ -919,6 +923,9 @@ if [[ $SECURE_UPGRADE_MODE == 'dev' || $SECURE_UPGRADE_MODE == "prod" ]]; then
         sudo ./scripts/secure_boot_signature_verification.sh -e $FILESYSTEM_ROOT/boot/vmlinuz-${LINUX_KERNEL_VERSION}-sonic-${CONFIGURED_ARCH} \
                                                              -c $SECURE_UPGRADE_SIGNING_CERT
     fi
+    # The signed amd64 vmlinuz must have this build's certs
+    [[ $CONFIGURED_ARCH != amd64 ]] || sudo python3 src/sonic-linux-kernel/scripts/kernel-cert-slot.py check \
+        $FILESYSTEM_ROOT/boot/vmlinuz-${LINUX_KERNEL_VERSION}-sonic-${CONFIGURED_ARCH} "$SECURE_UPGRADE_KERNEL_CAFILE"
 
     # Embed the UEFI Secure Boot db certificate (DB.auth) into the image so the installer can
     # enroll it into the DUT firmware. The file is placed under /boot so it ships at

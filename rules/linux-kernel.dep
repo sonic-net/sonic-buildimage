@@ -3,7 +3,9 @@ SPATH       := $($(LINUX_HEADERS_COMMON)_SRC_PATH)
 DEP_FILES   := rules/linux-kernel.mk rules/linux-kernel.dep
 # Fold the trusted CA cert file CONTENT (not just its path) into the cache key, so a
 # rotated cert at the same path invalidates the cached kernel. Empty/unset/missing => no-op.
-DEP_FILES   += $(wildcard $(SECURE_UPGRADE_KERNEL_CAFILE))
+# Not on amd64: build_debian.sh adds the certs to the built kernel, so every signed build can share it.
+KERNEL_BUILTIN_CAFILE := $(if $(filter amd64,$(CONFIGURED_ARCH)),,$(SECURE_UPGRADE_KERNEL_CAFILE))
+DEP_FILES   += $(wildcard $(KERNEL_BUILTIN_CAFILE))
 # When external kernel patches are applied from a local directory, fold the patch file
 # CONTENTS (not just the path/URL strings) into the cache key, so edits to the patches at
 # the same location invalidate the cached kernel. The location follows the documented layout
@@ -26,7 +28,7 @@ SMDEP_FILES := $(addprefix $(SPATH)/,$(shell cd $(SPATH) && git ls-files))
 # fetched remotely at build time and never enter DEP_FILES, so the URL string is the only
 # available invalidation signal -- changing the source tarball URL must rebuild the kernel.
 DEP_FLAGS := $(SONIC_COMMON_FLAGS_LIST) $(INCLUDE_EXTERNAL_PATCHES) \
-	        $(KERNEL_PROCURE_METHOD) $(KERNEL_CACHE_PATH) $(SECURE_UPGRADE_MODE) $(SECURE_UPGRADE_KERNEL_CAFILE) \
+	        $(KERNEL_PROCURE_METHOD) $(KERNEL_CACHE_PATH) $(SECURE_UPGRADE_MODE) $(KERNEL_BUILTIN_CAFILE) \
 	        $(EXTERNAL_KERNEL_PATCH_URL)
 
 $(LINUX_HEADERS_COMMON)_CACHE_MODE  := GIT_CONTENT_SHA
