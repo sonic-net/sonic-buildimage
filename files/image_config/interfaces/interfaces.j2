@@ -91,7 +91,8 @@ auto {{ mgmt_name }}
 {% for (name, prefix) in mgmt_interfaces %}
 {% set mgmt_name = name | mgmt_interface_name %}
 {% set mgmt_prefix = prefix | ip_prefix %}
-{% set mgmt_gateway = mgmt_interfaces[(name, prefix)]['gwaddr'] | ip_address_for_prefix(mgmt_prefix) %}
+{% set mgmt_fields = mgmt_interfaces[(name, prefix)] %}
+{% set mgmt_gateway = mgmt_fields['gwaddr'] | ip_address_for_prefix(mgmt_prefix) if 'gwaddr' in mgmt_fields else '' %}
 iface {{ mgmt_name }} {{ 'inet' if mgmt_prefix | ipv4 else 'inet6' }} static
     address {{ mgmt_prefix | ip }}
     netmask {{ mgmt_prefix | netmask if mgmt_prefix | ipv4 else mgmt_prefix | prefixlen }}
@@ -112,7 +113,9 @@ iface {{ mgmt_name }} {{ 'inet' if mgmt_prefix | ipv4 else 'inet6' }} static
     ########## management network policy routing rules
     # management port up rules
     up ip {{ '-4' if mgmt_prefix | ipv4 else '-6' }} route add {{ mgmt_prefix | network }}/{{ mgmt_prefix | prefixlen }} dev {{ mgmt_name }} table {{ vrf_table }}
+{% if mgmt_gateway %}
     up ip {{ '-4' if mgmt_prefix | ipv4 else '-6' }} route add default via {{ mgmt_gateway }} dev {{ mgmt_name }} table {{ vrf_table }} metric 201
+{% endif %}
     up ip {{ '-4' if mgmt_prefix | ipv4 else '-6' }} rule add pref {{ force_mgmt_route_priority + 1 }} from {{ mgmt_prefix | ip }}/{{ '32' if mgmt_prefix | ipv4 else '128' }} table {{ vrf_table }}
 {% for route in mgmt_interfaces[(name, prefix)].get('forced_mgmt_routes', []) %}
 {% set mgmt_route = route | ip_address_or_prefix %}
@@ -139,7 +142,9 @@ iface {{ mgmt_name }} {{ 'inet' if mgmt_prefix | ipv4 else 'inet6' }} static
     up ip -6 rule add pref {{ force_mgmt_route_priority + 3 }} lookup {{ vrf_table }}
 {% endif %}
     # management port down rules
+{% if mgmt_gateway %}
     pre-down ip {{ '-4' if mgmt_prefix | ipv4 else '-6' }} route delete default via {{ mgmt_gateway }} dev {{ mgmt_name }} table {{ vrf_table }}
+{% endif %}
     pre-down ip {{ '-4' if mgmt_prefix | ipv4 else '-6' }} route delete {{ mgmt_prefix | network }}/{{ mgmt_prefix | prefixlen }} dev {{ mgmt_name }} table {{ vrf_table }}
     pre-down ip {{ '-4' if mgmt_prefix | ipv4 else '-6' }} rule delete pref {{ force_mgmt_route_priority + 1 }} from {{ mgmt_prefix | ip }}/{{ '32' if mgmt_prefix | ipv4 else '128' }} table {{ vrf_table }}
 {% for route in mgmt_interfaces[(name, prefix)].get('forced_mgmt_routes', []) %}

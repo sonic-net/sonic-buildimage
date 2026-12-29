@@ -2118,7 +2118,8 @@ The memory statistics configuration is stored in the **MEMORY_STATISTICS** table
 
 Management interfaces are defined in **MGMT_INTERFACE** table. Object
 key is composed of management interface name and IP prefix. Attribute
-***gwaddr*** specify the gateway address of the prefix.
+***gwaddr*** specify the gateway address of the prefix. It is optional; no
+default route is installed for the prefix without it.
 ***forced_mgmt_routes*** attribute can be used to specify addresses /
 prefixes traffic to which are forced to go through management network
 instead of data network.

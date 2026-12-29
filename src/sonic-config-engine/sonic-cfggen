@@ -232,7 +232,8 @@ def validate_mgmt_interface(value):
         validate_ip_prefix(prefix)
         if not isinstance(fields, Mapping):
             raise ValueError("Invalid management interface entry")
-        validate_ip_address_for_prefix(fields.get('gwaddr'), prefix)
+        if 'gwaddr' in fields:
+            validate_ip_address_for_prefix(fields['gwaddr'], prefix)
         if 'forced_mgmt_routes' in fields:
             routes = fields['forced_mgmt_routes']
             if not isinstance(routes, list):
