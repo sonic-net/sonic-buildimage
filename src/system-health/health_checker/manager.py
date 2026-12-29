@@ -26,7 +26,7 @@ class HealthCheckerManager(object):
         self._checkers.append(ServiceChecker())
         self._checkers.append(HardwareChecker())
 
-        if device_info.is_switch_host():
+        if device_info.is_switch_host() and device_info.get_bmc_os() == device_info.BMC_OS_SONIC:
             self._checkers.append(BmcChecker())
 
     def check(self, chassis):
