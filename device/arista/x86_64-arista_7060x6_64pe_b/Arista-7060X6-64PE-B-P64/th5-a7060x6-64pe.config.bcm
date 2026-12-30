@@ -20,6 +20,25 @@
 #                   <data_fld_n>: <value>
 #
 
+# Generic HWSKU: changes from the vendor 64x800G file, so any breakout in
+# platform.json works with this file:
+# - Startup ports are unchanged (64x800G). orchagent removes the ports that are
+#   not in CONFIG_DB PORT and creates the others; the SAI gives each new port a
+#   free logical port from its pipe's range (16 per pipe).
+# - Per-port TM entries cover every logical port the SAI can assign, so ports
+#   created after init get the same settings. The lists are YAML anchors,
+#   defined at their first use in each document:
+#     all_ports_and_cpu: CPU, the vendor's non-front-panel ports and every front-panel logical port
+#     all_ports: the vendor's non-front-panel ports and every front-panel logical port
+#     ports_pipe_0_15: every front-panel logical port of pipes 0-15
+#     ports_pipe_16_31: every front-panel logical port of pipes 16-31
+# - Static MIN_GUARANTEE_CELLS of front-panel PGs and queues are 0; SONiC
+#   buffer profiles program the minimums. The static minimums of removed
+#   startup ports stay reserved and leave no reserved buffer for new ports.
+# - OBM thresholds use THD_AUTO, so the SDK computes them for each port's speed.
+# Every changed line is marked with "Generic HWSKU:".
+#
+
 ---
 bcm_device:
     0:
@@ -1291,7 +1310,8 @@ device:
         # Set PG is LOSSLESS, PFC enable bit
         TM_ING_PORT_PRI_GRP:
             ?
-                PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports_and_cpu: CPU, the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports_and_cpu [[0,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
                 TM_PRI_GRP_ID: [[0,7]]
             :
                 PFC: 0
@@ -1300,7 +1320,7 @@ device:
 
         TM_ING_PORT:
             ?
-                PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports_and_cpu  # Generic HWSKU: see &all_ports_and_cpu; vendor listed only the 64 startup ports
             :
                 # Pause enable bit,
                 PAUSE: 0
@@ -1312,7 +1332,7 @@ device:
         # Ingress port Level to Service Pool limits
         TM_ING_THD_PORT_SERVICE_POOL:
             ?
-               PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+               PORT_ID: *all_ports_and_cpu  # Generic HWSKU: see &all_ports_and_cpu; vendor listed only the 64 startup ports
                TM_ING_SERVICE_POOL_ID: [[0,3]]
             :
                 MIN_GUARANTEE_CELLS: 0
@@ -1322,7 +1342,7 @@ device:
         # Port level PG limits
         TM_ING_THD_PORT_PRI_GRP:
             ?
-                PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports_and_cpu  # Generic HWSKU: see &all_ports_and_cpu; vendor listed only the 64 startup ports
                 TM_PRI_GRP_ID: [[0,7]]
             :
                 MIN_GUARANTEE_CELLS: 0
@@ -1351,14 +1371,15 @@ device:
 
         TM_PORT_UC_Q_TO_SERVICE_POOL:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports: the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports [[1,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
                 TM_UC_Q_ID: [[0,7]]
             :
                 USE_QGROUP_MIN: 0
 
         TM_THD_UC_Q:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_UC_Q_ID: [[0,7]]
             :
                 MIN_GUARANTEE_CELLS: 0
@@ -1368,7 +1389,7 @@ device:
 
         TM_PORT_MC_Q_TO_SERVICE_POOL:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_MC_Q_ID: [[0,3]]
             :
                 USE_QGROUP_MIN: 0
@@ -1385,7 +1406,7 @@ device:
                 SHARED_LIMIT_CELLS_STATIC: 0
             ?
                 # uplink, downlink and loopback ports, 2 MC queues
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_MC_Q_ID: [[0,3]]
             :
                 MIN_GUARANTEE_CELLS: 0
@@ -1395,14 +1416,14 @@ device:
 
         TM_THD_Q_GRP:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
             :
                 UC_Q_GRP_MIN_GUARANTEE_CELLS: 0
                 MC_Q_GRP_MIN_GUARANTEE_CELLS: 0
 
         TM_EGR_THD_UC_PORT_SERVICE_POOL:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_EGR_SERVICE_POOL_ID: [0,3]
             :
                 COLOR_SPECIFIC_LIMITS: 0
@@ -1415,7 +1436,8 @@ device:
 
         TM_EGR_THD_MC_PORT_SERVICE_POOL:
             ?
-                PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports_and_cpu: CPU, the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports_and_cpu [[0,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
                 TM_EGR_SERVICE_POOL_ID: [0,3]
             :
                 COLOR_SPECIFIC_LIMITS: 0
@@ -1620,13 +1642,15 @@ device:
 # TM_ING_PORT_PRI_GRP is mapped to MMU_THDI_ING_PORT_CONFIG in physical table
         TM_ING_PORT_PRI_GRP:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                # Generic HWSKU: ports_pipe_0_15: every front-panel logical port of pipes 0-15; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_0_15 [[1,32], [34,49], [51,66], [68,83], [85,100], [102,117], [119,134], [136,151], [153,168], [170,185], [187,202], [204,219], [221,236], [238,253], [255,270]]
                 TM_PRI_GRP_ID: [3,4]
             :
                 PFC: 1
                 LOSSLESS: 1
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                # Generic HWSKU: ports_pipe_16_31: every front-panel logical port of pipes 16-31; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_16_31 [[272,287], [289,304], [306,321], [323,338], [340,355], [357,372], [374,389], [391,406], [408,423], [425,440], [442,457], [459,474], [476,491], [493,508], [510,525], [527,542]]
                 TM_PRI_GRP_ID: [3,4]
             :
                 PFC: 1
@@ -1641,12 +1665,12 @@ device:
                 ING_PRI_MAP_ID: 1
                 PRI_GRP_MAP_ID: 0
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
             :
                 ING_PRI_MAP_ID: 0
                 PRI_GRP_MAP_ID: 0
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
             :
                 ING_PRI_MAP_ID: 0
                 PRI_GRP_MAP_ID: 0
@@ -1671,7 +1695,8 @@ device:
 # Per input port Service  Pool Thresholds
         TM_ING_THD_PORT_SERVICE_POOL:
             ?
-                PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports_and_cpu: CPU, the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports_and_cpu [[0,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
                 TM_ING_SERVICE_POOL_ID: [0, 1]
             :
                 MIN_GUARANTEE_CELLS: 0
@@ -1681,7 +1706,7 @@ device:
 # Per input Port PG Thresholds
         TM_ING_THD_PORT_PRI_GRP:
             ?
-                PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports_and_cpu  # Generic HWSKU: see &all_ports_and_cpu; vendor listed only the 64 startup ports
                 TM_PRI_GRP_ID: [0, 1, 2, 5, 6, 7]
             :
                 MIN_GUARANTEE_CELLS: 0
@@ -1692,10 +1717,11 @@ device:
                 RESUME_FLOOR_CELLS: 0
                 HEADROOM_LIMIT_AUTO: 0
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                # Generic HWSKU: ports_pipe_0_15: every front-panel logical port of pipes 0-15; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_0_15 [[1,32], [34,49], [51,66], [68,83], [85,100], [102,117], [119,134], [136,151], [153,168], [170,185], [187,202], [204,219], [221,236], [238,253], [255,270]]
                 TM_PRI_GRP_ID: [3,4]
             :
-                MIN_GUARANTEE_CELLS: 34
+                MIN_GUARANTEE_CELLS: 0  # Generic HWSKU: was 34; SONiC buffer profiles program the minimum
                 DYNAMIC_SHARED_LIMITS: 1
                 SHARED_LIMIT_DYNAMIC: ALPHA_1
                 RESUME_OFFSET_CELLS: 14
@@ -1703,10 +1729,11 @@ device:
                 HEADROOM_LIMIT_AUTO: 0
                 HEADROOM_LIMIT_CELLS: 2853
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                # Generic HWSKU: ports_pipe_16_31: every front-panel logical port of pipes 16-31; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_16_31 [[272,287], [289,304], [306,321], [323,338], [340,355], [357,372], [374,389], [391,406], [408,423], [425,440], [442,457], [459,474], [476,491], [493,508], [510,525], [527,542]]
                 TM_PRI_GRP_ID: [3,4]
             :
-                MIN_GUARANTEE_CELLS: 34
+                MIN_GUARANTEE_CELLS: 0  # Generic HWSKU: was 34; SONiC buffer profiles program the minimum
                 DYNAMIC_SHARED_LIMITS: 1
                 SHARED_LIMIT_DYNAMIC: ALPHA_1
                 RESUME_OFFSET_CELLS: 14
@@ -1755,7 +1782,8 @@ device:
 # Setting Q group limit to 0
         TM_THD_Q_GRP:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports: the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports [[1,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
             :
                 UC_Q_GRP_MIN_GUARANTEE_CELLS: 0
                 MC_Q_GRP_MIN_GUARANTEE_CELLS: 0
@@ -1854,19 +1882,20 @@ device:
     0:
         TM_PORT_UC_Q_TO_SERVICE_POOL:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports: the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports [[1,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
                 TM_UC_Q_ID: [0,1,2,5,6]
             :
                 USE_QGROUP_MIN: 0
                 TM_EGR_SERVICE_POOL_ID: 0
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_UC_Q_ID: [3,4]
             :
                 USE_QGROUP_MIN: 0
                 TM_EGR_SERVICE_POOL_ID: 0
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_UC_Q_ID: 7
             :
                 USE_QGROUP_MIN: 0
@@ -1880,7 +1909,7 @@ device:
                 USE_QGROUP_MIN: 0
                 TM_EGR_SERVICE_POOL_ID: 1
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_MC_Q_ID: [[0,3]]
             :
                 USE_QGROUP_MIN: 0
@@ -1893,7 +1922,8 @@ device:
     0:
         TM_THD_UC_Q:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                # Generic HWSKU: ports_pipe_0_15: every front-panel logical port of pipes 0-15; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_0_15 [[1,32], [34,49], [51,66], [68,83], [85,100], [102,117], [119,134], [136,151], [153,168], [170,185], [187,202], [204,219], [221,236], [238,253], [255,270]]
                 TM_UC_Q_ID: [0, 1, 2, 5, 6, 7]
             :
                 SHARED_LIMITS: 1
@@ -1909,12 +1939,12 @@ device:
                 RED_LIMIT_CELLS_STATIC: 0
                 RED_LIMIT_DYNAMIC: PERCENTAGE_625
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
                 TM_UC_Q_ID: [0, 1, 2, 5, 6, 7]
             :
-                MIN_GUARANTEE_CELLS: 7
+                MIN_GUARANTEE_CELLS: 0  # Generic HWSKU: was 7; SONiC buffer profiles program the minimum
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
                 TM_UC_Q_ID: [3,4]
             :
                 MIN_GUARANTEE_CELLS: 0
@@ -1928,7 +1958,8 @@ device:
                 YELLOW_LIMIT_CELLS_STATIC: 0
                 RED_LIMIT_CELLS_STATIC: 0
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                # Generic HWSKU: ports_pipe_16_31: every front-panel logical port of pipes 16-31; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_16_31 [[272,287], [289,304], [306,321], [323,338], [340,355], [357,372], [374,389], [391,406], [408,423], [425,440], [442,457], [459,474], [476,491], [493,508], [510,525], [527,542]]
                 TM_UC_Q_ID: [0, 1, 2, 5, 6, 7]
             :
                 SHARED_LIMITS: 1
@@ -1944,12 +1975,12 @@ device:
                 RED_LIMIT_CELLS_STATIC: 0
                 RED_LIMIT_DYNAMIC: PERCENTAGE_625
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
                 TM_UC_Q_ID: [0, 1, 2, 5, 6, 7]
             :
-                MIN_GUARANTEE_CELLS: 7
+                MIN_GUARANTEE_CELLS: 0  # Generic HWSKU: was 7; SONiC buffer profiles program the minimum
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
                 TM_UC_Q_ID: [3,4]
             :
                 MIN_GUARANTEE_CELLS: 0
@@ -1977,7 +2008,8 @@ device:
                 RED_LIMIT_DYNAMIC: PERCENTAGE_625
                 RESUME_OFFSET_CELLS: 2
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports: the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports [[1,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
                 TM_MC_Q_ID: [[0,3]]
             :
                 SHARED_LIMITS: 1
@@ -1992,7 +2024,7 @@ device:
 #Egress Port Thresholds.
         TM_EGR_THD_UC_PORT_SERVICE_POOL:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_EGR_SERVICE_POOL_ID: 0
             :
                 COLOR_SPECIFIC_LIMITS: 0
@@ -2003,7 +2035,7 @@ device:
                 YELLOW_SHARED_RESUME_LIMIT_CELLS: 26590
                 SHARED_RESUME_LIMIT_CELLS: 35455
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports  # Generic HWSKU: see &all_ports; vendor listed only the 64 startup ports
                 TM_EGR_SERVICE_POOL_ID: 1
             :
                 COLOR_SPECIFIC_LIMITS: 0
@@ -2016,7 +2048,8 @@ device:
 
         TM_EGR_THD_MC_PORT_SERVICE_POOL:
             ?
-                PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports_and_cpu: CPU, the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports_and_cpu [[0,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
                 TM_EGR_SERVICE_POOL_ID: 0
             :
                 COLOR_SPECIFIC_LIMITS: 0
@@ -2027,7 +2060,7 @@ device:
                 YELLOW_SHARED_RESUME_LIMIT_CELLS: 1855
                 SHARED_RESUME_LIMIT_CELLS: 2475
             ?
-                PORT_ID: [[0,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                PORT_ID: *all_ports_and_cpu  # Generic HWSKU: see &all_ports_and_cpu; vendor listed only the 64 startup ports
                 TM_EGR_SERVICE_POOL_ID: 1
             :
                 COLOR_SPECIFIC_LIMITS: 0
@@ -2047,20 +2080,23 @@ device:
     0:
         PC_MAC_CONTROL:
             ?
-                PORT_ID: [[1,2], [17,18], [33,35], [51,52], [67,69], [85,86], [101,103], [119,120], [135,137], [153,154], [169,171], [187,188], [203,205], [221,222], [237,239], [255,256], [271,273], [288,290], [305,307], [323,324], [339,341], [357,358], [373,375], [391,392], [407,409], [424,426], [441,443], [459,460], [475,477], [493,494], [509,511], [527,528], 543]
+                # Generic HWSKU: all_ports: the vendor's non-front-panel ports and every front-panel logical port; vendor listed only the 64 startup ports
+                PORT_ID: &all_ports [[1,49], [51,83], [85,117], [119,151], [153,185], [187,219], [221,253], [255,321], [323,355], [357,389], [391,457], [459,491], [493,525], [527,543]]
             :
                 PAUSE_TX: 0
                 PAUSE_RX: 0
 
         TM_PFC_EGR:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                # Generic HWSKU: ports_pipe_0_15: every front-panel logical port of pipes 0-15; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_0_15 [[1,32], [34,49], [51,66], [68,83], [85,100], [102,117], [119,134], [136,151], [153,168], [170,185], [187,202], [204,219], [221,236], [238,253], [255,270]]
             :
                 TM_PFC_PRI_PROFILE_ID: 0
 
         TM_PFC_EGR:
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                # Generic HWSKU: ports_pipe_16_31: every front-panel logical port of pipes 16-31; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_16_31 [[272,287], [289,304], [306,321], [323,338], [340,355], [357,372], [374,389], [391,406], [408,423], [425,440], [442,457], [459,474], [476,491], [493,508], [510,525], [527,542]]
             :
                 TM_PFC_PRI_PROFILE_ID: 0
 ...
@@ -2086,14 +2122,16 @@ device:
 # enable the MAC's PFC controls.
         PC_PFC:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                # Generic HWSKU: ports_pipe_0_15: every front-panel logical port of pipes 0-15; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_0_15 [[1,32], [34,49], [51,66], [68,83], [85,100], [102,117], [119,134], [136,151], [153,168], [170,185], [187,202], [204,219], [221,236], [238,253], [255,270]]
             :
                 ENABLE_RX: 1
                 ENABLE_TX: 1
 
         PC_PFC:
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                # Generic HWSKU: ports_pipe_16_31: every front-panel logical port of pipes 16-31; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_16_31 [[272,287], [289,304], [306,321], [323,338], [340,355], [357,372], [374,389], [391,406], [408,423], [425,440], [442,457], [459,474], [476,491], [493,508], [510,525], [527,542]]
             :
                 ENABLE_RX: 1
                 ENABLE_TX: 1
@@ -2183,7 +2221,8 @@ device:
     0:
         TM_OBM_PORT_PKT_PARSE:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                # Generic HWSKU: ports_pipe_0_15: every front-panel logical port of pipes 0-15; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_0_15 [[1,32], [34,49], [51,66], [68,83], [85,100], [102,117], [119,134], [136,151], [153,168], [170,185], [187,202], [204,219], [221,236], [238,253], [255,270]]
             :
                 OUTER_TPID: 1
                 HEADER_TYPE: OBM_HEADER_TYPE_ETHERNET
@@ -2191,7 +2230,8 @@ device:
 
         TM_OBM_PORT_PKT_PARSE:
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                # Generic HWSKU: ports_pipe_16_31: every front-panel logical port of pipes 16-31; vendor listed only the 64 startup ports
+                PORT_ID: &ports_pipe_16_31 [[272,287], [289,304], [306,321], [323,338], [340,355], [357,372], [374,389], [391,406], [408,423], [425,440], [442,457], [459,474], [476,491], [493,508], [510,525], [527,542]]
             :
                 OUTER_TPID: 1
                 HEADER_TYPE: OBM_HEADER_TYPE_ETHERNET
@@ -2199,13 +2239,13 @@ device:
 
         TM_OBM_PORT_PKT_PRI_TC_MAP:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
                 PKT_PRI_TYPE: PKT_PRI_TYPE_VLAN
                 PKT_PRI: 1
             :
                 TRAFFIC_CLASS: OBM_TC_LOSSLESS0
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
                 PKT_PRI_TYPE: PKT_PRI_TYPE_VLAN
                 PKT_PRI: 1
             :
@@ -2219,49 +2259,49 @@ device:
 
         TM_OBM_THD_PORT:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
             :
-                THD_AUTO: 0
-                MAX_BYTES: 502528
-                LOSSY_LOW_MAX_BYTES: 93440
-                LOSSY_MAX_BYTES: 100224
-                LOSSLESS0_MAX_BYTES: 502528
-                LOSSLESS1_MAX_BYTES: 502528
+                THD_AUTO: 1  # Generic HWSKU: was 0; the SDK computes these thresholds per port speed
+                # Generic HWSKU: removed MAX_BYTES: 502528
+                # Generic HWSKU: removed LOSSY_LOW_MAX_BYTES: 93440
+                # Generic HWSKU: removed LOSSY_MAX_BYTES: 100224
+                # Generic HWSKU: removed LOSSLESS0_MAX_BYTES: 502528
+                # Generic HWSKU: removed LOSSLESS1_MAX_BYTES: 502528
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
             :
-                THD_AUTO: 0
-                MAX_BYTES: 502528
-                LOSSY_LOW_MAX_BYTES: 93440
-                LOSSY_MAX_BYTES: 100224
-                LOSSLESS0_MAX_BYTES: 502528
-                LOSSLESS1_MAX_BYTES: 502528
+                THD_AUTO: 1  # Generic HWSKU: was 0; the SDK computes these thresholds per port speed
+                # Generic HWSKU: removed MAX_BYTES: 502528
+                # Generic HWSKU: removed LOSSY_LOW_MAX_BYTES: 93440
+                # Generic HWSKU: removed LOSSY_MAX_BYTES: 100224
+                # Generic HWSKU: removed LOSSLESS0_MAX_BYTES: 502528
+                # Generic HWSKU: removed LOSSLESS1_MAX_BYTES: 502528
 
         TM_OBM_THD_PORT_FLOW_CTRL:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
             :
-                THD_AUTO: 0
-                XOFF_BYTES: 330880
-                XON_BYTES: 330368
-                LOSSLESS0_XOFF_BYTES: 5184
-                LOSSLESS0_XON_BYTES: 4672
-                LOSSLESS1_XOFF_BYTES: 5184
-                LOSSLESS1_XON_BYTES: 4672
+                THD_AUTO: 1  # Generic HWSKU: was 0; the SDK computes these thresholds per port speed
+                # Generic HWSKU: removed XOFF_BYTES: 330880
+                # Generic HWSKU: removed XON_BYTES: 330368
+                # Generic HWSKU: removed LOSSLESS0_XOFF_BYTES: 5184
+                # Generic HWSKU: removed LOSSLESS0_XON_BYTES: 4672
+                # Generic HWSKU: removed LOSSLESS1_XOFF_BYTES: 5184
+                # Generic HWSKU: removed LOSSLESS1_XON_BYTES: 4672
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
             :
-                THD_AUTO: 0
-                XOFF_BYTES: 330880
-                XON_BYTES: 330368
-                LOSSLESS0_XOFF_BYTES: 5184
-                LOSSLESS0_XON_BYTES: 4672
-                LOSSLESS1_XOFF_BYTES: 5184
-                LOSSLESS1_XON_BYTES: 4672
+                THD_AUTO: 1  # Generic HWSKU: was 0; the SDK computes these thresholds per port speed
+                # Generic HWSKU: removed XOFF_BYTES: 330880
+                # Generic HWSKU: removed XON_BYTES: 330368
+                # Generic HWSKU: removed LOSSLESS0_XOFF_BYTES: 5184
+                # Generic HWSKU: removed LOSSLESS0_XON_BYTES: 4672
+                # Generic HWSKU: removed LOSSLESS1_XOFF_BYTES: 5184
+                # Generic HWSKU: removed LOSSLESS1_XON_BYTES: 4672
 
         TM_OBM_PORT_FLOW_CTRL:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
             :
                 FLOW_CTRL: 1
                 FLOW_CTRL_TYPE: PFC
@@ -2271,7 +2311,7 @@ device:
                 COS_BMAP_LOSSLESS1: 0
 
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
             :
                 FLOW_CTRL: 1
                 FLOW_CTRL_TYPE: PFC
@@ -2282,25 +2322,25 @@ device:
 
         TM_OBM_PORT_PKT_PRI_TC_MAP:
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
                 PKT_PRI_TYPE: PKT_PRI_TYPE_VLAN
                 PKT_PRI: [0,1,2,5,6,7]
             :
                 TRAFFIC_CLASS: OBM_TC_LOSSY_LOW
             ?
-                PORT_ID: [[1,2], [17,18], [34,35], [51,52], [68,69], [85,86], [102,103], [119,120], [136,137], [153,154], [170,171], [187,188], [204,205], [221,222], [238,239], [255,256]]
+                PORT_ID: *ports_pipe_0_15  # Generic HWSKU: see &ports_pipe_0_15; vendor listed only the 64 startup ports
                 PKT_PRI_TYPE: PKT_PRI_TYPE_VLAN
                 PKT_PRI: [3,4]
             :
                 TRAFFIC_CLASS: OBM_TC_LOSSLESS0
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
                 PKT_PRI_TYPE: PKT_PRI_TYPE_VLAN
                 PKT_PRI: [0,1,2,5,6,7]
             :
                 TRAFFIC_CLASS: OBM_TC_LOSSY_LOW
             ?
-                PORT_ID: [[272,273], [289,290], [306,307], [323,324], [340,341], [357,358], [374,375], [391,392], [408,409], [425,426], [442,443], [459,460], [476,477], [493,494], [510,511], [527,528]]
+                PORT_ID: *ports_pipe_16_31  # Generic HWSKU: see &ports_pipe_16_31; vendor listed only the 64 startup ports
                 PKT_PRI_TYPE: PKT_PRI_TYPE_VLAN
                 PKT_PRI: [3,4]
             :
