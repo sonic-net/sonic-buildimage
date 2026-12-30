@@ -1312,3 +1312,63 @@ def test_set_bfd_true():
             "exit"
         ]
     )
+
+def redistribution_cmds(vrf="default", enable=True):
+    router = "router bgp 65100" + ("" if vrf == "default" else " vrf " + vrf)
+    redistribute = "  {}redistribute static route-map STATIC_ROUTE_FILTER".format("" if enable else "no ")
+    cmds = ["route-map STATIC_ROUTE_FILTER permit 10", " match tag 1"] if enable else []
+    cmds.append(router)
+    for af in ("ipv4", "ipv6"):
+        cmds += [" address-family " + af, redistribute, " exit-address-family"]
+    return cmds + ["exit"]
+
+def test_del_last_route_of_vrf_keeps_route_map_used_by_other_vrf():
+    mgr = constructor()
+    route = {"nexthop": "10.0.0.1"}
+    set_del_test(mgr, "SET", ("default|10.1.0.0/24", route), True,
+                 ["ip route 10.1.0.0/24 10.0.0.1 tag 1"] + redistribution_cmds())
+    set_del_test(mgr, "SET", ("vrfRED|10.2.0.0/24", route), True,
+                 ["ip route 10.2.0.0/24 10.0.0.1 vrf vrfRED tag 1"] + redistribution_cmds("vrfRED"))
+
+    # the default vrf still redistributes with the route-map
+    set_del_test(mgr, "DEL", ("vrfRED|10.2.0.0/24",), None,
+                 ["no ip route 10.2.0.0/24 10.0.0.1 vrf vrfRED tag 1"] + redistribution_cmds("vrfRED", False))
+
+    # no vrf uses the route-map anymore
+    set_del_test(mgr, "DEL", ("default|10.1.0.0/24",), None,
+                 ["no ip route 10.1.0.0/24 10.0.0.1 tag 1"] + redistribution_cmds(enable=False) +
+                 ["no route-map STATIC_ROUTE_FILTER"])
+
+    # the route-map is created again with the next route
+    set_del_test(mgr, "SET", ("vrfRED|10.2.0.0/24", route), True,
+                 ["ip route 10.2.0.0/24 10.0.0.1 vrf vrfRED tag 1"] + redistribution_cmds("vrfRED"))
+
+@pytest.mark.parametrize("first, second", [("APPL_DB", "CONFIG_DB"), ("CONFIG_DB", "APPL_DB")])
+def test_del_last_route_of_db_keeps_redistribution_used_by_other_db(first, second):
+    common_objs = {
+        'directory': Directory(),
+        'cfg_mgr':   MagicMock(),
+        'tf':        TemplateFabric(),
+        'constants': {},
+    }
+    mgrs = {db: StaticRouteMgr(common_objs, db, "STATIC_ROUTE") for db in ("CONFIG_DB", "APPL_DB")}
+    common_objs['directory'].put("CONFIG_DB", swsscommon.CFG_DEVICE_METADATA_TABLE_NAME, "localhost", {"bgp_asn": "65100"})
+    mgrs["APPL_DB"].config_db = MagicMock()
+    mgrs["APPL_DB"].config_db.get.return_value = None
+    routes = {
+        "CONFIG_DB": ("default|10.1.0.0/24", "10.1.0.0/24"),
+        "APPL_DB": ("default:10.2.0.0/24", "10.2.0.0/24"),
+    }
+    for db, (key, prefix) in routes.items():
+        set_del_test(mgrs[db], "SET", (key, {"nexthop": "10.0.0.1"}), True,
+                     ["ip route {} 10.0.0.1 tag 1".format(prefix)] + redistribution_cmds())
+
+    # the other manager still has a static route in the same vrf
+    key, prefix = routes[first]
+    set_del_test(mgrs[first], "DEL", (key,), None,
+                 ["no ip route {} 10.0.0.1 tag 1".format(prefix)])
+
+    key, prefix = routes[second]
+    set_del_test(mgrs[second], "DEL", (key,), None,
+                 ["no ip route {} 10.0.0.1 tag 1".format(prefix)] + redistribution_cmds(enable=False) +
+                 ["no route-map STATIC_ROUTE_FILTER"])

@@ -29,6 +29,10 @@ class StaticRouteMgr(Manager):
 
         self.directory.subscribe([("CONFIG_DB", swsscommon.CFG_DEVICE_METADATA_TABLE_NAME, "localhost/bgp_asn"),], self.on_bgp_asn_change)
         self.static_routes = {}
+        # The CONFIG_DB and APPL_DB managers configure the same FRR objects, so each one
+        # needs to see the static routes of the other before it removes a shared object
+        self.all_static_routes = common_objs.setdefault('static_routes', [])
+        self.all_static_routes.append(self.static_routes)
         self.vrf_pending_redistribution = set()
         self.config_db = None
 
@@ -152,9 +156,12 @@ class StaticRouteMgr(Manager):
         cur_nh_set, route_tag = self.static_routes.get(vrf, {}).get(ip_prefix, (IpNextHopSet(is_ipv6), self.ROUTE_ADVERTISE_DISABLE_TAG))
         cmd_list = self.static_route_commands(ip_nh_set, cur_nh_set, ip_prefix, vrf, route_tag, route_tag)
 
+        last_route = self.static_routes.get(vrf, {}).keys() == {ip_prefix}
+        self.static_routes.setdefault(vrf, {}).pop(ip_prefix, None)
+
         # Disable redistribution of static routes when it is the last one to delete
-        if self.static_routes.get(vrf, {}).keys() == {ip_prefix}:
-            if self.directory.path_exist("CONFIG_DB", swsscommon.CFG_DEVICE_METADATA_TABLE_NAME, "localhost/bgp_asn"):
+        if last_route:
+            if not self.has_static_routes(vrf) and self.directory.path_exist("CONFIG_DB", swsscommon.CFG_DEVICE_METADATA_TABLE_NAME, "localhost/bgp_asn"):
                 cmd_list.extend(self.disable_redistribution_command(vrf))
             self.vrf_pending_redistribution.discard(vrf)
 
@@ -164,7 +171,15 @@ class StaticRouteMgr(Manager):
         else:
             log_debug("{} Nothing to update for static route {}".format(self.db_name, key))
 
-        self.static_routes.setdefault(vrf, {}).pop(ip_prefix, None)
+    def has_static_routes(self, vrf=None):
+        """
+        Check if any static route manager has static routes
+        :param vrf: vrf to check, None to check all vrfs
+        :return: True if at least one static route is found, otherwise return False
+        """
+        if vrf is None:
+            return any(any(routes.values()) for routes in self.all_static_routes)
+        return any(routes.get(vrf) for routes in self.all_static_routes)
 
     @staticmethod
     def split_key(key):
@@ -278,7 +293,9 @@ class StaticRouteMgr(Manager):
             cmd_list.append("  no redistribute static route-map STATIC_ROUTE_FILTER")
             cmd_list.append(" exit-address-family")
         cmd_list.append("exit")
-        cmd_list.append("no route-map STATIC_ROUTE_FILTER")
+        # The route-map is shared by all vrfs. FRR denies every route when it is missing
+        if not self.has_static_routes():
+            cmd_list.append("no route-map STATIC_ROUTE_FILTER")
         return cmd_list
 
     def on_bgp_asn_change(self):
