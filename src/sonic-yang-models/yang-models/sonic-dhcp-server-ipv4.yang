@@ -30,7 +30,7 @@ module sonic-dhcp-server-ipv4 {
         prefix smartswitch;
     }
 
-    description "DHCP_SERVER_IPV4 YANG module for SONiC OS";
+    description "DHCP_SERVER_IPV4 configuration";
 
     revision 2026-11-19 {
         description

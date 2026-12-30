@@ -17,7 +17,7 @@ module sonic-device_metadata {
         prefix stypes;
     }
 
-    description "DEVICE_METADATA YANG Module for SONiC OS";
+    description "DEVICE_METADATA configuration";
 
     revision 2026-06-05 {
         description "Added dpu_auto_recovery to enable/disable automatic DPU recovery on SmartSwitch.";

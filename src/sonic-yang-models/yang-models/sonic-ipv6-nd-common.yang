@@ -10,7 +10,7 @@ module sonic-ipv6-nd-common {
         "SONiC";
 
     description
-        "SONiC IPv6 Neighbor Discovery Router Advertisement attributes shared by
+        "IPv6 Neighbor Discovery Router Advertisement attributes shared by
          the INTERFACE, VLAN_INTERFACE, PORTCHANNEL_INTERFACE and
          VLAN_SUB_INTERFACE tables and their *_ND_PREFIX tables.";
 

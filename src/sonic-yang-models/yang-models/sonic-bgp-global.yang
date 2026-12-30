@@ -30,7 +30,7 @@ module sonic-bgp-global {
         "SONiC";
 
     description
-        "SONIC BGP Global YANG";
+        "BGP Global configuration";
 
     revision 2026-12-08 {
         description

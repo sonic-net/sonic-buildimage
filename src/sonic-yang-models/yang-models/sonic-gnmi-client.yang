@@ -6,7 +6,7 @@ module sonic-gnmi-client {
 
     organization "SONiC";
     contact "SONiC";
-    description "GNMI client YANG Module for SONiC OS";
+    description "GNMI client configuration";
 
     revision 2026-11-07 {
         description "First Revision";

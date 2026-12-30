@@ -10,7 +10,7 @@ module sonic-static-route {
   contact
     "SONiC";
   description
-    "STATIC ROUTE yang Module for SONiC OS";
+    "STATIC ROUTE configuration";
 
   revision 2026-11-25 {
     description

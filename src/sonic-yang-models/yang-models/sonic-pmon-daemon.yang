@@ -5,7 +5,7 @@ module sonic-pmon-daemon {
     namespace "http://github.com/sonic-net/sonic-pmon-daemon";
     prefix pmon-daemon;
 
-    description "PMON_DAEMON table YANG module for SONiC: which implementation
+    description "PMON_DAEMON configuration: which implementation
                  the pmon container runs for each pmon daemon that has both a
                  Python and a Rust one.";
 
