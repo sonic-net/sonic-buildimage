@@ -10,6 +10,7 @@ NAMESPACE_PREFIX="asic"
 ETC_SONIC_PATH="/etc/sonic/"
 TSA_TSB_SERVICE="startup_tsa_tsb.service"
 FLOCK_BUSY_RC=100
+SWSS_DB_READY_TTL=300
 
 . /usr/local/bin/asic_status.sh
 
@@ -465,6 +466,9 @@ start() {
                 /usr/bin/docker exec pmon supervisorctl restart xcvrd
             fi
         fi
+        # Signal that SWSS has passed the cold database preparation phase
+        $SONIC_DB_CLI STATE_DB SET "DB_READY|swss" 1 EX "$SWSS_DB_READY_TTL" ||
+            debug "Failed to signal SWSS database readiness to syncd"
     fi
 
     # On supervisor card, skip starting asic related services here. In wait(),
