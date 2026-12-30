@@ -15696,19 +15696,24 @@ bcm_device:
             l2_hitbit_enable: 0
             pktio_mode: 1
             sai_pfc_defaults_disable: 1
-            pfc_deadlock_seq_control: 1
-            sai_pfc_dlr_init_capability: 2
+            sai_pfc_dld_gran_auto_config: 1
+            sai_pfc_dldr_recovery_mode_pfc_state: 1
+            # sai_pfc_dldr_capability: 0 selects the software PFC watchdog
             sai_mmu_custom_config: 1
             ftem_mem_entries: 65536
-            sai_stats_support_mask: 0
+            #egress_queue_drop:0x4 srv6_mysid:0x80 exclude_pfc_from_in_discards:0x800
+            #egress_queue_purge_drop:0x8000 (PFC watchdog recovery drops)
+            sai_stats_support_mask: 0x8884
+            #disable vxlan tunnel stats
+            sai_stats_disable_mask: 0x200
             default_cpu_tx_queue: 7
-            global_flexctr_ing_action_num_reserved: 20
-            global_flexctr_ing_pool_num_reserved: 8
-            global_flexctr_ing_op_profile_num_reserved: 20
+            global_flexctr_ing_action_num_reserved: 21
+            global_flexctr_ing_pool_num_reserved: 9
+            global_flexctr_ing_op_profile_num_reserved: 21
             global_flexctr_ing_group_num_reserved: 2
-            global_flexctr_egr_action_num_reserved: 8
-            global_flexctr_egr_pool_num_reserved: 5
-            global_flexctr_egr_op_profile_num_reserved: 10
+            global_flexctr_egr_action_num_reserved: 9
+            global_flexctr_egr_pool_num_reserved: 4
+            global_flexctr_egr_op_profile_num_reserved: 11
             global_flexctr_egr_group_num_reserved: 1
             stat_custom_receive0_management_mode: 1
             sai_field_group_auto_prioritize: 1

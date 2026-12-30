@@ -18,13 +18,17 @@ bcm_device:
             #l3_intf_vlan_split_egress for MTU at L3IF
             l3_intf_vlan_split_egress : 1
             pfc_deadlock_seq_control: 0
-            sai_pfc_dlr_init_capability: 2
+            sai_pfc_dld_gran_auto_config: 1
+            sai_pfc_dldr_recovery_mode_pfc_state: 1
+            sai_pfc_dlr_init_capability: 1
+            # sai_pfc_dldr_capability: 0 selects the software PFC watchdog
             #srv6:0x10 ipinip:0x2
             sai_tunnel_support: 0x12
             bcm_tunnel_term_compatible_mode: 1
             l3_ecmp_member_first_lkup_mem_size: 32768
             #ip_in_ip_tunnel:0x800, srv6_mysid:0x80, egress_queue_drop: 0x4 
-            sai_stats_support_mask: 0x884
+            #egress_queue_purge_drop:0x8000 (PFC watchdog recovery drops)
+            sai_stats_support_mask: 0x8884
             #disable vxlan tunnel stats
             sai_stats_disable_mask: 0x200
             #For PPIU Mode, Set resources for counters in global mode counters like ACL, etc
