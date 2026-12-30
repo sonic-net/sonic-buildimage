@@ -6,12 +6,20 @@ import os
 import sys
 import argparse
 
+PLATFORM_ALIASES = {"cisco": "cisco-8000"}
+
+
+def is_supported_platform(platform, platforms):
+    canonical_platforms = {PLATFORM_ALIASES.get(name, name) for name in platforms}
+    return PLATFORM_ALIASES.get(platform, platform) in canonical_platforms
+
+
 def check_file(platform_asic_file, platforms):
     try:
         with open(platform_asic_file, "r") as f:
             for line in f.readlines():
                 line = line.rstrip()
-                if line not in platforms:
+                if not is_supported_platform(line, platforms):
                     return False
     except IOError:
         return False
