@@ -162,6 +162,15 @@
     "STATIC_ROUTE_BFD_WITH_IFNAME_VALID": {
         "desc": "Enable BFD on a route that names its egress interface, the shape this model intends to keep working"
     },
+    "STATIC_ROUTE_VRF_BFD_WITHOUT_IFNAME_INVALID": {
+        "desc": "Enable BFD on a route in a non-default VRF with no egress interface, which staticroutebfd cannot program",
+        "eStr": [
+            "bfd requires ifname"
+        ]
+    },
+    "STATIC_ROUTE_VRF_BFD_WITH_IFNAME_VALID": {
+        "desc": "Enable BFD on a route in a non-default VRF that names its egress interface"
+    },
     "STATIC_ROUTE_TEMPLATE_TEST_NEXTHOP_VRF_EMPTY_ENTRY": {
         "desc": "Accept an empty nexthop-vrf entry for a nexthop in the route's own VRF"
     },

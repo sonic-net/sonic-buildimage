@@ -1587,6 +1587,68 @@
             }
         }
     },
+    "STATIC_ROUTE_VRF_BFD_WITHOUT_IFNAME_INVALID": {
+        "sonic-vrf:sonic-vrf": {
+            "VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "VrfBfd"
+                    }
+                ]
+            }
+        },
+        "sonic-static-route:sonic-static-route": {
+            "sonic-static-route:STATIC_ROUTE": {
+                "STATIC_ROUTE_LIST": [
+                    {
+                        "vrf_name": "VrfBfd",
+                        "prefix": "100.100.100.1/24",
+                        "nexthop": "10.0.0.1",
+                        "bfd": "true"
+                    }
+                ]
+            }
+        }
+    },
+    "STATIC_ROUTE_VRF_BFD_WITH_IFNAME_VALID": {
+        "sonic-vrf:sonic-vrf": {
+            "VRF": {
+                "VRF_LIST": [
+                    {
+                        "name": "VrfBfd"
+                    }
+                ]
+            }
+        },
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                    {
+                        "name": "Ethernet8",
+                        "admin_status": "up",
+                        "alias": "eth8",
+                        "description": "Ethernet8",
+                        "lanes": "65",
+                        "mtu": 9000,
+                        "speed": 25000
+                    }
+                ]
+            }
+        },
+        "sonic-static-route:sonic-static-route": {
+            "sonic-static-route:STATIC_ROUTE": {
+                "STATIC_ROUTE_LIST": [
+                    {
+                        "vrf_name": "VrfBfd",
+                        "prefix": "100.100.100.1/24",
+                        "nexthop": "10.0.0.1",
+                        "ifname": "Ethernet8",
+                        "bfd": "true"
+                    }
+                ]
+            }
+        }
+    },
     "STATIC_ROUTE_TEMPLATE_TEST_NEXTHOP_VRF_EMPTY_ENTRY": {
         "sonic-static-route:sonic-static-route": {
             "sonic-static-route:STATIC_ROUTE": {
