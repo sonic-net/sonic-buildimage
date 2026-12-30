@@ -261,10 +261,11 @@ class Chassis(ChassisBase):
         """
         
         REBOOT_CAUSE_FILE = "/host/reboot-cause/reboot-cause.txt"
+        software_reboot_cause='Unknown'
         if os.path.isfile(REBOOT_CAUSE_FILE):
             with open(REBOOT_CAUSE_FILE) as cause_file:
                 software_reboot_cause = cause_file.readline().rstrip('\n')
-        sonic_logger.log_notice("PAVAN Reboot-cause reported by software  - {}".format(software_reboot_cause))        
+                sonic_logger.log_notice("Reboot-cause reported by software  - {}".format(software_reboot_cause))        
         value = self._read_sysfs_file(CPLD_DIR+"last_reset_cause")
         thermal = self._read_sysfs_file(CPLD_DIR+"temp_event_status")
         if (value == 'cold_reset'):

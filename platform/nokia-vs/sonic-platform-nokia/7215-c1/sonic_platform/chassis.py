@@ -261,6 +261,7 @@ class Chassis(ChassisBase):
         """
         
         REBOOT_CAUSE_FILE = "/host/reboot-cause/reboot-cause.txt"
+        software_reboot_cause='Unknown'
         if os.path.isfile(REBOOT_CAUSE_FILE):
             with open(REBOOT_CAUSE_FILE) as cause_file:
                 software_reboot_cause = cause_file.readline().rstrip('\n')        
