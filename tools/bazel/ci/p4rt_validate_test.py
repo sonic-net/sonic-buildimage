@@ -211,7 +211,8 @@ class LoadedSaiSelectionTest(unittest.TestCase):
     def test_waits_for_the_installed_daemon_to_exec(self):
         wrapper = b'/bin/bash\0/usr/local/bin/p4rt.sh\0'
         daemon = (b'/usr/local/bin/p4rt\0--p4rt_grpc_port=9559\0--use_genetlink=false\0'
-                  b'--p4rt_unix_socket=/run/p4rt.sock\0--use_insecure_server_credentials\0')
+                  b'--p4rt_unix_socket=/run/p4rt.sock\0--server_certificate_file=/probe/tls/server.crt\0'
+                  b'--server_key_file=/probe/tls/server.key\0--ca_certificate_file=/probe/tls/ca.crt\0')
         read_bytes = mock.Mock(side_effect=[wrapper, daemon])
         wait, ticks, sleeps = self.installed_exec_readiness(read_bytes)
         command = wait()

@@ -31,6 +31,40 @@ def verify_download(directory, artifacts, release_inputs):
             (directory / name).unlink()
 
 
+def create_tls_fixture(root):
+    tls = root / 'tls'
+    tls.mkdir()
+    tls.chmod(0o755)
+
+    def openssl(*args):
+        result = subprocess.run(['openssl', *args], cwd=root, text=True, capture_output=True, timeout=30)
+        check.require(result.returncode == 0, 'P4RT test certificate generation failed: ' + result.stderr)
+
+    openssl('req', '-new', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+            '-subj', '/CN=P4RT test CA', '-addext', 'basicConstraints=critical,CA:TRUE',
+            '-addext', 'keyUsage=critical,keyCertSign,cRLSign',
+            '-keyout', 'ca.key', '-out', 'tls/ca.crt')
+    for name, extensions in (
+        ('server', 'extendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n'),
+        ('client', 'extendedKeyUsage=clientAuth\n'),
+    ):
+        (root / f'{name}.ext').write_text(
+            'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n'
+            'subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n' + extensions)
+        openssl('req', '-new', '-newkey', 'rsa:2048', '-nodes', '-subj', f'/CN=P4RT test {name}',
+                '-keyout', f'tls/{name}.key', '-out', f'{name}.csr')
+        openssl('x509', '-req', '-in', f'{name}.csr', '-CA', 'tls/ca.crt', '-CAkey', 'ca.key',
+                '-CAserial', 'ca.srl', '-CAcreateserial', '-days', '1', '-extfile', f'{name}.ext',
+                '-out', f'tls/{name}.crt')
+    openssl('req', '-new', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+            '-subj', '/CN=P4RT untrusted test client', '-addext', 'extendedKeyUsage=clientAuth',
+            '-keyout', 'tls/untrusted.key', '-out', 'tls/untrusted.crt')
+    # The probe runs without DAC override; the host parent directory is private.
+    for path in tls.iterdir():
+        path.chmod(0o644)
+    return tls
+
+
 def owner_package_probe(tag, container_name, source, directory):
     """Exercise PINS' native runtime/debug TAR interface on the VS validator."""
     command = ['docker', 'run', '--rm', '--name', container_name, '--network=none', '--cap-drop=ALL',
@@ -66,8 +100,10 @@ def main():
     verify_download(directory, report['artifacts'], args.release_downloaded_inputs)
 
     results = {}
-    with tempfile.TemporaryDirectory(prefix='p4rt-redis-') as temporary:
-        fixture = Path(temporary)
+    with tempfile.TemporaryDirectory(prefix='p4rt-fixture-') as temporary:
+        fixture = Path(temporary) / 'services'
+        fixture.mkdir()
+        tls = create_tls_fixture(Path(temporary))
         with tarfile.open(directory / 'test-services.tar') as archive:
             check.extract_data(archive, fixture)
         fixture.chmod(0o755)
@@ -103,6 +139,7 @@ def main():
                     'runtime_smoke.py': ROOT / 'tools/bazel/oci/runtime_smoke.py',
                     'validation.json': report_path,
                     'services': fixture,
+                    'tls': tls,
                 }
                 for destination, source in mounts.items():
                     command += ['--mount', 'type=bind,src=' + str(source) + ',dst=/probe/' + destination + ',readonly']

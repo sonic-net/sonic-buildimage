@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 import signal
+import socket
+import ssl
 import subprocess
 import time
 
@@ -76,6 +78,24 @@ def wait_for(check, *, children, retry_errors, seconds=60):
 def p4rt_executed(argv):
     command = argv.read_bytes().split(b"\0")
     return command if command[:1] == [b"/usr/local/bin/p4rt"] else None
+
+
+def require_startup_rejection(command, reason):
+    result = subprocess.run(command, text=True, capture_output=True, timeout=15)
+    require(result.returncode > 0 and reason in result.stdout + result.stderr,
+            "P4RT startup did not reject invalid configuration: " + result.stdout + result.stderr)
+
+
+def negotiate_tls(identity=None):
+    context = ssl.create_default_context(cafile="/probe/tls/ca.crt")
+    # TLS 1.2 reports client certificate rejection during the handshake.
+    context.maximum_version = ssl.TLSVersion.TLSv1_2
+    context.set_alpn_protocols(["h2"])
+    if identity is not None:
+        context.load_cert_chain(f"/probe/tls/{identity}.crt", f"/probe/tls/{identity}.key")
+    with socket.create_connection(("127.0.0.1", 9559), timeout=2) as connection:
+        with context.wrap_socket(connection, server_hostname="127.0.0.1") as channel:
+            return channel.selected_alpn_protocol()
 
 
 def main():
@@ -160,6 +180,10 @@ def main():
         connection.hset("NODE_CFG|integrated_circuit0", mapping={"node-id": "1"})
         connection.hset("P4RT|p4rt_app", mapping={"port": "9559", "use_genetlink": "false",
                                                  "use_port_ids": "false", "p4rt_unix_socket": "/run/p4rt.sock"})
+        require_startup_rejection(["/usr/bin/p4rt.sh"], "P4Runtime requires TLS credentials")
+        connection.hset("P4RT|certs", mapping={"server_crt": "/probe/tls/server.crt",
+                                               "server_key": "/probe/tls/server.key",
+                                               "ca_crt": "/probe/tls/ca.crt"})
         start("supervisor", ["/usr/local/bin/supervisord"])
 
         def ready():
@@ -180,10 +204,21 @@ def main():
         argv = Path("/proc") / str(pid) / "cmdline"
         command = wait(lambda: p4rt_executed(argv))
         for value in (b"/usr/local/bin/p4rt", b"--p4rt_grpc_port=9559", b"--use_genetlink=false",
-                      b"--p4rt_unix_socket=/run/p4rt.sock", b"--use_insecure_server_credentials"):
+                      b"--p4rt_unix_socket=/run/p4rt.sock", b"--server_certificate_file=/probe/tls/server.crt",
+                      b"--server_key_file=/probe/tls/server.key", b"--ca_certificate_file=/probe/tls/ca.crt"):
             require(value in command, "p4rt.sh did not render the ConfigDB setting: " + value.decode())
+        require(b"--use_insecure_server_credentials" not in command, "P4RT launcher opted into plaintext")
+        require(wait(lambda: negotiate_tls("client")) == "h2", "P4Runtime TLS endpoint did not negotiate HTTP/2")
+        for identity in (None, "untrusted"):
+            try:
+                negotiate_tls(identity)
+            except (ssl.SSLError, ConnectionError):
+                pass
+            else:
+                raise AssertionError("P4Runtime TLS accepted a client without a trusted certificate")
+
         wait(lambda: Path("/run/p4rt.sock").exists())
-        client = ["/usr/local/bin/p4rt_set_forwarding_pipeline", "--p4rt_server_address=127.0.0.1:9559",
+        client = ["/usr/local/bin/p4rt_set_forwarding_pipeline", "--p4rt_server_address=unix:/run/p4rt.sock",
                   "--p4rt_device_id=1", "--use_insecure_credentials", "--default_fbr_p4info"]
         # VERIFY exercises controller arbitration and real server-side P4Info
         # validation without programming an absent ASIC/Orchagent peer.
