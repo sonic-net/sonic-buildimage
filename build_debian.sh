@@ -55,8 +55,8 @@ run_organization_build_hook()
 CONFIGURED_ARCH=$([ -f .arch ] && cat .arch || echo amd64)
 
 ## docker engine version (with platform)
-DOCKER_VERSION=5:29.10.1-1~debian.13~$IMAGE_DISTRO
-CONTAINERD_IO_VERSION=2.4.2-4~debian.13~$IMAGE_DISTRO
+DOCKER_VERSION=5:29.10.2-1~debian.13~$IMAGE_DISTRO
+CONTAINERD_IO_VERSION=2.4.3-1~debian.13~$IMAGE_DISTRO
 LINUX_KERNEL_VERSION=6.12.94+deb13
 
 ## Working directory to prepare the file system
