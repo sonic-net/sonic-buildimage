@@ -23,9 +23,10 @@ TEAM = "docker-teamd"
 FRR = "docker-fpm-frr"
 NAT = "docker-nat"
 BMP = "docker-sonic-bmp"
+HFT = "docker-hft"
 SUPERVISED = {"docker-gnmi-sidecar", "docker-restapi-sidecar", "docker-gnmi-watchdog", "docker-bmp-watchdog"}
 WATCHDOGS = {"docker-gnmi-watchdog": "gnmi_watchdog", "docker-bmp-watchdog": "bmp_watchdog"}
-STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON} | SUPERVISED
+STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON, HFT} | SUPERVISED
 
 
 def extra_standalone_targets(image, debug_selected):
@@ -47,6 +48,17 @@ def extra_standalone_targets(image, debug_selected):
     if image == SWSS:
         targets.update({name: swss_layer.TARGETS[name] for name in
                         ("source-runtime.tar", "packages.json", "installed.status", "apt-selection.json")})
+    if image == HFT:
+        package = "//dockers/docker-hft:"
+        targets.update({"service.files.tar": package + "files",
+                        "source-runtime.tar": "//dockers/docker-swss-layer-trixie:source_runtime"})
+        if debug_selected:
+            targets.update({"all-debug.tar": package + "all_debug_symbols",
+                            "debug-tools.tar": package + "debug_tools",
+                            "debug-accounts.tar": package + "debug_accounts",
+                            "openssh.source.tar": "@sonic_fips//openssh:openssh-client.runtime",
+                            "hft-debug.packages.json": package + "debug_package_metadata",
+                            "hft-debug.status": package + "debug_installed_packages"})
     if image == PMON:
         package = "//dockers/docker-platform-monitor:"
         targets.update({"source-runtime.tar": "@lm_sensors//:lm-sensors.runtime",
@@ -174,6 +186,13 @@ def verify_full_parent(directory, bundle, variant, tag):
                                                          packages["dependency_check"]["packages"])
     if image in SUPERVISED:
         artifact_validation.verify_inherited_files(inherited, files, owners["service.files.tar"], set(), image)
+    elif image == HFT:
+        replacements = dict(owners["service.files.tar"])
+        if debug:
+            replacements.update(owners["debug-tools.tar"])
+            replacements.update(owners["debug-accounts.tar"])
+        artifact_validation.verify_inherited_files(inherited, files, replacements,
+                                                    {"var/lib/dpkg/status"} if debug else set(), image)
     elif image == SWSS:
         artifact_validation.verify_inherited_files(inherited, files, {}, {"var/lib/dpkg/status"}, "SWSS layer")
     elif image == TEAM:
@@ -274,7 +293,7 @@ def standalone(image, directory, bundle, report):
             summary = {**report["images"][name], "architecture": bundle["architecture"],
                        "runtime_native": report["runtime_native"]}
             with vs_container_validation.loaded_image(directory, spec, bundle) as tag:
-                if image in (SWSS, FRR, TEAM) or image in SUPERVISED:
+                if image in (SWSS, FRR, TEAM, HFT) or image in SUPERVISED:
                     verify_full_parent(directory, bundle, variant, tag)
                 if image in (BASE, CONFIG, SYNCD):
                     verify_installed_declaration(directory, bundle, variant, tag)
@@ -296,6 +315,17 @@ def standalone(image, directory, bundle, report):
                     require(result["status"] == "passed", name + " installed service probe did not pass")
                     if variant == "debug" and image in WATCHDOGS:
                         result["debug"] = verify_watchdog_symbols(directory, image, tag, work)
+                    (directory / (name + ".runtime.json")).write_text(json.dumps(result) + "\n")
+                elif image == HFT:
+                    require("usr/bin/countersyncd" in summary["native"],
+                            "HFT countersyncd is missing from its source owner")
+                    inventory = vs_container_validation.read_oci(directory, variant)
+                    vs_container_validation.verify_startup(image, inventory["config"]["config"])
+                    output = run(tag, "/usr/bin/python3", ["-B", "/probe/check.py"],
+                                 options=bind(ROOT / "dockers/docker-hft/bazel/runtime_probe.py", "/probe/check.py"))
+                    result = json.loads(output)
+                    require(result["status"] == "passed" and result["scope"] == "installed-cli",
+                            name + " installed HFT CLI probe did not pass")
                     (directory / (name + ".runtime.json")).write_text(json.dumps(result) + "\n")
                 elif image == NAT:
                     script = (ROOT / "dockers/docker-nat/verify-installed.sh").read_text()

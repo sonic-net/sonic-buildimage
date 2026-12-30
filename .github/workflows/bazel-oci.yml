@@ -1769,6 +1769,16 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+      - name: Publish docker-hft for validation
+        if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-hft')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.bundles.outputs.prefix }}-docker-hft
+          path: vs-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/vs/containers/docker-hft/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
       - name: Publish docker-lldp for validation
         if: contains(fromJSON(steps.bundles.outputs.matrix).include.*.image, 'docker-lldp')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

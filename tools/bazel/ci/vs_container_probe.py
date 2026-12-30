@@ -28,6 +28,7 @@ DEBUG_ONLY_PAYLOADS = {
                      "docker-gnmi-watchdog", "docker-bmp-watchdog"), ("all-debug.tar",)),
     "docker-orchagent": ("openssh.source.tar",),
     "docker-dhcp-relay": ("all-debug.tar",),
+    "docker-hft": ("all-debug.tar", "openssh.source.tar"),
     "docker-sonic-p4rt": ("p4rt.debug.tar", "sairedis.source.tar", "saimetadata.source.tar"),
 }
 
@@ -45,6 +46,10 @@ def verify_debug_separation(image, variant, native, owners, runtime_paths):
         # The debug-disabled build still knows the build IDs of its runtime owners.
         paths = {f"usr/lib/debug/.build-id/{build_id[:2]}/{build_id[2:]}.debug"
                  for item in native.values() if (build_id := item["build_id"])}
+    if variant == "runtime" and image == "docker-hft":
+        # Runtime-only validation has no debug owner TAR; retain the image owner's required paths.
+        policy = json.loads((ROOT / "dockers/docker-hft/debug_source_paths.json").read_bytes())
+        paths.update(policy["packages"]["openssh-client"]["required_paths"])
     if variant == "runtime" and image == "docker-sonic-p4rt":
         paths |= {"usr/lib/x86_64-linux-gnu/" + name for name in
                   ("libsairedis.so.0.0.0", "libsaimeta.so.0.0.0", "libsaimetadata.so.0.0.0")}
