@@ -87,14 +87,14 @@ module sonic-mclag {
                     default 1;
                 }
                 leaf session_timeout {
-                    description  "Session timeout in seconds for MCLAG session between peers";
+                    description  "Session timeout in seconds for MCLAG session between peers (default 15, as in iccpd)";
                     type uint16 {
                         range "1..3600" {
                             error-message "MCLAG Domain session timeout out of range";
                             error-app-tag session_timeout-invalid;
                         }
                     }
-                    default 30;
+                    default 15;
                 }
                 must "(keepalive_interval * 3) <= session_timeout" {
                     error-message "(keepalive interval * 3) <= session_timeout value";
