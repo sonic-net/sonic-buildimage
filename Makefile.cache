@@ -82,7 +82,7 @@
 SONIC_CACHE_RECIPE_VER := 3
 # Git object hash of slave.mk when SONIC_CACHE_RECIPE_VER was last set/bumped.
 # Used by the guard below to detect unreviewed slave.mk changes.
-SONIC_CACHE_RECIPE_VER_BASELINE := 751c902568aa567164633056947eee5325038bc7
+SONIC_CACHE_RECIPE_VER_BASELINE := 62c5129ff0eda427dd0a490ed3c397bb466ed094
 
 # Guard: warn if slave.mk changed since SONIC_CACHE_RECIPE_VER was last reviewed.
 # This catches the case where someone modifies slave.mk build recipes without
@@ -502,6 +502,7 @@ RFS_DEP_FILES := dockers/docker-base-trixie/reserve-redis-identity.sh $(wildcard
 		scripts/installer_rootfs_handoff.py scripts/image_timing.py) \
 	scripts/validate_sonic_version.py scripts/installer_step_timing.py \
 	$(addprefix $(IMAGE_DISTRO_DEBS_PATH)/,$(INITRAMFS_TOOLS) $(LINUX_KERNEL)) \
+	$(if $(filter grub,$(TARGET_BOOTLOADER)),rules/grub2.mk $(shell git ls-files src/grub2)) \
 	$(shell git ls-files files/initramfs-tools) \
 	$(shell git ls-files files/image_config) \
 	$(shell git ls-files files/apparmor) \
@@ -581,7 +582,9 @@ rfs_secret_fp = $(if $(strip $(1)),$(shell printf '%s' '$(call rfs_shell_escape,
 # IMAGE_TYPE is intentionally NOT in this static list: it is a per-installer value
 # ($($(installer)_IMAGE_TYPE), see slave.mk) and is folded per RFS target below.
 # Track embedding being toggled; certificate contents are hashed through RFS_DEP_FILES.
+# TARGET_BOOTLOADER selects whether the rootfs installs the locally built grub2 debs.
 RFS_INLINE_ENV_FLAGS := $(USERNAME) $(CHANGE_DEFAULT_PASSWORD) $(BMC_NOS_ACCOUNT_USERNAME) \
+                        TARGET_BOOTLOADER=$(TARGET_BOOTLOADER) \
                         $(MASTER_KUBERNETES_VERSION) $(MASTER_CRI_DOCKERD) \
                         $(TRUSTED_GPG_URLS) $(BUILD_PACKAGES_URL) $(ENABLE_RAM2DISK) \
                         $(call rfs_secret_fp,$(PASSWORD)) \
