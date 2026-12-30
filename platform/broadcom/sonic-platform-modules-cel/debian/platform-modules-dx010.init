@@ -114,6 +114,19 @@ start)
         modprobe dx010_cpld
         sleep 1
 
+        # The high limits of the two lm75b at 0x48. They differ only by
+        # bus, which sensors.conf cannot name (its "bus" statement goes by
+        # adapter name, and bus 14's is also bus 6's), so they are set
+        # here: front-panel sensor 1 (bus 5) 50 C, rear-panel sensor 1
+        # (bus 14) 70 C.
+        for lim in 5-0048:50000 14-0048:70000; do
+            for f in /sys/bus/i2c/devices/${lim%%:*}/hwmon/hwmon*/temp1_max; do
+                if [ -w "$f" ]; then
+                    echo ${lim##*:} > "$f"
+                fi
+            done
+        done
+
         # Export platform gpio sysfs
         export_gpio 10 "in" # Fan 1 present
         export_gpio 11 "in" # Fan 2 present
