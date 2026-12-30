@@ -1,0 +1,356 @@
+{
+    "GLOBAL_MEDIA_SETTINGS": {
+        "1-4,32": {
+            "COPPER10": {
+                "idriver": {
+                    "lane0": "0xf",
+                    "lane1": "0xf",
+                    "lane2": "0xf",
+                    "lane3": "0xf"
+                },
+                "preemphasis": {
+                    "lane0": "0x205000",
+                    "lane1": "0x205000",
+                    "lane2": "0x205000",
+                    "lane3": "0x205000"
+                },
+                "unreliable_los": "off"
+            },
+            "OPTICAL10": {
+                "idriver": {
+                    "lane0": "0xf",
+                    "lane1": "0xf",
+                    "lane2": "0xf",
+                    "lane3": "0xf"
+                },
+                "preemphasis": {
+                    "lane0": "0x205000",
+                    "lane1": "0x205000",
+                    "lane2": "0x205000",
+                    "lane3": "0x205000"
+                },
+                "interface_type": "sr4",
+                "unreliable_los": "on"
+            },
+            "Default": {
+                "idriver": {
+                    "lane0": "0xd",
+                    "lane1": "0xd",
+                    "lane2": "0xd",
+                    "lane3": "0xd"
+                },
+                "preemphasis": {
+                    "lane0": "0x303808",
+                    "lane1": "0x303808",
+                    "lane2": "0x303808",
+                    "lane3": "0x303808"
+                }
+            }
+        },
+        "5-8": {
+            "COPPER10": {
+                "idriver": {
+                    "lane0": "0x8",
+                    "lane1": "0x8",
+                    "lane2": "0x8",
+                    "lane3": "0x8"
+                },
+                "preemphasis": {
+                    "lane0": "0x185800",
+                    "lane1": "0x185800",
+                    "lane2": "0x185800",
+                    "lane3": "0x185800"
+                },
+                "unreliable_los": "off"
+            },
+            "OPTICAL10": {
+                "idriver": {
+                    "lane0": "0x8",
+                    "lane1": "0x8",
+                    "lane2": "0x8",
+                    "lane3": "0x8"
+                },
+                "preemphasis": {
+                    "lane0": "0x185800",
+                    "lane1": "0x185800",
+                    "lane2": "0x185800",
+                    "lane3": "0x185800"
+                },
+                "interface_type": "sr4",
+                "unreliable_los": "on"
+            },
+            "Default": {
+                "idriver": {
+                    "lane0": "0xf",
+                    "lane1": "0xf",
+                    "lane2": "0xf",
+                    "lane3": "0xf"
+                },
+                "preemphasis": {
+                    "lane0": "0x373108",
+                    "lane1": "0x373108",
+                    "lane2": "0x373108",
+                    "lane3": "0x373108"
+                }
+            }
+        },
+        "9-12": {
+            "COPPER10": {
+                "idriver": {
+                    "lane0": "0x4",
+                    "lane1": "0x4",
+                    "lane2": "0x4",
+                    "lane3": "0x4"
+                },
+                "preemphasis": {
+                    "lane0": "0x145c00",
+                    "lane1": "0x145c00",
+                    "lane2": "0x145c00",
+                    "lane3": "0x145c00"
+                },
+                "unreliable_los": "off"
+            },
+            "OPTICAL10": {
+                "idriver": {
+                    "lane0": "0x4",
+                    "lane1": "0x4",
+                    "lane2": "0x4",
+                    "lane3": "0x4"
+                },
+                "preemphasis": {
+                    "lane0": "0x145c00",
+                    "lane1": "0x145c00",
+                    "lane2": "0x145c00",
+                    "lane3": "0x145c00"
+                },
+                "interface_type": "sr4",
+                "unreliable_los": "on"
+            },
+            "Default": {
+                "idriver": {
+                    "lane0": "0xf",
+                    "lane1": "0xf",
+                    "lane2": "0xf",
+                    "lane3": "0xf"
+                },
+                "preemphasis": {
+                    "lane0": "0x373108",
+                    "lane1": "0x373108",
+                    "lane2": "0x373108",
+                    "lane3": "0x373108"
+                }
+            }
+        },
+        "13-16": {
+            "COPPER10": {
+                "idriver": {
+                    "lane0": "0x4",
+                    "lane1": "0x4",
+                    "lane2": "0x4",
+                    "lane3": "0x4"
+                },
+                "preemphasis": {
+                    "lane0": "0x145c00",
+                    "lane1": "0x145c00",
+                    "lane2": "0x145c00",
+                    "lane3": "0x145c00"
+                },
+                "unreliable_los": "off"
+            },
+            "OPTICAL10": {
+                "idriver": {
+                    "lane0": "0x4",
+                    "lane1": "0x4",
+                    "lane2": "0x4",
+                    "lane3": "0x4"
+                },
+                "preemphasis": {
+                    "lane0": "0x145c00",
+                    "lane1": "0x145c00",
+                    "lane2": "0x145c00",
+                    "lane3": "0x145c00"
+                },
+                "interface_type": "sr4",
+                "unreliable_los": "on"
+            },
+            "Default": {
+                "idriver": {
+                    "lane0": "0xd",
+                    "lane1": "0xd",
+                    "lane2": "0xd",
+                    "lane3": "0xd"
+                },
+                "preemphasis": {
+                    "lane0": "0x303808",
+                    "lane1": "0x303808",
+                    "lane2": "0x303808",
+                    "lane3": "0x303808"
+                }
+            }
+        },
+        "17-26": {
+            "COPPER10": {
+                "idriver": {
+                    "lane0": "0x4",
+                    "lane1": "0x4",
+                    "lane2": "0x4",
+                    "lane3": "0x4"
+                },
+                "preemphasis": {
+                    "lane0": "0x145c00",
+                    "lane1": "0x145c00",
+                    "lane2": "0x145c00",
+                    "lane3": "0x145c00"
+                },
+                "unreliable_los": "off"
+            },
+            "OPTICAL10": {
+                "idriver": {
+                    "lane0": "0x4",
+                    "lane1": "0x4",
+                    "lane2": "0x4",
+                    "lane3": "0x4"
+                },
+                "preemphasis": {
+                    "lane0": "0x145c00",
+                    "lane1": "0x145c00",
+                    "lane2": "0x145c00",
+                    "lane3": "0x145c00"
+                },
+                "interface_type": "sr4",
+                "unreliable_los": "on"
+            },
+            "Default": {
+                "idriver": {
+                    "lane0": "0xa",
+                    "lane1": "0xa",
+                    "lane2": "0xa",
+                    "lane3": "0xa"
+                },
+                "preemphasis": {
+                    "lane0": "0x284008",
+                    "lane1": "0x284008",
+                    "lane2": "0x284008",
+                    "lane3": "0x284008"
+                }
+            }
+        },
+        "27-30": {
+            "COPPER10": {
+                "idriver": {
+                    "lane0": "0x8",
+                    "lane1": "0x8",
+                    "lane2": "0x8",
+                    "lane3": "0x8"
+                },
+                "preemphasis": {
+                    "lane0": "0x185800",
+                    "lane1": "0x185800",
+                    "lane2": "0x185800",
+                    "lane3": "0x185800"
+                },
+                "unreliable_los": "off"
+            },
+            "OPTICAL10": {
+                "idriver": {
+                    "lane0": "0x8",
+                    "lane1": "0x8",
+                    "lane2": "0x8",
+                    "lane3": "0x8"
+                },
+                "preemphasis": {
+                    "lane0": "0x185800",
+                    "lane1": "0x185800",
+                    "lane2": "0x185800",
+                    "lane3": "0x185800"
+                },
+                "interface_type": "sr4",
+                "unreliable_los": "on"
+            },
+            "Default": {
+                "idriver": {
+                    "lane0": "0xa",
+                    "lane1": "0xa",
+                    "lane2": "0xa",
+                    "lane3": "0xa"
+                },
+                "preemphasis": {
+                    "lane0": "0x284008",
+                    "lane1": "0x284008",
+                    "lane2": "0x284008",
+                    "lane3": "0x284008"
+                }
+            }
+        },
+        "33-34": {
+            "COPPER10": {
+                "idriver": {
+                    "lane0": "0xf"
+                },
+                "preemphasis": {
+                    "lane0": "0x205000"
+                },
+                "unreliable_los": "off"
+            },
+            "OPTICAL10": {
+                "idriver": {
+                    "lane0": "0xf"
+                },
+                "preemphasis": {
+                    "lane0": "0x205000"
+                },
+                "interface_type": "sr4",
+                "unreliable_los": "on"
+            }
+        }
+    },
+    "PORT_MEDIA_SETTINGS": {
+        "31": {
+            "COPPER10": {
+                "idriver": {
+                    "lane0": "0xf",
+                    "lane1": "0xf",
+                    "lane2": "0xf",
+                    "lane3": "0xf"
+                },
+                "preemphasis": {
+                    "lane0": "0x205000",
+                    "lane1": "0x205000",
+                    "lane2": "0x205000",
+                    "lane3": "0x205000"
+                },
+                "unreliable_los": "off"
+            },
+            "OPTICAL10": {
+                "idriver": {
+                    "lane0": "0xf",
+                    "lane1": "0xf",
+                    "lane2": "0xf",
+                    "lane3": "0xf"
+                },
+                "preemphasis": {
+                    "lane0": "0x205000",
+                    "lane1": "0x205000",
+                    "lane2": "0x205000",
+                    "lane3": "0x205000"
+                },
+                "interface_type": "sr4",
+                "unreliable_los": "on"
+            },
+            "Default": {
+                "idriver": {
+                    "lane0": "0xa",
+                    "lane1": "0xa",
+                    "lane2": "0xa",
+                    "lane3": "0xa"
+                },
+                "preemphasis": {
+                    "lane0": "0x284008",
+                    "lane1": "0x284008",
+                    "lane2": "0x284008",
+                    "lane3": "0x284008"
+                }
+            }
+        }
+    }
+}
