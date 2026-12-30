@@ -268,6 +268,13 @@ def hdl_confed_peers_cmd(is_del, cmd_list, chk_data):
             assert(not neg_cmd)
         assert(peer_set == chk_data[idx])
 
+
+# Compare only the vtysh command, so the case holds whether the field is
+# programmed through the key map or by its own handler.
+def hdl_single_cmd(is_del, cmd_list, chk_data):
+    assert cmd_list == [CmdMapTestInfo.compose_vtysh_cmd(chk_data, is_del)]
+
+
 conf_cmd = 'configure terminal'
 conf_bgp_cmd = lambda vrf, asn: [conf_cmd, 'router bgp %d vrf %s' % (asn, vrf)]
 conf_no_bgp_cmd = lambda vrf, asn: [conf_cmd, 'no router bgp %d%s' % (asn, '' if vrf == 'default' else ' vrf %s' % vrf)]
@@ -320,6 +327,25 @@ bgp_globals_data = [
                        conf_bgp_cmd('Vrf_red', 200) + ['{}timers bgp 300 900']),
         CmdMapTestInfo('BGP_GLOBALS', 'Vrf_red', {'max_med_admin': 'true', 'max_med_admin_val': '20'},
                        conf_bgp_cmd('Vrf_red', 200) + ['{}bgp max-med administrative 20']),
+        CmdMapTestInfo('BGP_GLOBALS', 'Vrf_red', {'sid_vpn_per_vrf_export_explicit': 'fd00:201:201:1::'},
+                       hdl_single_cmd, False, None,
+                       conf_bgp_cmd('Vrf_red', 200) + ['{}sid vpn per-vrf export explicit fd00:201:201:1::']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv4_unicast', {'rd_vpn_export': '200:100'},
+                       conf_bgp_af_cmd('Vrf_red', 200, 'ipv4') + ['{}rd vpn export 200:100']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv4_unicast', {'rt_vpn_both': ['200:100', '10.1.1.1:200']},
+                       conf_bgp_af_cmd('Vrf_red', 200, 'ipv4') + ['{}rt vpn both 200:100 10.1.1.1:200']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv6_unicast', {'rt_vpn_import': ['200:100']},
+                       conf_bgp_af_cmd('Vrf_red', 200, 'ipv6') + ['{}rt vpn import 200:100']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv6_unicast', {'rt_vpn_export': ['200:200']},
+                       conf_bgp_af_cmd('Vrf_red', 200, 'ipv6') + ['{}rt vpn export 200:200']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv4_unicast', {'import_vpn': 'true'},
+                       conf_bgp_af_cmd('Vrf_red', 200, 'ipv4') + ['{}import vpn']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv4_unicast', {'export_vpn': 'true'},
+                       conf_bgp_af_cmd('Vrf_red', 200, 'ipv4') + ['{}export vpn']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv6_unicast', {'rmap_vpn_import': 'test_map'},
+                       conf_bgp_af_cmd('Vrf_red', 200, 'ipv6') + ['{}route-map vpn import test_map']),
+        CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv4_unicast', {'rmap_vpn_export': 'test_map'},
+                       conf_bgp_af_cmd('Vrf_red', 200, 'ipv4') + ['{}route-map vpn export test_map']),
         CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv4_unicast', {'import_vrf': 'Vrf_test'},
                        conf_bgp_af_cmd('Vrf_red', 200, 'ipv4') + ['{}import vrf Vrf_test']),
         CmdMapTestInfo('BGP_GLOBALS_AF', 'Vrf_red|ipv6_unicast', {'import_vrf_route_map': 'test_map'},
