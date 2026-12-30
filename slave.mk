@@ -1810,6 +1810,8 @@ SONIC_INSTALLER_IMAGE_DEBS = $(INITRAMFS_TOOLS) \
         $(LIBNSS_TACPLUS) \
         $(MONIT) \
         $(OPENSSH_SERVER) \
+        $(RSYSLOG) \
+        $(RSYSLOG_RELP) \
         $(PYTHON3_SWSSCOMMON) \
         $(SONIC_DB_CLI) \
         $(SONIC_NETTOOLS) \

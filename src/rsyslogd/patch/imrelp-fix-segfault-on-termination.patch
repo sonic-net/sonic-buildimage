@@ -1,0 +1,45 @@
+From c330aa106a5d82160400eb084ceacda249a979a7 Mon Sep 17 00:00:00 2001
+From: Sourav Sharma <sourav.ss.sharma@oracle.com>
+Date: Tue, 2 Sep 2025 15:59:26 +0530
+Subject: [PATCH] imrelp: fix potential segfault on termination (#5600)
+
+Backport of upstream rsyslog commit c330aa106 (first released in
+v8.2510.0) to 8.2504.0.
+
+On shutdown, freeCnf freed every imrelp listener instance (including
+inst->pszBindPort) before modExit called relpEngineDestruct(). That
+destructor closes the RELP sessions still open and sends "serverclose"
+to each client. If a client has already reset its connection, the send
+fails and librelp calls imrelp's onErr() callback, which formats
+inst->pszBindPort from the freed instance and crashes in strlen().
+
+Destroy the RELP engine at the start of freeCnf, while the instances are
+still valid, instead of in modExit.
+
+Origin: upstream, https://github.com/rsyslog/rsyslog/commit/c330aa106a5d82160400eb084ceacda249a979a7
+---
+ plugins/imrelp/imrelp.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+--- a/plugins/imrelp/imrelp.c
++++ b/plugins/imrelp/imrelp.c
+@@ -807,6 +807,9 @@ BEGINfreeCnf
+ 	instanceConf_t *inst, *del;
+ 	int i;
+ CODESTARTfreeCnf
++	if(pRelpEngine != NULL)
++		iRet = relpEngineDestruct(&pRelpEngine);
++
+ 	for(inst = pModConf->root ; inst != NULL ; ) {
+ 		free(inst->pszBindPort);
+ 		if (inst->pszBindAddr != NULL) {
+@@ -888,9 +891,6 @@ CODESTARTmodExit
+ 	newAct.sa_handler = SIG_IGN;
+ 	sigaction(SIGTTIN, &newAct, NULL);
+ 
+-	if(pRelpEngine != NULL)
+-		iRet = relpEngineDestruct(&pRelpEngine);
+-
+ 	/* release objects we used */
+ 	objRelease(statsobj, CORE_COMPONENT);
+ 	objRelease(ruleset, CORE_COMPONENT);
