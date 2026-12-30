@@ -32,6 +32,46 @@ get_hwsku() {
     echo "${HWSKU}"
 }
 
+# PLATFORM/HWSKU come from CONFIG_DB and are expanded into the device path of a
+# script that runs as root. Match the YANG and sonic-utilities allow-list so
+# accepted values are one alphanumeric-first path component.
+reject_unsafe_path_component() {
+    if [ -n "$2" ] && ! [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+        echo "Error: invalid $1 value; expected a path component matching [A-Za-z0-9][A-Za-z0-9._-]*" >&2
+        exit 1
+    fi
+}
+
+# Validate the complete environment file before sourcing it. It can persist
+# across an upgrade from an image whose installer did not validate its output.
+source_sonic_environment() {
+    local env_file="$1"
+    if [ -f "$env_file" ]; then
+        if ! python3 -I - "$env_file" <<'PY'
+import sys
+from utilities_common.helper import get_sonic_environment_keys, is_sonic_environment_safe
+
+env_path = sys.argv[1]
+template_path = "/usr/share/sonic/templates/sonic-environment.j2"
+try:
+    with open(env_path, encoding="ascii", newline="") as env_file:
+        rendered = env_file.read()
+    allowed_keys = get_sonic_environment_keys(template_path)
+except (OSError, UnicodeError):
+    sys.exit(1)
+sys.exit(0 if is_sonic_environment_safe(rendered, allowed_keys) else 1)
+PY
+        then
+            # start()/stop() obtain PLATFORM/HWSKU from CONFIG_DB as a
+            # fallback. Ignore a legacy unsafe file rather than executing it.
+            echo "Warning: ignoring unsafe SONiC environment file: $env_file" >&2
+        else
+            . "$env_file"
+        fi
+    fi
+    return 0
+}
+
 bind_ports_to_ns() {
     PLATFORM="$1"
     HWSKU="$2"
@@ -119,8 +159,10 @@ bind_ports_to_ns() {
 
 start() {
     TOPOLOGY_SCRIPT="topology.sh"
+    reject_unsafe_path_component PLATFORM "$PLATFORM"
+    reject_unsafe_path_component HWSKU "$HWSKU"
     if [[ $HWSKU == "msft_"* ]]; then
-        /usr/share/sonic/device/$PLATFORM/$HWSKU/$TOPOLOGY_SCRIPT start
+        "/usr/share/sonic/device/${PLATFORM}/${HWSKU}/${TOPOLOGY_SCRIPT}" start
     elif [[ $HWSKU != "" ]]; then
         bind_ports_to_ns "$PLATFORM" "$HWSKU" true
     else
@@ -131,8 +173,10 @@ start() {
 
 stop() {
     TOPOLOGY_SCRIPT="topology.sh"
+    reject_unsafe_path_component PLATFORM "$PLATFORM"
+    reject_unsafe_path_component HWSKU "$HWSKU"
     if [[ $HWSKU == "msft_"* ]]; then
-        /usr/share/sonic/device/$PLATFORM/$HWSKU/$TOPOLOGY_SCRIPT stop
+        "/usr/share/sonic/device/${PLATFORM}/${HWSKU}/${TOPOLOGY_SCRIPT}" stop
     elif [[ $HWSKU != "" ]]; then
         bind_ports_to_ns "$PLATFORM" "$HWSKU" false
     else
@@ -141,8 +185,10 @@ stop() {
     fi
 }
 
-# read SONiC immutable variables
-[ -f /etc/sonic/sonic-environment ] && . /etc/sonic/sonic-environment
+# Read SONiC immutable variables only after validating the complete file.
+if ! source_sonic_environment /etc/sonic/sonic-environment; then
+    exit 1
+fi
 
 case "$1" in
     start|stop)
