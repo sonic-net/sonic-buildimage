@@ -182,9 +182,15 @@ def get_port_config(hwsku=None, platform=None, port_config_file=None, hwsku_conf
             ports = ast.literal_eval(json.dumps(port_data))
             port_alias_map = {}
             port_alias_asic_map = {}
-            for intf_name in ports.keys():
-                if "alias" in ports[intf_name]:
-                    port_alias_map[ports[intf_name]["alias"]] = intf_name
+            for intf_name, port in ports.items():
+                if "alias" in port:
+                    alias = port["alias"]
+                    # Fall back to the per-ASIC PORT key when the field is absent.
+                    asic_port_name = port.get("asic_port_name", intf_name).strip()
+                    port_alias_map[alias] = intf_name
+                    # Keep identity mappings: minigraph indexes ASIC names too.
+                    port_alias_map[asic_port_name] = intf_name
+                    port_alias_asic_map[alias] = asic_port_name
             return (ports, port_alias_map, port_alias_asic_map)
 
     if asic_name is not None:
