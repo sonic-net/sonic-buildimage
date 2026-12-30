@@ -6,7 +6,7 @@ load("@sonic_build_infra//oci:runtime_packages.bzl", "runtime_packages")
 package(default_visibility = ["//visibility:public"])
 load("@rules_rs//rs:rust_test.bzl", "rust_test")
 load("@sonic_build_infra//cc:runtime_test.bzl", "native_runtime_test")
-_DEPS = ["@sonic_rust_deps//:" + name for name in ["pnet", "clap", "libc"]]
+_DEPS = ["@nettools_crates//:" + name for name in ["pnet", "clap", "libc"]]
 rust_binary(name = "wol.binary", srcs = glob(["wol/src/*.rs"]), crate_root = "wol/src/main.rs", crate_name = "wol", edition = "2015", version = "0.0.1", experimental_use_cc_common_link = 0, rustc_flags = ["-Copt-level=3", "-Cdebuginfo=2", "-Cstrip=none"], deps = _DEPS)
 rust_test(name = "wol_tests_binary", srcs = glob(["wol/src/*.rs"]), crate_root = "wol/src/main.rs", crate_name = "wol", edition = "2015", version = "0.0.1", experimental_use_cc_common_link = 0, deps = _DEPS, tags = ["manual"])
 native_runtime_test(name = "wol_tests", binary = ":wol_tests_binary", runtime_payloads = ["@base_debian//" + name + ":data" for name in ["libc6", "libgcc-s1"]])

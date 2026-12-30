@@ -6,8 +6,6 @@ module(
     ],
 )
 
-include("//src/sonic-supervisord-utilities-rs:deps.MODULE.bazel")
-
 device_data_metadata = use_repo_rule("//src/sonic-device-data:input_metadata.bzl", "device_data_metadata")
 device_data_metadata(name = "vs_device_data_inputs")
 
@@ -27,6 +25,65 @@ watchdog_crates.from_cargo(
     use_legacy_rules_rust_platforms = True,
 )
 use_repo(watchdog_crates, "bmp_watchdog_crates", "gnmi_watchdog_crates")
+
+# Each Rust package's Bazel build reads its own Cargo.lock. Common's crate comes
+# from its path dependency, with the bindings from the sonic-swss-common module.
+rust_crates = use_extension("@rules_rs//rs:extensions.bzl", "crate")
+rust_crates.from_cargo(
+    name = "ctrmgrd_crates",
+    cargo_lock = "//src/sonic-ctrmgrd-rs:Cargo.lock",
+    cargo_toml = "//src/sonic-ctrmgrd-rs:Cargo.toml",
+    platform_triples = [
+        "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-gnu",
+    ],
+    use_legacy_rules_rust_platforms = True,
+)
+rust_crates.from_cargo(
+    name = "nettools_crates",
+    cargo_lock = "//src/sonic-nettools:Cargo.lock",
+    cargo_toml = "//src/sonic-nettools:Cargo.toml",
+    platform_triples = [
+        "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-gnu",
+    ],
+    use_legacy_rules_rust_platforms = True,
+)
+rust_crates.from_cargo(
+    name = "supervisord_crates",
+    cargo_lock = "//src/sonic-supervisord-utilities-rs:Cargo.lock",
+    cargo_toml = "//src/sonic-supervisord-utilities-rs:Cargo.toml",
+    platform_triples = [
+        "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-gnu",
+    ],
+    use_legacy_rules_rust_platforms = True,
+)
+rust_crates.from_cargo(
+    name = "syslog_counter_crates",
+    cargo_lock = "//src/syslog-counter:Cargo.lock",
+    cargo_toml = "//src/syslog-counter:Cargo.toml",
+    platform_triples = [
+        "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-gnu",
+    ],
+    use_legacy_rules_rust_platforms = True,
+)
+rust_crates.annotation(
+    build_script_data = ["@sonic_swss_common//crates/swss-common:bindings.rs"],
+    build_script_env = {
+        "SWSS_COMMON_BINDINGS": "$(execpath @@sonic-swss-common+//crates/swss-common:bindings.rs)",
+    },
+    crate = "swss-common",
+    link_deps = ["@sonic_swss_common//:libswsscommon_shared"],
+    repositories = [
+        "ctrmgrd_crates",
+        "supervisord_crates",
+        "syslog_counter_crates",
+    ],
+)
+use_repo(rust_crates, "ctrmgrd_crates", "nettools_crates", "supervisord_crates", "syslog_counter_crates")
+
 include("//src/sonic-frr:deps.MODULE.bazel")
 
 # Root Go module repositories (go_deps.from_file below) are checked against each
@@ -77,7 +134,7 @@ bazel_dep(name = "rules_foreign_cc", version = "0.16.0.sonic.2")
 bazel_dep(name = "rules_gzip", version = "1.0.0")
 bazel_dep(name = "rules_oci", version = "2.2.6")
 bazel_dep(name = "rules_python", version = "1.9.0.sonic.2")
-bazel_dep(name = "rules_rs", version = "0.1.0")
+bazel_dep(name = "rules_rs", version = "0.1.0.sonic.1")
 bazel_dep(name = "rules_shell", version = "0.8.0")
 bazel_dep(name = "tar.bzl", version = "0.10.5.sonic.2")
 bazel_dep(name = "toolchain_utils", version = "1.0.2")
@@ -234,7 +291,6 @@ register_toolchains(
     "@sonic_build_infra//tools/build_tools:autoconf_toolchain",
 )
 
-# Common owns its Rust library; application crates use sonic-rust-deps.
 # rules_rs reads the shared tracked Cargo inputs directly.
 rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
 use_repo(rules_rust, "rules_rust")
