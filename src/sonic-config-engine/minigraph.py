@@ -1205,8 +1205,9 @@ def parse_dpg(dpg, hname):
             # if acl is classified as mirror (erpsan) or acl interface
             # are binded then do not classify as Control plane.
             # For multi-asic platforms it's possible there is no
-            # interface are binded to everflow in host namespace.
-            if acl_intfs or is_mirror_v6 or is_mirror or is_mirror_dscp:
+            # port binding for Everflow or dataplane ACLs in the host namespace.
+            is_dataplane = aclintf.findtext(str(QName(ns, "Type")), "").lower() == "dataplane"
+            if acl_intfs or is_mirror_v6 or is_mirror or is_mirror_dscp or is_dataplane:
                 # Remove duplications
                 dedup_intfs = []
                 for intf in acl_intfs:
@@ -1216,6 +1217,10 @@ def parse_dpg(dpg, hname):
                 acls[aclname] = {'policy_desc': aclname,
                                  'stage': stage,
                                  'ports': dedup_intfs}
+                if is_dataplane and not dedup_intfs:
+                    # Omit ports for an unbound table: the YANG translator
+                    # rejects an explicit empty list.
+                    acls[aclname].pop('ports')
                 if is_mirror:
                     acls[aclname]['type'] = 'MIRROR'
                 elif is_mirror_v6:
