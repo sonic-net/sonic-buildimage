@@ -77,8 +77,11 @@ matching tags across different source revisions or build-hook versions.
 The installer enables `ENABLE_DOCKER_BASE_PULL=y`, retaining Make's normal order:
 
 1. Reuse a local slave image with the computed tag.
-2. Otherwise pull that tag from the registry and tag it locally.
-3. If the pull fails, log the failure and build the slave locally.
+2. Otherwise pull that tag from the registry and tag it locally. Each pull
+   attempt has a time limit of `DOCKER_BASE_PULL_TIMEOUT` seconds (default 900;
+   0 turns the limit off). If the first attempt fails or times out, Make logs
+   its exit status and tries once more.
+3. If both attempts fail, log the failure and build the slave locally.
 
 This includes registry/network pull failures, not only missing tags. A failed
 local build still fails the job. The publisher and installer may queue in either
