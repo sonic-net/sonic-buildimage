@@ -72,13 +72,48 @@ async fn main() -> Result<(), container::Error> {
     };
 
     if let Err(e) = result {
-        // Don't exit with failure for wait operations when container was killed (exit code 137)
-        if matches!(cli.action, Action::Wait) {
-            if let container::Error::Docker(bollard::errors::Error::DockerContainerWaitError { code: 137, .. }) = e {
-                return Ok(());
-            }
+        if matches!(cli.action, Action::Wait) && is_container_exit(&e) {
+            return Ok(());
         }
         std::process::exit(FAILURE);
     }
     Ok(())
+}
+
+/// When the container exits, the wait must succeed, whatever the container's
+/// exit code, as with `docker wait`, or else systemd treats the service's
+/// ExecStart as failed and skips ExecStop. For syncd, ExecStop runs the
+/// warm/fast-boot recovery in `stop()` of `files/scripts/syncd_common.sh`.
+///
+/// Other errors, such as an unreachable Docker API, still fail the wait.
+fn is_container_exit(e: &container::Error) -> bool {
+    matches!(
+        e,
+        container::Error::Docker(bollard::errors::Error::DockerContainerWaitError { .. })
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wait_error(code: i64) -> container::Error {
+        container::Error::Docker(bollard::errors::Error::DockerContainerWaitError {
+            error: String::new(),
+            code,
+        })
+    }
+
+    #[test]
+    fn container_exit_ends_wait_for_any_status() {
+        for code in [1, 137, 139, 255] {
+            assert!(is_container_exit(&wait_error(code)), "exit status {code}");
+        }
+    }
+
+    #[test]
+    fn other_errors_still_fail_wait() {
+        let e = container::Error::Docker(bollard::errors::Error::RequestTimeoutError);
+        assert!(!is_container_exit(&e));
+    }
 }
