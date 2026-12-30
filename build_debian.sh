@@ -623,6 +623,8 @@ set /files/lib/systemd/system/rsyslog.service/Service/ExecStart/arguments/1 -n
 "
 
 sudo mkdir -p $FILESYSTEM_ROOT/var/core
+# Core dumps contain process memory; only root may read them.
+sudo chmod 700 $FILESYSTEM_ROOT/var/core
 
 sudo cp files/image_config/sysctl/90-sonic.conf $FILESYSTEM_ROOT/usr/lib/sysctl.d/
 
