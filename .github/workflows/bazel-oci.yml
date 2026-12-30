@@ -831,7 +831,9 @@ jobs:
           PYTHONPATH="$client" python3 -B tools/bazel/tests/kernel_cache_transport_test.py
 
       - name: Prepare pinned source submodules
-        run: bash tools/bazel/ci/prepare_image_submodules.sh
+        run: |
+          bash tools/bazel/ci/prepare_image_submodules.sh
+          git submodule update --init --depth 1 -- src/sonic-linux-kernel
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
