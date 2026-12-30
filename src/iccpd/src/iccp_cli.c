@@ -52,10 +52,11 @@ int unset_mc_lag_id( struct CSM *csm, uint16_t id)
     if (!csm)
         return MCLAG_ERROR;
 
-    /* Remove ICCP info from STATE_DB */
-    mlacp_link_del_iccp_info(csm->mlag_id);
-
     iccp_csm_finalize(csm);
+
+    /* Remove ICCP info from STATE_DB after iccp_csm_finalize(): its session
+     * teardown sends the ICCP state down, which would add the entry back */
+    mlacp_link_del_iccp_info(id);
 
     return 0;
 }
