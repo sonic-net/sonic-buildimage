@@ -23,6 +23,10 @@ module sonic-bgp-global {
         prefix svxlan;
     }
 
+    import sonic-bgp-common {
+        prefix bgpcmn;
+    }
+
     organization
         "SONiC";
 
@@ -31,6 +35,13 @@ module sonic-bgp-global {
 
     description
         "SONIC BGP Global YANG";
+
+    revision 2026-12-27 {
+        description
+            "Constrain the afi_safi keys of BGP_GLOBALS_AF_LIST, BGP_GLOBALS_AF_AGGREGATE_ADDR_LIST
+             and BGP_GLOBALS_AF_NETWORK_LIST to bgp_afi_safi, and rr_cluster_id to an IPv4 address
+             or a non-zero 32-bit integer.";
+    }
 
     revision 2026-12-08 {
         description
@@ -161,8 +172,15 @@ module sonic-bgp-global {
                 }
 
                 leaf rr_cluster_id {
-                    type string;
-                    description "Route reflector cluster ID used to identify the reflector cluster.";
+                    type union {
+                        type inet:ipv4-address-no-zone;
+                        type uint32 {
+                            range "1..4294967295";
+                        }
+                    }
+                    description "Route reflector cluster ID used to identify the reflector cluster.
+                                 Expressed either in dotted-quad notation or as a non-zero 32-bit
+                                 integer (1..4294967295).";
                 }
 
                 leaf rr_allow_out_policy {
@@ -381,7 +399,7 @@ module sonic-bgp-global {
                 }
 
                 leaf afi_safi {
-                    type string;
+                    type bgpcmn:bgp_afi_safi;
                     description "Address family name and subsequent address family name";
                 }
 
@@ -775,7 +793,7 @@ module sonic-bgp-global {
                 }
 
                 leaf afi_safi {
-                    type string;
+                    type bgpcmn:bgp_afi_safi;
                     description "Address family name and subsequent address family name";
                 }
 
@@ -989,7 +1007,7 @@ module sonic-bgp-global {
                 }
 
                 leaf afi_safi {
-                    type string;
+                    type bgpcmn:bgp_afi_safi;
                     description "Address family name and subsequent address family name";
                 }
 
