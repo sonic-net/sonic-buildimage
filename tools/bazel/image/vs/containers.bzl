@@ -21,6 +21,7 @@ VS_IMAGES = {
     "docker-router-advertiser": "//dockers/docker-router-advertiser:docker-router-advertiser",
     "docker-sflow": "//dockers/docker-sflow:docker-sflow",
     "docker-snmp": "//dockers/docker-snmp:docker-snmp",
+    "docker-sonic-redfish": "//dockers/docker-sonic-redfish:docker-sonic-redfish",
     "docker-sonic-bmp": "//dockers/docker-sonic-bmp:docker-sonic-bmp",
     "docker-sonic-gnmi": "//dockers/docker-sonic-gnmi:docker-sonic-gnmi",
     "docker-sonic-mgmt-framework": "//dockers/docker-sonic-mgmt-framework:docker-sonic-mgmt-framework",
