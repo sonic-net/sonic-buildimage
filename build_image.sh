@@ -64,15 +64,14 @@ generate_kvm_image()
     fi
 
     echo "Build $NUM_ASIC-asic ${BOOT_FIRMWARE} KVM image"
+	KVM_IMAGE_DISK=${KVM_IMAGE%.gz}
     if [[ "$BOOT_FIRMWARE" == "UEFI" ]]; then
-        KVM_IMAGE_DISK=${KVM_IMAGE%.img.gz}-uefi.img
-    else
-        KVM_IMAGE_DISK=${KVM_IMAGE%.gz}
+        KVM_IMAGE_DISK=${KVM_IMAGE_DISK%.img}-uefi.img
     fi
     sudo rm -f $KVM_IMAGE_DISK $KVM_IMAGE_DISK.gz
 
     set +x
-    if SONIC_USERNAME="$USERNAME" PASSWD="$image_password" sudo -E ./scripts/build_kvm_image.sh "$KVM_IMAGE_DISK" "$RECOVERY_ISO" "$OUTPUT_ONIE_IMAGE" "$KVM_IMAGE_DISK_SIZE" "${BOOT_FIRMWARE}"; then
+    if SONIC_USERNAME="$USERNAME" PASSWD="$image_password" ./scripts/build_kvm_image.sh "$KVM_IMAGE_DISK" "$RECOVERY_ISO" "$OUTPUT_ONIE_IMAGE" "$KVM_IMAGE_DISK_SIZE" "${BOOT_FIRMWARE}"; then
         build_status=0
     else
         build_status=$?
