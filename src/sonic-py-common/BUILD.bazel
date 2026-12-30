@@ -1,4 +1,5 @@
 load("@config_engine_pip//:requirements.bzl", "requirement")
+load("@gnoi_generator_pip//:requirements.bzl", generator_requirement = "requirement")
 load("@rules_python//python:packaging.bzl", "py_wheel")
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_library.bzl", "py_library")
@@ -42,7 +43,7 @@ py_library(
     data = glob(["proto/**/*.proto"]),
     imports = ["."],
     deps = [
-        requirement("grpcio-tools"),
+        generator_requirement("grpcio-tools"),
         requirement("packaging"),
     ],
 )

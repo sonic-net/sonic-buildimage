@@ -112,8 +112,8 @@ python_runtime_plan(
     python_platform = "x86_64-unknown-linux-gnu",
     python_version = "3.13",
     roots = _SOURCE_NAMES + _APT_NAMES + [
-        "grpcio==1.71.0",
-        "grpcio-tools==1.71.0",
+        "grpcio==1.85.4",
+        "grpcio-tools==1.85.4",
         "thrift",
         "requests",
         "python-dateutil==2.9.0.post0",

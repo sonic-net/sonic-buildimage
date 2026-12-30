@@ -1,10 +1,11 @@
 # Match the base Dockerfile and the tracked Make Python versions.
-jinjanator==25.3.1
+jinjanator==26.3.0
+# No version: jinjanator pins its series; the lock records it.
+jinjanator-plugins
 supervisord-dependent-startup==1.4.0
 # Existing Make pins for the new base-only transitive dependencies.
 attrs==26.1.0
-jinjanator-plugins==25.1.0
-pluggy==1.6.0
-python-dotenv==1.2.3
+pluggy==1.7.0
+python-dotenv==1.2.4
 toposort==1.10
 typing-extensions==4.13.2

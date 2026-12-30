@@ -4,8 +4,8 @@ PyYAML
 bitarray==2.8.5
 blkinfo==0.2.0
 enum34
-grpcio-tools==1.71.0
-grpcio==1.71.0
+grpcio-tools==1.85.4
+grpcio==1.85.4
 grpcio>=1.71.0
 ijson>=3.2.3
 jsondiff>=1.2.0
@@ -14,7 +14,6 @@ libpci
 lxml>=4.9.1
 natsort
 netaddr==0.8.0
-protobuf<6,>=5.29.6
 protobuf<8,>=5.29.6
 psutil
 python-dateutil==2.9.0.post0
