@@ -25,6 +25,18 @@ if [ "${ENABLE_SBOM:-n}" = "y" ]; then
 	dpkg-query -W -f '${db:Status-Status} ${Package}\n' \
 		| awk '$1 != "not-installed" && $1 != "config-files" { print $2 }' \
 		| sort -u > $POST_VERSION_PATH/installed-debs
+
+	if [[ ! ${IMAGENAME} =~ -slave- ]]; then
+		# Path<TAB>package of each executable or Python metadata file, /bin as /usr/bin where merged.
+		find / -xdev -type f \( -perm /111 -o -name METADATA -o -name PKG-INFO -o -name "*.egg-info" \) > /tmp/executables 2>/dev/null
+		awk -v merged="$(for d in bin sbin lib lib32 lib64 libx32; do [ -L /$d ] && echo /$d; done)" '
+			BEGIN { split(merged, m); for (i in m) usr[m[i]] }
+			FILENAME == ARGV[1] { exe[$0]; next }
+			FNR == 1 { pkg = FILENAME; sub(/.*\//, "", pkg); sub(/(:.*)?\.list$/, "", pkg) }
+			match($0, /^\/[^\/]+/) && (substr($0, 1, RLENGTH) in usr) { $0 = "/usr" $0 }
+			$0 in exe { print $0 "\t" pkg }' /tmp/executables /var/lib/dpkg/info/*.list \
+			| sort -u > $POST_VERSION_PATH/deb-files
+	fi
 fi
 rm -f /var/cache/apt/archives/*.deb /var/cache/apt/*.bin
 

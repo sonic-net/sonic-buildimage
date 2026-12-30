@@ -535,6 +535,10 @@ SBOM_SCAN_TOOL ?= syft
 # each component. Default on; turning off speeds up SBOM emit.
 SBOM_INCLUDE_LICENSES ?= y
 
+# SBOM_LICENSE_LOOKUP - look up the licenses of Rust, Go and Python packages on
+# deps.dev, which sends it their names and versions.
+SBOM_LICENSE_LOOKUP ?= y
+
 # SBOM_STRICT - when y, the build fails if a critical SBOM input is
 # missing (host rootfs fsroot-<machine>/, any declared installer
 # docker .gz, the scanner binary, or the recipe fragment of any .deb

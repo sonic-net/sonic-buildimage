@@ -195,6 +195,8 @@ download_packages()
                             log_info "Loading from web cache URL:${url}, SRC:${SRC_FILENAME}, DST:${DST_FILENAME}"
                             cp "${SRC_FILENAME}" "${DST_FILENAME}"
                             touch "${SRC_FILENAME}"
+                            echo "$url==$VERSION" >> ${BUILD_WEB_VERSION_FILE}
+                            sort ${BUILD_WEB_VERSION_FILE} -o ${BUILD_WEB_VERSION_FILE} -u &> /dev/null
                             continue
                         fi
                     fi

@@ -29,12 +29,15 @@ export MFT_VERSION MFT_REVISION MFT_FROM_INTERNAL MFT_INTERNAL_SOURCE_BASE_URL
 
 MFT = mft_$(MFT_VERSION)-$(MFT_REVISION)_arm64.deb
 $(MFT)_SRC_PATH = $(PLATFORM_PATH)/mft
+$(MFT)_SUPPLIER = NVIDIA / Mellanox
 
 MFT_OEM = mft-oem_$(MFT_VERSION)-$(MFT_REVISION)_arm64.deb
 $(eval $(call add_derived_package,$(MFT),$(MFT_OEM)))
+$(MFT_OEM)_SUPPLIER = NVIDIA / Mellanox
 
 KERNEL_MFT_DKMS = kernel-mft-dkms_$(MFT_VERSION)-$(MFT_REVISION)_all.deb
 $(eval $(call add_derived_package,$(MFT),$(KERNEL_MFT_DKMS)))
+$(KERNEL_MFT_DKMS)_SUPPLIER = NVIDIA / Mellanox
 $(KERNEL_MFT_DKMS)_DEPENDS += $(LINUX_HEADERS) $(LINUX_HEADERS_COMMON)
 # Note: Restrict the DKMS package to compile the driver only against the target kernel headers
 $(KERNEL_MFT_DKMS)_DEB_INSTALL_OPTS = "KVERSION=$(KVERSION)"

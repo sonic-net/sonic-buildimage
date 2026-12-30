@@ -51,7 +51,7 @@
   "GPL-3.0+": "GPL-3.0-or-later",
   "GPL-3.0-only": "GPL-3.0-only",
   "GPL-3.0-or-later": "GPL-3.0-or-later",
-  "GPL": "GPL-2.0-or-later",
+  "GPL": "GPL-1.0-or-later",
 
   "LGPL-2": "LGPL-2.0-only",
   "LGPL-2+": "LGPL-2.0-or-later",
@@ -65,7 +65,7 @@
   "LGPL-3+": "LGPL-3.0-or-later",
   "LGPL-3.0": "LGPL-3.0-only",
   "LGPL-3.0+": "LGPL-3.0-or-later",
-  "LGPL": "LGPL-2.1-or-later",
+  "LGPL": "LGPL-2.0-or-later",
 
   "AGPL-3": "AGPL-3.0-only",
   "AGPL-3+": "AGPL-3.0-or-later",
@@ -108,7 +108,6 @@
   "FSFAP": "FSFAP",
   "FSFUL": "FSFUL",
   "FSFULLR": "FSFULLR",
-  "Autoconf": "Autoconf-exception-2.0",
 
   "perl": "Artistic-1.0-Perl OR GPL-1.0-or-later",
   "Perl": "Artistic-1.0-Perl OR GPL-1.0-or-later",
@@ -116,5 +115,17 @@
   "TCL": "TCL",
   "Vim": "Vim",
   "Sleepycat": "Sleepycat",
-  "Ruby": "Ruby"
+  "Ruby": "Ruby",
+
+  "BSD-4-Clause-UC": "BSD-4-Clause-UC",
+  "CNRI-Python": "CNRI-Python",
+  "CNRI-Python-GPL-Compatible": "CNRI-Python-GPL-Compatible",
+  "HPND-sell-variant": "HPND-sell-variant",
+  "MIT-open-group": "MIT-open-group",
+  "NCSA": "NCSA",
+  "NTP": "NTP",
+  "OLDAP-2.8": "OLDAP-2.8",
+  "PSF-2.0": "PSF-2.0",
+  "PostgreSQL": "PostgreSQL",
+  "WordNet": "WordNet"
 }

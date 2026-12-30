@@ -17,6 +17,13 @@ SKIP_VERSION_PACKAGE="libsaibcm|libpaibcm|linuxptp|@ file://"
 dpkg-query -W -f '${Package}==${Version}\n' | grep -Ev "${SKIP_VERSION_PACKAGE}" > "${TARGET_PATH}/versions-deb-${DIST}-${ARCH}"
 ([ -x "/usr/local/bin/pip2" ] || [ -x "/usr/bin/pip2" ]) && pip2 freeze --all| grep -Ev "${SKIP_VERSION_PACKAGE}" > "${TARGET_PATH}/versions-py2-${DIST}-${ARCH}"
 ([ -x "/usr/local/bin/pip3" ] || [ -x "/usr/bin/pip3" ]) && pip3 freeze --all| grep -Ev "${SKIP_VERSION_PACKAGE}" > "${TARGET_PATH}/versions-py3-${DIST}-${ARCH}"
+# Name<TAB>version<TAB>metadata file of each Python package pip finds.
+[ "${ENABLE_SBOM:-n}" = "y" ] && [ -e "${TARGET_PATH}/versions-py3-${DIST}-${ARCH}" ] && pip3 inspect 2>/dev/null | python3 -c '
+import json, os, sys
+for p in json.load(sys.stdin)["installed"]:
+    m = p["metadata_location"]
+    if os.path.isdir(m): m += "/METADATA" if m.endswith(".dist-info") else "/PKG-INFO"
+    print(p["metadata"]["name"], p["metadata"]["version"], m, sep="\t")' > "${TARGET_PATH}/py3-locations-${DIST}-${ARCH}" 2>/dev/null
 
 [ -f "${BUILD_WEB_VERSION_FILE}" ] && cp ${BUILD_WEB_VERSION_FILE} ${TARGET_PATH}
 [ -f "${BUILD_GIT_VERSION_FILE}" ] && cp ${BUILD_GIT_VERSION_FILE} ${TARGET_PATH}
@@ -131,8 +138,9 @@ if [ "${ENABLE_SBOM:-n}" = "y" ]; then
 
     rm -f "$sbom_tsv_dpkg" "$sbom_tsv_apt"
 
-    # Package<TAB>Origin of the first apt repository carrying its installed
-    # version (Debian, Docker, ...). A package from a local .deb is absent.
+    # Package<TAB>Origin<TAB>URL<TAB>suite/component [arch] of the first apt
+    # repository carrying its installed version (Debian, Docker, ...), no URL
+    # for a file: one. A package from a local .deb is absent.
     sbom_repo_origins="${TARGET_PATH}/.sbom-apt-origins"
     apt-cache policy 2>/dev/null | awk '
         /^ *[0-9-]+ / && !/\/var\/lib\/dpkg\/status/ { src = $0; sub(/^ *[0-9-]+ /, "", src); next }
@@ -151,7 +159,12 @@ if [ "${ENABLE_SBOM:-n}" = "y" ]; then
         inst && /^     [^ ]/ { inst = 0 }
         inst && !done && /^ +[0-9-]+ / && !/\/var\/lib\/dpkg\/status/ {
             src = $0; sub(/^ +[0-9-]+ /, "", src)
-            if (src in origin) { print pkg "\t" origin[src]; done = 1 }
+            if (src in origin) {
+                split(src, f, " ")
+                if (f[3] != "Packages") f[2] = f[2] " " f[3]
+                if (f[1] ~ /^file:/) f[1] = f[2] = ""
+                print pkg "\t" origin[src] "\t" f[1] "\t" f[2]; done = 1
+            }
         }' "$sbom_repo_origins" - | sort -u > "${TARGET_PATH}/deb-origins" 2>/dev/null || true
     rm -f "$sbom_repo_origins"
 fi
