@@ -118,6 +118,7 @@ stderr_syslog=true
 {% include "supervisord.conf.nat.j2" %}
 
 {% set lldp_priority_base = 34 %}
+{% set lldp_wait_for = "start.sh:exited" %}
 {% include "supervisord.conf.lldp.j2" %}
 
 # SNMP programs (from docker-snmp via _INCLUDE_DOCKER)
@@ -131,3 +132,19 @@ stderr_syslog=true
 {% set snmp_include_start = true %}
 {% set snmp_start_wait_for = "start.sh:exited" %}
 {% include "supervisord.conf.snmp.j2" %}
+
+# macsecmgrd translates CONFIG_DB MACSEC_* into APPL_DB for macsecorch, and
+# forks /sbin/wpa_supplicant itself per port (cfgmgr/macsecmgr.cpp), so
+# wpa_supplicant needs no program of its own.
+[program:macsecmgrd]
+command=/usr/bin/macsecmgrd
+priority=38
+autostart=false
+autorestart=false
+stopwaitsecs=60
+stdout_logfile=NONE
+stdout_syslog=true
+stderr_logfile=NONE
+stderr_syslog=true
+dependent_startup=true
+dependent_startup_wait_for=start.sh:exited

@@ -1,0 +1,164 @@
+#!/bin/bash
+#
+# Single-container `docker` shim for sonic-utilities.
+#
+# This image composes the feature containers a real switch runs -- bgp, lldp,
+# teamd, swss, database and so on -- into one container, while its callers still
+# assume one container per feature:
+#
+#   sonic-utilities   docker exec -i lldp lldpctl          (show lldp)
+#                     docker exec bgp cat /etc/frr/...     (show runningconfiguration bgp)
+#                     docker exec -i <feature> supervisorctl ...
+#                     docker ps -f status=running --format '{{.Names}}'
+#   sonic-mgmt        docker ps | grep macsec              (enable_macsec_feature)
+#
+# Translate those into local equivalents. Anything else exits non-zero with a
+# message: a silent success is what turns "no such container" into a confusing
+# parse error further down the caller.
+
+set -u
+
+SELF="docker(shim)"
+
+# Feature "containers" this image provides: the daemons supervisord runs here.
+# The list is not the FEATURE table, which has no syncd or sflow row although
+# both run here, and does carry dhcp_relay, which this image ships no daemon for.
+#
+# macsec is listed because macsecmgrd runs here and sonic-mgmt gates MACsec setup
+# on `docker ps | grep macsec` returning a row
+# (tests/common/macsec/macsec_config_helper.py).
+FEATURES="database swss syncd bgp lldp teamd nat sflow macsec snmp"
+
+feature_image() {
+    case "$1" in
+        bgp)      printf 'docker-fpm-frr:latest\n' ;;
+        swss)     printf 'docker-orchagent:latest\n' ;;
+        syncd)    printf 'docker-syncd-vs:latest\n' ;;
+        lldp)     printf 'docker-lldp:latest\n' ;;
+        teamd)    printf 'docker-teamd:latest\n' ;;
+        nat)      printf 'docker-nat:latest\n' ;;
+        sflow)    printf 'docker-sflow:latest\n' ;;
+        macsec)   printf 'docker-macsec:latest\n' ;;
+        snmp)     printf 'docker-snmp:latest\n' ;;
+        database) printf 'docker-database:latest\n' ;;
+        *)        return 1 ;;
+    esac
+}
+
+# Every feature runs for as long as this container does, so status filters
+# keep either all of them or none. Like docker, repeated values of one key are
+# ORed, and name= is a regular expression.
+ps_filter() {
+    case "$1" in
+        status=running) ps_running=true ;;
+        status=*)       ps_status=true ;;
+        name=*)         ps_name="${1#name=}" ;;
+        *) echo "$SELF: ps --filter '$1' is not translated" >&2; return 1 ;;
+    esac
+}
+
+cmd_ps() {
+    local format="" table=true f
+    ps_name="" ps_status=false ps_running=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --format=*)  format="${1#--format=}"; table=false; shift ;;
+            --format)    format="${2-}"; table=false; shift 2 || shift ;;
+            --filter=*)  ps_filter "${1#--filter=}" || return 1; shift ;;
+            -f?*)        ps_filter "${1#-f}" || return 1; shift ;;
+            -f|--filter) ps_filter "${2-}" || return 1; shift 2 || shift ;;
+            -a|--all)    shift ;;
+            *)           echo "$SELF: ps $1 is not translated" >&2; return 1 ;;
+        esac
+    done
+
+    local selected=()
+    if $ps_running || ! $ps_status; then
+        for f in $FEATURES; do
+            if [ -z "$ps_name" ] || [[ $f =~ $ps_name ]]; then
+                selected+=("$f")
+            fi
+        done
+    fi
+
+    if $table; then
+        # STATUS names supervisord deliberately: these are not real containers,
+        # and the output should not pretend they are.
+        printf '%-14s %-26s %-18s %s\n' "CONTAINER ID" IMAGE STATUS NAMES
+        for f in "${selected[@]}"; do
+            printf '%-14s %-26s %-18s %s\n' '-' "$(feature_image "$f")" 'Up (supervisord)' "$f"
+        done
+        return 0
+    fi
+
+    case "$format" in
+        '{{.Names}}') for f in "${selected[@]}"; do printf '%s\n' "$f"; done ;;
+        '{{.Image}}') for f in "${selected[@]}"; do feature_image "$f"; done ;;
+        *) echo "$SELF: ps --format '$format' is not translated" >&2; return 1 ;;
+    esac
+}
+
+cmd_exec() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            # Everything already runs as root in this container.
+            -u|--user)
+                # A flag left without its value must not spin: `shift 2` with one
+                # argument remaining shifts nothing and returns 1, so the loop
+                # would never advance and the CLI would hang with no timeout.
+                shift 2 || shift ;;
+            --user=*|-i|-t|-it|-ti|--interactive|--tty|--privileged)
+                shift ;;
+            -*)
+                # Environment, working directory and detach change what the
+                # command does; running it without them would succeed wrongly.
+                echo "$SELF: exec $1 is not translated" >&2
+                exit 1 ;;
+            *)  break ;;
+        esac
+    done
+
+    local container="${1-}"
+    if [ -z "$container" ]; then
+        echo "$SELF: exec requires a container name" >&2
+        exit 1
+    fi
+    shift
+
+    if ! feature_image "$container" >/dev/null 2>&1; then
+        echo "$SELF: no such container: $container" >&2
+        echo "$SELF: this image composes: $FEATURES" >&2
+        exit 1
+    fi
+
+    if [ $# -eq 0 ]; then
+        echo "$SELF: exec requires a command" >&2
+        exit 1
+    fi
+
+    # Every feature lives in this namespace, so the command runs here.
+    exec "$@"
+}
+
+case "${1-}" in
+    ps)
+        shift; cmd_ps "$@"
+        ;;
+    exec)
+        shift; cmd_exec "$@"
+        ;;
+    images)
+        # Truthful: a single-container image runs no containers of its own, so
+        # `show version`'s docker-image table is legitimately empty. A format or
+        # an image name asks about something this image cannot answer.
+        if [ $# -gt 1 ]; then
+            echo "$SELF: images ${*:2} is not translated" >&2
+            exit 1
+        fi
+        printf '%-32s %-16s %-14s %s\n' REPOSITORY TAG "IMAGE ID" SIZE
+        ;;
+    *)
+        echo "$SELF: '${1-}' is not translated in a single-container image" >&2
+        exit 1
+        ;;
+esac
