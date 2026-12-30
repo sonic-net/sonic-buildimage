@@ -15,6 +15,7 @@ exports_files(
         "setfacl",
         "ssd-upgrade",
         "swi2bin",
+        "udev.patch",
         "union-fsck",
         "union-mount.j2",
         "varlog"

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "dependency_sets": {
+    "vs_kubernetes_master_debian": {
+      "include_transitive": true,
+      "packages": [
+        "conntrack:amd64",
+        "ebtables:amd64",
+        "ethtool:amd64",
+        "hyperv-daemons:amd64",
+        "iproute2:amd64",
+        "iptables:amd64",
+        "libseccomp2:amd64",
+        "mount:amd64",
+        "netcat-openbsd:amd64",
+        "parted:amd64",
+        "socat:amd64",
+        "util-linux:amd64",
+        "xmlstarlet:amd64"
+      ],
+      "suites": [
+        "trixie",
+        "trixie-updates",
+        "trixie-security"
+      ]
+    }
+  }
+}

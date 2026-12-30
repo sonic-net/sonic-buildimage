@@ -131,6 +131,8 @@ class StreamOniePayloadTest(unittest.TestCase):
         (self.work / "onie-image-amd64.conf").write_text("# architecture settings\n")
         platform = self.work / "platform.conf"
         platform.write_text("platform=test\n")
+        metadata = self.work / "platform_metadata"
+        metadata.write_text("  # board identity\ntouch /unwanted-command\n")
         temporary = self.work / "temporary"
         temporary.mkdir()
         env = dict(os.environ, SONIC_VS_STREAM_ONIE="1", DOCKER_LOAD_ON_BOOT="y",
@@ -162,15 +164,21 @@ class StreamOniePayloadTest(unittest.TestCase):
                 sudo.chmod(0o755)
             (self.work / "onie-image.conf").write_text(config)
             output = self.work / (name + ".bin")
+            # Both writers see absent metadata and a platform file containing non-comment lines.
+            include_metadata = name in ("sidecar", "signed")
             result = subprocess.run(
                 ["sh", str(wrapper), "amd64", "vs", "x86_64-vs", str(self.installer),
                  str(platform), str(output), "OS", "test-version", "32768",
                  str(payload), "none", "none"], cwd=self.work,
-                env={**env, "PATH": str(scripts) + os.pathsep + env["PATH"]},
+                env={**env, "PATH": str(scripts) + os.pathsep + env["PATH"],
+                     "INSTALLER_PLATFORM_METADATA": str(metadata) if include_metadata else ""},
                 capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             header, data = read_payload(output)
             self.assertEqual(len(header) == 4096, late_mode is None and late_load is None)
+            self.assertNotIn(b"%%PLATFORM_METADATA%%", header.splitlines())
+            self.assertEqual(b"  # board identity" in header.splitlines(), include_metadata)
+            self.assertNotIn(b"touch /unwanted-command", header)
             if late_mode == "dev":
                 self.assertTrue(output.read_bytes().endswith(b"signature"))
             with tarfile.open(fileobj=io.BytesIO(data)) as archive:

@@ -41,9 +41,16 @@ _state = rule(implementation = _impl, attrs = {
     "_tool": attr.label(default = Label(":dpkg_state_tool"), executable = True, cfg = "exec"),
 })
 
-def host_dpkg_unpacked(name, packages, **kwargs):
+def host_dpkg_unpacked(name, packages, extra_packages = {}, extra_enabled = None, **kwargs):
     """packages maps expected name (or empty for producer identity) to [TAR, control]."""
-    _state(name = name, expected = packages.keys(), payloads = [pair[0] for pair in packages.values()], controls = [pair[1] for pair in packages.values()], **kwargs)
+    expected = packages.keys()
+    payloads = [pair[0] for pair in packages.values()]
+    controls = [pair[1] for pair in packages.values()]
+    if extra_packages:
+        expected += select({extra_enabled: extra_packages.keys(), "//conditions:default": []})
+        payloads += select({extra_enabled: [pair[0] for pair in extra_packages.values()], "//conditions:default": []})
+        controls += select({extra_enabled: [pair[1] for pair in extra_packages.values()], "//conditions:default": []})
+    _state(name = name, expected = expected, payloads = payloads, controls = controls, **kwargs)
 
 def host_dpkg_configured(name, unpacked, effects, **kwargs):
     _state(name = name, unpacked = unpacked, effects = effects, **kwargs)

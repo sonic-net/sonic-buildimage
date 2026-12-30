@@ -1,0 +1,10 @@
+diff --git a/openssh/BUILD.bazel b/openssh/BUILD.bazel
+--- a/openssh/BUILD.bazel
++++ b/openssh/BUILD.bazel
+@@ -1876,0 +1877,6 @@
++alias(
++    name = "debug_sources",
++    actual = "@openssh_src//:sources",
++    visibility = ["//visibility:public"],
++)
++

@@ -49,7 +49,7 @@ class ArchiveCachePolicyTest(unittest.TestCase):
                     if step.get("name") == "Prepare runner-local Bazel repository contents cache")
         self.assertEqual(step["env"]["VS_RUNNER_WORKSPACE"], "${{ runner.workspace }}")
         self.assertEqual(step["env"]["CACHE_SCOPE"],
-                         "${{ github.event_name == 'push' && 'master' || "
+                         "${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master' || "
                          "github.event_name == 'pull_request' && 'review' || 'dispatch' }}")
         self.assertIn("--repo_contents_cache=/bazel_repo_contents_cache",
                       job["env"]["BAZEL_CONTAINER_ARGS"].split())

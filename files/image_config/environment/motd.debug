@@ -1,0 +1,8 @@
+**************
+Running DEBUG image
+**************
+/src has the sources
+/src is mounted in each docker
+/debug is created for core files or temp files
+Create a subdir under /debug to upload your files
+/debug is mounted in each docker

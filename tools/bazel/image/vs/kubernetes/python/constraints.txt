@@ -1,0 +1,15 @@
+# Inherited Debian distributions and wheels in the native VS host.
+certifi==2025.1.31
+cffi==1.17.1
+charset-normalizer==3.4.2
+cryptography==43.0.0
+idna==3.10
+psutil==7.2.2
+pycparser==2.22
+python-dateutil==4.0.0
+pyyaml==6.0.2
+requests==2.32.3
+six==1.17.0
+typing-extensions==4.13.2
+tzdata==2026.6
+urllib3==2.3.0

@@ -1,0 +1,24 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -196,2 +196,8 @@
+     symlinks = {},
+ )
++
++alias(
++    name = "debug_sources",
++    actual = "@libnss_tacplus_src//:debug_sources",
++    visibility = ["//visibility:public"],
++)
+diff --git a/source.BUILD.bazel b/source.BUILD.bazel
+--- a/source.BUILD.bazel
++++ b/source.BUILD.bazel
+@@ -50,2 +50,8 @@
+     deps = [":code"],
+ )
++
++filegroup(
++    name = "debug_sources",
++    srcs = glob(["**/*.c", "**/*.cpp", "**/*.h", "**/*.hpp"]),
++    visibility = ["//visibility:public"],
++)

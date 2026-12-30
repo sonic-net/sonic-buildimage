@@ -1,0 +1,36 @@
+load("@tar.bzl//tar:tar.bzl", "tar")
+
+package(default_visibility = ["//tools/bazel/image/vs:__pkg__"])
+
+# The owner uses dpkg-deb directly. Its checkout contains the complete
+# binary control file, with the version and architecture already set.
+tar(
+    name = "control",
+    srcs = ["debian/control"],
+    mtree = ["./control type=file uid=0 gid=0 mode=0644 time=0 content=$(location debian/control)"],
+)
+
+_HOOKS = glob(["hooks/*"])
+_SCRIPTS = glob(["scripts/*"])
+_LINKS = ["collect_version_files", "post_run_buildinfo", "post_run_cleanup", "pre_run_buildinfo", "symlink_build_hooks"]
+_BUILDINFO = "usr/local/share/buildinfo"
+
+tar(
+    name = "runtime",
+    srcs = _HOOKS + _SCRIPTS + ["@vs_microsoft_apt_key//file"],
+    mtree = [
+        "./" + name + " type=dir uid=0 gid=0 mode=0755 time=0"
+        for name in [
+            "etc", "etc/apt", "etc/apt/trusted.gpg.d", "usr", "usr/local",
+            "usr/local/share", _BUILDINFO, _BUILDINFO + "/hooks", _BUILDINFO + "/scripts", "usr/sbin",
+        ]
+    ] + [
+        "./etc/apt/trusted.gpg.d/microsoft.asc type=file uid=0 gid=0 mode=0644 time=0 content=$(location @vs_microsoft_apt_key//file)",
+    ] + [
+        "./" + _BUILDINFO + "/" + name + " type=file uid=0 gid=0 mode=" + ("0644" if name == "scripts/utils.sh" else "0755") + " time=0 content=$(location " + name + ")"
+        for name in _HOOKS + _SCRIPTS
+    ] + [
+        "./usr/sbin/" + name + " type=link uid=0 gid=0 mode=0777 time=0 link=../../" + _BUILDINFO + "/scripts/" + name
+        for name in _LINKS
+    ],
+)

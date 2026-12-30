@@ -1,0 +1,157 @@
+"""In-repo Bazel build for iccpd and mclagdctl (Inter-Chassis Control Protocol)."""
+
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@sonic_build_infra//cc:runtime_test.bzl", "native_runtime_test")
+load("@sonic_build_infra//oci:runtime_packages.bzl", "runtime_packages")
+load("@sonic_build_infra//tar:sonic_deploy_tar.bzl", "sonic_deploy_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+_COMPATIBLE = [
+    "@platforms//cpu:x86_64",
+    "@platforms//os:linux",
+    "@sonic_build_infra//platforms:trixie",
+]
+
+# Match configure.ac (CPPFLAGS="-D_FORTIFY_SOURCE=2", CFLAGS_COMMON="-Wno-unused-result")
+# and src/Makefile.am (DBGFLAGS="-g -DNDEBUG") alongside dpkg-buildflags defaults.
+_COPTS = [
+    "-g",
+    "-O2",
+    "-D_FORTIFY_SOURCE=2",
+    "-DNDEBUG",
+    "-Wno-unused-result",
+]
+
+_TEST_COPTS = [
+    "-g",
+    "-O2",
+    "-D_FORTIFY_SOURCE=2",
+    "-Wno-unused-result",
+]
+
+cc_library(
+    name = "iccpd_headers",
+    hdrs = glob(["include/*.h"]),
+    includes = ["include"],
+    target_compatible_with = _COMPATIBLE,
+)
+
+cc_binary(
+    name = "iccpd",
+    srcs = [
+        "src/app_csm.c",
+        "src/cmd_option.c",
+        "src/iccp_cli.c",
+        "src/iccp_cmd.c",
+        "src/iccp_cmd_show.c",
+        "src/iccp_consistency_check.c",
+        "src/iccp_csm.c",
+        "src/iccp_ifm.c",
+        "src/iccp_main.c",
+        "src/iccp_netlink.c",
+        "src/iccp_netlink_utils.c",
+        "src/iccp_utils.c",
+        "src/logger.c",
+        "src/mclagdctl/mclagdctl.h",
+        "src/mlacp_fsm.c",
+        "src/mlacp_link_handler.c",
+        "src/mlacp_sync_prepare.c",
+        "src/mlacp_sync_update.c",
+        "src/openbsd_tree.c",
+        "src/port.c",
+        "src/scheduler.c",
+        "src/system.c",
+    ],
+    copts = _COPTS,
+    features = ["-strip_debug_symbols"],
+    linkopts = ["-lpthread"],
+    target_compatible_with = _COMPATIBLE,
+    deps = [
+        ":iccpd_headers",
+        "@libnl3//:libnl_3",
+        "@libnl3//:libnl_cli_3",
+        "@libnl3//:libnl_genl_3",
+        "@libnl3//:libnl_route_3",
+    ],
+    dynamic_deps = [
+        "@libnl3//:libnl_3_shared",
+        "@libnl3//:libnl_cli_3_shared",
+        "@libnl3//:libnl_genl_3_shared",
+        "@libnl3//:libnl_route_3_shared",
+    ],
+)
+
+cc_binary(
+    name = "mclagdctl",
+    srcs = [
+        "src/mclagdctl/mclagdctl.c",
+        "src/mclagdctl/mclagdctl.h",
+    ],
+    copts = _COPTS,
+    features = ["-strip_debug_symbols"],
+    target_compatible_with = _COMPATIBLE,
+    deps = [":iccpd_headers"],
+)
+
+cc_binary(
+    name = "iccp_utils_test_bin",
+    srcs = [
+        "src/iccp_utils.c",
+        "src/tests/iccp_utils_test.c",
+    ],
+    copts = _TEST_COPTS,
+    tags = ["manual"],
+    target_compatible_with = _COMPATIBLE,
+    deps = [":iccpd_headers"],
+)
+
+native_runtime_test(
+    name = "iccp_utils_test",
+    binary = ":iccp_utils_test_bin",
+    runtime_payloads = [
+        "@base_debian//libc6:data",
+        "@base_debian//libgcc-s1:data",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+cc_binary(
+    name = "iccp_netlink_utils_test_bin",
+    srcs = [
+        "src/iccp_netlink_utils.c",
+        "src/tests/iccp_netlink_utils_test.c",
+    ],
+    copts = _TEST_COPTS,
+    tags = ["manual"],
+    target_compatible_with = _COMPATIBLE,
+    deps = [":iccpd_headers"],
+)
+
+native_runtime_test(
+    name = "iccp_netlink_utils_test",
+    binary = ":iccp_netlink_utils_test_bin",
+    runtime_payloads = [
+        "@base_debian//libc6:data",
+        "@base_debian//libgcc-s1:data",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+sonic_deploy_tar(
+    name = "iccpd.runtime",
+    binaries = {
+        "usr/bin/iccpd uid=0 gid=0 mode=0755 type=file": ":iccpd",
+        "usr/bin/mclagdctl uid=0 gid=0 mode=0755 type=file": ":mclagdctl",
+    },
+    force_debug_build = True,
+    target_compatible_with = _COMPATIBLE,
+)
+
+runtime_packages(
+    name = "runtime_packages.json",
+    changelog = "debian/changelog",
+    control = "debian/control",
+    dependencies = ["@libnl3//:runtime_packages.json"],
+    packages = {"iccpd": ":iccpd.runtime"},
+)

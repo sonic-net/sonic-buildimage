@@ -14,7 +14,6 @@ libpci
 lxml>=4.9.1
 natsort
 netaddr==0.8.0
-protobuf<6,>=5.29.6
 protobuf<8,>=5.29.6
 psutil
 python-dateutil==2.9.0.post0

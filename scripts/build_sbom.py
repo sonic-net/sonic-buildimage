@@ -112,6 +112,7 @@ def check_required_inputs(
     target_machine: str,
     installer_dockers: list,
     scan_tool: str,
+    oci_layouts: Optional[dict] = None,
 ) -> None:
     """Validate that everything we declared we'd consume is actually
     present on disk. Raises SbomInputMissing on the first failure in
@@ -142,6 +143,10 @@ def check_required_inputs(
     #    These ship in the .bin; missing means a broken build that
     #    we should not pretend to inventory.
     for docker in installer_dockers:
+        if oci_layouts is not None:
+            if not os.path.isfile(os.path.join(oci_layouts[docker], "index.json")):
+                problems.append(f"missing OCI index for {docker}")
+            continue
         gz_path = os.path.join(target_path, docker)
         if not os.path.isfile(gz_path):
             problems.append(
@@ -2716,6 +2721,7 @@ def main() -> int:
              "out-of-scope for the .bin SBOM but still need their own "
              "vulnerability surface documented.",
     )
+    ap.add_argument("--oci-layouts", help="JSON mapping installed image names to Bazel OCI directories")
     args = ap.parse_args()
 
     if args.container:
@@ -2732,7 +2738,13 @@ def main() -> int:
     scan_tool = os.environ.get("SBOM_SCAN_TOOL", "syft")
     vcc = os.environ.get("SONIC_VERSION_CONTROL_COMPONENTS", "")
 
-    installer_dockers = split_env_list("SBOM_INSTALLER_DOCKERS")
+    oci_layouts = None
+    if args.oci_layouts:
+        with open(args.oci_layouts) as f:
+            oci_layouts = json.load(f)
+        if not oci_layouts or scan_tool != "syft":
+            raise ValueError("scanning native VS OCI layouts requires installed images and syft")
+    installer_dockers = list(oci_layouts) if oci_layouts else split_env_list("SBOM_INSTALLER_DOCKERS")
 
     # Strict-mode validation: fail loudly when the user enabled SBOM
     # generation but a critical input is missing. Better to break the
@@ -2740,7 +2752,7 @@ def main() -> int:
     # missing → no grub/kernel/docker-daemon visibility).
     try:
         check_required_inputs(
-            target_path, target_machine, installer_dockers, scan_tool,
+            target_path, target_machine, installer_dockers, scan_tool, oci_layouts,
         )
     except SbomInputMissing:
         return 1
@@ -2826,7 +2838,14 @@ def main() -> int:
                     {"name": "sonic:arch", "value": arch},
                 ],
             }
-        if os.path.isfile(gz_path):
+        if oci_layouts:
+            with open(os.path.join(oci_layouts[docker], "index.json")) as index_file:
+                manifest, = json.load(index_file)["manifests"]
+            algorithm, digest = manifest["digest"].split(":")
+            if algorithm != "sha256":
+                raise ValueError(f"unexpected manifest digest for {docker}")
+            container_comp["hashes"] = [{"alg": "SHA-256", "content": digest}]
+        elif os.path.isfile(gz_path):
             sha = file_sha256(gz_path)
             if sha:
                 container_comp.setdefault("hashes", []).append(
@@ -2875,6 +2894,8 @@ def main() -> int:
                 info(f"Scanning host rootfs: {fsroot}")
                 host_scan = run_scanner(scanner_bin, scan_tool, target_spec,
                                         scope="host-image")
+                if oci_layouts and not host_scan:
+                    raise SbomInputMissing("the native VS host scan returned no packages")
                 # The grub .debs shipped for the installer carry no
                 # namespace or distro; they came from the host's own apt
                 # sources. Only those: a platform or vendor .deb elsewhere
@@ -2892,6 +2913,13 @@ def main() -> int:
             # files are OCI archives (not docker-archive tarballs), so
             # syft needs the 'oci-archive:' scheme.
             for docker in installer_dockers:
+                if oci_layouts:
+                    packages = run_scanner(scanner_bin, scan_tool, "oci-dir:" + oci_layouts[docker],
+                                           scope=f"dockers/{container_name(docker)}")
+                    if not packages:
+                        raise SbomInputMissing(f"the installed OCI scan returned no packages for {docker}")
+                    scanner_components.extend(packages)
+                    continue
                 gz_path = os.path.join(target_path, docker)
                 if os.path.isfile(gz_path):
                     if scan_tool == "syft":

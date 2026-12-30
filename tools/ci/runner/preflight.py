@@ -15,6 +15,10 @@ import tempfile
 from apparmor_gs import check_ghostscript
 
 
+# ONIE installers can be built on hosts without hardware virtualization.
+ONIE_INSTALLERS = {"sonic-vs.bin", "sonic-vpp.bin"}
+
+
 def output(*args):
     result = subprocess.run(args, text=True, capture_output=True)
     if result.returncode:
@@ -97,7 +101,7 @@ def check_data_storage(path=Path("/data"), build_target=None):
     if os.path.ismount(path):
         print(f"Runner storage: {path} is a mountpoint")
         return
-    if build_target != "sonic-vs.bin":
+    if build_target not in ONIE_INSTALLERS:
         raise RuntimeError(f"{path} must be mounted")
     if not stat.S_ISDIR(path.lstat().st_mode):
         raise RuntimeError(f"{path} must be a real directory")
@@ -124,7 +128,7 @@ def main():
     parser.add_argument("--workspace", type=Path, default=Path("/data/sonic-runner"))
     parser.add_argument("--workspace-gib", type=int, default=100)
     parser.add_argument("--docker-gib", type=int, default=100)
-    parser.add_argument("--build-target", help="Output target; sonic-vs.bin does not require KVM")
+    parser.add_argument("--build-target", help="Output target; building an ONIE .bin does not require KVM")
     parser.add_argument("--check-data-only", action="store_true", help="Validate /data storage and exit")
     parser.add_argument("--host-agent", action="store_true",
                         help="Check an existing host agent without legacy service or /data layout requirements")
@@ -156,9 +160,11 @@ def main():
                              if line.startswith('MemAvailable:')))
     print(f"Available memory: {available_kib / 1024**2:.1f} GiB")
     if available_kib < 10 * 1024**2:
-        requirement = ("The native VS build requires at least 10 GiB available"
-                       if args.build_target == "sonic-vs.bin"
-                       else "The VS installer VM alone requests 10 GiB")
+        if args.build_target in ONIE_INSTALLERS:
+            platform_name = args.build_target.removeprefix("sonic-").removesuffix(".bin").upper()
+            requirement = f"The native {platform_name} build requires at least 10 GiB available"
+        else:
+            requirement = "The VS installer VM alone requests 10 GiB"
         parser.error(requirement + "; free memory before building")
     if available_kib < 12 * 1024**2:
         print("NOTE: less than 2 GiB headroom beyond the 10 GiB minimum; reduce competing work.")
@@ -175,14 +181,14 @@ def main():
         template.write_text("{{ 6 * 7 }}")
         if output("j2", str(template)) != "42":
             raise RuntimeError("j2 failed to render a template")
-    if args.build_target != "sonic-vs.bin":
+    if args.build_target not in ONIE_INSTALLERS:
         with open("/dev/kvm", "r+b", buffering=0) as device:
             version = fcntl.ioctl(device.fileno(), 0xAE00, 0)
         if version != 12:
             raise RuntimeError(f"Unexpected KVM API: {version}")
         print("PASS: non-root Docker/buildx, writable workspace, disk budgets, j2 and KVM API 12")
     else:
-        print("PASS: non-root Docker/buildx, writable workspace, disk budgets and j2; sonic-vs.bin does not require KVM")
+        print(f"PASS: non-root Docker/buildx, writable workspace, disk budgets and j2; {args.build_target} does not require KVM")
 
 
 if __name__ == "__main__":

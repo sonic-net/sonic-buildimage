@@ -1,0 +1,24 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -277,2 +277,8 @@
+     visibility = ["//visibility:public"],
+ )
++
++alias(
++    name = "debug_sources",
++    actual = "@libnl3_src//:debug_sources",
++    visibility = ["//visibility:public"],
++)
+diff --git a/libnl3.BUILD b/libnl3.BUILD
+--- a/libnl3.BUILD
++++ b/libnl3.BUILD
+@@ -1046,2 +1046,8 @@
+     visibility = ["//visibility:public"],
+ )
++
++filegroup(
++    name = "debug_sources",
++    srcs = glob(["**/*.c", "**/*.cpp", "**/*.h", "**/*.hpp"]),
++    visibility = ["//visibility:public"],
++)

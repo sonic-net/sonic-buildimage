@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import argparse
 import hashlib
 import os
 import syslog
@@ -60,12 +61,17 @@ def generate_checksum(checksum_files):
 
 
 def main():
-    config_files = sorted(get_config_files(CONFIG_FILES))
-    checksum = generate_checksum(config_files)
+    parser = argparse.ArgumentParser(description='Hash the ASIC config files used for warm upgrade checks.')
+    parser.add_argument('--output', default=OUTPUT_FILE)
+    parser.add_argument('config_files', nargs='*')
+    args = parser.parse_args()
+    # Make discovers these inputs from the source tree. Bazel passes their
+    # declared paths so the same generator can run inside its sandbox.
+    checksum = generate_checksum(sorted(args.config_files or get_config_files(CONFIG_FILES)))
     if checksum is None:
         exit(1)
 
-    with open(OUTPUT_FILE, 'w') as output:
+    with open(args.output, 'w') as output:
         output.write(checksum + '\n')
 
 

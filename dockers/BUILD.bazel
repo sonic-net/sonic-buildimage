@@ -1,9 +1,4 @@
 # Template inputs remain owned by the containers whose configuration is tested.
-exports_files(
-    ["docker-dhcp-server/kea-dhcp4.conf.j2"],
-    visibility = ["//src/sonic-dhcp-utilities:__pkg__"],
-)
-
 filegroup(
     name = "config_engine_test_data",
     testonly = True,

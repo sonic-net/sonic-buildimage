@@ -203,6 +203,22 @@ class AssemblyTest(unittest.TestCase):
             self.assertNotIn('installer/onie-image-amd64.conf', archive.getnames())
             self.assertIn('installer/onie-image.conf', archive.getnames())
 
+    def test_onie_platform_metadata_is_optional_and_comment_only(self):
+        # The shell executes this header before it gets to payload verification.
+        # Keep template comments intact but never execute metadata as commands.
+        spec, _ = self.onie_spec()
+        template = Path(spec["sharch_body"])
+        template.write_bytes(b"# explains %%PLATFORM_METADATA%%\n%%PLATFORM_METADATA%%\n" + template.read_bytes())
+        for metadata in (None, self.write("metadata", b"  # board identity\ntouch /unexpected\n")):
+            with self.subTest(metadata=metadata):
+                spec["platform_metadata"] = metadata
+                onie.build(spec)
+                header = Path(spec["out"]).read_bytes().split(b"exit_marker\n", 1)[0]
+                self.assertNotIn(b"%%PLATFORM_METADATA%%", header.splitlines())
+                self.assertIn(b"# explains %%PLATFORM_METADATA%%", header.splitlines())
+                self.assertNotIn(b"touch /unexpected", header)
+                self.assertEqual(b"  # board identity" in header.splitlines(), bool(metadata))
+
     def test_onie_nested_zip_and_self_extracting_digest(self):
         spec, kernel = self.onie_spec()
         self.write("extra/subdir/config", b"installer resource")

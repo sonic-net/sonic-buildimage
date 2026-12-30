@@ -1,0 +1,40 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("@tar.bzl//tar:tar.bzl", "tar")
+load(":sources.bzl", "source_archive")
+
+package(default_visibility = ["//tools/bazel/image/vs:__pkg__"])
+
+exports_files(glob(["*-debug-sources.patch"]))
+
+py_binary(name = "archive", srcs = ["archive.py"])
+
+# Keep the source paths used by scripts/dbg_files.sh. Prepared-source groups
+# expose the patched files used to produce the binaries in this image.
+source_archive(
+    name = "source_archive",
+    groups = {
+        "@audisp_tacplus//:debug_sources": "src/tacacs/audisp/audisp-tacplus",
+        "@frr_source//:source": "src/sonic-frr/frr",
+        "@libnl3//:debug_sources": "src/libnl3/libnl3-3.7.0",
+        "@libnss_tacplus//:debug_sources": "src/tacacs/nss/libnss-tacplus",
+        "@lldpd//:sources": "src/lldpd/lldpd-1.0.16",
+        "@lm_sensors//:debug_sources": "src/lm-sensors/lm-sensors-3.6.0",
+        "@net_snmp//:source": "src/snmpd/net-snmp-5.9.3+dfsg",
+        "@pam-tacplus//:debug_sources": "src/tacacs/pam/pam_tacplus",
+        "@sai_source//:saimetadata_c": "src/sonic-sairedis/SAI/meta",
+        "@sai_source//:saimetadata_h": "src/sonic-sairedis/SAI/meta",
+        "@sai_source//:saimetadatatest_c": "src/sonic-sairedis/SAI/meta",
+        "@sonic_fips//openssh:debug_sources": "src/openssh/openssh-10.0p1",
+        "@vs_debug_checkouts//:files": "",
+    },
+)
+
+tar(
+    name = "workspace",
+    srcs = [":source_archive"],
+    mtree = [
+        "./debug type=dir uid=0 gid=0 mode=0755 time=0",
+        "./src type=dir uid=0 gid=0 mode=0755 time=0",
+        "./src/sonic_src.tar.gz type=file uid=0 gid=0 mode=0644 time=0 content=$(location :source_archive)",
+    ],
+)

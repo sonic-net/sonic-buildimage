@@ -4,6 +4,10 @@
   "authority": "Manually reviewed original Make call sites; this file is intentionally independent of production sources.bzl",
   "groups": [
     {
+      "source": "build_debian.sh, src/sonic-build-hooks/Makefile",
+      "packages": ["sonic-build-hooks"]
+    },
+    {
       "source": "files/build_templates/sonic_debian_extension.j2:123,161,173,220,272,275,303,327,348-369,376-410,590,617,1429",
       "packages": [
         "sedutil",
@@ -70,6 +74,7 @@
     }
   ],
   "versions": {
+    "sonic-build-hooks": "1.0",
     "ifupdown2": "3.0.0-1",
     "libyang3": "3.12.2-1",
     "python3-libyang": "3.1.0-1",

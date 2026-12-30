@@ -28,7 +28,8 @@ def scopes(env, event):
             return [name, MASTER], name
     elif kind == "push" and ref == "refs/heads/master":
         return [MASTER], MASTER
-    elif kind == "workflow_dispatch":
+    elif kind == "workflow_dispatch" or (
+            kind == "push" and env.get("GITHUB_SHA") and ref == "refs/tags/bazel-t0-" + env["GITHUB_SHA"]):
         return [MASTER], None
     return [], None
 

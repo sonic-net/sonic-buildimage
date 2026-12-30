@@ -13,7 +13,7 @@ from unittest import mock
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from tools.bazel.ci import python_packages, vs_python_packages
+from tools.bazel.ci import python_packages, scapy_wheel_reference, vs_python_packages
 
 
 class PythonPackageEvidenceTest(unittest.TestCase):
@@ -100,6 +100,25 @@ class PythonPackageEvidenceTest(unittest.TestCase):
         bundle = self.workspace / "vs"
         vs_python_packages.publish(bundle, self.revision["tested_head"], outputs, pddf_enabled=pddf_enabled)
         return bundle
+
+    def test_scapy_reference_uses_git_data_modes_on_a_private_copy(self):
+        """Runner-specific group permissions must not change the expected wheel or the shared sources."""
+        source = self.workspace / "scapy-owner"
+        files = {"scapy/py.typed": (b"", 0o664), "doc/scapy.1": (b"manual", 0o444),
+                 "setup.py": (b"# setup", 0o644), "run_scapy": (b"#!/bin/sh", 0o755)}
+        for name, (data, mode) in files.items():
+            path = source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            path.chmod(mode)
+
+        prepared = scapy_wheel_reference.prepare_reference(source / "setup.py", self.workspace / "reference")
+        for name, (data, mode) in files.items():
+            with self.subTest(file=name):
+                self.assertEqual((source / name).stat().st_mode & 0o777, mode)
+                path = prepared.parent / name
+                self.assertEqual(path.read_bytes(), data)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o755 if name == "run_scapy" else 0o644)
 
     def test_enabled_pddf_requires_the_original_wheel(self):
         """The VS PMON selection decides whether the PDDF wheel is a required artifact."""

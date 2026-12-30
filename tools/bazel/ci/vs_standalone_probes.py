@@ -17,15 +17,19 @@ ROOT = Path(__file__).resolve().parents[3]
 OCI = ROOT / "tools/bazel/oci"
 BASE = "docker-base-trixie"
 CONFIG = "docker-config-engine-trixie"
+HFT = "docker-hft"
+ICCPD = "docker-iccpd"
 SWSS = "docker-swss-layer-trixie"
 SYNCD = "docker-syncd-vs"
 TEAM = "docker-teamd"
 FRR = "docker-fpm-frr"
 NAT = "docker-nat"
 BMP = "docker-sonic-bmp"
-SUPERVISED = {"docker-gnmi-sidecar", "docker-restapi-sidecar", "docker-gnmi-watchdog", "docker-bmp-watchdog"}
-WATCHDOGS = {"docker-gnmi-watchdog": "gnmi_watchdog", "docker-bmp-watchdog": "bmp_watchdog"}
-STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON} | SUPERVISED
+REDFISH = "docker-sonic-redfish"
+WATCHDOGS = {"docker-gnmi-watchdog": "gnmi_watchdog", "docker-bmp-watchdog": "bmp_watchdog",
+             "docker-restapi-watchdog": "restapi_watchdog"}
+SUPERVISED = {"docker-gnmi-sidecar", "docker-restapi-sidecar", *WATCHDOGS}
+STANDALONE_IMAGES = {BASE, CONFIG, SWSS, SYNCD, TEAM, FRR, NAT, BMP, PMON, HFT, REDFISH, ICCPD} | SUPERVISED
 
 
 def extra_standalone_targets(image, debug_selected):
@@ -65,6 +69,21 @@ def extra_standalone_targets(image, debug_selected):
         if debug_selected:
             targets.update({"syncd-debug.packages.json": package + "debug_package_metadata",
                             "syncd-debug.status": package + "debug_installed_packages"})
+    if image == ICCPD:
+        targets["source-runtime.tar"] = "//dockers/docker-iccpd:source_runtime"
+    if image == REDFISH:
+        targets["source-runtime.tar"] = "//dockers/docker-sonic-redfish:redfish_runtime_payload"
+    if image == HFT:
+        package = "//dockers/docker-hft:"
+        targets.update({"service.files.tar": package + "service_files",
+                        "source-runtime.tar": "//dockers/docker-swss-layer-trixie:source_runtime",
+                        "test-redis.tar": package + "test_redis"})
+        if debug_selected:
+            targets.update({"all-debug.tar": package + "docker-hft.debug_symbols",
+                            "hft.debug-tools.tar": package + "debug_tools",
+                            "hft.debug-accounts.tar": package + "debug_accounts",
+                            "hft-debug.status": package + "debug_installed_packages",
+                            "hft-debug.packages.json": package + "debug_package_metadata"})
     if image in SUPERVISED:
         package = "//dockers/" + image + ":"
         targets.update({"service.files.tar": package + "service_files",
@@ -143,7 +162,7 @@ def verify_parent(directory, bundle, variant, inventory, inherited):
         expected_layers, expected_files = runtime["config"]["rootfs"]["diff_ids"], runtime["files"]
     else:
         parent = json.loads((directory / "parent.json").read_bytes())
-        expected_image = BASE if bundle["image"] == CONFIG else CONFIG
+        expected_image = PARENT_IMAGES[bundle["image"]]
         require(parent["image"] == expected_image, "Wrong VS parent for " + bundle["image"])
         expected_layers, expected_files = parent["diff_ids"], parent["files"]
     child_layers = inventory["config"]["rootfs"]["diff_ids"]
@@ -172,7 +191,10 @@ def verify_full_parent(directory, bundle, variant, tag):
         packages = json.loads((directory / "config-engine.packages.json").read_bytes())
         artifact_validation.verify_swss_component_labels(current["config"]["config"]["Labels"],
                                                          packages["dependency_check"]["packages"])
-    if image in SUPERVISED:
+    if image == HFT:
+        from tools.bazel.ci import hft_image
+        hft_image.verify_payload(inherited, files, owners, debug)
+    elif image in SUPERVISED:
         artifact_validation.verify_inherited_files(inherited, files, owners["service.files.tar"], set(), image)
     elif image == SWSS:
         artifact_validation.verify_inherited_files(inherited, files, {}, {"var/lib/dpkg/status"}, "SWSS layer")
@@ -260,7 +282,7 @@ def validate_base(directory, variant, name, summary):
 def standalone(image, directory, bundle, report):
     with tempfile.TemporaryDirectory(prefix="vs-installed-probe-") as temporary:
         work = Path(temporary)
-        if image in (FRR, TEAM):
+        if image in (FRR, TEAM, HFT):
             redis = work / "redis"
             redis.mkdir()
             with tarfile.open(directory / "test-redis.tar") as archive:
@@ -274,7 +296,7 @@ def standalone(image, directory, bundle, report):
             summary = {**report["images"][name], "architecture": bundle["architecture"],
                        "runtime_native": report["runtime_native"]}
             with vs_container_validation.loaded_image(directory, spec, bundle) as tag:
-                if image in (SWSS, FRR, TEAM) or image in SUPERVISED:
+                if image in (SWSS, FRR, TEAM, HFT) or image in SUPERVISED:
                     verify_full_parent(directory, bundle, variant, tag)
                 if image in (BASE, CONFIG, SYNCD):
                     verify_installed_declaration(directory, bundle, variant, tag)
@@ -297,9 +319,56 @@ def standalone(image, directory, bundle, report):
                     if variant == "debug" and image in WATCHDOGS:
                         result["debug"] = verify_watchdog_symbols(directory, image, tag, work)
                     (directory / (name + ".runtime.json")).write_text(json.dumps(result) + "\n")
+                elif image == HFT:
+                    require("usr/bin/countersyncd" in summary["native"], "Missing source-built SWSS countersyncd")
+                    options = bind(Path(__file__).with_name("hft_runtime_probe.py"), "/probe/check.py")
+                    options += bind(redis, "/probe/redis")
+                    options += ["--mount", "type=volume,dst=/run", "--tmpfs", "/var/log",
+                                "--tmpfs", "/var/sonic", "--env", "RUNTIME_OWNER=local"]
+                    arguments = ["-B", "/probe/check.py"]
+                    if variant == "debug":
+                        arguments.append(summary["native"]["usr/bin/countersyncd"]["build_id"])
+                    output = run(tag, "/usr/bin/python3", arguments, options=options)
+                    result = json.loads(output)
+                    require(result["status"] == "passed", name + " installed countersyncd probe did not pass")
+                    (directory / (name + ".runtime.json")).write_text(json.dumps(result) + "\n")
                 elif image == NAT:
                     script = (ROOT / "dockers/docker-nat/verify-installed.sh").read_text()
                     run(tag, "/bin/sh", ["-s", "--", name], stdin=script)
+                elif image == ICCPD:
+                    inventory = vs_container_validation.read_oci(directory, variant)
+                    verify_parent(directory, bundle, variant, inventory, [])
+                    require({"usr/bin/iccpd", "usr/bin/mclagdctl"} <= summary["native"].keys(),
+                            "ICCPD image lacks its source-built daemon or client")
+                    run(tag, "/bin/sh", ["-ec", """
+                        test -x /usr/bin/mclagsyncd
+                        test -r /usr/share/sonic/templates/iccpd.j2
+                        test -x /usr/bin/start.sh && test -x /usr/bin/iccpd.sh
+                        for program in iccpd mclagdctl; do
+                            test -x "/usr/bin/$program"
+                            libraries=$(ldd "/usr/bin/$program")
+                            case "$libraries" in *"not found"*) echo "$libraries" >&2; exit 1 ;; esac
+                        done
+                        iptables --version
+                    """])
+                elif image == REDFISH:
+                    inventory = vs_container_validation.read_oci(directory, variant)
+                    verify_parent(directory, bundle, variant, inventory, [])
+                    require({"usr/bin/bmcweb", "usr/bin/sonic-dbus-bridge"} <= summary["native"].keys(),
+                            "Redfish image lacks its source-built services")
+                    run(tag, "/bin/sh", ["-ec", """
+                        for program in bmcweb sonic-dbus-bridge inotifywait; do
+                            test -x "/usr/bin/$program"
+                            libraries=$(ldd "/usr/bin/$program")
+                            case "$libraries" in *"not found"*) echo "$libraries" >&2; exit 1 ;; esac
+                        done
+                        for script in /usr/bin/bmcweb-start.sh /usr/bin/stage-credentials.sh; do
+                            test -x "$script"
+                            bash -n "$script"
+                        done
+                        grep -Fx 'program:bmcweb' /etc/supervisor/critical_processes
+                        grep -Fx 'program:sonic-dbus-bridge' /etc/supervisor/critical_processes
+                    """])
                 elif image == BMP:
                     run(tag, "/bin/sh", ["-ec", bmp_loaded.PROBE_SCRIPT],
                         options=["--env", "PYTHONDONTWRITEBYTECODE=1"])

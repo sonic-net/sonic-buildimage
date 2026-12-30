@@ -619,19 +619,20 @@ class PreflightBuildTargetTests(unittest.TestCase):
             self.assertNotIn("installer VM", host.stderr.getvalue())
 
     def test_onie_passes_without_kvm(self):
-        with self.host(("--build-target", "sonic-vs.bin")) as host:
-            host.device.side_effect = FileNotFoundError("/dev/kvm")
-            preflight.main()
-            host.device.assert_not_called()
-            host.ioctl.assert_not_called()
-            self.assertIn("PASS:", host.stdout.getvalue())
-            self.assertIn("sonic-vs.bin does not require KVM", host.stdout.getvalue())
-            self.assertNotIn("KVM API", host.stdout.getvalue())
-            self.assertNotIn("installer VM", host.stdout.getvalue())
-            for name, check in host.checks.items():
-                with self.subTest(check=name):
-                    check.assert_called_once()
-            host.checks["check_disk"].assert_called_once_with(host.workspace, Path("/var/lib/docker"), 100, 100)
+        for target in ("sonic-vs.bin", "sonic-vpp.bin"):
+            with self.subTest(target=target), self.host(("--build-target", target)) as host:
+                host.device.side_effect = FileNotFoundError("/dev/kvm")
+                preflight.main()
+                host.device.assert_not_called()
+                host.ioctl.assert_not_called()
+                self.assertIn("PASS:", host.stdout.getvalue())
+                self.assertIn(f"{target} does not require KVM", host.stdout.getvalue())
+                self.assertNotIn("KVM API", host.stdout.getvalue())
+                self.assertNotIn("installer VM", host.stdout.getvalue())
+                for name, check in host.checks.items():
+                    with self.subTest(check=name):
+                        check.assert_called_once()
+                host.checks["check_disk"].assert_called_once_with(host.workspace, Path("/var/lib/docker"), 100, 100)
 
     def test_both_targets_preserve_common_host_check_failures(self):
         for target in ("sonic-vs.img.gz", "sonic-vs.bin"):

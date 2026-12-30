@@ -24,6 +24,7 @@ ENTRYPOINTS = {
     "docker-database": "/usr/local/bin/docker-database-init.sh", "docker-eventd": SUPERVISORD,
     "docker-dhcp-relay": "/usr/bin/docker_init.sh",
     "docker-fpm-frr": "/usr/bin/docker_init.sh", "docker-gbsyncd-vs": SUPERVISORD,
+    "docker-hft": "/usr/bin/docker_init.sh", "docker-iccpd": SUPERVISORD,
     "docker-lldp": "/usr/bin/docker-lldp-init.sh", "docker-macsec": SUPERVISORD,
     "docker-mux": "/usr/bin/docker-init.sh", "docker-nat": SUPERVISORD,
     "docker-orchagent": "/usr/bin/docker-init.sh", PMON: "/usr/bin/docker_init.sh",
@@ -31,17 +32,18 @@ ENTRYPOINTS = {
     "docker-sflow": SUPERVISORD, "docker-snmp": "/usr/bin/docker-snmp-init.sh",
     "docker-sonic-bmp": SUPERVISORD, "docker-sonic-gnmi": SUPERVISORD,
     "docker-sonic-mgmt-framework": SUPERVISORD, "docker-sonic-otel": SUPERVISORD,
+    "docker-sonic-redfish": SUPERVISORD,
     "docker-sonic-p4rt": SUPERVISORD, "docker-swss-layer-trixie": SUPERVISORD,
     "docker-syncd-vs": SUPERVISORD, "docker-sysmgr": SUPERVISORD,
     "docker-teamd": "/usr/bin/docker-teamd-init.sh",
     "docker-gnmi-sidecar": SUPERVISORD, "docker-restapi-sidecar": SUPERVISORD,
-    "docker-gnmi-watchdog": SUPERVISORD, "docker-bmp-watchdog": SUPERVISORD,
+    "docker-gnmi-watchdog": SUPERVISORD, "docker-restapi-watchdog": SUPERVISORD, "docker-bmp-watchdog": SUPERVISORD,
 }
 
 # These services check their inherited empty ExposedPorts on master. SNMP's
 # EXPOSE is in the build stage, and its final stage inherits from Config Engine.
 INHERITED_PORTS = {
-    "docker-dash-ha", "docker-fpm-frr", "docker-macsec", "docker-sflow", "docker-snmp",
+    "docker-dash-ha", "docker-fpm-frr", "docker-hft", "docker-macsec", "docker-sflow", "docker-snmp",
     "docker-sonic-otel", "docker-sysmgr", "docker-teamd",
 }
 
