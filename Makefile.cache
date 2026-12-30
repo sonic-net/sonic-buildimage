@@ -82,7 +82,7 @@
 SONIC_CACHE_RECIPE_VER := 3
 # Git object hash of slave.mk when SONIC_CACHE_RECIPE_VER was last set/bumped.
 # Used by the guard below to detect unreviewed slave.mk changes.
-SONIC_CACHE_RECIPE_VER_BASELINE := 751c902568aa567164633056947eee5325038bc7
+SONIC_CACHE_RECIPE_VER_BASELINE := 1ff952b78190ff22fd5ad635369c2d49f0193ccc
 
 # Guard: warn if slave.mk changed since SONIC_CACHE_RECIPE_VER was last reviewed.
 # This catches the case where someone modifies slave.mk build recipes without
@@ -341,10 +341,12 @@ define LOAD_FROM_CACHE
 	# Check if any of the derived package is not built
 	$(eval LOAD_DRV_DEB := $(foreach pkg,$(addprefix $($(1)_DST_PATH)/,$(1) $($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS)),$(if $(wildcard $(pkg)),,$(pkg))))
 
-	# Load the cache if cache is enabled and cache file is present in the cache
-	# Update the cache_loaded variable
+	# File existence alone does not tell us which cache key produced the outputs.
 	$(if $(and $(CACHE_FILE_SELECT),$(call CHECK_RCACHE_ENABLED,$(1))),
-		$(if $(or $($(1)_CACHE_FORCE_RESTORE),$(LOAD_DRV_DEB)),
+		if $(if $(or $($(1)_CACHE_FORCE_RESTORE),$(LOAD_DRV_DEB)),true,\
+				! printf '%s\n' '$($(1)_MOD_CACHE_FILE)' | cmp -s - '$(2).cache-key' || \
+				[[ '$(2)' -nt '$(2).cache-key' ]]); then
+			rm -f -- '$(2).cache-key'
 			# Do not leave extracted targets behind when a corrupt cache fails.
 			# Publish companions first and the main target last so retries rebuild.
 			(
@@ -359,11 +361,14 @@ define LOAD_FROM_CACHE
 				for cache_file in $(addprefix $($(1)_DST_PATH)/,$($(1)_DERIVED_DEBS) $($(1)_EXTRA_DEBS) $(1).cached.log) $(2); do
 					$($(1)_CACHE_USER) mv -f "$$cache_restore_dir/$$cache_file" "$($(1)_BASE_PATH)/$$cache_file"
 				done
-			),echo );
-		echo "File $(CACHE_FILE_SELECT) is loaded from cache into $($(1)_BASE_PATH)" >> $($(1)_DST_PATH)/$(1).log
+				printf '%s\n' '$($(1)_MOD_CACHE_FILE)' > "$$cache_restore_dir/cache-key"
+				mv -f "$$cache_restore_dir/cache-key" '$(2).cache-key'
+			)
+			echo "File $(CACHE_FILE_SELECT) is loaded from cache into $($(1)_BASE_PATH)" >> $($(1)_DST_PATH)/$(1).log
+		fi
 		$(eval $(1)_CACHE_LOADED := Yes)
 		$(if $(call CHECK_WCACHE_ENABLED,$(1)), $(shell touch $(CACHE_FILE_SELECT)))
-		echo "[ CACHE::LOADED ] $($(1)_CACHE_DIR)/$($(1)_MOD_CACHE_FILE)" >> $($(1)_DST_PATH)/$(1).log
+		echo "[ CACHE::LOADED ] $($(1)_CACHE_DIR)/$($(1)_MOD_CACHE_FILE)" >> $($(1)_DST_PATH)/$(1).log,
 		echo "File $($(1)_CACHE_DIR)/$($(1)_MOD_CACHE_FILE)  is not present in cache or cache mode set as $(SONIC_DPKG_CACHE_METHOD) !" >> $($(1)_DST_PATH)/$(1).log
 		echo "[ CACHE::SKIPPED ] $($(1)_CACHE_DIR)/$($(1)_MOD_CACHE_FILE)" >> $($(1)_DST_PATH)/$(1).log
 		echo "[ CACHE::SKIPPED ] DEP_FILES - Modified Files: [$($(1)_FILES_MODIFIED)] " >> $($(1)_DST_PATH)/$(1).log
@@ -462,6 +467,7 @@ endef
 define LOAD_CACHE
 	$(call SHOW_WHY,$(1))
 	$(if $(call CHECK_RCACHE_ENABLED,$(1)), $(call LOAD_FROM_CACHE,$(1),$(2)) )
+	$(if $(and $(wildcard $(2).cache-key),$(if $($(1)_CACHE_LOADED),,y)),rm -f -- '$(2).cache-key')
 endef
 
 
@@ -738,9 +744,8 @@ $(eval $(call FLAGS_DEP_RULES, $(SONIC_RFS_TARGETS), $(TARGET_PATH),flags))
 #         file contents are unchanged. The .smdep names are stored relative to the submodule
 #         root, so the name-set hash stays workspace-independent.
 #
-# The target needs to be rebuilt if any of the dependent flags are changed.
 # The submodule dependency file is created with the name as '<target name>.smdep' and the SHA hash file created as '<target name>.smdep.smsha'.
-# This file is added as a dependency to the target, so that any change in the file will trigger the target recompilation.
+# Refresh .smdep on fingerprint or flag changes, not on timestamp-only source edits.
 # For Eg:
 #       target/debs/bookworm/linux-headers-6.1.0-22-2-common_6.1.94-1_all.deb.smdep
 #       target/debs/bookworm/linux-headers-6.1.0-22-2-common_6.1.94-1_all.deb.smdep.smsha
@@ -757,8 +762,13 @@ ALL_DEP_FILES_LIST += $(foreach pkg,$(2), $($(filter none,$($(1)_CACHE_MODE)), \
 $(addsuffix .$(3),$(addprefix $(2)/, $(1))) : $(2)/%.$(3) : \
 	$(2)/%.flags   $$$$($$$$*_SMDEP_FILES)
 	@$$(eval $$*_SMDEP_FILES_MODIFIED := $$? )
-	@$$(file >$$@,$$(patsubst $$($$*_MOD_SRC_PATH)/%,%,$$($$*_SMDEP_FILES)))
-	@( cd $$($$*_MOD_SRC_PATH) ; cat $$($$*_BASE_PATH)/$$@  |xargs git hash-object && git hash-object $$($$*_BASE_PATH)/$$@ ) >$$@.smsha
+	@$$(file >$$@.tmp,$$(patsubst $$($$*_MOD_SRC_PATH)/%,%,$$($$*_SMDEP_FILES)))
+	@( cd $$($$*_MOD_SRC_PATH) && xargs git hash-object <$$($$*_BASE_PATH)/$$@.tmp && \
+		git hash-object $$($$*_BASE_PATH)/$$@.tmp ) >$$@.smsha.tmp
+	@if [ ! -f $$@ ] || ! cmp -s $$@.smsha.tmp $$@.smsha; then \
+		mv -f $$@.tmp $$@ && mv -f $$@.smsha.tmp $$@.smsha; \
+	elif [ -n "$$(filter %.flags,$$?)" ]; then touch $$@; fi
+	@rm -f $$@.tmp $$@.smsha.tmp
 	@$$(if $$(MDEBUG), $$(info SMDEP:$$@, MOD:$$?))
 endef
 $(eval $(call SMSHA_DEP_RULES, $(SONIC_MAKE_DEBS) $(SONIC_DPKG_DEBS) $(SONIC_ONLINE_DEBS) $(SONIC_COPY_DEBS), $(DEBS_PATH),smdep))
@@ -821,7 +831,7 @@ $(addsuffix .$(3),$(addprefix $(2)/, $(1))) : $(2)/%.$(3) : \
 	@cat $$@.tmp |xargs git hash-object >$$@.sha.tmp
 	@sed -e 's|^$(BUILD_WORKDIR)/||' -e 's|^$(CURDIR)/||' $$@.tmp | git hash-object --stdin >>$$@.sha.tmp
 	@if ! cmp -s $$@.sha.tmp $$@.sha; then cp $$@.tmp $$@; cp $$@.sha.tmp $$@.sha; \
-	elif [ -n "$$(filter %.flags,$$?)" ]; then touch $$@; fi
+	elif [ -n "$$(filter %.flags %.smdep,$$?)" ]; then touch $$@; fi
 	@rm -f $$@.tmp $$@.sha.tmp
 	@$$(if $$(MDEBUG), $$(info DEP: $$@, MOD:$$?))
 endef
@@ -856,7 +866,7 @@ SONIC_CACHE_CLEAN_DEBS = $(addsuffix -clean,$(addprefix $(DEBS_PATH)/, \
            $(SONIC_EXTRA_DEBS)))
 $(SONIC_CACHE_CLEAN_DEBS) :: $(DEBS_PATH)/%-clean : .platform $$(addsuffix -clean,$$(addprefix $(DEBS_PATH)/,$$($$*_MAIN_DEB)))
 	@rm -f $($*_DEP_FLAGS_FILE) $($*_MOD_HASH_FILE) $($*_SMOD_HASH_FILE) \
-        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE)
+        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE) $(@:-clean=.cache-key)
 
 
 # Clean all the DEP and SHA files for all the FILES target
@@ -866,7 +876,7 @@ SONIC_CACHE_CLEAN_FILES = $(addsuffix -clean,$(addprefix $(FILES_PATH)/, \
            $(SONIC_MAKE_FILES)))
 $(SONIC_CACHE_CLEAN_FILES) :: $(FILES_PATH)/%-clean : .platform
 	@rm -f $($*_DEP_FLAGS_FILE) $($*_MOD_HASH_FILE) $($*_SMOD_HASH_FILE) \
-        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE)
+        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE) $(@:-clean=.cache-key)
 
 
 # Clean all the DEP and SHA files for all the DOCKER target
@@ -878,7 +888,7 @@ SONIC_CACHE_CLEAN_TARGETS = $(addsuffix -clean,$(addprefix $(TARGET_PATH)/, \
                $(SONIC_INSTALLERS)))
 $(SONIC_CACHE_CLEAN_TARGETS) :: $(TARGET_PATH)/%-clean : .platform
 	@rm -f $($*_DEP_FLAGS_FILE) $($*_MOD_HASH_FILE) $($*_SMOD_HASH_FILE) \
-        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE)
+        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE) $(@:-clean=.cache-key)
 
 
 # Clean all the DEP and SHA files for all the PYTHON DEBS target
@@ -886,7 +896,7 @@ SONIC_CACHE_CLEAN_STDEB_DEBS = $(addsuffix -clean,$(addprefix $(PYTHON_DEBS_PATH
              $(SONIC_PYTHON_STDEB_DEBS)))
 $(SONIC_CACHE_CLEAN_STDEB_DEBS) :: $(PYTHON_DEBS_PATH)/%-clean : .platform
 	@rm -f $($*_DEP_FLAGS_FILE) $($*_MOD_HASH_FILE) $($*_SMOD_HASH_FILE) \
-        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE)
+        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE) $(@:-clean=.cache-key)
 
 
 # Clean all the DEP and SHA files for all the PYTHON WHEELS target
@@ -894,7 +904,7 @@ SONIC_CACHE_CLEAN_WHEELS = $(addsuffix -clean,$(addprefix $(PYTHON_WHEELS_PATH)/
              $(SONIC_PYTHON_WHEELS)))
 $(SONIC_CACHE_CLEAN_WHEELS) :: $(PYTHON_WHEELS_PATH)/%-clean : .platform
 	@rm -f $($*_DEP_FLAGS_FILE) $($*_MOD_HASH_FILE) $($*_SMOD_HASH_FILE) \
-        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE)
+        $($*_MOD_DEP_FILE) $($*_SMOD_DEP_FILE) $(@:-clean=.cache-key)
 
 .PHONY: cclean
 cclean:: $(SONIC_CACHE_CLEAN_DEBS) $(SONIC_CACHE_CLEAN_FILES) $(SONIC_CACHE_CLEAN_TARGETS) \
