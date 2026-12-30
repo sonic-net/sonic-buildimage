@@ -1,0 +1,105 @@
+{%- set default_cable = '5m' %}
+
+{%- include 'buffer_ports.j2' %}
+
+{%- set queue_dynamic_th = {
+  0:  0,
+  1:  3,
+  2:  3,
+  3:  3,
+  4:  0,
+  5: -3,
+  6:  0,
+} -%}
+
+{%- macro generate_buffer_pool_and_profiles() %}
+    "BUFFER_POOL": {
+        "ingress_lossy_pool": {
+            "size": "260621760",
+            "type": "ingress",
+            "mode": "dynamic"
+        },
+        "egress_lossy_pool": {
+            "size": "260621760",
+            "type": "egress",
+            "mode": "dynamic"
+        }
+    },
+    "BUFFER_PROFILE": {
+        "ingress_lossy_profile": {
+            "pool": "ingress_lossy_pool",
+            "size": "0",
+            "static_th": "260621760"
+        },
+        {# fallback when no DEVICE_NEIGHBOR_METADATA -#}
+        "egress_lossy_profile": {
+            "dynamic_th": "1",
+            "pool": "egress_lossy_pool",
+            "size": "1778"
+        },
+        {%- for n in range(7) %}
+            "queue{{ n }}_downlink_lossy_profile": {
+                "pool": "egress_lossy_pool",
+                "size": "1778",
+                "dynamic_th": "{{ queue_dynamic_th[n] }}"
+            },
+            "queue{{ n }}_uplink_lossy_profile": {
+                "pool": "egress_lossy_pool",
+                "size": "1778",
+                "dynamic_th": "{{ queue_dynamic_th[n] }}"
+            }{{ "," if not loop.last }}
+        {%- endfor %}
+    },
+{%- endmacro %}
+
+{%- macro generate_pg_profils(ports) %}
+    "BUFFER_PG": {
+    {% for port in ports.split(',') %}
+        "{{ port }}|0-7": {
+            "profile": "ingress_lossy_profile"
+        }
+    {%- if not loop.last -%},{% endif %}
+    {% endfor %}
+    },
+{%- endmacro %}
+
+{% if DEVICE_METADATA
+  and DEVICE_METADATA['localhost']
+  and DEVICE_METADATA['localhost'].type in ('LeafRouter', 'ToRRouter', 'BackEndLeafRouter', 'BackEndToRRouter')
+  and DEVICE_NEIGHBOR
+  and DEVICE_NEIGHBOR_METADATA %}
+{%- macro generate_queue_buffers(ports) %}
+    "BUFFER_QUEUE": {
+    {% for port in ports.split(',') %}
+        {% if DEVICE_NEIGHBOR[port]
+          and DEVICE_NEIGHBOR[port].name
+          and DEVICE_NEIGHBOR_METADATA[DEVICE_NEIGHBOR[port].name]
+          and DEVICE_NEIGHBOR_METADATA[DEVICE_NEIGHBOR[port].name].type in ('LeafRouter', 'SpineRouter', 'BackEndLeafRouter', 'BackEndSpineRouter') %}
+            {%- for n in range(7) %}
+                "{{ port }}|{{ n }}": {
+                    "profile": "queue{{ n }}_uplink_lossy_profile"
+                }{{ "," if not loop.last }}
+            {%- endfor %}
+        {% else %}
+            {%- for n in range(7) %}
+                "{{ port }}|{{ n }}": {
+                    "profile": "queue{{ n }}_downlink_lossy_profile"
+                }{{ "," if not loop.last }}
+            {%- endfor %}
+        {% endif %}
+    {%- if not loop.last -%},{% endif %}
+    {% endfor %}
+    }
+{%- endmacro %}
+{% else %}
+{%- macro generate_queue_buffers(ports) %}
+    "BUFFER_QUEUE": {
+    {% for port in ports.split(',') %}
+        "{{ port }}|0-7": {
+            "profile": "egress_lossy_profile"
+        }
+    {%- if not loop.last -%},{% endif %}
+    {% endfor %}
+    }
+{%- endmacro %}
+{% endif %}
