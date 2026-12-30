@@ -65,5 +65,23 @@
     "SFLOW_TEST_WITH_INCORRECT_POLLING_INTERVAL": {
         "desc": "Configure SFLOW table with an out of range polling interval.",
         "eStr": ["sFlow polling interval must be [0, 5-300]"]
+    },
+    "SFLOW_TEST_UP_WITH_PORT_MIRROR_SAMPLE_UP": {
+        "desc": "Enable sFlow while a PORT_MIRROR_SAMPLE entry is up; it is refused.",
+        "eStr": [
+            "sFlow and a PORT_MIRROR_SAMPLE entry cannot both have admin_state up."
+        ]
+    },
+    "SFLOW_TEST_UP_WITH_PORT_MIRROR_SAMPLE_DOWN": {
+        "desc": "Enable sFlow while the PORT_MIRROR_SAMPLE entry is down."
+    },
+    "SFLOW_TEST_UP_WITH_PORT_MIRROR_SAMPLE_DEFAULT_ADMIN_STATE": {
+        "desc": "Enable sFlow while the PORT_MIRROR_SAMPLE entry omits admin_state, which defaults to down."
+    },
+    "SFLOW_TEST_DOWN_WITH_PORT_MIRROR_SAMPLE_UP": {
+        "desc": "Disable sFlow while a PORT_MIRROR_SAMPLE entry is up."
+    },
+    "SFLOW_TEST_DEFAULT_ADMIN_STATE_WITH_PORT_MIRROR_SAMPLE_UP": {
+        "desc": "Omit the sFlow admin_state, which defaults to down, while a PORT_MIRROR_SAMPLE entry is up."
     }
 }

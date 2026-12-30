@@ -31,9 +31,18 @@ module sonic-sflow{
     import sonic-loopback-interface {
         prefix lo;
     }
+    import sonic-mirror-session {
+        prefix sms;
+    }
 
 
     description "SFLOW yang Module for SONiC OS";
+
+    revision 2026-12-27 {
+        description
+            "Refuse SFLOW global admin_state up while a PORT_MIRROR_SAMPLE
+             entry has admin_state up.";
+    }
 
     revision 2023-04-11 {
         description "Add direction command to support egress sflow";
@@ -155,6 +164,10 @@ module sonic-sflow{
                 description "Global sFlow parameters including admin state, polling interval, and agent ID.";
 
                 leaf admin_state {
+                    must "current() != 'up' or not(/sms:sonic-mirror-session/sms:PORT_MIRROR_SAMPLE/sms:PORT_MIRROR_SAMPLE_LIST[sms:admin_state = 'up'])" {
+                        error-message "sFlow and a PORT_MIRROR_SAMPLE entry cannot both have admin_state up.";
+                        error-app-tag "sampling-config-conflict";
+                    }
                     type stypes:admin_status;
                     default down;
                     description "Global sflow admin state";
