@@ -1,0 +1,118 @@
+From 4f8293dcf233a183bc4c124550624238c5205b6d Mon Sep 17 00:00:00 2001
+From: Longxiang Lyu <lolv@microsoft.com>
+Date: Mon, 14 Dec 2026 06:25:35 +0000
+Subject: [PATCH] bgpd: do not re-inherit maximum-prefix sub-flags from
+ peer-group
+
+When configuring a strict per-neighbor `maximum-prefix <limit>` (without
+`warning-only` or `force`) on a member of a peer-group that has
+`maximum-prefix ... warning-only` or `force` configured,
+`peer_maximum_prefix_set()` called `peer_af_flag_unset()` for
+`PEER_FLAG_MAX_PREFIX_WARNING` and `PEER_FLAG_MAX_PREFIX_FORCE`.
+
+Inside `peer_af_flag_modify()`, unsetting a non-inverted flag on an
+active peer-group member invokes `peer_af_flag_inherit()`, which
+silently copies `PEER_FLAG_MAX_PREFIX_WARNING` and
+`PEER_FLAG_MAX_PREFIX_FORCE` back from the peer-group onto the neighbor.
+As a result, `show running-config` shows `warning-only`/`force` on the
+neighbor and strict prefix-limit enforcement never tears down the BGP
+session.
+
+Additionally, delegating these sub-options to `peer_af_flag_set()` /
+`peer_af_flag_unset()` left their bits unset in `af_flags_override` on
+strict per-neighbor overrides, allowing subsequent peer-group updates or
+peer-group binding (`peer_group2peer_config_copy_af()`) to overwrite a
+member's strict `maximum-prefix` override with the peer-group's
+`warning-only`/`force` flags.
+
+Treat `PEER_FLAG_MAX_PREFIX_WARNING` and `PEER_FLAG_MAX_PREFIX_FORCE` as
+sub-options of the atomic `maximum-prefix` command: update them directly
+with `COND_FLAG()` in `peer_maximum_prefix_set()`, mark them overridden
+in `af_flags_override` alongside `PEER_FLAG_MAX_PREFIX` for regular
+peers, and clear both flags and their override bits directly in
+`peer_maximum_prefix_unset()` when unsetting a standalone peer or
+peer-group.
+
+Signed-off-by: Longxiang Lyu <lolv@microsoft.com>
+(cherry picked from commit 60bf57f1a01a3b2790832002c1de394de7141313)
+---
+ bgpd/bgpd.c | 42 +++++++++++++++++-------------------------
+ 1 file changed, 17 insertions(+), 25 deletions(-)
+
+diff --git a/bgpd/bgpd.c b/bgpd/bgpd.c
+index c312f92e13..9669c0a1cb 100644
+--- a/bgpd/bgpd.c
++++ b/bgpd/bgpd.c
+@@ -8565,16 +8565,14 @@ int peer_maximum_prefix_set(struct peer *peer, afi_t afi, safi_t safi,
+ 	/* Set flags and configuration on peer. */
+ 	peer_af_flag_set(peer, afi, safi, PEER_FLAG_MAX_PREFIX);
+ 
+-	if (force)
+-		peer_af_flag_set(peer, afi, safi, PEER_FLAG_MAX_PREFIX_FORCE);
+-	else
+-		peer_af_flag_unset(peer, afi, safi, PEER_FLAG_MAX_PREFIX_FORCE);
+-
+-	if (warning)
+-		peer_af_flag_set(peer, afi, safi, PEER_FLAG_MAX_PREFIX_WARNING);
+-	else
+-		peer_af_flag_unset(peer, afi, safi,
+-				   PEER_FLAG_MAX_PREFIX_WARNING);
++	/*
++	 * maximum-prefix is configured atomically; update its sub-option flags
++	 * directly instead of via peer_af_flag_set()/peer_af_flag_unset(),
++	 * which would re-inherit them from the peer-group on unset or overwrite
++	 * overriding peer-group members on group updates.
++	 */
++	COND_FLAG(peer->af_flags[afi][safi], PEER_FLAG_MAX_PREFIX_FORCE, force);
++	COND_FLAG(peer->af_flags[afi][safi], PEER_FLAG_MAX_PREFIX_WARNING, warning);
+ 
+ 	peer->pmax[afi][safi] = max;
+ 	peer->pmax_threshold[afi][safi] = threshold;
+@@ -8582,6 +8580,9 @@ int peer_maximum_prefix_set(struct peer *peer, afi_t afi, safi_t safi,
+ 
+ 	/* Check if handling a regular peer. */
+ 	if (!CHECK_FLAG(peer->sflags, PEER_STATUS_GROUP)) {
++		SET_FLAG(peer->af_flags_override[afi][safi],
++			 PEER_FLAG_MAX_PREFIX_FORCE | PEER_FLAG_MAX_PREFIX_WARNING);
++
+ 		/* Re-check if peer violates maximum-prefix. */
+ 		if ((peer_established(peer->connection)) &&
+ 		    (peer->afc[afi][safi]))
+@@ -8608,19 +8609,8 @@ int peer_maximum_prefix_set(struct peer *peer, afi_t afi, safi_t safi,
+ 		member->pmax_threshold[afi][safi] = threshold;
+ 		member->pmax_restart[afi][safi] = restart;
+ 
+-		if (force)
+-			SET_FLAG(member->af_flags[afi][safi],
+-				 PEER_FLAG_MAX_PREFIX_FORCE);
+-		else
+-			UNSET_FLAG(member->af_flags[afi][safi],
+-				   PEER_FLAG_MAX_PREFIX_FORCE);
+-
+-		if (warning)
+-			SET_FLAG(member->af_flags[afi][safi],
+-				 PEER_FLAG_MAX_PREFIX_WARNING);
+-		else
+-			UNSET_FLAG(member->af_flags[afi][safi],
+-				   PEER_FLAG_MAX_PREFIX_WARNING);
++		COND_FLAG(member->af_flags[afi][safi], PEER_FLAG_MAX_PREFIX_FORCE, force);
++		COND_FLAG(member->af_flags[afi][safi], PEER_FLAG_MAX_PREFIX_WARNING, warning);
+ 
+ 		/* Re-check if peer violates maximum-prefix. */
+ 		if ((peer_established(member->connection)) &&
+@@ -8654,8 +8644,10 @@ int peer_maximum_prefix_unset(struct peer *peer, afi_t afi, safi_t safi)
+ 
+ 	/* Remove flags and configuration from peer. */
+ 	peer_af_flag_unset(peer, afi, safi, PEER_FLAG_MAX_PREFIX);
+-	peer_af_flag_unset(peer, afi, safi, PEER_FLAG_MAX_PREFIX_FORCE);
+-	peer_af_flag_unset(peer, afi, safi, PEER_FLAG_MAX_PREFIX_WARNING);
++	UNSET_FLAG(peer->af_flags[afi][safi],
++		   PEER_FLAG_MAX_PREFIX_FORCE | PEER_FLAG_MAX_PREFIX_WARNING);
++	UNSET_FLAG(peer->af_flags_override[afi][safi],
++		   PEER_FLAG_MAX_PREFIX_FORCE | PEER_FLAG_MAX_PREFIX_WARNING);
+ 	peer->pmax[afi][safi] = 0;
+ 	peer->pmax_threshold[afi][safi] = 0;
+ 	peer->pmax_restart[afi][safi] = 0;
+-- 
+2.34.1
+
