@@ -1,0 +1,44 @@
+load("@restapi_watchdog_crates//:defs.bzl", "all_crate_deps")
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("@sonic_build_infra//tar:sonic_deploy_tar.bzl", "sonic_deploy_tar")
+load(":openssl_sysroot.bzl", "openssl_sysroot")
+
+exports_files(["Cargo.lock", "Cargo.toml"])
+
+# Stage the source-built FIPS OpenSSL headers and shared libraries into the
+# standard OPENSSL_DIR layout (include/openssl + lib) for openssl-sys's
+# build script, while linking against @sonic_fips//openssl:libssl and libcrypto.
+openssl_sysroot(
+    name = "openssl_sysroot",
+    dev_tar = "@sonic_fips//openssl:libssl-dev.runtime",
+    runtime_tar = "@sonic_fips//openssl:libssl3t64.runtime",
+    visibility = ["//visibility:public"],
+)
+
+rust_binary(
+    name = "restapi_watchdog",
+    srcs = [
+        "src/https_tests.rs",
+        "src/main.rs",
+    ],
+    crate_root = "src/main.rs",
+    edition = "2021",
+    experimental_use_cc_common_link = 0,
+    rustc_flags = ["-Copt-level=3", "-Cdebuginfo=2", "-Cstrip=none"],
+    version = "0.1.0",
+    deps = all_crate_deps(normal = True),
+)
+
+rust_test(
+    name = "restapi_watchdog_test",
+    crate = ":restapi_watchdog",
+    experimental_use_cc_common_link = 0,
+)
+
+sonic_deploy_tar(
+    name = "runtime",
+    binaries = {"usr/bin/restapi_watchdog uid=0 gid=0 mode=0755 type=file": ":restapi_watchdog"},
+    force_debug_build = False,
+    visibility = ["//dockers/docker-restapi-watchdog:__pkg__"],
+)
