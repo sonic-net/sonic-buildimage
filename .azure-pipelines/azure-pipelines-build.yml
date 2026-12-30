@@ -263,6 +263,11 @@ jobs:
           exit $missing
         condition: and(succeeded(), in(variables['GROUP_NAME'], 'vs', 'vpp'))
         displayName: "Verify test image artifacts"
+      - bash: |
+          set -e
+          SONIC_BUILD_RETRY_COUNT=0 make $BUILD_OPTIONS target/broadcom-sai-api-version-check
+        condition: and(succeeded(), eq(variables['GROUP_NAME'], 'broadcom'))
+        displayName: "Check Broadcom XGS and legacy-TH SAI API versions"
       - template: .azure-pipelines/check-dirty-version.yml@buildimage
       - task: ManifestGeneratorTask@0
         condition: ne(variables.SKIP_MG, 'y')
