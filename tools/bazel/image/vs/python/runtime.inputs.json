@@ -680,7 +680,7 @@
       "version": "0.12.0"
     }
   },
-  "plan_sha256": "049f37b3dd62fb010dfaec9be5b09df93ffad86d4e6d73d186af4238a2437651",
+  "plan_sha256": "fa7a1b54c6806afd22a825a5bc8cc980d7f1c3a3374879a7dee1d6b533c63017",
   "requirements_sha256": "bfd24bbdc2e68bd1e85dffd054ca134613e8ba995eed0efe85b6d141d2a14264",
   "schema_version": 1,
   "uv_version": "0.12.18"
