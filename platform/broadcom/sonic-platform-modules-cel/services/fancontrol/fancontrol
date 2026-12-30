@@ -38,6 +38,11 @@
 #
 #
 
+# A PWM can follow several sensors: FCTEMPS, MINTEMP, MAXTEMP and THYST may
+# each be a list joined with "+", as in FCFANS, with one entry per sensor
+# (THYST may be left out). In each cycle the PWM is calculated for every
+# sensor as for a single one, and the highest is written.
+
 PIDFILE="/var/run/fancontrol.pid"
 THERMAL_OVERLOAD_CONTROL_FILE="/usr/local/bin/thermal_overload_control.sh"
 
@@ -46,7 +51,8 @@ MAX=255
 
 function LoadConfig
 {
-    local fcvcount fcv
+    local fcvcount fcv k
+    local -a tlist mintl maxtl thystl
 
     echo "Loading configuration from $1 ..."
     if [ ! -r "$1" ]
@@ -113,15 +119,43 @@ function LoadConfig
         AFCMAXPWM[$fcvcount]=`echo $MAXPWM |sed -e 's/ /\n/g' |egrep "${AFCPWM[$fcvcount]}" |cut -d'=' -f2`
         [ -z "${AFCMAXPWM[$fcvcount]}" ] && AFCMAXPWM[$fcvcount]=255
         AFCTHYST[$fcvcount]=`echo $THYST |sed -e 's/ /\n/g' |egrep "${AFCPWM[$fcvcount]}" |cut -d'=' -f2`
-        [ -z "${AFCTHYST[$fcvcount]}" ] && AFCTHYST[$fcvcount]=0
 
-        # verify the validity of the settings
-        if [ "${AFCMINTEMP[$fcvcount]}" -ge "${AFCMAXTEMP[$fcvcount]}" ]
+        # one entry per sensor in each list; THYST left out is 0 for each
+        IFS=+ read -r -a tlist <<< "${AFCTEMP[$fcvcount]}"
+        IFS=+ read -r -a mintl <<< "${AFCMINTEMP[$fcvcount]}"
+        IFS=+ read -r -a maxtl <<< "${AFCMAXTEMP[$fcvcount]}"
+        if [ -z "${AFCTHYST[$fcvcount]}" ]
+        then
+            AFCTHYST[$fcvcount]=0
+            for (( k = 1; k < ${#tlist[@]}; k++ ))
+            do
+                AFCTHYST[$fcvcount]="${AFCTHYST[$fcvcount]}+0"
+            done
+        fi
+        IFS=+ read -r -a thystl <<< "${AFCTHYST[$fcvcount]}"
+        if [ ${#tlist[@]} -lt 1 ] || [ ${#mintl[@]} -ne ${#tlist[@]} ] || [ ${#maxtl[@]} -ne ${#tlist[@]} ] || [ ${#thystl[@]} -ne ${#tlist[@]} ]
         then
             echo "Error in configuration file (${AFCPWM[$fcvcount]}):" >&2
-            echo "MINTEMP must be less than MAXTEMP" >&2
+            echo "FCTEMPS, MINTEMP, MAXTEMP and THYST must list the same number of sensors" >&2
             exit 1
         fi
+
+        # verify the validity of the settings
+        for (( k = 0; k < ${#tlist[@]}; k++ ))
+        do
+            if [ -z "${tlist[$k]}" ] || ! [[ ${mintl[$k]} =~ ^-?[0-9]+$ && ${maxtl[$k]} =~ ^-?[0-9]+$ && ${thystl[$k]} =~ ^[0-9]+$ ]]
+            then
+                echo "Error in configuration file (${AFCPWM[$fcvcount]}):" >&2
+                echo "sensor $((k+1)): FCTEMPS must name a file, MINTEMP and MAXTEMP must be whole degrees and THYST at least 0" >&2
+                exit 1
+            fi
+            if [ "${mintl[$k]}" -ge "${maxtl[$k]}" ]
+            then
+                echo "Error in configuration file (${AFCPWM[$fcvcount]}):" >&2
+                echo "MINTEMP must be less than MAXTEMP" >&2
+                exit 1
+            fi
+        done
         if [ "${AFCMAXPWM[$fcvcount]}" -gt 255 ]
         then
             echo "Error in configuration file (${AFCPWM[$fcvcount]}):" >&2
@@ -236,6 +270,7 @@ function ValidateDevices()
 function CheckFiles
 {
     local outdated=0 fcvcount pwmo tsen fan
+    local -a tlist
 
     let fcvcount=0
     while (( $fcvcount < ${#AFCPWM[@]} )) # go through all pwm outputs
@@ -252,12 +287,16 @@ function CheckFiles
     let fcvcount=0
     while (( $fcvcount < ${#AFCTEMP[@]} )) # go through all temp inputs
     do
-        tsen=${AFCTEMP[$fcvcount]}
-        if [ ! -r $tsen ]
-        then
-            echo "Error: file $tsen doesn't exist" >&2
-            outdated=1
-        fi
+        # every sensor a PWM lists
+        IFS=+ read -r -a tlist <<< "${AFCTEMP[$fcvcount]}"
+        for tsen in "${tlist[@]}"
+        do
+            if [ ! -r $tsen ]
+            then
+                echo "Error: file $tsen doesn't exist" >&2
+                outdated=1
+            fi
+        done
         let fcvcount=$fcvcount+1
     done
 
@@ -456,33 +495,40 @@ function lowerBound
 # main function
 function UpdateFanSpeeds
 {
-    local fcvcount
+    local fcvcount k
     local pwmo tsens fan mint maxt minsa minso minpwm maxpwm tHyst
     local tval pwmpval fanval min_fanval one_fan one_fanval
-    local -i pwmval
+    local -i pwmval cand ramp pwmramp
+    local -a tlist mintl maxtl thystl tvals
 
     let fcvcount=0
     while (( $fcvcount < ${#AFCPWM[@]} )) # go through all pwm outputs
     do
         #hopefully shorter vars will improve readability:
         pwmo=${AFCPWM[$fcvcount]}
-        tsens=${AFCTEMP[$fcvcount]}
         fan=${AFCFAN[$fcvcount]}
-        let mint="${AFCMINTEMP[$fcvcount]}*1000"
-        let maxt="${AFCMAXTEMP[$fcvcount]}*1000"
         minsa=${AFCMINSTART[$fcvcount]}
         minso=${AFCMINSTOP[$fcvcount]}
         minpwm=${AFCMINPWM[$fcvcount]}
         maxpwm=${AFCMAXPWM[$fcvcount]}
-        let tHyst="${AFCTHYST[$fcvcount]}*1000"
+        IFS=+ read -r -a tlist <<< "${AFCTEMP[$fcvcount]}"
+        IFS=+ read -r -a mintl <<< "${AFCMINTEMP[$fcvcount]}"
+        IFS=+ read -r -a maxtl <<< "${AFCMAXTEMP[$fcvcount]}"
+        IFS=+ read -r -a thystl <<< "${AFCTHYST[$fcvcount]}"
 
         # a reading that is not a whole number is no temperature either
-        read tval < ${tsens}
-        if [ $? -ne 0 ] || ! [[ $tval =~ ^-?[0-9]+$ ]]
-        then
-            echo "Error reading temperature from $DIR/$tsens"
-            restorefans 1
-        fi
+        tvals=()
+        for (( k = 0; k < ${#tlist[@]}; k++ ))
+        do
+            tsens=${tlist[$k]}
+            read tval < ${tsens}
+            if [ $? -ne 0 ] || ! [[ $tval =~ ^-?[0-9]+$ ]]
+            then
+                echo "Error reading temperature from $DIR/$tsens"
+                restorefans 1
+            fi
+            tvals[$k]=$tval
+        done
 
         read pwmpval < ${pwmo}
         if [ $? -ne 0 ]
@@ -527,57 +573,73 @@ function UpdateFanSpeeds
         if [ "$DEBUG" != "" ]
         then
             echo "pwmo=$pwmo"
-            echo "tsens=$tsens"
+            echo "tsens=${AFCTEMP[$fcvcount]}"
             echo "fan=$fan"
-            echo "mint=$mint"
-            echo "maxt=$maxt"
+            echo "mint=${AFCMINTEMP[$fcvcount]}"
+            echo "maxt=${AFCMAXTEMP[$fcvcount]}"
             echo "minsa=$minsa"
             echo "minso=$minso"
             echo "minpwm=$minpwm"
             echo "maxpwm=$maxpwm"
-            echo "tval=$tval"
+            echo "tval=${tvals[*]}"
             echo "pwmpval=$pwmpval"
             echo "fanval=$fanval"
             echo "min_fanval=$min_fanval"
-            echo "tHyst=$tHyst"
+            echo "tHyst=${AFCTHYST[$fcvcount]}"
         fi
-        pwmval=$pwmpval
-        if (( $tval+$tHyst <= $mint ))
-            then pwmval=$minpwm # below min temp, use defined min pwm
-        elif (( $tval >= $maxt ))
-            then pwmval=$maxpwm # over max temp, use defined max pwm
-        elif (( $tval+$tHyst >= $maxt )) && (( $pwmpval == $maxpwm ))
-            then pwmval=$maxpwm
-        else
-            # calculate the new value from temperature and settings
-            # pwmval="(${tval}-${mint})*(${maxpwm}-${minso})/(${maxt}-${mint})+${minso}
-            lowerBound ${tval} ${mint} ${maxt} ${minpwm} ${maxpwm} ${tHyst}
-            lb=$lw_b
-            upperBound ${tval} ${mint} ${maxt} ${minpwm} ${maxpwm} ${tHyst}
-            ub=$up_b
 
-            if [ "$DEBUG" != "" ]
-            then
-                echo "old pwm=$pwmval lw_b=$lw_b up_b=$up_b"
-            fi
-
-            if [[ "$pwmval" -gt "$ub" ]]
-            then
-                pwmval=$ub
+        # each sensor's duty as for a lone sensor, from the PWM's last
+        # value; the highest is written
+        for (( k = 0; k < ${#tlist[@]}; k++ ))
+        do
+            tval=${tvals[$k]}
+            let mint="${mintl[$k]}*1000"
+            let maxt="${maxtl[$k]}*1000"
+            let tHyst="${thystl[$k]}*1000"
+            cand=$pwmpval
+            ramp=0
+            if (( $tval+$tHyst <= $mint ))
+                then cand=$minpwm # below min temp, use defined min pwm
+            elif (( $tval >= $maxt ))
+                then cand=$maxpwm # over max temp, use defined max pwm
+            elif (( $tval+$tHyst >= $maxt )) && (( $pwmpval == $maxpwm ))
+                then cand=$maxpwm
             else
-                if [[ "$pwmval" -lt "$lb" ]]
-                then
-                        pwmval=$lb
-                fi
-            fi
+                # calculate the new value from temperature and settings
+                lowerBound ${tval} ${mint} ${maxt} ${minpwm} ${maxpwm} ${tHyst}
+                lb=$lw_b
+                upperBound ${tval} ${mint} ${maxt} ${minpwm} ${maxpwm} ${tHyst}
+                ub=$up_b
 
-            if [ $pwmpval -eq 0 -o $min_fanval -eq 0 ]
-            then # if fan was stopped start it using a safe value
-                echo $minsa > $pwmo
-                # Sleep while still handling signals
-                sleep 1 &
-                wait
+                if [ "$DEBUG" != "" ]
+                then
+                    echo "old pwm=$cand lw_b=$lw_b up_b=$up_b"
+                fi
+
+                if [[ "$cand" -gt "$ub" ]]
+                then
+                    cand=$ub
+                else
+                    if [[ "$cand" -lt "$lb" ]]
+                    then
+                            cand=$lb
+                    fi
+                fi
+                ramp=1
             fi
+            if (( $k == 0 )) || (( $cand > $pwmval ))
+            then
+                pwmval=$cand
+                pwmramp=$ramp
+            fi
+        done
+
+        if (( $pwmramp )) && [ $pwmpval -eq 0 -o $min_fanval -eq 0 ]
+        then # if fan was stopped start it using a safe value
+            echo $minsa > $pwmo
+            # Sleep while still handling signals
+            sleep 1 &
+            wait
         fi
         echo $pwmval > $pwmo # write new value to pwm output
         if [ $? -ne 0 ]
