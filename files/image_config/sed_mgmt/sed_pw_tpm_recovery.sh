@@ -26,14 +26,14 @@ sed_pw_bank_1=
 sed_pw_bank_2=
 
 recover_bank_logic() {
-    validate_sed_pw $sed_pw_bank_1
+    validate_sed_pw "$sed_pw_bank_1"
     rc_sed_1=$?
     log_info "Validation SED TPM Bank 1 res: $rc_sed_1"
     if [ "$sed_pw_bank_1" = "$sed_pw_bank_2" ] && [ $rc_sed_1 -eq 0 ]; then
         log_info "SED TPM Banks are aligned and passed authentication"
         exit 0
     fi
-    validate_sed_pw $sed_pw_bank_2
+    validate_sed_pw "$sed_pw_bank_2"
     rc_sed_2=$?
     log_info "Validation SED TPM Bank 2 res: $rc_sed_2"
     if [ "$rc_sed_1" -ne 0 ] && [ "$rc_sed_2" -ne 0 ]; then
@@ -42,12 +42,12 @@ recover_bank_logic() {
     elif [ $rc_sed_1 -ne 0 ] && [ $rc_sed_2 -eq 0 ]; then
         log_warn "Authentication Bank 2 passed and Bank 1 failed."
         log_info "Storing PW from Bank 2 to Bank 1"
-        store_sed_pwd_in_tpm $tpm_reg $sed_pw_bank_2
+        store_sed_pwd_in_tpm "$tpm_reg" "$sed_pw_bank_2"
         log_info "Stored PW from Bank 2 to Bank 1 succeed"
     elif [ "$rc_sed_1" -eq 0 ] && [ "$rc_sed_2" -ne 0 ]; then
         log_warn "Authentication Bank 1 passed and Bank 2 failed."
         log_info "Storing PW from Bank 1 to Bank 2"
-        store_sed_pwd_in_tpm $tpm_reg_2 $sed_pw_bank_1
+        store_sed_pwd_in_tpm "$tpm_reg_2" "$sed_pw_bank_1"
         log_info "Stored PW from Bank 1 to Bank 2 succeed"
     fi
 }

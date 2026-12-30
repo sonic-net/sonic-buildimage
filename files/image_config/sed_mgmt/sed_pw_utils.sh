@@ -148,7 +148,7 @@ validate_sed_pw() {
         return 1
     fi
     log_debug "sedutil-cli --listLockingRanges <SED-PW> ${disk_name}"
-    sedutil-cli --listLockingRanges $1 "${disk_name}"
+    sedutil-cli --listLockingRanges "$1" "$disk_name"
     rc_sed=$?
     if [ $rc_sed -eq 0 ]; then
         log_info "SED listLockingRanges passed"
