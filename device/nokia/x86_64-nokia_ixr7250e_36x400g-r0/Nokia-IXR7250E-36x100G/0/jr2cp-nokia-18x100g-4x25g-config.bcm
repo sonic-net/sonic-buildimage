@@ -1516,7 +1516,6 @@ ucode_port_201.BCM8885X=CPU.16:core_1.201
 ucode_port_202.BCM8885X=CPU.24:core_1.202
 ucode_port_203.BCM8885X=CPU.32:core_1.203
 
-
 ucode_port_1.BCM8885X=CGE18:core_1.1
 ucode_port_2.BCM8885X=CGE20:core_1.2
 ucode_port_3.BCM8885X=CGE22:core_1.3
@@ -1538,6 +1537,12 @@ ucode_port_18.BCM8885X=CGE0:core_0.18
 ucode_port_19.BCM8885X=RCY0:core_0.19
 ucode_port_20.BCM8885X=RCY1:core_1.20
 ucode_port_21.BCM8885X=OLP:core_1.21
+
+#Eventor Port for SFLOW
+ucode_port_22.BCM8885X=EVENTOR:core_0.22
+tm_port_header_type_in_22.BCM8885X=INJECTED
+eventor_sbus_dma_channels.BCM8885X=1,0,1,1
+sai_eventor_port_lane_base=1000
 
 ucode_port_100.BCM8885X=RCY_MIRROR.0:core_0.100
 ucode_port_101.BCM8885X=RCY_MIRROR.1:core_0.101
