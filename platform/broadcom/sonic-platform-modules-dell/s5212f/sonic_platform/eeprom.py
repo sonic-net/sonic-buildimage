@@ -19,11 +19,21 @@ except ImportError as e:
 
 class Eeprom(eeprom_tlvinfo.TlvInfoDecoder):
 
+    @staticmethod
+    def _has_tlvinfo_header(path):
+        try:
+            with open(path, 'rb') as f:
+                return f.read(8) == b'TlvInfo\x00'
+        except OSError:
+            return False
+
     def __init__(self):
         self.eeprom_path = None
         for b in (0, 1):
             f = '/sys/bus/i2c/devices/i2c-{0}/{0}-0050/eeprom'.format(b)
-            if os.path.exists(f):
+            # Newer kernels auto-register the DDR4 SPD EEPROM (ee1004) at
+            # 0x50 on the i801 SMBus, so only accept an ONIE TlvInfo EEPROM.
+            if os.path.exists(f) and self._has_tlvinfo_header(f):
                 self.eeprom_path = f
                 break
         if self.eeprom_path is None:
