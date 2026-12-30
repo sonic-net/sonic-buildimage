@@ -9,6 +9,8 @@ ARG docker_container_name
 ## Make apt-get non-interactive
 ENV DEBIAN_FRONTEND=noninteractive
 
+RUN apt-get update
+
 {% if $2 is defined %}
 {% if $2|length %}
 
@@ -17,8 +19,6 @@ COPY \
 debs/{{ deb }}{{' '}}
 {%- endfor -%}
 debs/
-
-RUN apt-get update
 
 RUN dpkg -i \
 {% for deb in $2.split(' ') -%}

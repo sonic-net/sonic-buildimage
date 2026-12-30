@@ -37,11 +37,15 @@ result:
         for settings in ({"CONFIGURED_ARCH": "arm64"}, {"CONFIGURED_ARCH": "armhf"},
                          {"CONFIGURED_PLATFORM": "broadcom"}, {"BLDENV": "bookworm"},
                          {"BUILD_WITH_BAZEL_WHEN_AVAILABLE": "n"}, {"ENABLE_ASAN": "y"},
+                         {"INSTALL_DEBUG_TOOLS": "y"},
                          {"CROSS_BUILD_ENVIRON": "y"}, {"MULTIARCH_QEMU_ENVIRON": "y"}):
             with self.subTest(settings=settings):
                 selected, target, prerequisites, legacy, base = self.evaluate(**settings)
                 self.assertEqual((selected, target, prerequisites), ("", "", ""))
-                self.assertEqual(legacy, "swss.deb")
+                expected = ["swss.deb"]
+                if settings.get("INSTALL_DEBUG_TOOLS") == "y":
+                    expected.append("swss-dbgsym.deb")
+                self.assertEqual(legacy.split(), expected)
                 self.assertEqual(base, "docker-config-engine-trixie.gz")
 
 
