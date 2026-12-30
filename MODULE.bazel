@@ -563,13 +563,6 @@ go_deps.from_file(go_work = "@sonic_gnmi//:go.bazel.work")
 
 go_patches = use_extension("@bazel_gazelle//:extensions.bzl", "go_deps", dev_dependency = True)
 
-# The public goyang/ygot owners supply the same Go types as Management
-# Common. Keep the remaining upstream Go dependency settings unchanged.
-go_patches.gazelle_override(
-    directives = ["gazelle:proto disable_global"],
-    path = "github.com/openconfig/gnmi",
-)
-
 # These modules ship C++/proto Bazel files for their own workspace. Generate
 # their checked-in Go bindings as native Go packages for this consuming graph.
 [go_patches.gazelle_override(
@@ -577,8 +570,10 @@ go_patches.gazelle_override(
     directives = ["gazelle:proto disable_global"],
     path = path,
 ) for path in [
+    "github.com/openconfig/gnmi",
     "github.com/openconfig/gnoi",
     "github.com/openconfig/gnsi",
+    "github.com/openconfig/grpctunnel",
 ]]
 
 # These are the existing Make/vendor patches, applied to isolated dependency
