@@ -1,0 +1,4 @@
+load(":defs.bzl", "image_macro_naming_test")
+
+# Loading this package runs the assertions; no image producer is executed.
+image_macro_naming_test()

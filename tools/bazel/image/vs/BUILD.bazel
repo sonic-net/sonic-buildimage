@@ -58,6 +58,8 @@ write_file(name = "machine_conf", out = "machine.conf", content = ["machine=vs",
 # updated explicit identity input for another build; it is not a release default.
 sonic_vs_image(
     name = "sonic-vs.bin",
+    # Preserve the existing public VS intermediate labels and artifact paths.
+    legacy_names = True,
     apt_packages = APT_PACKAGES,
     source_payloads = HOST_SOURCE_PAYLOADS,
     source_metadata = HOST_SOURCE_METADATA,
