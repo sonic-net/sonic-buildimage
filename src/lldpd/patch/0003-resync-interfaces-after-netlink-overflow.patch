@@ -1,0 +1,208 @@
+From 65ea321de0e8f6f1384358ce0047d0ec69225587 Mon Sep 17 00:00:00 2001
+From: "david.zagury" <davidza@nvidia.com>
+Date: Wed, 25 Nov 2026 14:23:02 +0200
+Subject: [PATCH] netlink: resynchronize interfaces after losing notifications
+
+When the change socket overflows, the kernel drops link and address
+notifications and recvmsg() returns ENOBUFS. lldpd logged the error (or
+enlarged the receive buffer) and went on with its cached interface list.
+The dropped notifications are never recovered: an interface whose only
+RTM_NEWLINK was dropped stays unknown until it emits another
+notification, and an interface whose RTM_DELLINK was dropped is never
+removed.
+
+This happens when many interfaces are created at once, for example when
+a switch recreates several hundred ports. Interfaces that receive no
+further notification (such as admin-down ports) are then permanently
+missing from lldpcli until lldpd is restarted. A larger receive buffer
+only reduces the number of lost notifications.
+
+On ENOBUFS on the change socket, flag the caches as stale. After the
+current notification is processed, discard the messages queued on the
+change and query sockets, dump links and addresses again on the query
+socket and replace the caches. Notifications received after the drain
+are applied on top of the new caches as usual.
+
+The new caches are only installed when the dump is complete: an error
+reply from the kernel or a memory allocation failure while reading it
+now makes netlink_recv() return an error. In that case, keep the
+current caches and retry on the next notification. Startup and change
+processing ignore this return value, so their behaviour is unchanged.
+---
+ src/daemon/netlink.c | 121 +++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 121 insertions(+)
+
+diff --git a/src/daemon/netlink.c b/src/daemon/netlink.c
+index e7db1fc..c2941a6 100644
+--- a/src/daemon/netlink.c
++++ b/src/daemon/netlink.c
+@@ -41,6 +41,8 @@ struct lldpd_netlink {
+ 	int nl_socket_queries;
+ 	int nl_socket_changes;
+ 	int nl_socket_recv_size;
++	/* Set when the kernel dropped notifications on nl_socket_changes */
++	int nl_resync_needed;
+ 	/* Cache */
+ 	struct interfaces_device_list *devices;
+ 	struct interfaces_address_list *addresses;
+@@ -581,6 +583,14 @@ netlink_recv(struct lldpd *cfg, int s, struct interfaces_device_list *ifs,
+ 				goto out;
+ 			}
+ 			int rsize = cfg->g_netlink->nl_socket_recv_size;
++			if (errno == ENOBUFS &&
++			    s == cfg->g_netlink->nl_socket_changes) {
++				/* The kernel dropped notifications. They cannot be
++				 * recovered from this socket: the cache must be
++				 * rebuilt from a fresh dump, even if we manage to
++				 * enlarge the buffer below. */
++				cfg->g_netlink->nl_resync_needed = 1;
++			}
+ 			if (errno == ENOBUFS && rsize > 0 &&
+ 			    rsize < NETLINK_MAX_RECEIVE_BUFSIZE &&
+ 			    s == cfg->g_netlink->nl_socket_changes) {
+@@ -646,6 +656,22 @@ netlink_recv(struct lldpd *cfg, int s, struct interfaces_device_list *ifs,
+ 				log_debug("netlink", "received done message");
+ 				end = 1;
+ 				break;
++			case NLMSG_ERROR: {
++				/* An error reply (eg EBUSY) means the answer is
++				 * incomplete: report it so that callers relying on
++				 * a complete dump can discard the result. */
++				struct nlmsgerr *err = NLMSG_DATA(msg);
++				if (msg->nlmsg_len < NLMSG_LENGTH(sizeof(*err))) {
++					log_warnx("netlink", "truncated netlink error message");
++					ret = -1;
++				} else if (err->error != 0) {
++					log_warnx("netlink", "netlink request failed: %s",
++					    strerror(-err->error));
++					ret = -1;
++				}
++				end = 1;
++				break;
++			}
+ 			case RTM_NEWLINK:
+ 			case RTM_DELLINK:
+ 				if (!ifs) break;
+@@ -654,6 +680,7 @@ netlink_recv(struct lldpd *cfg, int s, struct interfaces_device_list *ifs,
+ 				if (ifdnew == NULL) {
+ 					log_warn("netlink",
+ 					    "not enough memory for another interface, give up what we have");
++					ret = -1;
+ 					goto end;
+ 				}
+ 				if (netlink_parse_link(msg, ifdnew) == 0) {
+@@ -708,6 +735,7 @@ netlink_recv(struct lldpd *cfg, int s, struct interfaces_device_list *ifs,
+ 				if (ifanew == NULL) {
+ 					log_warn("netlink",
+ 					    "not enough memory for another address, give what we have");
++					ret = -1;
+ 					goto end;
+ 				}
+ 				if (netlink_parse_address(msg, ifanew) == 0) {
+@@ -860,6 +888,98 @@ netlink_subscribe_changes(struct lldpd *cfg)
+ 	return netlink_connect(cfg, groups);
+ }
+ 
++/**
++ * Discard messages queued on a netlink socket.
++ *
++ * Used before a resynchronization dump: the dump supersedes notifications
++ * queued so far on the change socket (those arriving afterwards are processed
++ * as usual), and leftovers on the query socket would corrupt the new dump.
++ */
++static void
++netlink_drain(int s)
++{
++	char buf[NETLINK_BUFFER];
++	int count = 0;
++
++	/* Bound the loop so a continuous stream of events cannot starve the
++	 * event loop. Whatever is left is replayed on top of the new cache,
++	 * which is harmless: notifications are applied in order. */
++	while (count++ < 100000) {
++		if (recv(s, buf, sizeof(buf), MSG_DONTWAIT) >= 0) continue;
++		if (errno == EINTR || errno == ENOBUFS) continue;
++		break;
++	}
++}
++
++/**
++ * Rebuild interface and address caches after notifications were lost.
++ *
++ * When the change socket overflows, the kernel drops RTM_NEWLINK/RTM_DELLINK
++ * and RTM_NEWADDR/RTM_DELADDR messages. An interface whose only RTM_NEWLINK
++ * was dropped would stay unknown until it emits another notification, and
++ * an interface whose RTM_DELLINK was dropped would never be removed. Dump
++ * links and addresses again and replace the caches. On failure, keep the
++ * current caches and retry on the next notification.
++ */
++static void
++netlink_resync(struct lldpd *cfg)
++{
++	struct interfaces_device_list *ifs = NULL;
++	struct interfaces_address_list *ifaddrs = NULL;
++	int s = cfg->g_netlink->nl_socket_queries;
++#ifdef ENABLE_DOT1
++	struct interfaces_device *iff;
++#endif
++
++	cfg->g_netlink->nl_resync_needed = 0;
++	log_info("netlink",
++	    "netlink notifications were lost, resynchronize interfaces");
++
++	netlink_drain(cfg->g_netlink->nl_socket_changes);
++	/* Also flush the query socket: a previous failed attempt may have
++	 * left the remainder of a dump queued there, and a new request would
++	 * then be refused (EBUSY) while we read the stale answer. */
++	netlink_drain(s);
++
++	if ((ifaddrs = malloc(sizeof(struct interfaces_address_list))) == NULL ||
++	    (ifs = malloc(sizeof(struct interfaces_device_list))) == NULL) {
++		log_warn("netlink", "not enough memory to resynchronize");
++		goto fail;
++	}
++	TAILQ_INIT(ifaddrs);
++	TAILQ_INIT(ifs);
++
++	if (netlink_send(s, RTM_GETADDR, AF_UNSPEC, 1) == -1 ||
++	    netlink_recv(cfg, s, NULL, ifaddrs) == -1 ||
++	    netlink_send(s, RTM_GETLINK, AF_PACKET, 2) == -1 ||
++	    netlink_recv(cfg, s, ifs, NULL) == -1)
++		goto fail;
++#ifdef ENABLE_DOT1
++	TAILQ_FOREACH (iff, ifs, next) {
++		if (iff->type & IFACE_BRIDGE_T) {
++			if (netlink_send(s, RTM_GETLINK, AF_BRIDGE, 3) == -1 ||
++			    netlink_recv(cfg, s, ifs, NULL) == -1)
++				goto fail;
++			break;
++		}
++	}
++#endif
++
++	interfaces_free_devices(cfg->g_netlink->devices);
++	interfaces_free_addresses(cfg->g_netlink->addresses);
++	cfg->g_netlink->devices = ifs;
++	cfg->g_netlink->addresses = ifaddrs;
++	log_info("netlink", "interfaces resynchronized");
++	return;
++
++fail:
++	log_warnx("netlink",
++	    "unable to resynchronize interfaces, retry on next notification");
++	interfaces_free_devices(ifs);
++	interfaces_free_addresses(ifaddrs);
++	cfg->g_netlink->nl_resync_needed = 1;
++}
++
+ /**
+  * Receive changes from netlink */
+ static void
+@@ -868,6 +988,7 @@ netlink_change_cb(struct lldpd *cfg)
+ 	if (cfg->g_netlink == NULL) return;
+ 	netlink_recv(cfg, cfg->g_netlink->nl_socket_changes, cfg->g_netlink->devices,
+ 	    cfg->g_netlink->addresses);
++	if (cfg->g_netlink->nl_resync_needed) netlink_resync(cfg);
+ }
+ 
+ /**
