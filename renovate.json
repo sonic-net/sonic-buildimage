@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["local>sonic-net/sonic-pipelines//renovate/default"],
   "cloneSubmodules": true,
-  "cloneSubmodulesFilter": ["src/sonic-swss-common"],
+  "cloneSubmodulesFilter": ["src/sonic-platform-common", "src/sonic-swss-common"],
   "constraints": {
     "uv": "0.13.13"
   },

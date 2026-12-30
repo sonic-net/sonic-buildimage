@@ -7,7 +7,6 @@ HOST_GENERATED_SERVICES = [
     "serial-config.service",
     "warmboot-finalizer.service",
     "rsyslog-config.service",
-    "system-health.service",
     "logrotate-config.service",
     "interfaces-config.service",
     "copp-config.service",
