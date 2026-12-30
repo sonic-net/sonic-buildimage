@@ -12,6 +12,7 @@ import datetime
 import os
 import re
 import traceback
+import warnings
 
 from dateutil import parser
 from collections.abc import Iterable
@@ -24,6 +25,7 @@ from sonic_platform.dpm_base import (
     RebootCause,
     UNKNOWN_TIMESTAMP,
     pick_power_fault_cause,
+    timestamp_as_string,
 )
 from sonic_py_common import syslogger
 
@@ -34,6 +36,8 @@ logger = syslogger.SysLogger(SYSLOG_IDENTIFIER)
 # Nexthop's SW cold "reboot" and "Kernel Panic" are always followed by a power cycle within 3 m (plus 10 s buffer).
 SW_REBOOT_TO_POWER_CYCLE = datetime.timedelta(minutes=3, seconds=10)
 SW_REBOOT_CLOCK_SKEW = datetime.timedelta(seconds=5)
+# A SW cause is written within minutes of being stamped, and no zone is a day away from UTC.
+SW_CAUSE_MAX_STAMP_TO_WRITE = datetime.timedelta(days=1)
 
 UNKNOWN_HW_REBOOT_CAUSE = RebootCause(
     type=RebootCause.Type.HARDWARE,
@@ -212,10 +216,35 @@ def no_powerup_reboot_causes_of_first_dpm(powerups: Iterable[DpmPowerUpEntry]) -
     return next((powerup.no_powerup_reboot_causes for powerup in powerups if powerup.no_powerup_reboot_causes), [])
 
 
-def parse_timestamp(timestamp_str: str) -> datetime.datetime:
-    """Parse a timestamp string into a datetime object."""
+def parse_timestamp(timestamp_str: str, written_at: datetime.datetime | None = None) -> datetime.datetime:
+    """Parses a SW reboot-cause timestamp, the output of `date`, into a UTC datetime.
+
+    A zone dateutil can resolve (UTC, a numeric offset, the system's current zone) is
+    converted to UTC. Any other, e.g. IST read after the system came up in UTC, is
+    replaced by `written_at`, the time the cause file was written, shortly after the
+    stamp. It is used only if it is within a day of the stamp read as UTC, which
+    allows for any zone offset; otherwise the stamp is returned as UTC.
+    """
     try:
-        return parser.parse(timestamp_str)
+        with warnings.catch_warnings():
+            # dateutil warns about every zone abbreviation it cannot resolve
+            warnings.simplefilter("ignore")
+            timestamp = parser.parse(timestamp_str)
+
+        if timestamp.utcoffset() is not None:
+            return timestamp.astimezone(datetime.timezone.utc)
+
+        timestamp = timestamp.replace(tzinfo=datetime.timezone.utc)
+        if written_at is not None and abs(timestamp - written_at) <= SW_CAUSE_MAX_STAMP_TO_WRITE:
+            # whole seconds, like the stamp and the DPM clock it is compared with
+            written_at = written_at.astimezone(datetime.timezone.utc).replace(microsecond=0)
+            logger.log_notice(
+                f"Time zone of timestamp '{timestamp_str}' is not known here: "
+                f"using the time it was written, {timestamp_as_string(written_at)}"
+            )
+            return written_at
+        logger.log_warning(f"Cannot tell the time zone of timestamp '{timestamp_str}': taking it as UTC")
+        return timestamp
     except Exception as e:
         logger.log_warning(f"Failed to parse timestamp '{timestamp_str}': {e}")
         return UNKNOWN_TIMESTAMP
@@ -329,15 +358,16 @@ class RebootCauseManager:
             content = file.read().strip()
             if content.lower() == "unknown":
                 return None
+            written_at = datetime.datetime.fromtimestamp(os.fstat(file.fileno()).st_mtime, datetime.timezone.utc)
 
             # Parse the SW cause here, so we can summarize it in Nexthop's history log.
             if match := re.search(r"User issued '(.*)' command \[.*Time: (.*)\]", content):
                 # Normally, it is from one of the reboot scripts, e.g. 'reboot', 'warm-reboot'.
                 cause = match.group(1)
-                timestamp = parse_timestamp(match.group(2))
+                timestamp = parse_timestamp(match.group(2), written_at)
             elif match := re.search(r"(Kernel Panic.*) \[.*Time: (.*)\]", content):
                 cause = match.group(1)
-                timestamp = parse_timestamp(match.group(2))
+                timestamp = parse_timestamp(match.group(2), written_at)
             else:
                 cause = content
                 timestamp = UNKNOWN_TIMESTAMP
