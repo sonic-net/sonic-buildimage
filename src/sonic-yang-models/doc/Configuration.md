@@ -72,6 +72,7 @@
   * [Scheduler](#scheduler)
   * [Port QoS Map](#port-qos-map)
   * [Queue](#queue)
+  * [STP External](#stp-external)
   * [Syslog Global Configuration](#syslog-global-configuration)
   * [Syslog Servers](#syslog-servers)
   * [Sflow](#sflow)
@@ -2650,6 +2651,26 @@ of the Storage Monitoring Daemon (stormond)
 
 *   `daemon_polling_interval` - Determines how often stormond queries the disk for relevant information and posts to STATE_DB
 *   `fsstats_sync_interval`   - Determines how often key information from the STATE_DB is synced to a file on disk
+
+
+### STP External
+
+For a spanning tree daemon outside SONiC that maps VLANs to STP instances through
+`STP_VLAN_INSTANCE_TABLE` in APPL_DB. It is not for SONiC's own spanning tree (`STP`).
+
+```
+{
+    "STP_EXTERNAL": {
+        "GLOBAL": {
+            "hold": "enabled"
+        }
+    }
+}
+```
+
+*   `hold` - `enabled`: orchagent keeps each new VLAN in an STP instance in which no port forwards, until the
+    daemon maps the VLAN. A VLAN that is never mapped does not forward. `disabled` (default): a VLAN is created in
+    the default STP instance, in which its ports forward.
 
 
 ### Syslog Global Configuration

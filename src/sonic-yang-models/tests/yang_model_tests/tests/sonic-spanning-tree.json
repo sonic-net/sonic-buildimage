@@ -9,5 +9,16 @@
     "PVST_VLAN_MISSING_VLAN": {
         "desc": "An STP_VLAN row naming a VLAN that does not exist is refused.",
         "eStrKey": "LeafRef"
+    },
+    "STP_EXTERNAL_HOLD_ENABLED": {
+        "desc": "STP_EXTERNAL|GLOBAL with hold enabled is accepted."
+    },
+    "STP_EXTERNAL_HOLD_DISABLED": {
+        "desc": "STP_EXTERNAL|GLOBAL with hold disabled is accepted."
+    },
+    "STP_EXTERNAL_HOLD_INVALID": {
+        "desc": "STP_EXTERNAL|GLOBAL with any other value of hold is refused.",
+        "eStrKey": "InvalidValue",
+        "eStr": ["hold"]
     }
 }

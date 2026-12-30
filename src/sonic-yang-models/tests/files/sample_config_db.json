@@ -2636,6 +2636,11 @@
                 "priority": "32768"
             }
         },
+        "STP_EXTERNAL": {
+            "GLOBAL": {
+                "hold": "enabled"
+            }
+        },
         "STP_VLAN": {
             "Vlan100": {
                 "forward_delay": "15",
