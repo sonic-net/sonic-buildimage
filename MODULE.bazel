@@ -227,7 +227,12 @@ use_repo(gcc, "gcc_toolchains")
 
 register_toolchains("@gcc_toolchains//:all")
 
+# gawk's own module registers the raw exec-built binary, which needs the
+# Trixie glibc. The infra toolchain wraps the same binary with the sysroot's
+# loader; root registrations take precedence, so tar.bzl and rules_distroless
+# awk actions also run on older build hosts.
 register_toolchains(
+    "@sonic_build_infra//tools/build_tools:gawk_toolchain",
     "@sonic_build_infra//tools/build_tools:make_toolchain",
     "@sonic_build_infra//tools/build_tools:m4_toolchain",
     "@sonic_build_infra//tools/build_tools:pkgconfig_toolchain",

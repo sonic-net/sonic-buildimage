@@ -9,7 +9,8 @@ write_file(
 )
 
 # Translate the paths dpkg filters under Make (/etc/dpkg/dpkg.cfg.d)
-# into the format bsdtar wants them.
+# into the format bsdtar wants them. gawk runs through the sonic-build-infra
+# launcher so it loads the Trixie sysroot's libc rather than the build host's.
 genrule(
     name = "dpkg_patterns",
     srcs = [
@@ -21,12 +22,12 @@ genrule(
         "dpkg_includes.txt",
     ],
     cmd = " ".join([
-        "$(execpath @gawk//:gawk)",
+        "$(execpath @sonic_build_infra//tools/build_tools:gawk)",
         "-v excludes=$(execpath dpkg_excludes.txt)",
         "-v includes=$(execpath dpkg_includes.txt)",
         "-f $(execpath dpkg_patterns.awk)",
         "$(execpath //dockers/docker-base-trixie:dpkg_01_drop)",
     ]),
-    tools = ["@gawk"],
+    tools = ["@sonic_build_infra//tools/build_tools:gawk"],
     visibility = ["//visibility:public"],
 )
