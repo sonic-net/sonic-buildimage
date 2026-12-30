@@ -33,6 +33,74 @@ def test_contructor():
 
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
+def test_evpn_l3_neigh_down_peering_time_override(run_cmd):
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    daemon = BGPConfigDaemon()
+    table, field = 'EVPN_MH_GLOBAL', 'l3_neigh_down_peering_time'
+    registrations = {}
+    daemon.config_db.subscribe.side_effect = registrations.__setitem__
+    daemon.subscribe_all()
+    handler = registrations[table]
+    command = 'evpn mh l3-neigh-down-peering-time'
+
+    def update(data, *expected, key='default'):
+        run_cmd.reset_mock()
+        handler(table, key, data)
+        assert [call.args[1][-1].rstrip() for call in run_cmd.call_args_list] == list(expected)
+
+    run_cmd.return_value = False
+    update({field: '45'}, f'{command} 45')
+    run_cmd.return_value = True
+    update({field: '45'}, f'{command} 45')
+    assert sum(call.args[0] == table for call in daemon.config_db.subscribe.call_args_list) == 1
+
+    for value in ('0', '86401', '1.5', '45\nexit', True, '４５'):
+        update({field: value})
+    update({field: '0045'})
+    update({field: '86400'}, f'{command} 86400')
+    update({field: 1}, f'{command} 1')
+    update({field: '45\nexit', 'neigh_holdtime': '600'}, 'evpn mh neigh-holdtime 600')
+    update({field: '1', 'neigh_holdtime': '600'})
+    update({'neigh_holdtime': '600'}, f'no {command}')
+    update({field: '45'}, key='other')
+    update({field: '120', 'neigh_holdtime': '600'}, f'{command} 120')
+    update(None, 'no evpn mh neigh-holdtime 600', f'no {command}')
+
+
+@pytest.mark.parametrize('use_template, value, expected', [
+    ('false', '0045', ['evpn mh neigh-holdtime 600', 'evpn mh l3-neigh-down-peering-time 45']),
+    ('false', '45\nexit', ['evpn mh neigh-holdtime 600']),
+    ('true', '0045', []),
+    ('true', '45\nexit', []),
+])
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command', return_value=True)
+def test_evpn_l3_neigh_down_peering_time_replay(run_cmd, use_template, value, expected):
+    from frrcfgd.frrcfgd import BGPConfigDaemon, ExtConfigDBConnector
+    table, field = 'EVPN_MH_GLOBAL', 'l3_neigh_down_peering_time'
+    row = {field: value, 'neigh_holdtime': '600'}
+    cache_key = ExtConfigDBConnector.get_table_key(table, 'default')
+    db = MagicMock()
+    db.get_entry.return_value = {
+        'docker_routing_config_mode': 'unified',
+        'use_template_render_for_restore': use_template,
+    }
+    db.get_table.side_effect = lambda name: {'default': row.copy()} if name == table else {}
+    db.get_table_data.return_value = {cache_key: row.copy()}
+    db.serialize_key.side_effect = lambda key: key
+
+    with patch('frrcfgd.frrcfgd.ExtConfigDBConnector', return_value=db) as connector:
+        connector.get_table_key.return_value = cache_key
+        daemon = BGPConfigDaemon()
+        assert [call.args[1][-1].rstrip() for call in run_cmd.call_args_list] == expected
+        run_cmd.reset_mock()
+        daemon.bgp_table_handler_common(table, 'default', {'neigh_holdtime': '600'})
+        expected_remove = ['no evpn mh l3-neigh-down-peering-time'] if value == '0045' else []
+        assert [call.args[1][-1].rstrip() for call in run_cmd.call_args_list] == expected_remove
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
 def test_bgp_key_and_asn_validation(run_cmd):
     from frrcfgd.frrcfgd import BGPConfigDaemon
     daemon = BGPConfigDaemon()

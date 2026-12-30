@@ -2044,9 +2044,12 @@ class BGPConfigDaemon:
                                ('import-rts',                                  '{no:no-prefix}route-target import {}', hdl_import_list),
                                ('export-rts',                                  '{no:no-prefix}route-target export {}', hdl_export_list)]
 
+    EVPN_MH_DOWN_PEERING_TIME = 'l3_neigh_down_peering_time'
     evpn_mh_global_key_map = [('startup_delay',  '{no:no-prefix}evpn mh startup-delay {}'),
                               ('mac_holdtime',   '{no:no-prefix}evpn mh mac-holdtime {}'),
-                              ('neigh_holdtime', '{no:no-prefix}evpn mh neigh-holdtime {}')]
+                              ('neigh_holdtime', '{no:no-prefix}evpn mh neigh-holdtime {}'),
+                              (EVPN_MH_DOWN_PEERING_TIME,
+                               '{no:no-prefix}evpn mh l3-neigh-down-peering-time {:enable-only}')]
 
     ospfv2_global_key_map = [('enable',                        '{no:no-prefix}'),
                              ('auto-cost-reference-bandwidth', '{no:no-prefix}auto-cost reference-bandwidth {}'),
@@ -2337,6 +2340,8 @@ class BGPConfigDaemon:
         return True
 
     def __validate_bgp_table_input(self, table, key, data):
+        if table == 'EVPN_MH_GLOBAL' and key != 'default':
+            return None
         self.__normalize_bgp_table_data(table, data)
         if self.__vrf_based_table(table):
             key = self.__normalize_bgp_table_key(table, key)
@@ -2646,6 +2651,14 @@ class BGPConfigDaemon:
                 self.evpn_es_pc_mac[ifname] = pc_entry.get('system_mac', '').lower()
         # True only while CONFIG_DB is replayed into FRR, which may already hold that config.
         self._replaying = self.config_mode == "unified" and self.use_template_render_for_restore == 'false'
+        timer_field = self.EVPN_MH_DOWN_PEERING_TIME
+        cache_key = ExtConfigDBConnector.get_table_key('EVPN_MH_GLOBAL', 'default')
+        evpn_mh_cache = self.table_data_cache.get(cache_key, {})
+        if timer_field in evpn_mh_cache:
+            # The template only renders valid values. Replay caches the timer after Zebra accepts it.
+            seconds = self.__normalize_evpn_mh_down_peering_time(evpn_mh_cache.pop(timer_field))
+            if seconds is not None and not self._replaying:
+                evpn_mh_cache[timer_field] = seconds
         if self._replaying:
             for table, _ in self.table_handler_list:
                 table_list = self.config_db.get_table(table)
@@ -2688,6 +2701,16 @@ class BGPConfigDaemon:
     @staticmethod
     def __run_command(table, command, daemons = None):
         return g_run_command(table, command, True, daemons)
+
+    @staticmethod
+    def __normalize_evpn_mh_down_peering_time(value):
+        if type(value) is int and 1 <= value <= 86400:
+            return str(value)
+        if isinstance(value, str):
+            seconds = value.lstrip('0')
+            if re.fullmatch(r'[0-9]{1,5}', seconds) and int(seconds) <= 86400:
+                return seconds
+        return None
 
     def metadata_handler(self, table, key, data):
         if key != 'localhost':
@@ -3456,6 +3479,19 @@ class BGPConfigDaemon:
                 else:
                     data['route-target-type'].status = CachedDataWithOp.STAT_SUCC
             elif table == 'EVPN_MH_GLOBAL':
+                field = self.EVPN_MH_DOWN_PEERING_TIME
+                timer = data.get(field)
+                if timer is not None and timer.op in (CachedDataWithOp.OP_ADD, CachedDataWithOp.OP_UPDATE):
+                    seconds = self.__normalize_evpn_mh_down_peering_time(timer.data)
+                    if seconds is None:
+                        syslog.syslog(syslog.LOG_ERR, 'invalid L3 neighbor down-peering time')
+                        data.pop(field)
+                    else:
+                        timer.data = seconds
+                        cache_key = ExtConfigDBConnector.get_table_key(table, prefix)
+                        if (timer.op == CachedDataWithOp.OP_UPDATE and
+                                seconds == self.table_data_cache.get(cache_key, {}).get(field)):
+                            timer.op = CachedDataWithOp.OP_NONE
                 cmd_prefix = ['configure terminal']
                 if not key_map.run_command(self, table, data, cmd_prefix):
                     syslog.syslog(syslog.LOG_ERR, 'failed running EVPN MH global config command')
