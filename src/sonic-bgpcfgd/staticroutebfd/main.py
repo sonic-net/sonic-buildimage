@@ -267,6 +267,14 @@ class StaticRouteBfd(object):
         for k in del_list:
             self.local_db[LOCAL_BFD_PENDING_TABLE].pop(k)
 
+    def remove_bfd_pending(self, bfd_key):
+        """Cancel the postponed creation of BFD session bfd_key; call it when no static route uses its next hop."""
+        del_list = [k for k, v in self.local_db[LOCAL_BFD_PENDING_TABLE].items() if len(v) == 3 and v[2] == bfd_key]
+        for k in del_list:
+            log_notice("bfd_pending: no static route uses %s, remove pending bfd session on interface: %s"
+                       % (bfd_key, self.local_db[LOCAL_BFD_PENDING_TABLE][k][0]))
+            self.local_db[LOCAL_BFD_PENDING_TABLE].pop(k)
+
     def strip_table_name(self, key, splitter):
         return key.split(splitter, 1)[1]
 
@@ -492,6 +500,7 @@ class StaticRouteBfd(object):
                     self.remove_from_nh_table_entry(nh_key, route_cfg_key)
                     if len(self.get_local_db(LOCAL_NEXTHOP_TABLE, nh_key)) == 0:
                         bfd_key = nh_vrf + ":default:" + nh_ip
+                        self.remove_bfd_pending(bfd_key)
                         self.remove_from_local_db(LOCAL_BFD_TABLE, bfd_key)
                         self.del_bfd_session_from_appl_db(bfd_key)
 
@@ -566,6 +575,7 @@ class StaticRouteBfd(object):
 
                 if len(self.get_local_db(LOCAL_NEXTHOP_TABLE, nh_key)) == 0:
                     bfd_key = nh_vrf + ":default:" + nh_ip
+                    self.remove_bfd_pending(bfd_key)
                     self.remove_from_local_db(LOCAL_BFD_TABLE, bfd_key)
                     self.del_bfd_session_from_appl_db(bfd_key)
 
