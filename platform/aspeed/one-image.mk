@@ -9,7 +9,7 @@ $(SONIC_ONE_IMAGE)_IMAGE_TYPE = onie
 # Aspeed BMC is a minimal embedded platform - only include essential components
 DISABLED_PACKAGES_LOCAL = $(DOCKER_DHCP_RELAY) $(DOCKER_SFLOW) $(DOCKER_MGMT_FRAMEWORK) \
                           $(DOCKER_NAT) $(DOCKER_TEAMD) $(DOCKER_ROUTER_ADVERTISER) \
-                          $(DOCKER_MUX) $(DOCKER_MACSEC) \
+                          $(DOCKER_MUX) $(DOCKER_MACSEC) $(DOCKER_PAC) \
                           $(DOCKER_EVENTD) $(DOCKER_DASH_HA) $(DOCKER_STP) \
                           $(DOCKER_RESTAPI)
 
