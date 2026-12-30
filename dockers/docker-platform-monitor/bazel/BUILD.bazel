@@ -47,6 +47,7 @@ _SOURCE_NAMES = [
     "sonic-xcvrd",
     "sonic-ycabled",
     "sonic-chassisd",
+    "sonic-provisiond",
     "sonic-stormond",
     "sonic-bmcctld",
 ]
