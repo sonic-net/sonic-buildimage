@@ -2,6 +2,14 @@
     "SRV6_VALID": {
         "desc": "Valid config"
     },
+    "SRV6_MY_SID_UDT4_UDT6_VALID": {
+        "desc": "Valid config with actions uDT4 and uDT6, decapsulating into a VRF and into the default VRF"
+    },
+    "SRV6_MY_SID_UNKNOWN_ACTION": {
+        "desc": "A SID configured with an action that is not a supported uSID behavior",
+        "eStrKey" : "InvalidValue",
+        "eStr": ["action"]
+    },
     "SRV6_MY_LOCATOR_INVALID_FUNC_LEN": {
         "desc": "A locator configured with invalid func_len",
         "eStrKey" : "Must"

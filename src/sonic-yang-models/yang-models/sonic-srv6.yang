@@ -115,11 +115,13 @@ module sonic-srv6 {
                 }
 
                 leaf action {
-                    description "SRv6 endpoint behavior (uN for prefix SID, uA for adjacency SID, uDT46 for decap with VRF lookup).";
+                    description "SRv6 endpoint behavior (uN for prefix SID, uA for adjacency SID, uDT46/uDT4/uDT6 for decap with IPv4+IPv6/IPv4/IPv6 lookup in decap_vrf).";
                     type enumeration {
                         enum uN;
                         enum uA;
                         enum uDT46;
+                        enum uDT4;
+                        enum uDT6;
                     }
                 }
 

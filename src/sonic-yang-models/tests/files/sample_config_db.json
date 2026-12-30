@@ -3381,6 +3381,14 @@
             "loc1|fcbb:bbbb:1::/48": {
                 "action": "uN",
                 "decap_dscp_mode": "pipe"
+            },
+            "loc1|fcbb:bbbb:1:f2::/64": {
+                "action": "uDT4",
+                "decap_vrf": "Vrf_blue"
+            },
+            "loc1|fcbb:bbbb:1:f3::/64": {
+                "action": "uDT6",
+                "decap_vrf": "Vrf_blue"
             }
         },
         "PREFIX_LIST": {
