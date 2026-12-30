@@ -17,12 +17,25 @@ exports_files([
     "lm-sensors.sh",
     "docker-pmon.supervisord.conf.j2",
     "docker_init.j2",
+    "pmon_daemon_select.py",
     "critical_processes",
     "etc/rsyslog.conf",
     "ssd_tools/iSmart",
     "ssd_tools/SmartCmd",
     "base_image_files/cmd_wrapper",
 ])
+
+# Rendered and run by src/sonic-config-engine/tests/test_pmon_daemon_select.py.
+filegroup(
+    name = "config_engine_test_data",
+    testonly = True,
+    srcs = [
+        "docker-pmon.supervisord.conf.j2",
+        "docker_init.j2",
+        "pmon_daemon_select.py",
+    ],
+    visibility = ["//dockers:__pkg__"],
+)
 
 _COMPATIBLE = [
     "@platforms//os:linux",

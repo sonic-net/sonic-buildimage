@@ -13,6 +13,7 @@ filegroup(
         "//dockers/docker-orchagent:ipinip.json.j2",
         "//dockers/docker-orchagent:ports.json.j2",
         "//dockers/docker-orchagent:switch.json.j2",
+        "//dockers/docker-platform-monitor:config_engine_test_data",
         "//dockers/docker-router-advertiser:docker-router-advertiser.supervisord.conf.j2",
         "//dockers/docker-router-advertiser:radvd.conf.j2",
         "//dockers/docker-router-advertiser:wait_for_link.sh.j2",
