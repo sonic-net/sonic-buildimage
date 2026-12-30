@@ -1,0 +1,17 @@
+{
+    "loopback0_ipv4": "10.10.10.10/32",
+    "bgp_asn": "65100",
+    "bgp_session": {
+        "asn": "65200",
+        "name": "remote_peer",
+        "address_family": "evpn",
+        "local_addr": "10.20.20.20"
+    },
+    "constants": {
+        "bgp": {
+            "allow_list": {
+                "enabled": false
+            }
+        }
+    }
+}
