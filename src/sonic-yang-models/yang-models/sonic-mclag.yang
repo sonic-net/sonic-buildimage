@@ -28,6 +28,17 @@ module sonic-mclag {
     description
         "SONIC MCLAG";
 
+    revision 2026-12-19 {
+        description
+            "MCLAG_DOMAIN session_timeout defaults to 15, the value iccpd uses
+             (HEARTBEAT_TIMEOUT_SEC), instead of 30. A row with keepalive_interval
+             6 to 10 and no session_timeout, accepted before, now fails the
+             (keepalive_interval * 3) <= session_timeout check, so config reload
+             without -f refuses a saved config with such a row. Fix it by setting
+             session_timeout to at least 3 times keepalive_interval; config mclag
+             session-timeout also wants a multiple of it.";
+    }
+
     revision 2026-11-19 {
         description
             "MCLAG_UNIQUE_IP if_name names its VLAN by leafref to VLAN, so a row cannot name a
