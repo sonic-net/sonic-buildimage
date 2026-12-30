@@ -5,7 +5,7 @@
                 "POLICIES":{
                     "authentication_retries": "6",
                     "login_timeout": "120",
-                    "ports": "22",
+                    "ports": [ "22" ],
                     "inactivity_timeout": "15",
                     "max_sessions": "0",
                     "permit_root_login": "no",
@@ -23,7 +23,16 @@
                 "POLICIES":{
                     "authentication_retries": "16",
                     "login_timeout": "140",
-                    "ports": "22,222"
+                    "ports": [ "22", "222" ]
+                }
+            }
+        }
+    },
+    "SSH_SERVER_VALID_PORTS_MAX": {
+        "sonic-ssh-server:sonic-ssh-server": {
+            "sonic-ssh-server:SSH_SERVER": {
+                "POLICIES":{
+                    "ports": [ "22", "65535" ]
                 }
             }
         }
@@ -86,7 +95,7 @@
         "sonic-ssh-server:sonic-ssh-server": {
             "sonic-ssh-server:SSH_SERVER": {
                 "POLICIES":{
-                    "ports": "port22"
+                    "ports": [ "port22" ]
                 }
             }
         }
@@ -95,7 +104,34 @@
         "sonic-ssh-server:sonic-ssh-server": {
             "sonic-ssh-server:SSH_SERVER": {
                 "POLICIES":{
-                    "ports": "22.222"
+                    "ports": [ "22.222" ]
+                }
+            }
+        }
+    },
+    "SSH_SERVER_INVALID_PORTS_3": {
+        "sonic-ssh-server:sonic-ssh-server": {
+            "sonic-ssh-server:SSH_SERVER": {
+                "POLICIES":{
+                    "ports": [ "65536" ]
+                }
+            }
+        }
+    },
+    "SSH_SERVER_INVALID_PORTS_4": {
+        "sonic-ssh-server:sonic-ssh-server": {
+            "sonic-ssh-server:SSH_SERVER": {
+                "POLICIES":{
+                    "ports": [ "22", "65536" ]
+                }
+            }
+        }
+    },
+    "SSH_SERVER_INVALID_PORTS_5": {
+        "sonic-ssh-server:sonic-ssh-server": {
+            "sonic-ssh-server:SSH_SERVER": {
+                "POLICIES":{
+                    "ports": [ "0" ]
                 }
             }
         }
@@ -203,7 +239,7 @@
         "sonic-ssh-server:sonic-ssh-server": {
             "sonic-ssh-server:SSH_SERVER": {
                 "POLICIES":{
-                    "ports": "22"
+                    "ports": [ "22" ]
                 }
             }
         }

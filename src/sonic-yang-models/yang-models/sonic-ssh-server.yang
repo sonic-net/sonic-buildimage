@@ -11,6 +11,11 @@ module sonic-ssh-server {
 
     description "SSH server daemon configuration YANG module for SONiC OS.";
 
+    revision 2026-12-24 {
+        description
+            "Model ports as a leaf-list of TCP port numbers 1..65535";
+    }
+
     revision 2026-08-31 {
         description
             "Introduce listen_addresses option";
@@ -45,11 +50,12 @@ module sonic-ssh-server {
                         range 1..600;
                     }
                 }
-                leaf ports {
-                    description "Comma-separated list of TCP port numbers the SSH daemon listens on.";
+                leaf-list ports {
+                    description "TCP port numbers the SSH daemon listens on.";
+                    ordered-by user;
                     default "22";
-                    type string {
-                        pattern '([1-9]|[1-9]\d{1,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-6])(,([1-9]|[1-9]\d{1,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-6]))*' {
+                    type inet:port-number {
+                        range "1..65535" {
                             error-message "Invalid port numbers value";
                             error-app-tag ssh-server-ports-invalid-value;
                         }
