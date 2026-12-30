@@ -4,7 +4,7 @@ load("@sonic_build_infra//python:site_packages.bzl", "site_packages")
 
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["setup.py"])
+exports_files(["install-requirements.txt", "setup.py"])
 
 py_library(
     name = "containercfgd",
@@ -34,8 +34,6 @@ _SOURCE_LICENSE = "Apache 2.0"
 
 _SOURCE_PYTHON_TAG = "py3"
 
-_SOURCE_REQUIRES = ["sonic_py_common"]
-
 _SOURCE_SUMMARY = "SONiC container config daemon package"
 
 _SOURCE_VERSION = "1.0"
@@ -46,7 +44,7 @@ py_wheel(
     entry_points = _SOURCE_ENTRY_POINTS,
     license = _SOURCE_LICENSE,
     python_tag = _SOURCE_PYTHON_TAG,
-    requires = _SOURCE_REQUIRES,
+    requires_file = "install-requirements.txt",
     strip_path_prefixes = ["src/sonic-containercfgd/"],
     summary = _SOURCE_SUMMARY,
     version = _SOURCE_VERSION,
@@ -67,6 +65,7 @@ filegroup(
     ) + [
         "pytest.ini",
         "setup.cfg",
+        "install-requirements.txt",
         "setup.py",
     ],
 )
@@ -104,7 +103,7 @@ site_packages(
     maintainer_email = "junchaow@nvidia.com",
     python_tag = _SOURCE_PYTHON_TAG,
     regular_file_mode = "0644",
-    requires = _SOURCE_REQUIRES,
+    requires_file = "install-requirements.txt",
     scripts = "/usr/local/bin",
     site_packages = "/usr/local/lib/python3.13/dist-packages",
     summary = _SOURCE_SUMMARY,

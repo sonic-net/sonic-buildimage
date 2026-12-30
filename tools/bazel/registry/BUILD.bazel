@@ -18,4 +18,5 @@ py_test(
 exports_files([
     "elf-runtime-cache-links.patch",
     "obi-store-demo-brotli.patch",
+    "site-packages-requires-file.patch",
 ])

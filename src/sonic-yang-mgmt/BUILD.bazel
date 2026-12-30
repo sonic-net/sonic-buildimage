@@ -7,6 +7,7 @@ load("@sonic_build_infra//python:site_packages.bzl", "site_packages")
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
+    "install-requirements.txt",
     "setup.py",
     "requirements.in",
     "requirements_lock.txt",
@@ -62,13 +63,6 @@ _SOURCE_LICENSE = "GNU General Public License v3"
 
 _SOURCE_PYTHON_REQUIRES = ">=2.7, !=3.0.*, !=3.1.*, !=3.2.*, !=3.3.*, !=3.4.*"
 
-_SOURCE_REQUIRES = [
-    "ijson>=3.2.3",
-    "jsonpointer>=1.9",
-    "jsondiff>=1.2.0",
-    "tabulate==0.9.0",
-]
-
 _SOURCE_SUMMARY = "Package contains Python Library for YANG for sonic."
 
 _SOURCE_VERSION = "1.0"
@@ -84,7 +78,7 @@ py_wheel(
     license = _SOURCE_LICENSE,
     python_requires = _SOURCE_PYTHON_REQUIRES,
     python_tag = "py3",
-    requires = _SOURCE_REQUIRES,
+    requires_file = "install-requirements.txt",
     strip_path_prefixes = ["src/sonic-yang-mgmt/"],
     summary = _SOURCE_SUMMARY,
     version = _SOURCE_VERSION,
@@ -102,6 +96,7 @@ filegroup(
     ) + [
         "README.rst",
         "setup.cfg",
+        "install-requirements.txt",
         "setup.py",
         "sonic-cfg-help",
     ],
@@ -142,7 +137,7 @@ site_packages(
     normalize_scripts = True,
     python_requires = _SOURCE_PYTHON_REQUIRES,
     regular_file_mode = "0644",
-    requires = _SOURCE_REQUIRES,
+    requires_file = "install-requirements.txt",
     scripts = "/usr/local/bin",
     site_packages = "/usr/local/lib/python3.13/dist-packages",
     summary = _SOURCE_SUMMARY,

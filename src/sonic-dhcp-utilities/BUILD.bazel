@@ -8,6 +8,7 @@ load("//tools/bazel/tests:runtime.bzl", "common_runtime_test")
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
+    "install-requirements.txt",
     "setup.py",
     "requirements.in",
     "requirements_lock.txt",
@@ -47,10 +48,7 @@ py_wheel(
     ]},
     homepage = "https://github.com/Azure/sonic-buildimage",
     python_tag = "py3",
-    requires = [
-        "psutil",
-        "freezegun",
-    ],
+    requires_file = "install-requirements.txt",
     strip_path_prefixes = ["src/sonic-dhcp-utilities/"],
     summary = "Module of SONiC built-in dhcp_utilities",
     version = "1.0",
@@ -79,6 +77,7 @@ filegroup(
         ],
     ) + [
         "setup.cfg",
+        "install-requirements.txt",
         "setup.py",
     ],
 )
@@ -88,6 +87,7 @@ py_binary(
     testonly = True,
     srcs = ["//tools/bazel/tests:integration/component_pytest_runner.py"],
     data = [
+        ":install-requirements.txt",
         ":setup.py",
         ":test_sources",
         "//dockers:docker-dhcp-server/kea-dhcp4.conf.j2",
@@ -108,7 +108,7 @@ common_runtime_test(
     size = "large",
     env = {"PYTEST_ADDOPTS": "-p pytest_cov --cov=dhcp_utilities --cov-fail-under=80"},
     binary = ":upstream_test_runner",
-    data = [":setup.py"],
+    data = [":install-requirements.txt", ":setup.py"],
     runtime = "@sonic_swss_common//tools/bazel/runtime:python_test_runtime",
     target_compatible_with = ["@platforms//cpu:x86_64"],
     test_args = ["--component-setup=$(rootpath :setup.py)"],
@@ -119,6 +119,7 @@ py_binary(
     testonly = True,
     srcs = ["tests/bazel_installed_wheel_probe.py"],
     data = [
+        ":install-requirements.txt",
         ":setup.py",
         "//tools/bazel/tests:sonic_dhcp_utilities_test_wheel",
         ":wheel_payload",
@@ -138,6 +139,7 @@ common_runtime_test(
     binary = ":installed_wheel_probe",
     runtime = "@sonic_swss_common//tools/bazel/runtime:python_test_runtime",
     data = [
+        ":install-requirements.txt",
         ":setup.py",
         "//tools/bazel/tests:sonic_dhcp_utilities_test_wheel",
     ],

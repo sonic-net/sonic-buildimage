@@ -1,1 +1,2 @@
 recursive-include tests *.j2 *.yml *.xml *.json
+include install-requirements.txt

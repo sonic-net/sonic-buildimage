@@ -175,6 +175,12 @@
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["uv"],
       "groupName": null
+    },
+    {
+      "description": "A Python package's runtime requirements are in its install-requirements.txt, which setup.py and BUILD.bazel both read. Widen a range there, as the preset does for setup.py, so protobuf>=5.29.6,<8 becomes >=5.29.6,<9 and keeps the versions the images install today, instead of >=8.0.0,<9",
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["**/install-requirements.txt"],
+      "rangeStrategy": "widen"
     }
   ]
 }

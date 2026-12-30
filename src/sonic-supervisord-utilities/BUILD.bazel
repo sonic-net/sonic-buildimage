@@ -5,6 +5,7 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "requirements.in",
+    "install-requirements.txt",
     "setup.py",
 ])
 
@@ -23,11 +24,6 @@ _SOURCE_LICENSE = "Apache 2.0"
 
 _SOURCE_PYTHON_TAG = "py3"
 
-_SOURCE_REQUIRES = [
-    "supervisor",
-    "sonic-py-common",
-]
-
 _SOURCE_SUMMARY = "SONiC supervisord utilities"
 
 _SOURCE_VERSION = "1.0"
@@ -38,7 +34,7 @@ py_wheel(
     distribution = _SOURCE_DISTRIBUTION,
     license = _SOURCE_LICENSE,
     python_tag = _SOURCE_PYTHON_TAG,
-    requires = _SOURCE_REQUIRES,
+    requires_file = "install-requirements.txt",
     summary = _SOURCE_SUMMARY,
     version = _SOURCE_VERSION,
 )
@@ -56,6 +52,7 @@ filegroup(
         ],
     ) + [
         "pytest.ini",
+        "install-requirements.txt",
         "setup.py",
     ],
 )
@@ -89,7 +86,7 @@ site_packages(
     normalize_scripts = True,
     python_tag = _SOURCE_PYTHON_TAG,
     regular_file_mode = "0644",
-    requires = _SOURCE_REQUIRES,
+    requires_file = "install-requirements.txt",
     scripts = "/usr/local/bin",
     site_packages = "/usr/local/lib/python3.13/dist-packages",
     summary = _SOURCE_SUMMARY,

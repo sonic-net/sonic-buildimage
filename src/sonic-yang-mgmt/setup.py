@@ -1,8 +1,15 @@
+import os
+
 from setuptools import setup, find_packages
 
 # read me
 with open('README.rst') as readme_file:
     readme = readme_file.read()
+
+# Runtime dependencies, one per line; BUILD.bazel reads the same file
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install-requirements.txt')) as f:
+    lines = [line.strip() for line in f]
+dependencies = [d for d in lines if d and not d.startswith('#')]
 
 setup(
     author="lnos-coders",
@@ -27,12 +34,7 @@ setup(
     scripts = [
         'sonic-cfg-help',
     ],
-    install_requires = [
-        'ijson>=3.2.3',
-        'jsonpointer>=1.9',
-        'jsondiff>=1.2.0',
-        'tabulate==0.9.0'
-    ],
+    install_requires = dependencies,
     tests_require = [
         'pytest>3',
         'ijson>=3.2.3',
