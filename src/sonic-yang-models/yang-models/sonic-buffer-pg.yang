@@ -65,6 +65,10 @@ module sonic-buffer-pg {
                             pattern "NULL";
                         }
                     }
+                    must "not(/bpf:sonic-buffer-profile/bpf:BUFFER_PROFILE/bpf:BUFFER_PROFILE_LIST[bpf:name=current()]/bpf:packet_discard_action = 'trim')" {
+                        error-message "Trimming eligible buffer profile cannot be used by a priority group";
+                        error-app-tag pg-profile-trim-eligible;
+                    }
                     description "Buffer Profile associated with Priority Group number for a port";
                 }
 

@@ -47,6 +47,10 @@ module sonic-buffer-port-ingress-profile-list {
                     type leafref {
                         path "/bpf:sonic-buffer-profile/bpf:BUFFER_PROFILE/bpf:BUFFER_PROFILE_LIST/bpf:name";
                     }
+                    must "not(/bpf:sonic-buffer-profile/bpf:BUFFER_PROFILE/bpf:BUFFER_PROFILE_LIST[bpf:name=current()]/bpf:packet_discard_action = 'trim')" {
+                        error-message "Trimming eligible buffer profile cannot be used in an ingress buffer profile list";
+                        error-app-tag ingress-profile-trim-eligible;
+                    }
                     ordered-by user;
                     description "Ordered list of ingress buffer profile names applied to this port.";
                 }
