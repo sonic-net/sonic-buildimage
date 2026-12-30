@@ -429,6 +429,27 @@ class TestJ2Files(TestCase):
             finally:
                 os.remove(config_db_json)
 
+    def test_interfaces_without_gateway(self):
+        interfaces_template = os.path.join(self.test_dir, '..', '..', '..', 'files', 'image_config', 'interfaces', 'interfaces.j2')
+        config_db_json = self.write_config_db_json({
+            'MGMT_INTERFACE': {
+                'eth0|10.0.0.100/24': {},
+                'eth0|2001:db8::100/64': {'gwaddr': '2001:db8::1'},
+            },
+        })
+        try:
+            output = self.run_script(['-j', config_db_json, '-t', interfaces_template])
+        finally:
+            os.remove(config_db_json)
+
+        self.assertIn('address 10.0.0.100', output)
+        self.assertIn('up ip -4 route add 10.0.0.0/24 dev eth0 table default', output)
+        self.assertIn('up ip -4 rule add pref 32765 from 10.0.0.100/32 table default', output)
+        self.assertNotIn('ip -4 route add default', output)
+        self.assertNotIn('ip -4 route delete default', output)
+        self.assertIn('up ip -6 route add default via 2001:db8::1 dev eth0 table default metric 201', output)
+        self.assertIn('pre-down ip -6 route delete default via 2001:db8::1 dev eth0 table default', output)
+
     def test_interfaces_config_db_clear_forced_routes(self):
         interfaces_template = os.path.join(self.test_dir, '..', '..', '..', 'files', 'image_config', 'interfaces', 'interfaces.j2')
         db_runner = """
@@ -685,9 +706,10 @@ assert config == original, 'Rendering mutated the ConfigDB input'
         self.assert_interfaces_config_rejected(
             {'MGMT_INTERFACE': {'eth0|10.0.0.100/24|extra': {'gwaddr': '10.0.0.1'}}},
             'Invalid management interface key')
-        self.assert_interfaces_config_rejected(
-            {'MGMT_INTERFACE': {'eth0|10.0.0.100/24': {}}},
-            'Invalid IP address')
+        for gateway in [None, '']:
+            self.assert_interfaces_config_rejected(
+                {'MGMT_INTERFACE': {'eth0|10.0.0.100/24': {'gwaddr': gateway}}},
+                'Invalid IP address')
         self.assert_interfaces_config_rejected(
             {'MGMT_INTERFACE': {'eth0|2001:db8::100/64': {'gwaddr': '10.0.0.1'}}},
             'IP address and prefix families do not match')

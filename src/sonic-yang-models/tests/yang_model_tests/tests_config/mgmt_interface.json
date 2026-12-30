@@ -32,6 +32,31 @@
             }
         }
     },
+    "MGMT_INTERFACE_WITHOUT_GW": {
+        "sonic-mgmt_port:sonic-mgmt_port": {
+            "sonic-mgmt_port:MGMT_PORT": {
+                "MGMT_PORT_LIST": [
+                    {
+                        "name": "eth0"
+                    }
+                ]
+            }
+        },
+        "sonic-mgmt_interface:sonic-mgmt_interface": {
+            "sonic-mgmt_interface:MGMT_INTERFACE": {
+                "MGMT_INTERFACE_LIST": [
+                    {
+                        "name": "eth0",
+                        "ip_prefix": "10.11.12.13/16"
+                    },
+                    {
+                        "name": "eth0",
+                        "ip_prefix": "2001:aa:aa::aa/64"
+                    }
+                ]
+            }
+        }
+    },
     "MGMT_INTERFACE_WITH_NON_EXIST_PORT": {
         "sonic-mgmt_interface:sonic-mgmt_interface": {
             "sonic-mgmt_interface:MGMT_INTERFACE": {
