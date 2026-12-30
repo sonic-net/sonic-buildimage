@@ -567,7 +567,8 @@ EVPN for BGP is configured in the `l2vpn_evpn` row of **BGP_GLOBALS_AF** and in 
 
 `l2vpn_evpn` attributes of **BGP_GLOBALS_AF** (key `vrf_name|l2vpn_evpn`):
  * `advertise-all-vni`: enable EVPN for all local VNIs. Only one VRF can have it set to `true`.
- * `advertise-svi-ip`, `advertise-default-gw`, `use_es_l3nhg`, `dad-enabled`: when `true`, require `advertise-all-vni` to be `true` on the same row.
+ * `advertise-svi-ip`, `advertise-default-gw`, `use_es_l3nhg`: when `true`, require `advertise-all-vni` to be `true` on the same row.
+ * `dad-enabled`: when set to `true` or `false`, require `advertise-all-vni` to be `true` on the same row.
  * `use_es_l3nhg` is a global FRR setting, so it can be set on one VRF only.
  * `dad-max-moves` and `dad-time` (set together), `dad-freeze` (`30..3600` or `permanent`): duplicate address detection; require `advertise-all-vni` and `dad-enabled` = `true`.
  * `advertise-ipv4-unicast`, `advertise-ipv6-unicast`, `default-originate-ipv4`, `default-originate-ipv6`, `autort`, `flooding`.
@@ -575,7 +576,7 @@ EVPN for BGP is configured in the `l2vpn_evpn` row of **BGP_GLOBALS_AF** and in 
  * `import-rts`, `export-rts`: route-targets.
 
 **BGP_GLOBALS_EVPN_VNI** (key `vrf_name|l2vpn_evpn|vni`) holds per-VNI settings: `advertise-default-gw`,
-`route-distinguisher`, `import-rts` and `export-rts`. The VNI must be mapped to a VLAN in
+`advertise-svi-ip`, `route-distinguisher`, `import-rts` and `export-rts`. The VNI must be mapped to a VLAN in
 **VXLAN_TUNNEL_MAP**, and the VRF's `l2vpn_evpn` row must have `advertise-all-vni` set to `true`.
 
 **BGP_GLOBALS_EVPN_RT** (key `vrf_name|l2vpn_evpn|rt`) and **BGP_GLOBALS_EVPN_VNI_RT**

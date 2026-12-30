@@ -3489,6 +3489,7 @@
                         "afi_safi": "l2vpn_evpn",
                         "vni": 100,
                         "advertise-default-gw": true,
+                        "advertise-svi-ip": true,
                         "route-distinguisher": "10.0.0.1:100",
                         "import-rts": [
                             "10.0.0.1:100",
@@ -5091,8 +5092,7 @@
                         "vrf_name": "default",
                         "afi_safi": "l2vpn_evpn",
                         "advertise-default-gw": false,
-                        "use_es_l3nhg": false,
-                        "dad-enabled": false
+                        "use_es_l3nhg": false
                     }
                 ]
             }
@@ -5156,6 +5156,27 @@
                         "vrf_name": "default",
                         "afi_safi": "l2vpn_evpn",
                         "dad-enabled": true
+                    }
+                ]
+            }
+        }
+    },
+    "BGP_GLOBALS_AF_NEG_DAD_DISABLED_WITHOUT_ALL_VNI": {
+        "sonic-bgp-global:sonic-bgp-global": {
+            "sonic-bgp-global:BGP_GLOBALS": {
+                "BGP_GLOBALS_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "local_asn": 65001
+                    }
+                ]
+            },
+            "sonic-bgp-global:BGP_GLOBALS_AF": {
+                "BGP_GLOBALS_AF_LIST": [
+                    {
+                        "vrf_name": "default",
+                        "afi_safi": "l2vpn_evpn",
+                        "dad-enabled": false
                     }
                 ]
             }

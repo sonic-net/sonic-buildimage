@@ -1907,7 +1907,7 @@ class BGPConfigDaemon:
                          ('default-originate-ipv6',                      '{no:no-prefix}default-originate ipv6', ['true','false']),
                          ('autort',                                      '{no:no-prefix}autort {}', hdl_enum_conversion),
                          ('flooding',                                    '{no:no-prefix}flooding {}'),
-                         ('dad-enabled',                                 '{no:no-prefix}dup-addr-detection', ['true','false']),
+                         ('dad-enabled',                                 '{no:no-prefix}dup-addr-detection', ['true','false', True]),
                          (['dad-max-moves',
                             'dad-time'],                                 '{no:no-prefix}dup-addr-detection max-moves {} time {}'),
                          ('dad-freeze',                                   '{no:no-prefix}dup-addr-detection freeze {}'),
@@ -2040,6 +2040,7 @@ class BGPConfigDaemon:
     af_network_key_map = [(['ip_prefix', '++policy', '+backdoor'], '{no:no-prefix}network {2} {3:network-policy} {4:network-backdoor}')]
 
     global_evpn_vni_key_map = [('advertise-default-gw',                   '{no:no-prefix}advertise-default-gw', ['true','false']),
+                               ('advertise-svi-ip',                       '{no:no-prefix}advertise-svi-ip', ['true','false']),
                                ('route-distinguisher',                         '{no:no-prefix}rd {}'),
                                ('import-rts',                                  '{no:no-prefix}route-target import {}', hdl_import_list),
                                ('export-rts',                                  '{no:no-prefix}route-target export {}', hdl_export_list)]

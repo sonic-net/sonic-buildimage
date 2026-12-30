@@ -1985,6 +1985,7 @@
         "BGP_GLOBALS_EVPN_VNI": {
             "default|l2vpn_evpn|100": {
                 "advertise-default-gw": "true",
+                "advertise-svi-ip": "true",
                 "route-distinguisher": "10.0.0.1:100",
                 "import-rts": ["10.0.0.1:100", "65001:100"],
                 "export-rts": ["10.0.0.1:100"]
