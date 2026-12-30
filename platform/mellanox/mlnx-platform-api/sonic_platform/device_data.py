@@ -265,19 +265,27 @@ class DeviceDataManager:
 
     @classmethod
     @utils.read_only_cache()
+    def get_fan_drawers(cls):
+        # Avoid races with hw-management, and take the fan layout directly from platform.json.
+        from sonic_py_common import device_info
+        platform_path = device_info.get_path_to_platform_dir()
+        platform_json_path = os.path.join(platform_path, 'platform.json')
+        platform_data = utils.load_json_file(platform_json_path)
+        # An entry without a name holds the polling interval for thermalctld, not a drawer.
+        return [drawer for drawer in platform_data['chassis']['fan_drawers'] if 'name' in drawer]
+
+    @classmethod
+    @utils.read_only_cache()
     def get_fan_drawer_count(cls):
-        # Here we don't read from /run/hw-management/config/hotplug_fans because the value in it is not
-        # always correct.
-        fan_status_count = cls.get_fan_drawer_sysfs_count()
-        if fan_status_count == 0:
+        if cls.get_fan_drawer_sysfs_count() == 0:
             # For system with no fan, for example, liquid cooling system.
             return 0
-        return fan_status_count if cls.is_fan_hotswapable() else 1
+        return len(cls.get_fan_drawers())
 
     @classmethod
     @utils.read_only_cache()
     def get_fan_count(cls):
-        return len(glob.glob('/run/hw-management/thermal/fan*_speed_get'))
+        return sum(len(drawer['fans']) for drawer in cls.get_fan_drawers())
 
     @classmethod
     @utils.read_only_cache()
