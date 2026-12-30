@@ -69,3 +69,10 @@ $(DOCKER_SYNCD_BASE)_RUN_OPT += --device-cgroup-rule='a *:* rwm'
 # covered above, but Docker's default seccomp profile only permits clock_settime
 # with CAP_SYS_TIME.
 $(DOCKER_SYNCD_BASE)_RUN_OPT += --cap-add=SYS_TIME
+
+# On ASAN builds LeakSanitizer ptrace-attaches to syncd's own threads when syncd
+# stops. With kernel.yama.ptrace_scope=2 that needs CAP_SYS_PTRACE, previously
+# provided implicitly by --privileged. Same as swss, bgp and teamd.
+ifeq ($(ENABLE_ASAN), y)
+$(DOCKER_SYNCD_BASE)_RUN_OPT += --cap-add=SYS_PTRACE
+endif
