@@ -14,7 +14,8 @@ from sonic_py_common.task_base import ThreadTaskBase
 from sonic_py_common import device_info, multi_asic
 from .config import Config
 import signal
-import jinja2
+from jinja2.exceptions import UndefinedError
+from jinja2.sandbox import ImmutableSandboxedEnvironment
 
 SYSLOG_IDENTIFIER = "system#monitor"
 REDIS_TIMEOUT_MS = 0
@@ -224,11 +225,28 @@ class Sysmonitor(ThreadTaskBase):
         if configuration is None:
             return None
 
-        template = jinja2.Template(configuration)
-        target_value = template.render(device_config) # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
+        # Plain FEATURE.state literals must not be interpreted as templates.
+        if configuration in expected_values:
+            return configuration
+
+        # CONFIG_DB content is untrusted; never use the unsandboxed Jinja2 engine.
+        env = ImmutableSandboxedEnvironment()
+        template = env.from_string(configuration)
+        target_value = template.render(device_config)
         if target_value not in expected_values:
             raise ValueError('Invalid value rendered for configuration {}: {}'.format(configuration, target_value))
         return target_value
+
+    @staticmethod
+    def _device_metadata_incomplete(device_config):
+        """True when DEVICE_METADATA looks like a config-reload race, not a bad template."""
+        metadata = (device_config or {}).get('DEVICE_METADATA')
+        if not isinstance(metadata, dict) or not metadata:
+            return True
+        localhost = metadata.get('localhost')
+        if not isinstance(localhost, dict) or not localhost.get('type'):
+            return True
+        return False
 
     def get_service_from_feature_table(self, dir_list):
         """Get service from CONFIG DB FEATURE table. During "config reload" command, filling FEATURE table
@@ -248,6 +266,10 @@ class Sysmonitor(ThreadTaskBase):
 
         while max_retry > 0:
             success = True
+            # Do not append until this snapshot succeeds. A retryable pass can
+            # see a service as enabled; if that row is disabled or gone on retry,
+            # dir_list would otherwise keep the stale name.
+            snapshot = []
             try:
                 feature_table = self.config_db.get_table("FEATURE")
                 device_config = {}
@@ -264,22 +286,46 @@ class Sysmonitor(ThreadTaskBase):
                     ))
                     for srv, fields in feature_table.items():
                         if 'state' not in fields:
-                            success = False
-                            logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
-                            break
-                        state = self.get_render_value_for_field(
-                            fields["state"], device_config, ['enabled', 'disabled', 'always_enabled', 'always_disabled']
-                        )
+                            if max_retry > 1:
+                                success = False
+                                logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
+                                break
+                            logger.log_warning("Skipping FEATURE {}: no state field after retries".format(srv))
+                            continue
+                        try:
+                            state = self.get_render_value_for_field(
+                                fields["state"], device_config, ['enabled', 'disabled', 'always_enabled', 'always_disabled']
+                            )
+                        except UndefinedError as e:
+                            # Retry only for transient DEVICE_METADATA. Break: the rest
+                            # of this snapshot is not trusted. Permanent typos are skipped
+                            # so later FEATURE rows in a complete snapshot still apply.
+                            if self._device_metadata_incomplete(device_config):
+                                if max_retry > 1:
+                                    success = False
+                                    logger.log_warning("FEATURE template context is incomplete for {}: {}, retrying".format(srv, str(e)))
+                                    break
+                                logger.log_warning(
+                                    "Skipping FEATURE {}: device metadata is incomplete after retries: {}".format(srv, str(e)))
+                                continue
+                            logger.log_warning("Skipping FEATURE {} due to invalid state: {}".format(srv, str(e)))
+                            continue
+                        except Exception as e:
+                            logger.log_warning("Skipping FEATURE {} due to invalid state: {}".format(srv, str(e)))
+                            continue
                         if state not in ["disabled", "always_disabled"]:
                             srvext = srv + ".service"
-                            if srvext not in dir_list:
-                                dir_list.append(srvext)
+                            if srvext not in snapshot:
+                                snapshot.append(srvext)
             except:
                 success = False
             if not success:
                 max_retry -= 1
                 time.sleep(retry_delay)
             else:
+                for srvext in snapshot:
+                    if srvext not in dir_list:
+                        dir_list.append(srvext)
                 break
         if not success:
             logger.log_error("FEATURE table is not fully ready: {}, max retry reached".format(feature_table))

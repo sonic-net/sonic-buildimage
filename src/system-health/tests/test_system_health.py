@@ -1835,6 +1835,203 @@ def test_get_service_from_feature_table():
     assert 'swss.service' not in dir_list
 
 
+def test_get_render_value_for_field_literal_skips_template():
+    sysmon = Sysmonitor()
+    with patch('health_checker.sysmonitor.ImmutableSandboxedEnvironment') as mock_env:
+        result = sysmon.get_render_value_for_field(
+            'enabled', {}, ['enabled', 'disabled', 'always_enabled', 'always_disabled'])
+        assert result == 'enabled'
+        mock_env.assert_not_called()
+
+
+def test_get_render_value_for_field_sandboxes_templates():
+    sysmon = Sysmonitor()
+    device_config = {
+        'DEVICE_METADATA': {
+            'localhost': {
+                'type': 'ToRRouter'
+            }
+        }
+    }
+    expected = ['enabled', 'disabled', 'always_enabled', 'always_disabled']
+    template = (
+        "{% if DEVICE_METADATA is defined and DEVICE_METADATA['localhost']['type'] == 'ToRRouter' %}"
+        "disabled{% else %}enabled{% endif %}"
+    )
+    assert sysmon.get_render_value_for_field(template, device_config, expected) == 'disabled'
+
+    try:
+        sysmon.get_render_value_for_field(
+            "{% for x in ().__class__.__bases__ %}{{ x }}{% endfor %}", {}, expected)
+        assert False, 'unsafe template access must be rejected'
+    except Exception as e:
+        from jinja2.exceptions import SecurityError
+        assert isinstance(e, SecurityError)
+
+
+@patch('sonic_py_common.device_info.get_device_runtime_metadata', MagicMock(return_value=device_runtime_metadata))
+@patch('health_checker.sysmonitor.time.sleep', MagicMock())
+def test_get_service_from_feature_table_skips_invalid_state():
+    sysmon = Sysmonitor()
+    sysmon.config_db = MagicMock()
+    sysmon.config_db.get_table = MagicMock(side_effect=[
+        {
+            'snmp': {'state': 'enabled'},
+            'bad': {'state': "{% for x in ().__class__.__bases__ %}{{ x }}{% endfor %}"},
+            'div': {'state': "{{ 1 // 0 }}"},
+            'swss': {'state': 'disabled'},
+            'lldp': {'state': 'enabled'},
+        },
+        {
+            'localhost': {
+                'type': 'ToRRouter'
+            }
+        }
+    ])
+    dir_list = []
+    sysmon.get_service_from_feature_table(dir_list)
+    assert 'snmp.service' in dir_list
+    assert 'bad.service' not in dir_list
+    assert 'div.service' not in dir_list
+    assert 'swss.service' not in dir_list
+    assert 'lldp.service' in dir_list
+
+
+@patch('sonic_py_common.device_info.get_device_runtime_metadata',
+       MagicMock(return_value=device_runtime_metadata))
+@patch('health_checker.sysmonitor.time.sleep', MagicMock())
+def test_get_service_from_feature_table_skips_missing_state_after_retries():
+    sysmon = Sysmonitor()
+    sysmon.config_db = MagicMock()
+    feature_table = {
+        'snmp': {'state': 'enabled'},
+        'missing': {},
+        'lldp': {'state': 'enabled'},
+    }
+    metadata = {'localhost': {'type': 'ToRRouter'}}
+    sysmon.config_db.get_table = MagicMock(side_effect=[
+        feature_table, metadata,
+        feature_table, metadata,
+        feature_table, metadata,
+    ])
+
+    dir_list = []
+    sysmon.get_service_from_feature_table(dir_list)
+
+    assert dir_list == ['snmp.service', 'lldp.service']
+    assert sysmon.config_db.get_table.call_count == 6
+
+
+@patch('sonic_py_common.device_info.get_device_runtime_metadata',
+       MagicMock(return_value=device_runtime_metadata))
+@patch('health_checker.sysmonitor.time.sleep')
+def test_get_service_from_feature_table_retries_undefined_template_context(sleep):
+    sysmon = Sysmonitor()
+    sysmon._last_hwsku = 'test-sku'
+    sysmon.config_db = MagicMock()
+    template = "{{ DEVICE_METADATA['localhost']['type'] }}"
+    sysmon.config_db.get_table = MagicMock(side_effect=[
+        {'bgp': {'state': template}},
+        {},
+        {'bgp': {'state': 'enabled'}},
+        {'localhost': {'type': 'ToRRouter'}},
+    ])
+
+    dir_list = []
+    sysmon.get_service_from_feature_table(dir_list)
+
+    assert dir_list == ['bgp.service']
+    assert sysmon.config_db.get_table.call_count == 4
+    sleep.assert_called_once_with(1)
+
+
+@patch('sonic_py_common.device_info.get_device_runtime_metadata',
+       MagicMock(return_value=device_runtime_metadata))
+@patch('health_checker.sysmonitor.time.sleep', MagicMock())
+def test_get_service_from_feature_table_skips_undefined_after_retries():
+    sysmon = Sysmonitor()
+    sysmon._last_hwsku = 'test-sku'
+    sysmon.config_db = MagicMock()
+    feature_table = {
+        'bad': {'state': "{{ DEVICE_METADATA['localhost']['type'] }}"},
+        'lldp': {'state': 'enabled'},
+    }
+    metadata = {'localhost': {'hwsku': 'test-sku'}}
+    sysmon.config_db.get_table = MagicMock(side_effect=[
+        feature_table, metadata,
+        feature_table, metadata,
+        feature_table, metadata,
+    ])
+
+    dir_list = []
+    sysmon.get_service_from_feature_table(dir_list)
+
+    assert dir_list == ['lldp.service']
+    assert sysmon.config_db.get_table.call_count == 6
+
+
+@patch('sonic_py_common.device_info.get_device_runtime_metadata',
+       MagicMock(return_value=device_runtime_metadata))
+@patch('health_checker.sysmonitor.time.sleep')
+def test_get_service_from_feature_table_skips_permanent_undefined_keeps_later_services(sleep):
+    sysmon = Sysmonitor()
+    sysmon.config_db = MagicMock()
+    sysmon.config_db.get_table = MagicMock(side_effect=[
+        {
+            'bad': {'state': "{{ MISSING['x'] }}"},
+            'snmp': {'state': 'enabled'},
+            'swss': {'state': 'disabled'},
+        },
+        {
+            'localhost': {
+                'type': 'ToRRouter'
+            }
+        }
+    ])
+
+    dir_list = []
+    sysmon.get_service_from_feature_table(dir_list)
+
+    assert 'snmp.service' in dir_list
+    assert 'bad.service' not in dir_list
+    assert 'swss.service' not in dir_list
+    sleep.assert_not_called()
+    assert sysmon.config_db.get_table.call_count == 2
+
+
+@patch('sonic_py_common.device_info.get_device_runtime_metadata',
+       MagicMock(return_value=device_runtime_metadata))
+@patch('health_checker.sysmonitor.time.sleep')
+def test_get_service_from_feature_table_discards_partial_snapshot_on_retry(sleep):
+    sysmon = Sysmonitor()
+    sysmon._last_hwsku = 'test-sku'
+    sysmon.config_db = MagicMock()
+    template = "{{ DEVICE_METADATA['localhost']['type'] }}"
+    sysmon.config_db.get_table = MagicMock(side_effect=[
+        {
+            'snmp': {'state': 'enabled'},
+            'bgp': {'state': template},
+        },
+        {},
+        {
+            'snmp': {'state': 'disabled'},
+            'bgp': {'state': 'enabled'},
+        },
+        {
+            'localhost': {
+                'type': 'ToRRouter'
+            }
+        },
+    ])
+
+    dir_list = []
+    sysmon.get_service_from_feature_table(dir_list)
+
+    assert 'bgp.service' in dir_list
+    assert 'snmp.service' not in dir_list
+    sleep.assert_called_once_with(1)
+
+
 def test_feature_rendering_on_supervisor_with_tcp_disabled(tmp_path, monkeypatch):
     platform = tmp_path / 'test-platform'
     hwsku = platform / 'test-sku'
