@@ -1,0 +1,93 @@
+From 9f8ae038ddcfacbc9fc6ad5f9c65b627d19d521b Mon Sep 17 00:00:00 2001
+From: Ashutosh Agrawal <ashu@cisco.com>
+Date: Tue, 15 Dec 2026 08:14:26 -0800
+Subject: [PATCH] dhcrelay: apply relay agent mode regardless of option 82
+ position
+
+add_relay_agent_options() left a Relay Agent Information option that
+appeared before the DHCP message type option untouched and then appended
+the relay's own option, so -m discard and -m replace did not apply.
+The same happened for a packet without a message type option, and when
+the options were filled up to dhcp_max_agent_option_packet_length and
+option 53 and option 82 followed: the loop never reached them and the
+packet was forwarded unchanged.
+
+Apply the configured agent relay mode to every option 82 the loop reaches,
+wherever it sits.  In discard and replace mode, also drop the packet if an
+option 82 lies in the part of the packet the loop does not process.  A
+non-DHCP packet from which a client option 82 was removed is dropped,
+since the removal cannot be undone.
+---
+ relay/dhcrelay.c | 37 +++++++++++++++++++++++++++----------
+ 1 file changed, 27 insertions(+), 10 deletions(-)
+
+diff --git a/relay/dhcrelay.c b/relay/dhcrelay.c
+index a516829..46b4eb5 100644
+--- a/relay/dhcrelay.c
++++ b/relay/dhcrelay.c
+@@ -1586,7 +1586,7 @@ add_relay_agent_options(struct interface_info *ip, struct dhcp_packet *packet,
+ 			unsigned length, struct in_addr giaddr) {
+ 	int is_dhcp = 0, mms;
+ 	unsigned optlen = 0;
+-	u_int8_t *op, *nextop, *sp, *max, *end_pad = NULL;
++	u_int8_t *op, *nextop, *sp, *max, *scan, *end_pad = NULL;
+ 	int adding_link_select;
+ 	char circuit_id_buf[256] = { '\0' };
+ 	char remote_id_buf[256] = { '\0' };
+@@ -1655,17 +1655,13 @@ add_relay_agent_options(struct interface_info *ip, struct dhcp_packet *packet,
+ 			goto out;
+ 
+ 		      case DHO_DHCP_AGENT_OPTIONS:
+-			/* We shouldn't see a relay agent option in a
+-			   packet before we've seen the DHCP packet type,
+-			   but if we do, we have to leave it alone. */
+-			if (!is_dhcp)
+-				goto skip;
+-
+ 			end_pad = NULL;
+ 
+ 			/* There's already a Relay Agent Information option
+ 			   in this packet.   How embarrassing.   Decide what
+-			   to do based on the mode the user specified. */
++			   to do based on the mode the user specified.  This
++			   applies wherever the option sits, including before
++			   the DHCP message type option. */
+ 
+ 			switch(agent_relay_mode) {
+ 			      case forward_and_append:
+@@ -1713,9 +1709,30 @@ add_relay_agent_options(struct interface_info *ip, struct dhcp_packet *packet,
+ 	}
+       out:
+ 
+-	/* If it's not a DHCP packet, we're not supposed to touch it. */
++	/* Options beyond max are not processed above but are forwarded as
++	   they are, so a client option 82 there would reach the server
++	   untouched. */
++	if (agent_relay_mode == discard || agent_relay_mode == forward_and_replace) {
++		for (scan = op; scan < ((u_int8_t *)packet) + length &&
++		     *scan != DHO_END; ) {
++			if (*scan == DHO_PAD) {
++				++scan;
++				continue;
++			}
++			if (((u_int8_t *)packet) + length - scan < 2)
++				break;
++			if (*scan == DHO_DHCP_AGENT_OPTIONS) {
++				++bogus_agent_drops;
++				return (0);
++			}
++			scan += scan[1] + 2;
++		}
++	}
++
++	/* If it's not a DHCP packet, we're not supposed to touch it.  A
++	   client option removed above can't be restored, so drop instead. */
+ 	if (!is_dhcp)
+-		return (length);
++		return (sp == op ? length : 0);
+ 
+ 	/* If the packet was padded out, we can store the agent option
+ 	   at the beginning of the padding. */
+-- 
+2.34.1
+
