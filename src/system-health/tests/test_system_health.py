@@ -2192,6 +2192,34 @@ def test_bmc_checker(mock_swss, mock_devinfo):
     assert 'BMC-RefreshInterval' in checker._info
 
 
+@patch('health_checker.bmc_checker.device_info.get_bmc_address', return_value='169.254.100.1')
+@patch('health_checker.manager.device_info.get_bmc_os')
+@patch('health_checker.manager.device_info.is_switch_host')
+def test_manager_bmc_checker_registration(mock_is_switch_host, mock_get_bmc_os, mock_get_bmc_address):
+    from health_checker.bmc_checker import BmcChecker
+
+    # Switch-Host with SONiC BMC -> BmcChecker is added
+    mock_is_switch_host.return_value = True
+    mock_get_bmc_os.return_value = device_info.BMC_OS_SONIC
+    manager = HealthCheckerManager()
+    assert any(isinstance(c, BmcChecker) for c in manager._checkers)
+    assert len(manager._checkers) == 3
+
+    # Switch-Host with OpenBMC -> BmcChecker is NOT added
+    mock_is_switch_host.return_value = True
+    mock_get_bmc_os.return_value = device_info.BMC_OS_OPENBMC
+    manager = HealthCheckerManager()
+    assert not any(isinstance(c, BmcChecker) for c in manager._checkers)
+    assert len(manager._checkers) == 2
+
+    # Non Switch-Host -> BmcChecker is NOT added
+    mock_is_switch_host.return_value = False
+    mock_get_bmc_os.return_value = device_info.BMC_OS_SONIC
+    manager = HealthCheckerManager()
+    assert not any(isinstance(c, BmcChecker) for c in manager._checkers)
+    assert len(manager._checkers) == 2
+
+
 def test_get_bmc_if_link_status():
     from unittest.mock import mock_open
     from sonic_platform_base.chassis_base import ChassisBase
