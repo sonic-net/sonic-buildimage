@@ -19,6 +19,7 @@ $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /host/warmboot:/var/warmboot
 $(DOCKER_SYNCD_BASE)_RUN_OPT += --cap-add=IPC_LOCK
 $(DOCKER_SYNCD_BASE)_RUN_OPT += --device-cgroup-rule='a *:* rwm'
 $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /dev/mvdma:/dev/mvdma:rw
+$(DOCKER_SYNCD_BASE)_RUN_OPT += -v /dev/mvDmaDrv:/dev/mvDmaDrv:rw
 $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /dev/mvIntDrv:/dev/mvIntDrv:rw
 $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /dev/mvMbusDrv:/dev/mvMbusDrv:rw
 $(DOCKER_SYNCD_BASE)_RUN_OPT += -v /sys/bus/pci:/sys/bus/pci:rw
