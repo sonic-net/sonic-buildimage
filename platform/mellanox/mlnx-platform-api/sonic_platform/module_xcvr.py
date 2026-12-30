@@ -612,9 +612,15 @@ class ModuleXcvrMixin:
         xcvr_api = self.get_xcvr_api()
         if self.is_cmis_api(xcvr_api):
             powercap_raw = self.read_eeprom(CMIS_MAX_POWER_OFFSET, 1)
+            if not powercap_raw:
+                logger.log_error(f'SFP {self.get_sdk_index()} failed to read max power from EEPROM')
+                return POWER_CLASS_INVALID
             return powercap_raw[0]
         elif self.is_sff_api(xcvr_api):
             power_class_raw = self.read_eeprom(SFF_POWER_CLASS_OFFSET, 1)
+            if not power_class_raw:
+                logger.log_error(f'SFP {self.get_sdk_index()} failed to read power class from EEPROM')
+                return POWER_CLASS_INVALID
             power_class_bit = power_class_raw[0] & SFF_POWER_CLASS_MASK
             if power_class_bit in SFF_POWER_CLASS_MAPPING:
                 powercap = SFF_POWER_CLASS_MAPPING[power_class_bit]
@@ -625,6 +631,9 @@ class ModuleXcvrMixin:
                 # Byte 107:
                 #    "Maximum power consumption of module. Unsigned integer with LSB = 0.1 W."
                 power_class_8_byte = self.read_eeprom(SFF_POWER_CLASS_8_OFFSET, 1)
+                if not power_class_8_byte:
+                    logger.log_error(f'SFP {self.get_sdk_index()} failed to read power class 8 max power from EEPROM')
+                    return POWER_CLASS_INVALID
                 powercap = power_class_8_byte[0] * 0.1
             else:
                 logger.log_error(f'SFP {self.get_sdk_index()} got invalid value for power class field: {power_class_bit}')
@@ -649,6 +658,9 @@ class ModuleXcvrMixin:
                 # 01b means module supports up to 1MHz
                 logger.log_debug(f"Reading mci max frequency for SFP {sdk_index}")
                 read_mci = self.read_eeprom(CMIS_MCI_EEPROM_OFFSET, 1)
+                if not read_mci:
+                    logger.log_error(f'SFP {sdk_index} failed to read mci max frequency from EEPROM')
+                    return
                 logger.log_debug(f"Read mci max frequency {read_mci[0]} for SFP {sdk_index}")
                 frequency = (read_mci[0] & CMIS_MCI_MASK) >> 2
             elif self.is_sff_api(api):
@@ -729,6 +741,26 @@ class ModuleXcvrMixin:
     def is_vdm_statistic_supported(self):
         api = self.get_xcvr_api()
         return api.is_vdm_statistic_supported() if api is not None else None
+
+    def freeze_vdm_stats(self):
+        """Ask the module to freeze its VDM statistics registers.
+
+        An optic that cannot freeze reports failure rather than raising, so that
+        the caller treats it as a failed sample instead of a crashed thread.
+        """
+        api = self.get_xcvr_api()
+        try:
+            return api.freeze_vdm_stats() if api is not None else False
+        except (NotImplementedError, AttributeError):
+            return False
+
+    def unfreeze_vdm_stats(self):
+        """Release the freeze on the module's VDM statistics registers."""
+        api = self.get_xcvr_api()
+        try:
+            return api.unfreeze_vdm_stats() if api is not None else False
+        except (NotImplementedError, AttributeError):
+            return False
 
     def get_vdm_freeze_status(self):
         """Whether the module has finished freezing its VDM statistics.

@@ -62,7 +62,7 @@ class TestSfp:
     @mock.patch('sonic_platform.sfp.SFP.is_sw_control')
     @mock.patch('sonic_platform.sfp.SFP.read_eeprom', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.sfp.SFP._get_module_info')
-    @mock.patch('sonic_platform.chassis.Chassis.get_num_sfps', mock.MagicMock(return_value=2))
+    @mock.patch('sonic_platform.chassis.Chassis.get_num_ports', mock.MagicMock(return_value=2))
     @mock.patch('sonic_platform.chassis.extract_RJ45_ports_index', mock.MagicMock(return_value=[]))
     @mock.patch('sonic_platform.chassis.build_cpo_port_map', mock.MagicMock(return_value=None))
     @mock.patch('sonic_platform.chassis.build_cpo_service_port_map', mock.MagicMock(return_value=None))
@@ -329,6 +329,7 @@ class TestSfp:
         mock_read_int.side_effect = [1, 2]  # config file ready=1, present=2
         assert cpo.get_presence()
 
+    @mock.patch('sonic_platform.sfp.SFP.is_sw_control', mock.MagicMock(return_value=False))
     @mock.patch('sonic_platform.utils.read_int_from_file')
     @mock.patch('sonic_platform.sfp.SFP._read_eeprom')
     def test_check_eeprom_ready_if_present(self, mock_read, mock_read_int):

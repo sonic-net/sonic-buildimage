@@ -110,6 +110,14 @@ class CpoPort(ModuleXcvrMixin, ModuleSysfsMixin, CpoBase):
     def write_eeprom(self, offset, num_bytes, write_buffer):
         return self.oe.write_eeprom(offset, num_bytes, write_buffer)
 
+    def set_lpmode(self, lpmode: bool) -> bool:
+        """Set the shared OE low-power mode.
+
+        Raises:
+            OSError: The module is under firmware control.
+        """
+        return self.oe.set_lpmode(lpmode)
+
     def get_asic_id(self):
         return self.asic_id
 

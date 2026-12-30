@@ -54,6 +54,15 @@ class TestModule:
         chassis = ModularChassis()
         assert chassis.get_num_sfps() == 4
 
+    @mock.patch('sonic_platform.device_data.DeviceDataManager.get_sfp_count', mock.MagicMock(return_value=0))
+    def test_chassis_initialize_sfp_creates_a_port_per_line_card_sfp(self):
+        # The platform.json of a modular chassis lists no SFPs; its SFPs are on the line cards
+        chassis = ModularChassis()
+        assert chassis.get_num_ports() == 4
+        chassis.initialize_sfp()
+        assert chassis.sfp_initialized_count == 4
+        assert len(chassis._all_ports()) == 4
+
     def test_chassis_get_all_sfps(self):
         utils.read_int_from_file = mock.MagicMock(return_value=1)
         chassis = ModularChassis()
