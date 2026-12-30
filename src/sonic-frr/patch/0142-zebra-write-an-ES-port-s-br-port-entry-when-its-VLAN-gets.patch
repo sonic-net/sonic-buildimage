@@ -1,0 +1,198 @@
+From 82a0a1f011f8614735a4f023f745d81b31c78e46 Mon Sep 17 00:00:00 2001
+From: Brad House <bhouse@nexthop.ai>
+Date: Sat, 26 Dec 2026 16:39:49 +0000
+Subject: [PATCH] zebra: write an ES port's br-port entry when its VLAN gets a
+ VNI
+
+zebra writes the br-port entry (DF role and split horizon peers) of an
+ES port's VLAN when the port joins the VLAN, but only if the VLAN
+already has its VNI. If the VNI is mapped after the port has joined,
+the entry is not written until the DF or an ES peer changes. Until
+then a switch that is not the DF forwards BUM traffic from the fabric
+to the host, which gets every frame twice.
+
+Write the entry as well when a VNI is mapped to a VLAN, for each ES
+port in it.
+
+Print the VLAN in the br-port update debug message, and use it in a new
+case in the bgp_evpn_mh topotest.
+
+Signed-off-by: Brad House <bhouse@nexthop.ai>
+---
+ tests/topotests/bgp_evpn_mh/test_evpn_mh.py | 117 ++++++++++++++++++++
+ zebra/zebra_dplane.c                        |   4 +-
+ zebra/zebra_evpn_mh.c                       |   7 +-
+ 3 files changed, 124 insertions(+), 4 deletions(-)
+
+diff --git a/tests/topotests/bgp_evpn_mh/test_evpn_mh.py b/tests/topotests/bgp_evpn_mh/test_evpn_mh.py
+index 24dfe28fd6..cc7d579a49 100644
+--- a/tests/topotests/bgp_evpn_mh/test_evpn_mh.py
++++ b/tests/topotests/bgp_evpn_mh/test_evpn_mh.py
+@@ -15,6 +15,7 @@ test_evpn_mh.py: Testing EVPN multihoming
+ """
+ 
+ import os
++import re
+ import sys
+ import subprocess
+ from functools import partial
+@@ -987,6 +988,122 @@ def test_evpn_es_config_without_bridge():
+         )
+ 
+ 
++def add_l2vni(tor, vni, bond):
++    """
++    Add VLAN/VNI vni to the bridge and to bond, as config_vxlan does for 1000.
++    It leaves out what config_vxlan also sets on the VxLAN device (multicast
++    group, MTU, neigh_suppress); copy those from there if a test needs them.
++    """
++    tor.run("/sbin/bridge vlan add vid {} dev bridge self".format(vni))
++    tor.run(
++        "ip link add dev vx-{0} type vxlan id {0} dstport 4789 local {1} "
++        "nolearning".format(vni, tor_ips[tor.name])
++    )
++    tor.run("ip link set dev vx-{} master bridge".format(vni))
++    tor.run("/sbin/bridge link set dev vx-{} learning off".format(vni))
++    tor.run("/sbin/bridge vlan del vid 1 dev vx-{}".format(vni))
++    tor.run("/sbin/bridge vlan del vid 1 untagged pvid dev vx-{}".format(vni))
++    tor.run("/sbin/bridge vlan add vid {0} untagged pvid dev vx-{0}".format(vni))
++    tor.run("ip link set dev vx-{} up".format(vni))
++    tor.run("/sbin/bridge vlan add vid {} dev {}".format(vni, bond))
++
++
++def del_l2vni(tor, vni, bond):
++    tor.run("/sbin/bridge vlan del vid {} dev {}".format(vni, bond))
++    tor.run("ip link del dev vx-{}".format(vni))
++    tor.run("/sbin/bridge vlan del vid {} dev bridge self".format(vni))
++
++
++def wait_check(what, fn, *args):
++    _, result = topotest.run_and_expect(partial(fn, *args), None, count=20, wait=3)
++    assert result is None, "{}: {}".format(what, result)
++
++
++def check_vlan_member(dut, vid, intf):
++    """Return None if zebra has intf as a member of access VLAN vid"""
++    output = dut.vtysh_cmd("show evpn access-vlan detail json")
++    try:
++        vlans = json.loads(output or "[]")
++    except ValueError:
++        vlans = []
++    for vlan in vlans:
++        if vlan.get("vlan") == vid:
++            if intf in [mbr.get("ifName") for mbr in vlan.get("members", [])]:
++                return None
++    return "zebra does not have {} in vlan {}".format(intf, vid)
++
++
++def wait_df_role(tgen, df_node, esi):
++    for name in ("torm11", "torm12"):
++        role = "DF" if name == df_node else "nonDF"
++        test_fn = partial(check_df_role, tgen.gears[name], esi, role)
++        _, result = topotest.run_and_expect(test_fn, None, count=20, wait=3)
++        assert result is None, '"{}" DF role incorrect'.format(name)
++
++
++def br_port_writes(dut, intf, vid):
++    """zebra's br-port writes for intf and vid: the DF role and SPH peers"""
++    line = re.compile(
++        r"br_port ctx BR_PORT_UPDATE: ifp {}, vid {}, flags (\w+) .* sph (.*)".format(
++            intf, vid
++        )
++    )
++    return [
++        ("nonDF" if int(flags, 16) & 0x1 else "DF", peers.split())
++        for flags, peers in line.findall(dut.run("cat *.log"))
++    ]
++
++
++def check_br_port_entry(dut, before, intf, vid, want):
++    """Return None if the last br-port write since the first before is want"""
++    ops = br_port_writes(dut, intf, vid)[before:]
++    if ops and ops[-1] == want:
++        return None
++    return "{} vid {}: want {}, new writes {}".format(intf, vid, want, ops)
++
++
++def wait_br_port_entry(dut, before, intf, vid, want, what):
++    test_fn = partial(check_br_port_entry, dut, before, intf, vid, want)
++    _, result = topotest.run_and_expect(test_fn, None, count=60, wait=1)
++    assert result is None, "{}: {}".format(what, result)
++
++
++def test_evpn_es_vni_after_port_br_port_update():
++    """
++    An ES port joins a VLAN that has no VNI, then the VLAN gets its VNI: the
++    VLAN's br-port (DF and split horizon) entry is written when the VNI
++    comes, without waiting for a DF change.
++    """
++    tgen = get_topogen()
++
++    if tgen.routers_have_failure():
++        pytest.skip(tgen.errors)
++
++    esi = host_es_map.get("hostd11")
++    intf = "hostbond1"
++    dut = tgen.gears["torm11"]
++    # test_evpn_df left torm12 as the DF
++    wait_df_role(tgen, "torm12", esi)
++    dut.vtysh_cmd("debug zebra evpn mh es")
++    try:
++        dut.run("/sbin/bridge vlan add vid 3002 dev bridge self")
++        dut.run("/sbin/bridge vlan add vid 3002 dev {}".format(intf))
++        wait_check("port joined", check_vlan_member, dut, 3002, intf)
++        before = len(br_port_writes(dut, intf, 3002))
++        add_l2vni(dut, 3002, intf)
++        wait_br_port_entry(
++            dut,
++            before,
++            intf,
++            3002,
++            ("nonDF", [tor_ips["torm12"]]),
++            "VNI came after the port",
++        )
++    finally:
++        del_l2vni(dut, 3002, intf)
++        dut.vtysh_cmd("no debug zebra evpn mh es")
++
++
+ if __name__ == "__main__":
+     args = ["-s"] + sys.argv[1:]
+     sys.exit(pytest.main(args))
+diff --git a/zebra/zebra_dplane.c b/zebra/zebra_dplane.c
+index 2b936faaf5..2531faceb5 100644
+--- a/zebra/zebra_dplane.c
++++ b/zebra/zebra_dplane.c
+@@ -5479,8 +5479,8 @@ enum zebra_dplane_result dplane_br_port_update(const struct interface *ifp, bool
+ 				   "%pIA ", &sph_filters[i]);
+ 		}
+ 		zlog_debug(
+-			"init br_port ctx %s: ifp %s, flags 0x%x backup_nhg 0x%x sph %s",
+-			dplane_op2str(op), ifp->name, flags, backup_nhg_id,
++			"init br_port ctx %s: ifp %s, vid %u, flags 0x%x backup_nhg 0x%x sph %s",
++			dplane_op2str(op), ifp->name, vid, flags, backup_nhg_id,
+ 			vtep_str);
+ 	}
+ 
+diff --git a/zebra/zebra_evpn_mh.c b/zebra/zebra_evpn_mh.c
+index 40346562d0..6143d61cf7 100644
+--- a/zebra/zebra_evpn_mh.c
++++ b/zebra/zebra_evpn_mh.c
+@@ -762,9 +762,12 @@ static void zebra_evpn_acc_bd_evpn_set(struct zebra_evpn_access_bd *acc_bd,
+ 		if (!zif->es_info.es)
+ 			continue;
+ 
+-		if (zevpn)
++		if (zevpn) {
++			/* A port that joined before the VNI has no br-port entry yet. */
++			zebra_evpn_es_br_port_dplane_update(zif->es_info.es, acc_bd->vid,
++							    __func__);
+ 			zebra_evpn_local_es_evi_add(zif->es_info.es, zevpn);
+-		else if (old_zevpn)
++		} else if (old_zevpn)
+ 			zebra_evpn_local_es_evi_del(zif->es_info.es, old_zevpn);
+ 	}
+ 
+-- 
+2.43.0
+
