@@ -7,6 +7,22 @@ module sonic-lldp {
         prefix prt;
     }
 
+    import sonic-loopback-interface {
+        prefix lointf;
+    }
+
+    import sonic-vlan {
+        prefix vlan;
+    }
+
+    import sonic-portchannel {
+        prefix lag;
+    }
+
+    import sonic-mgmt_port {
+        prefix mgmtprt;
+    }
+
     organization
         "SONiC";
 
@@ -15,6 +31,13 @@ module sonic-lldp {
 
     description
         "SONiC LLDP yang model";
+
+    revision 2026-12-01 {
+        description
+            "Add LLDP_CUSTOM_TLV table of organizationally specific TLV
+            definitions, and custom_tlv_names in LLDP|GLOBAL and LLDP_PORT
+            to select the TLVs to advertise.";
+    }
 
     revision 2021-07-08 {
         description
@@ -37,6 +60,16 @@ module sonic-lldp {
 
             description
                 "RX/TX mode for LLDP frames";
+        }
+    }
+
+    grouping lldp_custom_tlv_selection {
+        leaf-list custom_tlv_names {
+            type leafref {
+                path "/slldp:sonic-lldp/slldp:LLDP_CUSTOM_TLV/slldp:LLDP_CUSTOM_TLV_LIST/slldp:name";
+            }
+            description
+                "Names of the LLDP_CUSTOM_TLV entries to advertise.";
         }
     }
 
@@ -89,6 +122,33 @@ module sonic-lldp {
                         "Suppress sending of Management Address TLV in LLDP frames";
                 }
 
+                leaf mgmt_addr_interface {
+                    must "not(../supp_mgmt_address_tlv = 'true')" {
+                        error-message
+                            "mgmt_addr_interface cannot be set when supp_mgmt_address_tlv is true";
+                    }
+                    type union {
+                        type leafref {
+                            path "/lointf:sonic-loopback-interface/lointf:LOOPBACK_INTERFACE/lointf:LOOPBACK_INTERFACE_LIST/lointf:name";
+                        }
+                        type leafref {
+                            path "/prt:sonic-port/prt:PORT/prt:PORT_LIST/prt:name";
+                        }
+                        type leafref {
+                            path "/vlan:sonic-vlan/vlan:VLAN/vlan:VLAN_LIST/vlan:name";
+                        }
+                        type leafref {
+                            path "/lag:sonic-portchannel/lag:PORTCHANNEL/lag:PORTCHANNEL_LIST/lag:name";
+                        }
+                        type leafref {
+                            path "/mgmtprt:sonic-mgmt_port/mgmtprt:MGMT_PORT/mgmtprt:MGMT_PORT_LIST/mgmtprt:name";
+                        }
+                    }
+                    description
+                        "Interface whose IP is advertised in the LLDP Management
+                        Address TLV. lldpmgrd resolves the IP at runtime.";
+                }
+
                 leaf supp_system_capabilities_tlv {
                     type boolean;
                     default false;
@@ -97,6 +157,73 @@ module sonic-lldp {
                 }
 
                 uses lldp_mode_config;
+
+                // custom_tlv_names here are advertised on every port.
+                uses lldp_custom_tlv_selection;
+            }
+        }
+
+        container LLDP_CUSTOM_TLV {
+            description
+                "Definitions of organizationally specific (type 127) LLDP
+                TLVs. A TLV is advertised only when it is selected by
+                custom_tlv_names in LLDP|GLOBAL or LLDP_PORT.";
+
+            list LLDP_CUSTOM_TLV_LIST {
+                key "name";
+
+                // Compares the OUI as written: 'config lldp' and the OpenConfig
+                // transformer also reject an OUI differing only in letter case.
+                unique "oui oui_subtype";
+
+                leaf name {
+                    type string {
+                        length "1..64";
+                        // ',' separates list items in CONFIG_DB and '|' separates keys.
+                        pattern '[^,|]+' {
+                            error-message "Invalid TLV name, ',' and '|' are not allowed.";
+                        }
+                    }
+                    description
+                        "Administrative name of the custom TLV. It is not sent
+                        on the wire.";
+                }
+
+                leaf type {
+                    type uint8;
+                    default 127;
+                    description
+                        "LLDP TLV type. lldpd advertises custom TLVs as
+                        organizationally specific TLVs (127).";
+                }
+
+                leaf oui {
+                    type string {
+                        pattern '[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){2}' {
+                            error-message "Invalid OUI, expected three colon separated hex bytes (for example 00:90:69).";
+                        }
+                    }
+                    mandatory true;
+                    description
+                        "Three byte OUI as colon separated hex bytes.";
+                }
+
+                leaf oui_subtype {
+                    type uint8;
+                    mandatory true;
+                    description
+                        "Organizationally defined subtype (0..255).";
+                }
+
+                leaf value {
+                    type string {
+                        pattern '([0-9a-fA-F]{2})+' {
+                            error-message "Invalid TLV value, expected contiguous hex bytes.";
+                        }
+                    }
+                    description
+                        "Optional TLV information string as contiguous hex bytes.";
+                }
             }
         }
 
@@ -113,6 +240,9 @@ module sonic-lldp {
                 }
 
                 uses lldp_mode_config;
+
+                // Advertised on this port in addition to the LLDP|GLOBAL ones.
+                uses lldp_custom_tlv_selection;
             }
         }
     }
