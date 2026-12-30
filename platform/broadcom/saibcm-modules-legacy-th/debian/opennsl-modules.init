@@ -56,6 +56,7 @@ function load_kernel_modules()
 
         modprobe linux-bcm-knet use_rx_skb=1 rx_buffer_size=9238 debug=0x5020 default_mtu=9100
         modprobe linux-knet-cb
+        modprobe linux-bcm-genl
         modprobe linux_ngbde
     fi
 }
@@ -68,6 +69,7 @@ function remove_kernel_modules()
         rmmod linux_ngbde
         rmmod psample
     else
+        rmmod linux-bcm-genl
         rmmod psample
         rmmod linux-knet-cb
         rmmod linux-bcm-knet
