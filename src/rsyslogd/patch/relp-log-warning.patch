@@ -1,0 +1,108 @@
+Subject: [PATCH] relp: log selected bind and session failures as warnings
+
+imrelp (server):
+Downgrade these listener-creation diagnostics to WARNING:
+- "error while binding relp tcp socket" messages.
+- "could not activate relp listener, code 10005".
+
+During startup, rsyslog can attempt to bind before a configured address
+becomes available. A later host rsyslog restart can recreate the listener.
+
+Also, downgrade peer-session diagnostics carrying
+RELP_RET_SESSION_BROKEN (10007), including:
+- "server closed relp session, session broken".
+- "error when receiving data, session broken".
+
+omrelp (client):
+For RELP_RET_SESSION_BROKEN (10007) and RELP_RET_SESSION_CLOSED (10008),
+downgrade session diagnostics and connection/forwarding failure summaries
+to WARNING. These include:
+- "server closed relp session, session broken".
+- "error waiting on required session state, session broken".
+- "error opening connection to remote peer".
+- "could not connect to remote server" summaries.
+- Forwarding failures followed by action suspension.
+
+Restarting the server can interrupt RELP establishment or forwarding.
+The existing suspension and reconnect handling provides the recovery
+path.
+----------------------------------------------------------------------------
+
+diff --git a/plugins/imrelp/imrelp.c b/plugins/imrelp/imrelp.c
+--- a/plugins/imrelp/imrelp.c
++++ b/plugins/imrelp/imrelp.c
+@@ -203,8 +203,13 @@
+ static void
+ onErr(void *pUsr, char *objinfo, char* errmesg, __attribute__((unused)) relpRetVal errcode)
+ {
++	static const char bindError[] = "error while binding relp tcp socket ";
+ 	instanceConf_t *inst = (instanceConf_t*) pUsr;
+-	LogError(0, RS_RET_RELP_AUTH_FAIL, "imrelp[%s]: error '%s', object "
++	const int severity =
++		(errcode == RELP_RET_SESSION_BROKEN ||
++		 strncmp(errmesg, bindError, sizeof(bindError) - 1) == 0)
++		? LOG_WARNING : LOG_ERR;
++	LogMsg(0, RS_RET_RELP_AUTH_FAIL, severity, "imrelp[%s]: error '%s', object "
+ 			" '%s' - input may not work as intended",
+ 			inst->pszBindPort, errmesg, objinfo);
+ }
+@@ -494,7 +499,8 @@
+ 				"Note: anonymous TLS is probably supported.");
+ 		ABORT_FINALIZE(RS_RET_RELP_NO_TLS_AUTH);
+ 	} else if(relpRet != RELP_RET_OK) {
+-		LogError(0, RS_RET_RELP_ERR,
++		LogMsg(0, RS_RET_RELP_ERR,
++				relpRet == RELP_RET_COULD_NOT_BIND ? LOG_WARNING : LOG_ERR,
+ 				"imrelp: could not activate relp listener, code %d", relpRet);
+ 		ABORT_FINALIZE(RS_RET_RELP_ERR);
+ 	}
+diff --git a/plugins/omrelp/omrelp.c b/plugins/omrelp/omrelp.c
+--- a/plugins/omrelp/omrelp.c
++++ b/plugins/omrelp/omrelp.c
+@@ -198,11 +198,24 @@
+ 		return(pData->port);
+ }
+ 
++static int
++relpLogSeverity(relpRetVal errcode)
++{
++	switch(errcode) {
++	case RELP_RET_SESSION_BROKEN:
++	case RELP_RET_SESSION_CLOSED:
++		return LOG_WARNING;
++	default:
++		return LOG_ERR;
++	}
++}
++
+ static void
+-onErr(void *pUsr, char *objinfo, char* errmesg, __attribute__((unused)) relpRetVal errcode)
++onErr(void *pUsr, char *objinfo, char* errmesg, relpRetVal errcode)
+ {
+ 	wrkrInstanceData_t *pWrkrData = (wrkrInstanceData_t*) pUsr;
+-	LogError(0, RS_RET_RELP_AUTH_FAIL, "omrelp[%s:%s]: error '%s', object "
++	LogMsg(0, RS_RET_RELP_AUTH_FAIL, relpLogSeverity(errcode),
++			"omrelp[%s:%s]: error '%s', object "
+ 			" '%s' - action may not work as intended",
+ 			pWrkrData->pData->target, pWrkrData->pData->port, errmesg, objinfo);
+ }
+@@ -607,7 +620,8 @@
+ 		FINALIZE;
+ 	} else {
+ 		if(pWrkrData->bIsSuspended == 0) {
+-			LogError(0, RS_RET_RELP_ERR, "omrelp: could not connect to "
++			LogMsg(0, RS_RET_RELP_ERR, relpLogSeverity(iRet),
++				"omrelp: could not connect to "
+ 				"remote server, librelp error %d", iRet);
+ 		}
+ 		pWrkrData->bIsConnected = 0;
+@@ -678,7 +692,8 @@
+ 	/* forward */
+ 	ret = relpCltSendSyslog(pWrkrData->pRelpClt, (uchar*) pMsg, lenMsg);
+ 	if(ret != RELP_RET_OK) {
+-		LogError(0, RS_RET_RELP_ERR, "librelp error %d%s forwarding "
++		LogMsg(0, RS_RET_RELP_ERR, relpLogSeverity(ret),
++				"librelp error %d%s forwarding "
+ 				"to server %s:%s - suspending\n", ret,
+ 				(ret == RELP_RET_SESSION_BROKEN) ?
+ 					"[connection broken]" : "",
