@@ -4,6 +4,7 @@ load("@sonic_build_infra//cc:shared_library.bzl", "shared_library_cc_info")
 load("@sonic_build_infra//cc:runtime_test.bzl", "native_runtime_binary")
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("@sonic-buildimage//src/sonic-frr:upstream_tests.bzl", "frr_upstream_check")
+load("@sonic-buildimage//tools/bazel/platforms:trixie_tool.bzl", "trixie_tool")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -282,14 +283,20 @@ native_runtime_binary(
     runtime_payloads = ["@sonic-buildimage//src/sonic-frr:elf_runtime"],
 )
 
+# clippy runs during the build with Trixie payloads; see trixie_tool.bzl.
+trixie_tool(
+    name = "clippy_tool",
+    binary = ":clippy",
+)
+
 [
     genrule(
         name = "clippy_" + source.replace("/", "_").replace(".", "_").replace("-", "_"),
         srcs = [source, "python/clidef.py", "python/xrelfo.py", ":route_types", ":python_support", "lib/command.h", "bgpd/bgp_vty.h"],
         outs = [source[:-2] + "_clippy.c"],
-        tools = [":clippy", "@sonic_build_infra//tools/build_tools:python_runtime"],
+        tools = [":clippy_tool", "@sonic_build_infra//tools/build_tools:python_runtime"],
         cmd = """root="$$PWD/$$(dirname $(location :route_types))/.."
-clippy=$$(realpath -m --relative-to="$$root" "$(location :clippy)")
+clippy=$$(realpath -m --relative-to="$$root" "$(location :clippy_tool)")
 script=$$(realpath -m --relative-to="$$root" "$(location python/clidef.py)")
 output=$$(realpath -m --relative-to="$$root" "$@")
 source=$$(realpath -m --relative-to="$$root" "$(location """ + source + """)")
@@ -5810,14 +5817,14 @@ genrule(
         "vtysh/vtysh_cmd.7.c",
         "vtysh/vtysh_cmd.8.c",
     ],
-    tools = [":clippy", "@sonic_build_infra//tools/build_tools:python_runtime"],
+    tools = [":clippy_tool", "@sonic_build_infra//tools/build_tools:python_runtime"],
     cmd = """export PYTHONDONTWRITEBYTECODE=1
 export PYTHONSAFEPATH=1
 export PYTHONHOME=$$($(location @sonic_build_infra//tools/build_tools:python_runtime) -c 'import sys; print(sys.base_prefix)')
 export PYTHONPATH="$$PWD/$$(dirname $(location python/xrelfo.py))"
 pythonbin=$$($(location @sonic_build_infra//tools/build_tools:python_runtime) -c 'import os,sys; print(os.path.dirname(sys.executable))')
 export PATH="$$pythonbin"
-exec $(location :clippy) $(location python/xrelfo.py) """ +
+exec $(location :clippy_tool) $(location python/xrelfo.py) """ +
           "--origin $(location :zebra/zebra) zebra/zebra " +
           "--origin $(location :zebra/fpm_listener) zebra/fpm_listener " +
           "--origin $(location :watchfrr/watchfrr) watchfrr/watchfrr " +

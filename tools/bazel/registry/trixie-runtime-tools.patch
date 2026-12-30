@@ -1,0 +1,104 @@
+diff --git a/platforms/trixie_runtime.bzl b/platforms/trixie_runtime.bzl
+new file mode 100644
+index 0000000..c3091ad
+--- /dev/null
++++ b/platforms/trixie_runtime.bzl
+@@ -0,0 +1,44 @@
++"""Build execution tools that run with a declared Trixie runtime for Trixie."""
++
++# Build tools started with the Trixie loader and libraries must be built for
++# Trixie. On a Trixie execution platform this changes nothing. On an older
++# build host, such as x86_64_bookworm or @platforms//host as the execution
++# platform, it selects the Trixie platform for the host CPU. The tool still runs
++# on the build host, through its launcher.
++_TRIXIE = {
++    "aarch64": Label("//platforms:aarch64_trixie"),
++    "x86_64": Label("//platforms:x86_64_trixie"),
++}
++_KEEP = [str(label) for label in _TRIXIE.values()]
++_CPU = {"aarch64": "aarch64", "arm64": "aarch64", "k8": "x86_64", "x86_64": "x86_64"}
++
++def _trixie_runtime_impl(settings, _attr):
++    platforms = settings["//command_line_option:platforms"]
++    if len(platforms) == 1 and str(platforms[0]) in _KEEP:
++        return {"//command_line_option:platforms": platforms}
++
++    # Used on execution-configuration edges, where --cpu is the host CPU.
++    cpu = settings["//command_line_option:cpu"]
++    if cpu not in _CPU:
++        fail("No Trixie runtime platform for host CPU " + cpu)
++    return {"//command_line_option:platforms": [_TRIXIE[_CPU[cpu]]]}
++
++trixie_runtime_transition = transition(
++    implementation = _trixie_runtime_impl,
++    inputs = ["//command_line_option:platforms", "//command_line_option:cpu"],
++    outputs = ["//command_line_option:platforms"],
++)
++
++def _trixie_runtime_binary_impl(ctx):
++    default = ctx.attr.actual[0][DefaultInfo]
++    return [DefaultInfo(files = default.files, default_runfiles = default.default_runfiles)]
++
++trixie_runtime_binary = rule(
++    implementation = _trixie_runtime_binary_impl,
++    attrs = {"actual": attr.label(mandatory = True, allow_single_file = True, cfg = trixie_runtime_transition)},
++    doc = """Forward a binary built for Trixie, for a launcher that starts it with the Trixie runtime.
++
++    Use it on an execution-configuration edge, such as build_tool's binary or a
++    genrule tool. The forwarded file keeps its path, so a Trixie execution
++    platform sees no change.""",
++)
+diff --git a/tools/build_tools/defs.bzl b/tools/build_tools/defs.bzl
+index 009353b..ccefa22 100644
+--- a/tools/build_tools/defs.bzl
++++ b/tools/build_tools/defs.bzl
+@@ -1,5 +1,6 @@
+ """Executable build tools with declared interpreters and Debian runtimes."""
+ 
++load("//platforms:trixie_runtime.bzl", "trixie_runtime_binary")
+ load("//toolchains/gcc:gcc.bzl", "GCC_METADATA")
+ 
+ PythonRuntimeInfo = provider(fields = ["interpreter", "files"])
+@@ -179,7 +180,7 @@ def _executable_impl(ctx):
+     if ctx.attr.binary and ctx.attr.tool:
+         fail("Select either a packaged tool name or a source-built binary")
+     if ctx.attr.binary:
+-        invocation = '--binary "$runfiles/' + _runfile(ctx, ctx.executable.binary) + '" "$runfiles/' + _runfile(ctx, ctx.file.runtime) + '" "$runfiles"'
++        invocation = '--binary "$runfiles/' + _runfile(ctx, ctx.file.binary) + '" "$runfiles/' + _runfile(ctx, ctx.file.runtime) + '" "$runfiles"'
+     elif ctx.attr.tool:
+         invocation = '"' + ctx.attr.tool + '" "$runfiles/' + _runfile(ctx, ctx.file.runtime) + '"'
+     else:
+@@ -216,7 +217,7 @@ exec "$runfiles/{python}" -E -s "$runfiles/{launcher}" {invocation} "$@"
+         transitive_files = python.files,
+     ).merge(ctx.attr.runtime[DefaultInfo].default_runfiles)
+     if ctx.attr.binary:
+-        runfiles = runfiles.merge(ctx.runfiles(files = [ctx.executable.binary])).merge(ctx.attr.binary[DefaultInfo].default_runfiles)
++        runfiles = runfiles.merge(ctx.runfiles(files = [ctx.file.binary])).merge(ctx.attr.binary[DefaultInfo].default_runfiles)
+     ctx.actions.write(executable, script, is_executable = True)
+     return [DefaultInfo(
+         executable = executable,
+@@ -228,7 +229,7 @@ build_tool = rule(
+     executable = True,
+     attrs = {
+         "tool": attr.string(doc = "Tool name exported by the selected runtime manifest."),
+-        "binary": attr.label(executable = True, cfg = "exec", doc = "Source-built executable, used instead of tool."),
++        "binary": attr.label(allow_single_file = True, cfg = "exec", doc = "Source-built executable, used instead of tool."),
+         "_launcher": attr.label(default = Label(":launcher.py"), allow_single_file = True, cfg = "exec"),
+         "runtime": attr.label(default = Label(":runtime"), allow_single_file = True, cfg = "exec"),
+         "_python": attr.label(default = Label(":python_runtime"), providers = [PythonRuntimeInfo], cfg = "exec"),
+@@ -272,5 +273,14 @@ def source_build_tool(name, binary, runtime = Label(":source_runtime"), **kwargs
+ 
+     The default uses the compiler sysroot. An embedded Python tool may select
+     foreign_runtime to use its matching APT libraries and standard library.
++    The launcher starts the binary with a Trixie loader and libraries, so the
++    binary is built for Trixie even when the build host is older.
+     """
+-    build_tool(name = name, binary = binary, runtime = runtime, **kwargs)
++    trixie_runtime_binary(
++        name = name + "_trixie_binary",
++        actual = binary,
++        tags = ["manual"],
++        testonly = kwargs.get("testonly", False),
++        visibility = ["//visibility:private"],
++    )
++    build_tool(name = name, binary = ":" + name + "_trixie_binary", runtime = runtime, **kwargs)

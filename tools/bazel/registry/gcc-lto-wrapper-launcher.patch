@@ -1,0 +1,20 @@
+diff --git a/toolchains/gcc/debian.bzl b/toolchains/gcc/debian.bzl
+index 02f6438..9360040 100644
+--- a/toolchains/gcc/debian.bzl
++++ b/toolchains/gcc/debian.bzl
+@@ -40,6 +40,15 @@ fi
+         ctx.file(path, script, executable = True)
+         return
+ 
++    if path.endswith("/lto-wrapper"):
++        # The driver records its own program as COLLECT_GCC, and lto-wrapper
++        # starts it again for LTRANS. Restart the driver through its launcher
++        # so that build hosts older than the runtime can link with LTO.
++        script += """case "${{COLLECT_GCC:-}}" in
++    */usr/bin/{triple}-g++-*) COLLECT_GCC="$root/{triple}/bin/g++" ;;
++    */usr/bin/{triple}-gcc-*) COLLECT_GCC="$root/{triple}/bin/gcc" ;;
++esac
++""".format(triple = layout.triple)
+     script += """unset LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT
+ COMPILER_PATH="$root/{triple}/bin"
+ GCC_EXEC_PREFIX="$root/usr/lib/{gcc_directory}/"

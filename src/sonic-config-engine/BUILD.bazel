@@ -5,6 +5,7 @@ load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_library.bzl", "py_library")
 load("@rules_python//python:py_test.bzl", "py_test")
 load("@sonic_build_infra//python:site_packages.bzl", "site_packages")
+load("//tools/bazel/platforms:trixie_tool.bzl", "trixie_tool")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -69,6 +70,12 @@ py_binary(
     main = "sonic_cfggen.py",
     python_version = "3.13",
     deps = [":sonic_config_engine"],
+)
+
+# Build-time templates run cfggen on the build host; see trixie_tool.bzl.
+trixie_tool(
+    name = "sonic_cfggen_tool",
+    binary = ":sonic_cfggen",
 )
 
 py_test(

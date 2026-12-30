@@ -10,8 +10,8 @@ genrule(
     name = "docker_init",
     srcs = ["//dockers/docker-platform-monitor:docker_init.j2"],
     outs = ["docker_init.sh"],
-    cmd = "$(location //src/sonic-config-engine:sonic_cfggen) -a '{\"CONFIGURED_PLATFORM\":\"vs\"}' -t $(location //dockers/docker-platform-monitor:docker_init.j2) > $@",
-    tools = ["//src/sonic-config-engine:sonic_cfggen"],
+    cmd = "$(location //src/sonic-config-engine:sonic_cfggen_tool) -a '{\"CONFIGURED_PLATFORM\":\"vs\"}' -t $(location //dockers/docker-platform-monitor:docker_init.j2) > $@",
+    tools = ["//src/sonic-config-engine:sonic_cfggen_tool"],
 )
 
 _FILES = {

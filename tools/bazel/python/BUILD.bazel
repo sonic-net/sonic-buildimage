@@ -1,0 +1,38 @@
+load("@rules_python//python:py_runtime.bzl", "py_runtime")
+load("@rules_python//python:py_runtime_pair.bzl", "py_runtime_pair")
+load(":sysroot_python.bzl", "sysroot_python")
+
+# sonic-cfggen imports Common's native binding, which links Trixie APT
+# libraries. When it runs on a build host older than Trixie, start the same
+# hermetic CPython 3.13 with the Trixie sysroot's loader and C libraries.
+sysroot_python(
+    name = "python3",
+    interpreter = "@python_3_13//:python3",
+)
+
+py_runtime(
+    name = "py3_runtime",
+    files = ["@python_3_13//:files"],
+    interpreter = ":python3",
+    interpreter_version_info = {
+        "major": "3",
+        "minor": "13",
+    },
+    python_version = "PY3",
+)
+
+py_runtime_pair(
+    name = "runtimes",
+    py3_runtime = ":py3_runtime",
+)
+
+# Registered by MODULE.bazel. It matches only tools that trixie_tool builds for
+# //tools/bazel/platforms:x86_64_trixie_loader; other builds keep the hermetic
+# toolchain.
+toolchain(
+    name = "trixie_loader_toolchain",
+    target_compatible_with = ["//tools/bazel/platforms:trixie_loader"],
+    target_settings = ["@rules_python//python/config_settings:is_python_3.13"],
+    toolchain = ":runtimes",
+    toolchain_type = "@rules_python//python:toolchain_type",
+)
