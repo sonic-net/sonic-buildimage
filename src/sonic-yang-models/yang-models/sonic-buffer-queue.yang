@@ -1,4 +1,6 @@
 module sonic-buffer-queue {
+    yang-version 1.1;
+
     namespace "http://github.com/sonic-net/sonic-buffer-queue";
     prefix bqueue;
 
@@ -91,10 +93,26 @@ module sonic-buffer-queue {
                 }
 
                 leaf port {
-                    type string {
-                        length 1..128;
+                    // As VOQ_QUEUE_LIST's ifname: the leafref is required for a row whose
+                    // (hostname, asic_name) is DEVICE_METADATA/localhost's, and a remote
+                    // row's port, whose PORT row lives in another namespace, falls
+                    // through to the string branch.
+                    type union {
+                        type leafref {
+                            path "/prt:sonic-port/prt:PORT/prt:PORT_LIST/prt:name";
+                            require-instance true;
+                        }
+                        type string {
+                            length 1..128;
+                        }
                     }
-                    description "Port name on the VOQ chassis linecard.";
+                    must "not(../hostname = /sdm:sonic-device_metadata/sdm:DEVICE_METADATA/sdm:localhost/sdm:hostname
+                              and ../asic_name = /sdm:sonic-device_metadata/sdm:DEVICE_METADATA/sdm:localhost/sdm:asic_name)
+                          or /prt:sonic-port/prt:PORT/prt:PORT_LIST[prt:name = current()]" {
+                        error-message "Local VOQ_BUFFER_QUEUE entry (matching DEVICE_METADATA/localhost hostname and asic_name) must reference an existing PORT.";
+                        error-app-tag voq-buffer-queue-local-port-missing;
+                    }
+                    description "Port name on the (possibly remote) VOQ chassis ASIC. Leafref to PORT is enforced only for local entries; remote entries fall through to the string branch.";
                 }
 
                 leaf qindex {
