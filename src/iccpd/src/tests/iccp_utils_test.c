@@ -51,7 +51,7 @@ static void test_exec_command(const char *program)
     assert(file != NULL);
     assert(fread(output, 1, sizeof(output) - 1, file) == sizeof(payload) - 1);
     assert(fclose(file) == 0);
-    assert(strcmp(output, payload) == 0);
+    assert(memcmp(output, payload, sizeof(payload)) == 0);
     assert(access("/tmp/f079-pwned", F_OK) == -1);
 
     unlink(output_path);

@@ -1224,7 +1224,8 @@ void ispVMData(unsigned char *ByteData)
 {
     //09/11/07 NN added local variables initialization
     unsigned short size               = 0;
-    unsigned short i, j, m, getData   = 0;
+    int i;
+    unsigned short j, m, getData      = 0;
     unsigned char cDataByte           = 0;
     unsigned char compress            = 0;
     unsigned short FFcount            = 0;
@@ -1358,7 +1359,7 @@ void ispVMData(unsigned char *ByteData)
 signed char ispVMShift(signed char a_cCode)
 {
     //09/11/07 NN added local variables initialization
-    unsigned short iDataIndex  = 0;
+    int iDataIndex             = 0;
     unsigned short iReadLoop   = 0;
     signed char cRetCode       = 0;
 
@@ -2310,7 +2311,7 @@ void ispVMBypass(signed char ScanType, unsigned short Bits)
 void ispVMStateMachine(signed char cNextJTAGState)
 {
     //09/11/07 NN added local variables initialization
-    signed char cPathIndex  = 0;
+    unsigned char cPathIndex = 0;
     signed char cStateIndex = 0;
     short int   found       = 0;
 
@@ -2433,7 +2434,7 @@ signed char ispVMSend(unsigned short a_usiDataSize)
 signed char ispVMRead(unsigned short a_usiDataSize) //32
 {
     //09/11/07 NN added local variables initialization
-    unsigned short usDataSizeIndex    = 0;
+    int usDataSizeIndex               = 0;
     unsigned short usErrorCount       = 0;
     unsigned short usLastBitIndex     = 0;
     unsigned char cDataByte           = 0;
