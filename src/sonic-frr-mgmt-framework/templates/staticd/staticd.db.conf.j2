@@ -40,7 +40,7 @@
         {%- endif %}
         {%- set nh_attr = {} %}
         {#- ------------------------------ get nh count - start ------------------------------ #}
-        {%- for fld_key, fld_val in val.items() if rt.valid %}
+        {%- for fld_key, fld_val in val.items() if rt.valid and fld_key in ['blackhole', 'nexthop', 'ifname', 'track', 'tag', 'distance', 'nexthop-vrf'] %}
             {%- set attr_list = fld_val.split(',') %}
             {%- if rt.nh_num == 0 %}
                 {%- set rt.nh_num = attr_list|length %}
