@@ -33,7 +33,7 @@ PKG_CACHE_FILE_NAME=${PKG_CACHE_PATH}/cache.tgz
 . ${BUILDINFO_PATH}/scripts/utils.sh
 
 
-URL_PREFIX=$(echo "${BUILD_PACKAGES_URL}" | sed -E "s#(//[^/]*/).*#\1#")
+URL_PREFIX="${BUILD_PACKAGES_URL}"
 
 log_err()
 {
@@ -72,7 +72,7 @@ get_url_version()
 {
     local package_url=$1
     set -o pipefail
-    /usr/bin/curl -Lfks --retry 5 $package_url | md5sum | cut -d' ' -f1
+    /usr/bin/curl -Lfks --retry 5 --retry-connrefused $package_url | md5sum | cut -d' ' -f1
 }
 
 check_if_url_exist()
