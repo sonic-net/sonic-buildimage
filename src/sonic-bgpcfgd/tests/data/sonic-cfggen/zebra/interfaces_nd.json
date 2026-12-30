@@ -1,0 +1,82 @@
+{
+    "INTERFACE": {
+        "Ethernet0": {
+            "nd_suppress_ra": "false",
+            "nd_ra_interval": "60",
+            "nd_ra_lifetime": "1800",
+            "nd_managed_config_flag": "true",
+            "nd_router_preference": "high",
+            "nd_ra_fast_retrans": "false"
+        },
+        "Ethernet0|2001:db8:0:1::1/64": {},
+        "Ethernet4": {},
+        "Ethernet4|10.0.0.4/31": {}
+    },
+    "INTERFACE_ND_PREFIX": {
+        "Ethernet0|2001:db8:0:1::1/64": {
+            "nd_prefix_valid_lifetime": "7200",
+            "nd_prefix_preferred_lifetime": "3600",
+            "nd_prefix_router_address": "true"
+        },
+        "Ethernet0|2001:db8:0:2::/64": {
+            "nd_prefix_no_advertise": "true"
+        }
+    },
+    "PORTCHANNEL": {
+        "PortChannel10": {}
+    },
+    "PORTCHANNEL_INTERFACE": {
+        "PortChannel10": {
+            "nd_suppress_ra": "false",
+            "nd_ra_interval_msec": "500",
+            "nd_mtu": "9000"
+        },
+        "PortChannel10|2001:db8:0:10::1/64": {}
+    },
+    "PORTCHANNEL_INTERFACE_ND_PREFIX": {
+        "PortChannel10|2001:db8:0:10::1/64": {
+            "nd_prefix_off_link": "true",
+            "disable_autoconfiguration": "true"
+        }
+    },
+    "VLAN_INTERFACE": {
+        "Vlan100": {
+            "nd_suppress_ra": "false",
+            "nd_ra_hop_limit": "64",
+            "nd_adv_interval_option": "true"
+        },
+        "Vlan100|2001:db8:0:30::1/64": {},
+        "Vlan200": {},
+        "Vlan200|10.0.2.1/24": {}
+    },
+    "VLAN_INTERFACE_ND_PREFIX": {
+        "Vlan100|2001:db8:0:30::/64": {
+            "nd_prefix_valid_lifetime": "3600",
+            "nd_prefix_preferred_lifetime": "1800"
+        }
+    },
+    "VLAN_SUB_INTERFACE": {
+        "Ethernet8.10": {
+            "nd_suppress_ra": "false",
+            "nd_other_config_flag": "true"
+        },
+        "Ethernet8.10|2001:db8:0:20::1/64": {},
+        "Eth120.10": {
+            "nd_suppress_ra": "false"
+        },
+        "Po0003.10": {
+            "nd_reachable_time": "30000",
+            "nd_ra_retrans_interval": "1000"
+        },
+        "Ethernet12.10": {
+            "admin_status": "up"
+        },
+        "Ethernet12.10|10.0.1.56/31": {}
+    },
+    "VLAN_SUB_INTERFACE_ND_PREFIX": {
+        "Ethernet8.10|2001:db8:0:20::1/64": {},
+        "Eth120.10|2001:db8:0:21::/64": {
+            "nd_prefix_no_advertise": "true"
+        }
+    }
+}

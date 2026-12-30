@@ -55,8 +55,6 @@ fpga_read() {
 }
 
 function cleanup() {
-  # --end before the unlock, or a queued run's rows get deleted by ours.
-  nh_asic_powercycle --end
   /usr/bin/flock -u ${LOCKFD}
   logger -t $LOG_TAG -p $LOG_PRIO "Released ${LOCKFILE}"
 }
@@ -128,8 +126,6 @@ if [ "$IS_OPENNSL_INITIALLY_LOADED" -eq 0 ]; then
   /etc/init.d/opennsl-modules stop
 fi
 
-# The ASIC is down from here until cleanup runs.
-LOG_TAG="$LOG_TAG" nh_asic_powercycle --begin --xcvr-cache
 
 # Set DP_PWR_ON = 1
 # DP_POWR_ON should already be 1 in normal circumstances, but it's possible
@@ -183,11 +179,9 @@ for attempt in {0..2}; do
     setpci -s 0:1.2 0x68.w=0x40
     setpci -s 0:1.2 0x68.w=0x60
 
-    if [ "$IS_OPENNSL_INITIALLY_LOADED" -eq 0 ]; then
-      logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules: $(lsmod | grep linux_ngbde)"
-      /etc/init.d/opennsl-modules start
-      logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules done: $(lsmod | grep linux_ngbde)"
-    fi
+    logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules: $(lsmod | grep linux_ngbde)"
+    /etc/init.d/opennsl-modules start
+    logger -t $LOG_TAG -p $LOG_PRIO "Inserting ASIC modules done: $(lsmod | grep linux_ngbde)"
 
     exit 0
   fi

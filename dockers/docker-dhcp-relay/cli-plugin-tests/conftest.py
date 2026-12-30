@@ -1,5 +1,7 @@
 import pytest
-import mock_tables # lgtm [py/unused-import]
+# Imported for side effects: installs fake Redis/SWSS connector patches
+# before pytest imports the CLI plugin modules.
+import mock_tables  # lgtm [py/unused-import]
 from unittest import mock
 
 @pytest.fixture()
@@ -22,6 +24,11 @@ def mock_cfgdb():
             'Vlan1000': {
                 'dhcpv6_servers': ['fc02:2000::1']
             }
+        },
+        'VLAN_INTERFACE': {
+            'Vlan1000': {},
+            ('Vlan1000', '192.168.0.1/21'): {},
+            ('Vlan1000', 'fc02:1000::1/64'): {},
         },
         'DEVICE_METADATA': {
             'localhost': {

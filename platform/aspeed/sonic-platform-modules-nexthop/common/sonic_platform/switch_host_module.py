@@ -187,17 +187,16 @@ class SwitchHostModule(ModuleBase):
         Based on the power-enable line level:
           - high => MODULE_STATUS_ONLINE
           - low => MODULE_STATUS_OFFLINE
-          - read error => MODULE_STATUS_FAULT
 
         This reflects the level the BMC last drove, not a measurement of CPU power.
 
         Returns:
-            str: One of MODULE_STATUS_ONLINE, MODULE_STATUS_OFFLINE, MODULE_STATUS_FAULT
+            str: MODULE_STATUS_ONLINE or MODULE_STATUS_OFFLINE, or None when that can't be read
         """
         level = self._read_power_enable()
 
         if level == -1:
-            return self.MODULE_STATUS_FAULT
+            return None
         if level:
             return self.MODULE_STATUS_ONLINE
         return self.MODULE_STATUS_OFFLINE

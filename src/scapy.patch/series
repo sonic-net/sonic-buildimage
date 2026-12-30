@@ -2,3 +2,4 @@
 0004-Fix-fd-leak-in-worker-thread.patch
 0005-Remove-object-saving-loading.patch
 0006-Remove-unsafe-session-persistence.patch
+0007-Fix-BPF-filter-memory-leak.patch

@@ -7,7 +7,7 @@ import sys
 
 # Global variable
 PORT_ATTRIBUTES = ["default_brkout_mode"]
-OPTIONAL_PORT_ATTRIBUTES = ["fec", "autoneg", "port_type", "subport", "role"]
+OPTIONAL_PORT_ATTRIBUTES = ["fec", "autoneg", "link_training", "port_type", "subport", "role"]
 PORT_REG = r"Ethernet(\d+)"
 HWSKU_JSON = '*hwsku.json'
 INTF_KEY = "interfaces"
@@ -26,6 +26,9 @@ def check_port_attr(port_attr):
             return False
         if not isinstance(port_attr[each_key], str):
             print("Error:value type of  " + each_key + " must be string.")
+            return False
+        if each_key == "link_training" and port_attr[each_key] not in ("on", "off"):
+            print("Error: link_training must be on or off.")
             return False
     return True
 

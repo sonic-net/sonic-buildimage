@@ -14,6 +14,12 @@ DEP_FILES   += $(shell git ls-files dockers/docker-snmp)
 # rules/functions, Makefile.cache) nor SONIC_COMMON_BASE_FILES_LIST (slave
 # Dockerfile.j2 only), so a macro edit alone would not invalidate this image.
 DEP_FILES   += dockers/dockerfile-macros.j2
+# Shared database inputs used for Redis authentication in VS.
+DEP_FILES   += dockers/docker-database/Dockerfile.common.j2 \
+               dockers/docker-database/docker-database-init.sh \
+               dockers/docker-database/redis_auth_configure.py \
+               dockers/docker-database/database_config.json.j2 \
+               dockers/docker-database/database_global.json.j2
 
 $(DOCKER_SONIC_VS)_CACHE_MODE  := GIT_CONTENT_SHA
 $(DOCKER_SONIC_VS)_DEP_FLAGS   := $(SONIC_COMMON_FLAGS_LIST)

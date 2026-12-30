@@ -12,6 +12,7 @@
   * [BGP BBR](#bgp-bbr)
   * [ASIC SDK health event](#asic-sdk-health-event)
   * [BGP Device Global](#bgp-device-global)
+  * [BGP EVPN](#bgp-evpn)
   * [BGP Sessions](#bgp-sessions)
   * [BUFFER_PG](#buffer_pg)
   * [Buffer pool](#buffer-pool)
@@ -44,6 +45,7 @@
   * [FABRIC_PORT](#fabric-port)
   * [FLEX_COUNTER_TABLE](#flex_counter_table)
   * [GNMI](#gnmi)
+  * [GNMI_CLIENT](#gnmi_client)
   * [GRPCCLIENT](#grpcclient)
   * [Hash](#hash)
   * [KDUMP](#kdump)
@@ -60,9 +62,11 @@
   * [MUX_CABLE](#mux_cable)
   * [MUX_LINKMGR](#mux_linkmgr)
   * [NEIGH](#neigh)
+  * [NEXTHOP_TRACKING](#nexthop_tracking)
   * [NTP Global Configuration](#ntp-global-configuration)
   * [NTP Servers](#ntp-servers)
   * [Peer Switch](#peer-switch)
+  * [PMON Daemon](#pmon-daemon)
   * [Policer](#policer)
   * [Port](#port)
   * [Port Channel](#port-channel)
@@ -103,6 +107,7 @@
   * [RADIUS](#radius)
   * [Static DNS](#static-dns)
   * [ASIC_SENSORS](#asic_sensors)
+  * [GEARBOX_SENSORS](#gearbox_sensors)
   * [SRv6](#srv6)
   * [DPU](#dpu-configuration)
   * [REMOTE_DPU](#remote_dpu-configuration)
@@ -429,6 +434,28 @@ and migration plan
 }
 ```
 
+***ACL DSCP rewrite action***
+
+An ACL rule can specify `"DSCP_ACTION": "46"` to set the DSCP value on matching
+packets. Valid values are integers from 0 to 63. For direct rewriting with a
+custom ACL table, include `DSCP_ACTION` in the table type's `ACTIONS` list.
+`PACKET_ACTION` is optional for these rules. Direct rewriting requires SWSS
+support and ASIC/SAI `SET_DSCP` capability at the selected ingress or egress stage.
+
+***ACL traffic-class action***
+
+An ACL rule can specify `"TC_ACTION": "5"` to set the internal traffic class
+on matching packets. Valid values are integers from 0 to 15, using the same
+traffic-class type as the QoS maps; usable classes and stage support depend
+on the ASIC/SAI. Include `TC_ACTION` in the
+custom table type's `ACTIONS` list. It can be used alone or with `DSCP_ACTION`
+and optional `PACKET_ACTION`, and requires SWSS support and SAI `SET_TC` capability.
+DSCP rewriting does not itself reclassify traffic: to follow the rewritten
+DSCP's queue mapping, explicitly set `TC_ACTION` to that DSCP's traffic class
+from the ingress port's effective `DSCP_TO_TC_MAP`. The egress port's
+`TC_TO_QUEUE_MAP` determines the queue. Update the rule's `TC_ACTION` if that
+DSCP-to-TC mapping changes.
+
 ### BGP BBR
 
 The **BGP_BBR** table contains device-level BBR state.
@@ -533,6 +560,62 @@ The **CONFED** object contains BGP confederation configuration for disaggregated
 }
 ```
 
+### BGP EVPN
+
+EVPN for BGP is configured in the `l2vpn_evpn` row of **BGP_GLOBALS_AF** and in the
+**BGP_GLOBALS_EVPN_VNI**, **BGP_GLOBALS_EVPN_RT** and **BGP_GLOBALS_EVPN_VNI_RT** tables.
+
+`l2vpn_evpn` attributes of **BGP_GLOBALS_AF** (key `vrf_name|l2vpn_evpn`):
+ * `advertise-all-vni`: enable EVPN for all local VNIs. Only one VRF can have it set to `true`.
+ * `advertise-svi-ip`, `advertise-default-gw`, `use_es_l3nhg`, `dad-enabled`: when `true`, require `advertise-all-vni` to be `true` on the same row.
+ * `use_es_l3nhg` is a global FRR setting, so it can be set on one VRF only.
+ * `dad-max-moves` and `dad-time` (set together), `dad-freeze` (`30..3600` or `permanent`): duplicate address detection; require `advertise-all-vni` and `dad-enabled` = `true`.
+ * `advertise-ipv4-unicast`, `advertise-ipv6-unicast`, `default-originate-ipv4`, `default-originate-ipv6`, `autort`, `flooding`.
+ * `evpn_rd` or `route-distinguisher`: the route distinguisher (`ASN:N` or `IP:N`); only one of the two can be set.
+ * `import-rts`, `export-rts`: route-targets.
+
+**BGP_GLOBALS_EVPN_VNI** (key `vrf_name|l2vpn_evpn|vni`) holds per-VNI settings: `advertise-default-gw`,
+`route-distinguisher`, `import-rts` and `export-rts`. The VNI must be mapped to a VLAN in
+**VXLAN_TUNNEL_MAP**, and the VRF's `l2vpn_evpn` row must have `advertise-all-vni` set to `true`.
+
+**BGP_GLOBALS_EVPN_RT** (key `vrf_name|l2vpn_evpn|rt`) and **BGP_GLOBALS_EVPN_VNI_RT**
+(key `vrf_name|l2vpn_evpn|vni|rt`) hold one route-target per row with `route-target-type`
+`import`, `export` or `both`. A route-target can be set either in these rows or in the
+`import-rts`/`export-rts` of the matching **BGP_GLOBALS_AF** or **BGP_GLOBALS_EVPN_VNI** row, not both.
+
+```json
+{
+    "BGP_GLOBALS_AF": {
+        "default|l2vpn_evpn": {
+            "advertise-all-vni": "true",
+            "advertise-svi-ip": "true",
+            "route-distinguisher": "10.0.0.1:100",
+            "import-rts": ["65001:300"],
+            "dad-enabled": "true",
+            "dad-max-moves": "5",
+            "dad-time": "180"
+        }
+    },
+    "BGP_GLOBALS_EVPN_VNI": {
+        "default|l2vpn_evpn|100": {
+            "advertise-default-gw": "true",
+            "route-distinguisher": "10.0.0.2:100",
+            "import-rts": ["65001:100"]
+        }
+    },
+    "BGP_GLOBALS_EVPN_RT": {
+        "default|l2vpn_evpn|65001:200": {
+            "route-target-type": "export"
+        }
+    },
+    "BGP_GLOBALS_EVPN_VNI_RT": {
+        "default|l2vpn_evpn|100|65001:150": {
+            "route-target-type": "both"
+        }
+    }
+}
+```
+
 ### BGP Sessions
 
 BGP session configuration is defined in **BGP_NEIGHBOR** table. BGP
@@ -545,6 +628,11 @@ The table key can be a plain neighbor IP (e.g. `BGP_NEIGHBOR|10.0.0.61`) or a
 `vrf_name|neighbor` pair (e.g. `BGP_NEIGHBOR|default|10.0.0.61`). In the second
 form, `vrf_name` accepts a VRF name (e.g. `default`, `Vrf1`) or a VNet name
 (e.g. `Vnet1`) for overlay BGP neighbors.
+
+An unnumbered neighbor is keyed by a port, port channel, VLAN or VLAN sub-interface,
+which must exist in `PORT`, `PORTCHANNEL`, `VLAN` or `VLAN_SUB_INTERFACE`.
+`local_addr` may name a port, port channel, loopback or VLAN, which must exist in
+`PORT`, `PORTCHANNEL`, `LOOPBACK_INTERFACE` or `VLAN`.
 
 ```
 {
@@ -1210,6 +1298,9 @@ instance is supported in SONiC.
 
 ### DHCPV4_RELAY
 
+The key names a VLAN, which must exist in `VLAN`. `source_interface` must exist in `PORT`,
+`PORTCHANNEL`, `VLAN` or `LOOPBACK_INTERFACE`.
+
 ```
 {
 "DHCPV4_RELAY": {
@@ -1247,6 +1338,7 @@ BMP related configuration are defined in **bgp_neighbor_table**,**bgp_rib_in_tab
 
 ### DHCP_SERVER_IPV4
 IPV4 DHCP Server related configuration are defined in **DHCP_SERVER_IPV4**, **DHCP_SERVER_IPV4_CUSTOMIZED_OPTIONS**, **DHCP_SERVER_IPV4_RANGE**, **DHCP_SERVER_IPV4_PORT**, **DHCP_SERVER_IPV4_MATCH**, **DHCP_SERVER_IPV4_BINDING** tables.
+The **DHCP_SERVER_IPV4** key names a VLAN, which must exist in `VLAN`, or the midplane bridge.
 ```
 {
     "DHCP_SERVER_IPV4": {
@@ -1294,14 +1386,6 @@ IPV4 DHCP Server related configuration are defined in **DHCP_SERVER_IPV4**, **DH
 **DHCP_SERVER_IPV4_MATCH** defines named, exact-match conditions on a single field of an
 incoming DHCPv4 packet. A condition is referenced by name from **DHCP_SERVER_IPV4_BINDING**;
 defining one on its own has no effect.
-
-**Note:** This change adds the schema for **DHCP_SERVER_IPV4_MATCH** and
-**DHCP_SERVER_IPV4_BINDING** only. The `mode` leaf of **DHCP_SERVER_IPV4** does not accept
-`MATCH` yet, and the DHCP server runtime does not read these two tables yet, so entries
-configured here are validated against the schema but do not affect address assignment. The
-address-selection and Kea-generation behavior described in the rest of this section takes
-effect once `MATCH` mode and the corresponding `dhcpservd` support are added in a follow-up
-change.
 
 | Field | Description |
 | ----- | ----------- |
@@ -1653,6 +1737,47 @@ GNMI (gRPC Network Management Interface) related configuration is defined in the
 }
 ```
 
+### GNMI_CLIENT
+
+The **GNMI_CLIENT** table holds the credentials this device presents when it acts as a gRPC client of another SONiC device's gNMI server (mTLS). On a BMC, the BMC daemon uses them for the gNOI System.Reboot handshake with the switch host; the files must be visible inside the BMC's PMON container, and an absent field falls back to the daemon's default path. File names follow the GNMI table's rules: certificates end in `.cer`, keys in `.key`. `ca_crt` is the CA certificate that the client uses to verify the server. When one CA issues the gNMI certificates, use the same CA file as `ca_crt` in the GNMI table. GNMI_CLIENT_CERT is the opposite direction: the clients this device's own gNMI server accepts.
+
+```
+{
+    "GNMI_CLIENT": {
+        "certs": {
+            "ca_crt": "/etc/sonic/credentials/dsmsroot.cer",
+            "client_crt": "/etc/sonic/credentials/gnmi_client.cer",
+            "client_key": "/etc/sonic/credentials/gnmi_client.key"
+        }
+    }
+}
+```
+
+### GRPCCLIENT
+
+The **GRPCCLIENT** table configures the gRPC channel that ycabled opens to the SoC (`soc_ipv4` in **MUX_CABLE**) of each active-active port in a dual ToR.
+
+```
+{
+    "GRPCCLIENT": {
+        "config": {
+            "type": "secure",
+            "auth_level": "mutual"
+        },
+        "certs": {
+            "ca_crt": "/etc/sonic/credentials/ca.pem",
+            "client_crt": "/etc/sonic/credentials/grpcclient.crt",
+            "client_key": "/etc/sonic/credentials/grpcclient.key",
+            "grpc_ssl_credential": "soc.example.com"
+        }
+    }
+}
+```
+
+- `type`: `secure` for a TLS channel, `insecure` for a plaintext one. Without a `config` row, the channel is plaintext.
+- `auth_level`, for TLS: `server` verifies the SoC's certificate with `ca_crt`; `mutual` also presents `client_crt` and `client_key` to the SoC. ycabled does not recognize `client`, and sets up no channel with it.
+- `grpc_ssl_credential`, for TLS: the name the SoC's certificate must match.
+
 ### Hash
 
 Generic hash allows user to configure various aspects of hashing algorithm.
@@ -1850,6 +1975,50 @@ These tables have a number of shared attributes as described below:
             "vrf_name": "Blue",
             "vlan": "555",
             "ipv6_use_link_local_only": "enable"
+        }
+    }
+}
+```
+
+#### IPv6 Router Advertisement
+
+All four tables support IPv6 Neighbor Discovery Router Advertisement (RA) attributes:
+ * `nd_suppress_ra`: do not send RAs. Default `true`.
+ * `nd_managed_config_flag`, `nd_other_config_flag`: the M and O flags. Default `false`.
+ * `nd_ra_interval` (`1..1800` seconds) or `nd_ra_interval_msec` (`70..1800000` ms); only one can be set.
+ * `nd_ra_lifetime` (`0..9000` seconds): `0`, or at least the RA interval (600 seconds when no interval is set).
+ * `nd_router_preference` (`high`, `medium`, `low`). Default `medium`.
+ * `nd_adv_interval_option` (default `false`) and `nd_ra_fast_retrans` (default `true`).
+ * `nd_reachable_time`, `nd_ra_hop_limit`, `nd_ra_retrans_interval`, `nd_mtu`.
+
+These attributes are rendered into FRR zebra. Changes take effect at runtime only when frrcfgd is enabled (`DEVICE_METADATA|localhost` `frr_mgmt_framework_config: true`); otherwise they are applied when the bgp container starts.
+
+On VLAN interfaces, radvd also sends RAs while the `radv` feature is enabled, so set `nd_suppress_ra` to `false` there only when radvd is disabled.
+
+Prefixes to advertise are set per interface in **INTERFACE_ND_PREFIX**, **VLAN_INTERFACE_ND_PREFIX**,
+**PORTCHANNEL_INTERFACE_ND_PREFIX** and **VLAN_SUB_INTERFACE_ND_PREFIX**, keyed by
+`interface|ipv6-prefix`. The interface must have an entry in its L3 interface table. Attributes:
+ * `nd_prefix_valid_lifetime` and `nd_prefix_preferred_lifetime` (seconds, `4294967295` = infinite): set both or neither; preferred must not exceed valid.
+ * `nd_prefix_router_address`, `nd_prefix_off_link`, `disable_autoconfiguration`: prefix flags. Default `false`.
+ * `nd_prefix_no_advertise`: do not advertise the prefix; cannot be combined with lifetimes or with the flags above set to `true`.
+
+```json
+{
+    "INTERFACE": {
+        "Ethernet8": {
+            "nd_suppress_ra": "false",
+            "nd_ra_interval": "30",
+            "nd_ra_lifetime": "1800",
+            "nd_managed_config_flag": "true"
+        }
+    },
+    "INTERFACE_ND_PREFIX": {
+        "Ethernet8|2001:db8:100::/64": {
+            "nd_prefix_valid_lifetime": "3600",
+            "nd_prefix_preferred_lifetime": "1800"
+        },
+        "Ethernet8|2001:db8:200::/64": {
+            "nd_prefix_no_advertise": "true"
         }
     }
 }
@@ -2065,6 +2234,7 @@ The **MUX_LINKMGR** table is used for dualtor device configuration.
 ### NEIGH
 
 The **NEIGH** table is used to keep track of resolved and static neighbors.
+The interface in the key must exist in `PORT`, `PORTCHANNEL` or `VLAN`.
 
 Resolve case:
 ```
@@ -2083,6 +2253,40 @@ Static Nbr:
         "Vlan100|100.1.1.5": {
             "neigh": "00:02:02:03:04:05",
             "family": "IPv4"
+        }
+    }
+}
+```
+
+### NEXTHOP_TRACKING
+
+The **NEXTHOP_TRACKING** table controls whether zebra resolves tracked next-hops
+through the default route. It is keyed by VRF name: `default` or a VRF from the
+**VRF** table. bgpcfgd applies it in the default config mode and frrcfgd when
+`frr_mgmt_framework_config` is enabled; the boot configuration renders it too.
+ * `ipv4_resolve_via_default`: allow IPv4 next-hops to resolve through the default route
+   (FRR `ip nht resolve-via-default`); `false` renders the `no` form.
+ * `ipv6_resolve_via_default`: the same for IPv6 (`ipv6 nht resolve-via-default`).
+
+When a field is not set, or is deleted, the default applies:
+
+| VRF | `ipv4_resolve_via_default` | `ipv6_resolve_via_default` |
+|---|---|---|
+| `default` | enabled, unless `DEVICE_METADATA` `cloudtype` is `Public` | disabled |
+| other VRFs | enabled | enabled |
+
+The default is worked out when the entry changes, so a change of `cloudtype` applies to
+unset fields after the next config reload or restart.
+
+```json
+{
+    "NEXTHOP_TRACKING": {
+        "default": {
+            "ipv4_resolve_via_default": "true",
+            "ipv6_resolve_via_default": "false"
+        },
+        "Vrf_blue": {
+            "ipv6_resolve_via_default": "false"
         }
     }
 }
@@ -2284,6 +2488,42 @@ Below is an exmaple of the peer switch table configuration.
     }
 }
 ```
+
+### PMON Daemon
+
+The PMON_DAEMON table selects, per pmon daemon, whether the pmon container runs
+its Python or its Rust implementation. The key is the daemon's supervisord program
+name in pmon. A daemon without an entry, or an entry without a field, keeps the
+platform's choice in pmon_daemon_control.json (`use_rust_<daemon>`,
+`platform_api_<daemon>`), and without one runs the Python daemon. pmon reads the
+table when it starts.
+
+```
+{
+    "PMON_DAEMON": {
+        "psud": {
+            "implementation": "rust",
+            "platform_api": "native"
+        },
+        "thermalctld": {
+            "implementation": "python"
+        },
+        "ycabled": {
+            "implementation": "rust"
+        }
+    }
+}
+```
+
+* `implementation` - the implementation to run `{python, rust}`.
+* `platform_api` - how the Rust daemon reaches the platform API: `pyo3`, the
+  platform's Python sonic_platform package through PyO3, or `native`, a native Rust
+  implementation. Not for ycabled, which has none to choose.
+
+An entry never starts a daemon the platform does not run. The Python daemon runs
+whatever an entry says where the daemon's platform API is Python 2 or the image has
+no Rust daemon. pmon ignores daemons it cannot switch. STATE_DB PMON_DAEMON_TABLE
+records what each daemon runs and why.
 
 ### Policer
 
@@ -3527,6 +3767,7 @@ For the flags that can be changed by reconfiguration, we can update entries in `
 ### RADIUS
 
 The RADIUS and RADIUS_SERVER tables define RADIUS configuration parameters. RADIUS table carries global configuration while RADIUS_SERVER table carries per server configuration.
+A RADIUS_SERVER `src_intf` must exist in `PORT`, `PORTCHANNEL`, `VLAN`, `LOOPBACK_INTERFACE` or `MGMT_PORT`.
 
 ```
    "RADIUS": {
@@ -3694,6 +3935,23 @@ The ASIC_SENSORS table introduces the asic sensors polling configuration when th
             "interval": "10"
         },
         "ASIC_SENSORS_POLLER_STATUS": {
+            "admin_status": "enable"
+        }
+    }
+}
+```
+
+### GEARBOX_SENSORS
+
+The GEARBOX_SENSORS table introduces the gearbox sensors polling configuration when they are available on the platform.
+
+```json
+{
+    "GEARBOX_SENSORS": {
+        "GEARBOX_SENSORS_POLLER_INTERVAL": {
+            "interval": "60"
+        },
+        "GEARBOX_SENSORS_POLLER_STATUS": {
             "admin_status": "enable"
         }
     }
@@ -3868,7 +4126,7 @@ Like NTP global configuration, DASH HA global configuration must have one entry 
 
 **dpu_vnet**: Name of the vnet used for VNET tunnel route in SmartSwitch HA scenarios. Replaces `vnet_name`.
 
-**dpu_vlan**: DPU VLAN identifier, referencing a VLAN name from the VLAN table.
+**dpu_vlan**: The VLAN hamgrd resolves the DPU PA address on; it must exist in the VLAN table.
 
 **cp_data_channel_port**: Control plane data channel port, used for bulk sync.
 

@@ -1,0 +1,4 @@
+# The uv that generates and checks the Python locks, read by check_python_locks (UV_CONFIG_FILE) and
+# .github/workflows/python-locks.yml. It is not at the repository root, so other uv commands run any version.
+# renovate.json constraints.uv must name the same version.
+required-version = "==0.13.13"

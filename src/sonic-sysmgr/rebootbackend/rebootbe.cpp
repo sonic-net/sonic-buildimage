@@ -15,18 +15,19 @@
 #include "select.h"
 #include "status_code_util.h"
 #include "warm_restart.h"
+#include "proto_compat.h"
 
 namespace rebootbackend {
 
 namespace gpu = ::google::protobuf::util;
 
 RebootBE::RebootBE(DbusInterface &dbus_interface)
-    : m_db("STATE_DB", 0),
+    : m_db("STATE_DB", 0, false, "", true),
       m_RebootResponse(&m_db, REBOOT_RESPONSE_NOTIFICATION_CHANNEL),
       m_NotificationConsumer(&m_db, REBOOT_REQUEST_NOTIFICATION_CHANNEL),
       m_dbus(dbus_interface),
       m_RebootThread(dbus_interface, m_RebootThreadFinished) {
-  swss::Logger::linkToDbNative("rebootbackend");
+  swss::Logger::linkToDbNative("rebootbackend", "NOTICE", true);
 }
 
 RebootBE::RebManagerStatus RebootBE::GetCurrentStatus() {
@@ -41,7 +42,7 @@ void RebootBE::SetCurrentStatus(RebManagerStatus newStatus) {
 void RebootBE::Start() {
   SWSS_LOG_ENTER();
   SWSS_LOG_NOTICE("--- Starting rebootbackend ---");
-  swss::WarmStart::initialize("rebootbackend", "sonic-sysmgr");
+  swss::WarmStart::initialize("rebootbackend", "sonic-sysmgr", 0, false, true);
   swss::WarmStart::checkWarmStart("rebootbackend", "sonic-sysmgr",
                                   /*incr_restore_cnt=*/false);
 
@@ -152,12 +153,12 @@ NotificationResponse RebootBE::HandleRebootRequest(
                                    .json_string = ""};
 
   gnoi::system::RebootRequest request;
-  Status status = gpu::JsonStringToMessage(jsonRebootRequest, &request);
+  gpu::Status status = gpu::JsonStringToMessage(jsonRebootRequest, &request);
 
   if (!status.ok()) {
     std::string error_string =
         "unable to convert json to rebootRequest protobuf: " +
-        status.message().as_string();
+        std::string(status.message());
     SWSS_LOG_ERROR("%s", error_string.c_str());
     SWSS_LOG_ERROR("json = |%s|", jsonRebootRequest.c_str());
     response.status = swss::StatusCode::SWSS_RC_INTERNAL,
@@ -237,7 +238,7 @@ NotificationResponse RebootBE::HandleStatusRequest(
       m_RebootThread.GetResponse();
 
   std::string json_reboot_response_string;
-  google::protobuf::util::Status status =
+  gpu::Status status =
       gpu::MessageToJsonString(reboot_response, &json_reboot_response_string);
 
   NotificationResponse response;
@@ -247,7 +248,7 @@ NotificationResponse RebootBE::HandleStatusRequest(
   } else {
     std::string error_string =
         "unable to convert reboot status response protobuf to json: " +
-        status.message().as_string();
+        std::string(status.message());
     SWSS_LOG_ERROR("%s", error_string.c_str());
     response.status = swss::StatusCode::SWSS_RC_INTERNAL;
     response.json_string = error_string;

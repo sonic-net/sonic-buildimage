@@ -28,9 +28,8 @@ import fcntl
 
 MODULE_READY_MAX_WAIT_TIME = 300
 MODULE_READY_CHECK_INTERVAL = 5
-# pmon's /tmp is bind-mounted from host /tmp/nv-syncd-shared/, so pick the equivalent path per context.
-NV_SYNCD_SHARED_DIR = '/tmp/nv-syncd-shared'
-ASIC_READY_DIR = os.path.join(NV_SYNCD_SHARED_DIR, 'asic_ready') if utils.is_host() else '/tmp/asic_ready'
+NV_SYNCD_SHARED_DIR = '/run/nv-syncd-shared'
+ASIC_READY_DIR = os.path.join(NV_SYNCD_SHARED_DIR, 'asic_ready')
 ASIC_READY_FILE_PREFIX = 'module_host_mgmt_asic_ready'
 DEDICATE_INIT_DAEMON = 'xcvrd'
 
@@ -59,9 +58,9 @@ class ModuleHostMgmtInitializer:
         nv_dir_existed = os.path.exists(NV_SYNCD_SHARED_DIR)
         os.makedirs(ASIC_READY_DIR, exist_ok=True)
         # chmod only when we created the dir
-        if ASIC_READY_DIR.startswith(NV_SYNCD_SHARED_DIR) and not nv_dir_existed and os.getuid() == 0:
-            # 0o777 is required: this directory is bind-mounted as /tmp into the syncd/pmon
-            # containers, where apt (running as different users) must be able to write to it.
+        if not nv_dir_existed and os.getuid() == 0:
+            # 0o777 is required because container processes running as different users
+            # write shared runtime state here.
             # This is existing behaviour per: nv-syncd-shared.service
             # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
             os.chmod(NV_SYNCD_SHARED_DIR, 0o777)
@@ -88,8 +87,13 @@ class ModuleHostMgmtInitializer:
             if self.is_initialization_owner():
                 if not_initialized:
                     with self.lock:
+                        # Several xcvrd threads call this. Another thread can have
+                        # initialized these ASICs while this one waited for the lock.
+                        not_initialized = [i for i in not_initialized if not self.initialized_list[i]]
+                        if not not_initialized:
+                            return
                         logger.log_notice('Waiting for modules to be ready...')
-                        sfp_count = chassis.get_num_sfps()
+                        sfp_count = chassis.get_module_sysfs_count()
                         if not DeviceDataManager.wait_sysfs_ready(sfp_count):
                             if utils.get_shutdown_event().is_set():
                                 logger.log_notice('Module sysfs readiness wait aborted: daemon is shutting down')
@@ -104,15 +108,17 @@ class ModuleHostMgmtInitializer:
                         chassis.initialize_sfp()
                         asic_ready_list = []
                         sfp_list = []
+                        polling_list = chassis.get_sfp_list_for_polling()
                         for asic_id in not_initialized:
                             asic_id_for_file = asic_id + 1
                             if utils.read_int_from_file(f'/var/run/hw-management/config/asic{asic_id_for_file}_ready') == 1:
                                 asic_ready_list.append(asic_id)
                                 asic_id = f'asic{asic_id}'
-                                sfp_list.extend(chassis._asic_modules_dict[asic_id])
-                        from .sfp import SFP
+                                asic_modules = chassis._asic_modules_dict[asic_id]
+                                sfp_list.extend(s for s in polling_list if s in asic_modules)
+                        from .module_detection_flow import ModuleDetectionFlow
                         if sfp_list:
-                            SFP.initialize_sfp_modules(sfp_list)
+                            ModuleDetectionFlow.initialize_sfp_modules(sfp_list)
                             self.add_asics_to_ready_file(asic_ready_list)
                             for asic_index in asic_ready_list:
                                 self.initialized_list[asic_index] = True

@@ -32,6 +32,8 @@ CONFIG_DB_PREFIX=config_db
 CONFIG_DB_SUFFIX=.json
 MINGRAPH_FILE=/etc/sonic/minigraph.xml
 TMP_ZTP_CONFIG_DB_JSON=/tmp/ztp_config_db.json
+ZTP_CFG_JSON=/host/ztp/ztp_cfg.json
+ZTP_CFG_TEMPLATE=/usr/share/sonic/templates/ztp_cfg.json
 FACTORY_DEFAULT_HOOKS=/etc/config-setup/factory-default-hooks.d
 CONFIG_PRE_MIGRATION_HOOKS=/etc/config-setup/config-migration-pre-hooks.d
 CONFIG_POST_MIGRATION_HOOKS=/etc/config-setup/config-migration-post-hooks.d
@@ -163,6 +165,28 @@ reload_configdb()
     config reload ${CONFIG_FILE} -y -n
 }
 
+# Reload the config db files migrated from the previous image
+# Usage: reload_migrated_configdb
+reload_migrated_configdb()
+{
+    if reload_configdb; then
+        return 0
+    fi
+
+    # config reload loads nothing when a config db file fails YANG validation
+    # against the models of this image. The migrated files were written by the
+    # previous image, and db_migrator.py only runs after they are loaded, so
+    # one value that the models of this image no longer accept would leave the
+    # switch with an empty CONFIG_DB and no management IP. Load them without
+    # the validation, which -f skips when no file name is given, and leave the
+    # errors in the log.
+    echo "Reloading existing config db without YANG validation..."
+    config reload -y -n -f || return 1
+    logger -t config-setup -p user.warning \
+        "Loaded the config db migrated from the previous image without YANG validation," \
+        "because 'config reload' failed on it. Fix the errors logged before this message."
+}
+
 # Restore SONiC configuration from a backup copy
 copy_config_files_and_directories()
 {
@@ -186,7 +210,7 @@ check_system_warm_boot()
 
     # Try STATE_DB first — authoritative source that reflects current
     # warm boot state and is cleared after warm boot completes.
-    SYSTEM_WARM_START=$(sonic-db-cli STATE_DB hget "WARM_RESTART_ENABLE_TABLE|system" enable)
+    SYSTEM_WARM_START=$(sonic-db-cli -s STATE_DB hget "WARM_RESTART_ENABLE_TABLE|system" enable)
     DB_RC=$?
 
     if [ $DB_RC -eq 0 ]; then
@@ -226,14 +250,14 @@ set_config_db_initialized()
     local value="$1"
     local asic_num=0
 
-    sonic-db-cli CONFIG_DB SET "CONFIG_DB_INITIALIZED" "$value"
+    sonic-db-cli -s --authenticate CONFIG_DB SET "CONFIG_DB_INITIALIZED" "$value"
 
     if [[ ${NUM_ASIC:-1} -le 1 ]]; then
         return 0
     fi
 
     while [[ $asic_num -lt $NUM_ASIC ]]; do
-        sonic-db-cli -n "asic$asic_num" CONFIG_DB SET "CONFIG_DB_INITIALIZED" "$value"
+        sonic-db-cli -s --authenticate -n "asic$asic_num" CONFIG_DB SET "CONFIG_DB_INITIALIZED" "$value"
         ((asic_num = asic_num + 1))
     done
 }
@@ -315,7 +339,7 @@ do_config_initialization()
         echo "No config_db.json found but minigraph.xml is available, using minigraph..."
         reload_minigraph
         rm -f /etc/sonic/pending_config_initialization
-        sonic-db-cli CONFIG_DB SET "CONFIG_DB_INITIALIZED" "1"
+        sonic-db-cli -s --authenticate CONFIG_DB SET "CONFIG_DB_INITIALIZED" "1"
         return 0
     fi
 
@@ -333,7 +357,7 @@ do_config_initialization()
     fi
 
     rm -f /etc/sonic/pending_config_initialization
-    sonic-db-cli CONFIG_DB SET "CONFIG_DB_INITIALIZED" "1"
+    sonic-db-cli -s --authenticate CONFIG_DB SET "CONFIG_DB_INITIALIZED" "1"
 }
 
 # Not supported on chassis platforms (provisioned by minigraph or a migrated
@@ -526,8 +550,8 @@ get_config_db_file_list()
 check_namespace_warm_fast_boot()
 {
     local -r namespace="$1"
-    local -r warm_boot=$(sonic-db-cli -n "$namespace" STATE_DB hget "WARM_RESTART_ENABLE_TABLE|system" enable)
-    local -r fast_boot=$(sonic-db-cli -n "$namespace" STATE_DB hget "FAST_RESTART_ENABLE_TABLE|system" enable)
+    local -r warm_boot=$(sonic-db-cli -s -n "$namespace" STATE_DB hget "WARM_RESTART_ENABLE_TABLE|system" enable)
+    local -r fast_boot=$(sonic-db-cli -s -n "$namespace" STATE_DB hget "FAST_RESTART_ENABLE_TABLE|system" enable)
 
     [[ x"$warm_boot" == x"true" || x"$fast_boot" == x"true" ]]
 }
@@ -586,9 +610,9 @@ do_db_migration()
 
     # Enforce CHASSIS_APP_DB.tsa_enabled to be in sync with BGP_DEVICE_GLOBAL.STATE.tsa_enabled when chassis TSA uses CHASSIS_APP_DB
     if [[ -f /etc/sonic/chassisdb.conf ]] && [[ $disaggregated_chassis -ne 1 ]]; then
-       chassis_tsa_supported_cfg="$(sonic-db-cli CONFIG_DB HGET "BGP_DEVICE_GLOBAL|STATE" "chassis_tsa_supported")"
+       chassis_tsa_supported_cfg="$(sonic-db-cli -s CONFIG_DB HGET "BGP_DEVICE_GLOBAL|STATE" "chassis_tsa_supported")"
        if [[ "$chassis_tsa_supported_cfg" == "true" ]]; then
-           tsa_cfg="$(sonic-db-cli CONFIG_DB HGET "BGP_DEVICE_GLOBAL|STATE" "tsa_enabled")"
+           tsa_cfg="$(sonic-db-cli -s CONFIG_DB HGET "BGP_DEVICE_GLOBAL|STATE" "tsa_enabled")"
            sonic-db-cli CHASSIS_APP_DB HMSET "BGP_DEVICE_GLOBAL|STATE" tsa_enabled ${tsa_cfg}
            OP_CODE=$?
 
@@ -628,7 +652,7 @@ do_config_migration()
         exit 0
     elif check_all_config_db_present; then
         echo "Use config_db.json from old system..."
-        reload_configdb
+        reload_migrated_configdb
         do_db_migration
     elif [ -r ${MINGRAPH_FILE} ]; then
         echo "Use minigraph.xml from old system..."
@@ -653,6 +677,31 @@ do_config_backup()
     run_hookdir ${CONFIG_PRE_MIGRATION_HOOKS} ${CONFIG_SETUP_PRE_MIGRATION_FLAG}
 }
 
+# Seed /host/ztp/ztp_cfg.json from the image-provided template, if any.
+#  - No existing file: copy the template.
+#  - Existing file (/host survives image upgrades): add only the keys it is
+#    missing. Keys already set, e.g. admin-mode changed by 'ztp enable' or
+#    'ztp disable', are kept.
+seed_ztp_cfg()
+{
+    [ -r ${ZTP_CFG_TEMPLATE} ] || return 0
+
+    if [ ! -e ${ZTP_CFG_JSON} ]; then
+        mkdir -p $(dirname ${ZTP_CFG_JSON})
+        cp ${ZTP_CFG_TEMPLATE} ${ZTP_CFG_JSON}
+        return 0
+    fi
+
+    # Template keys first, existing keys on top, so existing values win.
+    local tmp=${ZTP_CFG_JSON}.tmp
+    if jq -e -s '(.[0] + .[1]) as $m | if $m == .[1] then empty else $m end' \
+          ${ZTP_CFG_TEMPLATE} ${ZTP_CFG_JSON} > ${tmp} 2>/dev/null && [ -s ${tmp} ]; then
+        mv ${tmp} ${ZTP_CFG_JSON}
+    else
+        rm -f ${tmp}
+    fi
+}
+
 # Process switch bootup event
 #  - Check if it is warm boot and take no further action
 #  - Perform configuration migration if requested
@@ -661,6 +710,12 @@ do_config_backup()
 #    start ZTP
 boot_config()
 {
+    # Seed the ZTP configuration from an image-provided default (e.g. BMC
+    # images ship one that sets admin-mode and disables feat-inband). This
+    # must run before the first ztp CLI invocation, which would otherwise
+    # create /host/ztp/ztp_cfg.json with the ZTP engine's built-in defaults.
+    seed_ztp_cfg
+
     check_system_warm_boot
     if [ -e /etc/sonic/pending_config_migration ] || [ -e  ${CONFIG_SETUP_POST_MIGRATION_FLAG} ]; then
         do_config_migration

@@ -7,6 +7,9 @@ FROM $BASE AS base
 # Make apt-get non-interactive
 ENV DEBIAN_FRONTEND=noninteractive
 
+COPY ["reserve-redis-identity.sh", "/tmp/reserve-redis-identity.sh"]
+RUN sh /tmp/reserve-redis-identity.sh && rm /tmp/reserve-redis-identity.sh
+
 # Configure data sources for apt/dpkg
 COPY ["dpkg_01_drop", "/etc/dpkg/dpkg.cfg.d/01_drop"]
 COPY ["sources.list.{{ CONFIGURED_ARCH }}", "/etc/apt/sources.list"]

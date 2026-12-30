@@ -1,6 +1,6 @@
 #!/bin/bash
 
-PLATFORM=$(sonic-db-cli CONFIG_DB HGET 'DEVICE_METADATA|localhost' platform)
+PLATFORM=$(sonic-db-cli -s CONFIG_DB HGET 'DEVICE_METADATA|localhost' platform)
 
 # Parse the device specific asic conf file, if it exists
 ASIC_CONF=/usr/share/sonic/device/$PLATFORM/asic.conf
@@ -20,13 +20,13 @@ fi
 
 bridged_syslog_features="dhcp_server"
 for feature in $bridged_syslog_features; do
-    if [ -n "$(sonic-db-cli CONFIG_DB keys "FEATURE|$feature")" ]; then
+    if [ -n "$(sonic-db-cli -s CONFIG_DB keys "FEATURE|$feature")" ]; then
         docker0_ip=$(ip -o -4 addr list docker0 | awk '{print $4}' | cut -d/ -f1)
         break
     fi
 done
 
-syslog_with_osversion=$(sonic-db-cli CONFIG_DB hget "DEVICE_METADATA|localhost" "syslog_with_osversion")
+syslog_with_osversion=$(sonic-db-cli -s CONFIG_DB hget "DEVICE_METADATA|localhost" "syslog_with_osversion")
 if [ -z "$syslog_with_osversion" ]; then
     syslog_with_osversion="false"
 fi
@@ -36,7 +36,7 @@ if [ -z "$os_version" ]; then
     os_version="Unknown"
 fi
 
-syslog_counter=$(sonic-db-cli CONFIG_DB hget "DEVICE_METADATA|localhost" "syslog_counter")
+syslog_counter=$(sonic-db-cli -s CONFIG_DB hget "DEVICE_METADATA|localhost" "syslog_counter")
 if [ -z "$syslog_counter" ]; then
     syslog_counter="false"
 fi
@@ -61,9 +61,29 @@ json_args=$(jq -n \
     --arg syslog_counter "$syslog_counter" \
     '{udp_server_ip: $udp_server_ip, docker0_ip: $docker0_ip, forward_with_osversion: $forward_with_osversion, os_version: $os_version, syslog_counter: $syslog_counter}')
 
-sonic-cfggen -d -t /usr/share/sonic/templates/rsyslog.conf.j2 \
+sonic-cfggen -d --redis-unix-socket -t /usr/share/sonic/templates/rsyslog.conf.j2 \
     -a "$json_args" \
     > "$TMPFILE"
+
+# Keep the docker0 inputs in /run, empty at boot, so the rsyslogd started
+# before docker0 exists does not try to bind them; the restart below loads them.
+DOCKER0_INPUTS_DIR=/run/sonic-rsyslog
+DOCKER0_INPUTS="$DOCKER0_INPUTS_DIR/docker0-inputs.conf"
+docker0_inputs_failed=false
+if [ -n "$docker0_ip" ] && [ "$docker0_ip" != "$udp_server_ip" ]; then
+    docker0_inputs=$(printf 'input(type="imudp" address="%s" port="514")\ninput(type="imrelp" address="%s" port="2514")' \
+        "$docker0_ip" "$docker0_ip")
+    if [ "$(cat "$DOCKER0_INPUTS" 2>/dev/null)" != "$docker0_inputs" ]; then
+        if ! { mkdir -p "$DOCKER0_INPUTS_DIR" && \
+               printf '%s\n' "$docker0_inputs" > "$DOCKER0_INPUTS"; }; then
+            rm -f "$DOCKER0_INPUTS"
+            echo "Failed to update $DOCKER0_INPUTS; docker0 inputs not configured" >&2
+            docker0_inputs_failed=true
+        fi
+    fi
+else
+    rm -f "$DOCKER0_INPUTS"
+fi
 
 if ! cp "$TMPFILE" /etc/rsyslog.conf; then
     echo "Failed to update /etc/rsyslog.conf; not restarting rsyslog" >&2
@@ -71,3 +91,10 @@ if ! cp "$TMPFILE" /etc/rsyslog.conf; then
 fi
 
 systemctl restart rsyslog
+rsyslog_status=$?
+
+# Fail the unit only after the restart above, so loopback logging keeps working.
+if $docker0_inputs_failed; then
+    exit 1
+fi
+exit $rsyslog_status
