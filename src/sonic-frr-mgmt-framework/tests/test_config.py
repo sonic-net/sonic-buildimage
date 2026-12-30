@@ -1,6 +1,8 @@
 import copy
 import re
-from unittest.mock import MagicMock, NonCallableMagicMock, patch
+import socket
+from contextlib import nullcontext
+from unittest.mock import MagicMock, NonCallableMagicMock, call, patch
 
 import pytest
 
@@ -30,6 +32,115 @@ def test_contructor():
     daemon.stop()
     daemon.config_db.pubsub.punsubscribe.assert_called_once()
     assert(daemon.config_db.sub_thread.is_alive() == False)
+
+@pytest.fixture
+def vrf_vni_client():
+    with patch.dict('sys.modules', **mockmapping):
+        from frrcfgd import frrcfgd
+
+        daemon = frrcfgd.BGPConfigDaemon()
+        client = frrcfgd.BgpdClientMgr.__new__(frrcfgd.BgpdClientMgr)
+        client.lock = nullcontext()
+        client.client_socks = {}
+        with patch.object(frrcfgd, 'bgpd_client', client):
+            yield daemon, client
+
+
+@pytest.mark.parametrize('cached_vni,data,vni_command,applied_vni', [
+    (None, {'vni': '1000'}, 'vni 1000', '1000'),
+    ('1000', {'vni': '1001'}, 'vni 1001', '1001'),
+    ('1000', {'vni': '0'}, 'no vni 1000', None),
+    ('1000', {'fallback': 'true'}, 'no vni 1000', None),
+    ('1000', None, 'no vni 1000', None),
+], ids=['add', 'replace', 'clear', 'remove-vni-field', 'delete'])
+@pytest.mark.parametrize('apply_succeeds', [True, False], ids=['accepted', 'rejected'])
+def test_vrf_vni_uses_mgmtd(vrf_vni_client, cached_vni, data, vni_command, applied_vni, apply_succeeds):
+    daemon, client = vrf_vni_client
+    if cached_vni is not None:
+        daemon.vrf_vni_map['Vrf1'] = cached_vni
+    send_command = MagicMock(side_effect=lambda command, _: (command != vni_command or apply_succeeds, ''))
+    client._BgpdClientMgr__proc_command = send_command
+
+    daemon.vrf_handler('VRF', 'Vrf1', data)
+
+    assert send_command.call_args_list == [
+        call(command, ['mgmtd']) for command in ('configure terminal', 'vrf Vrf1', vni_command, 'end')
+    ]
+    expected_vni = applied_vni if apply_succeeds else cached_vni
+    assert daemon.vrf_vni_map == ({} if expected_vni is None else {'Vrf1': expected_vni})
+
+
+@pytest.mark.parametrize('failed_command,config_commands', [
+    ('configure terminal', ['configure terminal']),
+    ('vrf Vrf1', ['configure terminal', 'vrf Vrf1']),
+])
+def test_vrf_vni_stops_after_setup_failure(vrf_vni_client, failed_command, config_commands):
+    daemon, client = vrf_vni_client
+    send_command = MagicMock(side_effect=lambda command, _: (command != failed_command, ''))
+    client._BgpdClientMgr__proc_command = send_command
+
+    daemon.vrf_handler('VRF', 'Vrf1', {'vni': '1000'})
+
+    assert send_command.call_args_list == [call(command, ['mgmtd']) for command in config_commands + ['end']]
+    assert daemon.vrf_vni_map == {}
+
+
+def test_vrf_vni_cleanup_timeout_preserves_ack_and_reconnects(vrf_vni_client):
+    daemon, client = vrf_vni_client
+    ack = b'\0\0\0\0'
+    original_sock = MagicMock()
+    original_sock.recv.side_effect = [ack, ack, ack, socket.timeout()]
+    client.client_socks['mgmtd'] = original_sock
+
+    daemon.vrf_handler('VRF', 'Vrf1', {'vni': '1000'})
+
+    assert daemon.vrf_vni_map == {'Vrf1': '1000'}
+    original_sock.sendall.assert_called_with(b'end\0')
+    original_sock.close.assert_called_once()
+
+    replacement_sock = MagicMock()
+    replacement_sock.recv.return_value = ack
+    with patch('frrcfgd.frrcfgd.socket.socket', return_value=replacement_sock):
+        daemon.vrf_handler('VRF', 'Vrf1', None)
+
+    replacement_sock.connect.assert_called_once_with('/run/frr/mgmtd.vty')
+    assert replacement_sock.sendall.call_args_list == [call(command) for command in (
+        b'enable\0', b'configure terminal\0', b'vrf Vrf1\0', b'no vni 1000\0', b'end\0',
+    )]
+    assert daemon.vrf_vni_map == {}
+
+
+@pytest.mark.parametrize('current_row', [None, {'vni': '2000'}, {'vni': '1000'}],
+                         ids=['deleted', 'changed', 'unchanged'])
+def test_vrf_vni_move_rechecks_intent_after_release(vrf_vni_client, current_row):
+    daemon, client = vrf_vni_client
+    daemon.vrf_vni_map = {'Vrf1': '1000'}
+    daemon.config_db.get_entry = MagicMock(return_value=current_row)
+    send_command = MagicMock(return_value=(True, ''))
+    client._BgpdClientMgr__proc_command = send_command
+
+    daemon.vrf_handler('VRF', 'Vrf2', {'vni': '01000'})
+    send_command.assert_not_called()
+    daemon.config_db.get_entry.assert_not_called()
+
+    send_command.side_effect = lambda command, _: (command != 'no vni 1000', '')
+    daemon.vrf_handler('VRF', 'Vrf1', None)
+    assert daemon.vrf_vni_map == {'Vrf1': '1000'}
+    daemon.config_db.get_entry.assert_not_called()
+
+    send_command.reset_mock(side_effect=True)
+    daemon.vrf_handler('VRF', 'Vrf1', None)
+
+    daemon.config_db.get_entry.assert_called_once_with('VRF', 'Vrf2')
+    commands = ['configure terminal', 'vrf Vrf1', 'no vni 1000', 'end']
+    expected_map = {}
+    if current_row == {'vni': '1000'}:
+        commands += ['configure terminal', 'vrf Vrf2', 'vni 1000', 'end']
+        expected_map = {'Vrf2': '1000'}
+    assert send_command.call_args_list == [call(command, ['mgmtd']) for command in commands]
+    assert daemon.vrf_vni_map == expected_map
+    assert daemon.pending_vrf_vnis == {}
+
 
 @patch.dict('sys.modules', **mockmapping)
 @patch('frrcfgd.frrcfgd.g_run_command')
