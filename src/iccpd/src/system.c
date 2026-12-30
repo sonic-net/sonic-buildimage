@@ -98,6 +98,7 @@ void system_finalize()
     struct CSM* csm = NULL;
     struct LocalInterface* local_if = NULL;
     struct Unq_ip_If_info* unq_ip_if = NULL;
+    int mlag_id = 0;
 
     if ((sys = system_get_instance()) == NULL )
         return;
@@ -109,10 +110,13 @@ void system_finalize()
     while (!LIST_EMPTY(&(sys->csm_list)))
     {
         csm = LIST_FIRST(&(sys->csm_list));
-        /* Remove ICCP info from STATE_DB if it is not warm reboot */
-        if (sys->warmboot_exit != WARM_REBOOT)
-            mlacp_link_del_iccp_info(csm->mlag_id);
+        mlag_id = csm->mlag_id;
         iccp_csm_finalize(csm);
+        /* Remove ICCP info from STATE_DB if it is not warm reboot, after
+         * iccp_csm_finalize(): its session teardown sends the ICCP state down,
+         * which would add the entry back */
+        if (sys->warmboot_exit != WARM_REBOOT)
+            mlacp_link_del_iccp_info(mlag_id);
     }
 
     /* Release all port objects */
