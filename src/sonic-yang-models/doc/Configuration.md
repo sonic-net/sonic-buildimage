@@ -23,6 +23,7 @@
   * [Cable length](#cable-length)
   * [Chassis module](#chassis-module)
   * [COPP_TABLE](#copp_table)
+  * [COPP_TRAP_EXCLUDE](#copp_trap_exclude)
   * [Console](#console)
   * [CRM](#crm)
   * [CRM DASH](#crm-dash)
@@ -1004,6 +1005,34 @@ It currently allows user to administratively bring down a line-card or fabric-ca
 	 "trap_ids": "ip2me",
 	 "trap_priority": "1"
       }
+    }
+}
+```
+
+### COPP_TRAP_EXCLUDE
+
+Each rule names ports that CoPP traps do not apply to.
+
+| Field | Mandatory | Description |
+|---|---|---|
+| `ports` | No | Physical ports. PortChannel members are skipped. A rule with no ports has no effect. |
+| `traps` | No | Trap ids the rule covers. A rule without `traps`, or with an empty list, covers every trap, including `ttl_error`. |
+
+Rules add up: a trap skips the ports of every rule that covers it. Here `dhcp` and `dhcpv6` skip Ethernet0, Ethernet4
+and Ethernet8, and every other trap skips Ethernet0 and Ethernet4.
+
+Rules have no effect on a CoPP group whose `trap_action` is not `trap` or `copy`.
+
+```
+{
+    "COPP_TRAP_EXCLUDE": {
+        "fanout": {
+            "ports": [ "Ethernet0", "Ethernet4" ]
+        },
+        "no-dhcp": {
+            "ports": [ "Ethernet8" ],
+            "traps": [ "dhcp", "dhcpv6" ]
+        }
     }
 }
 ```

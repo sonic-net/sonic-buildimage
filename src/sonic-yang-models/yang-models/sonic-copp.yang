@@ -9,7 +9,15 @@ module sonic-copp {
 		prefix stypes;
 	}
 
+	import sonic-port {
+		prefix port;
+	}
+
 	description "CoPP YANG Module for SONiC OS";
+
+	revision 2026-12-27 {
+		description "Add COPP_TRAP_EXCLUDE";
+	}
 
 	revision 2021-03-31 {
 		description
@@ -178,6 +186,92 @@ module sonic-copp {
 			/* end of list COPP_TRAP_LIST */
 		}
 		/* end of container COPP_TRAP */
+
+		container COPP_TRAP_EXCLUDE {
+
+			description "Configures ports that CoPP traps do not apply to.";
+
+			list COPP_TRAP_EXCLUDE_LIST {
+
+				description
+					"A named exclusion rule. Rules add up: a trap skips the ports of
+					every rule that covers it.";
+				key name;
+
+				leaf name {
+					type string {
+						length 1..255;
+					}
+					description "Exclusion rule name";
+				}
+
+				leaf-list ports {
+					type leafref {
+						path /port:sonic-port/port:PORT/port:PORT_LIST/port:name;
+					}
+					ordered-by user;
+					description
+						"Ports the traps do not apply to. Physical ports only.
+						PortChannel members are skipped. May be empty, so breakout
+						can remove the last port of a rule.";
+				}
+
+				leaf-list traps {
+					type enumeration {
+						enum stp;
+						enum lacp;
+						enum eapol;
+						enum lldp;
+						enum pvrst;
+						enum igmp_query;
+						enum igmp_leave;
+						enum igmp_v1_report;
+						enum igmp_v2_report;
+						enum igmp_v3_report;
+						enum sample_packet;
+						enum switch_cust_range;
+						enum arp_req;
+						enum arp_resp;
+						enum dhcp;
+						enum ospf;
+						enum pim;
+						enum vrrp;
+						enum bgp;
+						enum dhcpv6;
+						enum ospfv6;
+						enum isis;
+						enum vrrpv6;
+						enum bgpv6;
+						enum neigh_discovery;
+						enum mld_v1_v2;
+						enum mld_v1_report;
+						enum mld_v1_done;
+						enum mld_v2_report;
+						enum ip2me;
+						enum ssh;
+						enum snmp;
+						enum router_custom_range;
+						enum l3_mtu_error;
+						enum ttl_error;
+						enum udld;
+						enum bfd;
+						enum bfdv6;
+						enum src_nat_miss;
+						enum dest_nat_miss;
+						enum ldp;
+						enum bfd_micro;
+						enum bfdv6_micro;
+						enum neighbor_miss;
+					}
+					ordered-by user;
+					description
+						"Trap ids the rule covers, as named by copporch. A rule
+						without traps covers every trap.";
+				}
+			}
+			/* end of list COPP_TRAP_EXCLUDE_LIST */
+		}
+		/* end of container COPP_TRAP_EXCLUDE */
 	}
 	/* end of top level container */
 
