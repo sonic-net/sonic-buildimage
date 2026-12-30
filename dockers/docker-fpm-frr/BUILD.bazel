@@ -156,7 +156,7 @@ _POLICY = {
 _SOURCE_TARS = {
     "frr": "//src/sonic-frr:frr_layout",
     "frr-snmp": "//src/sonic-frr:frr_snmp_layout",
-    "libnexthopgroup": "//src/libraries/sonic-fib:runtime",
+    "libnexthopgroup": "@sonic-fib//:runtime",
 }
 
 apt_layer(
@@ -207,9 +207,12 @@ installed_packages(
     controls = [label + ":control" for label in APT_INPUTS["frr_image_debian"]["amd64"].values()],
     owner_metadata = [
         "//src/sonic-frr:runtime_packages.json",
-        "//src/libraries/sonic-fib:runtime_packages.json",
+        "@sonic-fib//:runtime_packages.json",
     ],
-    source_modules = {"sonic-buildimage": "@image_source_modules//:sonic-buildimage.MODULE.bazel"},
+    source_modules = {
+        "sonic-buildimage": "@image_source_modules//:sonic-buildimage.MODULE.bazel",
+        "sonic-fib": "@image_source_modules//:sonic-fib.MODULE.bazel",
+    },
     source_spec = "//dockers/docker-fpm-frr/bazel:source_paths.json",
     sources = _SOURCE_TARS,
 )

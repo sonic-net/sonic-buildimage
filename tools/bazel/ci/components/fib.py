@@ -4,11 +4,11 @@ from importlib import import_module
 
 IMAGES = ("docker-fpm-frr",)
 RUNTIME = {
-    "fib.tar": "//src/libraries/sonic-fib:runtime",
+    "fib.tar": "@sonic-fib//:runtime",
     # This SDK fixture supplies the headers for the independent public API consumer.
-    "fib-development.tar": "//src/libraries/sonic-fib:development",
+    "fib-development.tar": "@sonic-fib//:development",
 }
-DEBUG = {"fib-symbols.tar": "//src/libraries/sonic-fib:runtime.debug_symbols"}
+DEBUG = {"fib-symbols.tar": "@sonic-fib//:runtime.debug_symbols"}
 
 
 def verify(directory, *, debug):

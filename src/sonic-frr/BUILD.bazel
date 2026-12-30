@@ -533,7 +533,7 @@ runtime_packages(
     debian_files = {"compat": "@frr_source//:debian/compat"},
     module_name = "sonic-buildimage",
     packages = {"frr": ":frr_layout", "frr-pythontools": ":pythontools_layout"},
-    dependencies = ["@libyang//:runtime_packages.json", "//src/libraries/sonic-fib:runtime_packages.json"],
+    dependencies = ["@libyang//:runtime_packages.json", "@sonic-fib//:runtime_packages.json"],
     apt_packages = {
         "@frr_deps//" + package + ":data": "@frr_deps//" + package + ":control"
         for package in [

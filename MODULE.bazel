@@ -397,21 +397,11 @@ apt_inputs(
     lock = "@sonic_build_infra//apt:apt.lock.json",
 )
 
-# Fixed target C/C++ runtime and JSON headers for sonic-fib.
-apt.install(
-    dependency_set = "fib_deps",
-    packages = ["libc6", "libstdc++6", "libgcc-s1", "nlohmann-json3-dev"],
-    suites = ["trixie", "trixie-updates", "trixie-security"],
-)
-use_repo(apt, "fib_deps")
+bazel_dep(name = "sonic-fib", version = "1.0.0-a5805b16bacea5f73c304cbf287c242186d544b2")
 
-# Reuse the isolated Bookworm snapshot declared by the FRR dependency include.
+# The published module owns both APT sets; local FIB tests share them.
+use_repo(apt, "fib_deps")
 apt_bookworm_metadata = use_extension("@sonic_build_infra//toolchains/bookworm:apt.bzl", "apt")
-apt_bookworm_metadata.install(
-    dependency_set = "fib_bookworm_deps",
-    packages = ["libc6", "libstdc++6", "libgcc-s1", "nlohmann-json3-dev"],
-    suites = ["bookworm", "bookworm-updates", "bookworm-security"],
-)
 use_repo(apt_bookworm_metadata, "fib_bookworm_deps")
 
 # Bind image receipts to the modules that Bazel actually selected.
@@ -467,6 +457,7 @@ source_modules(
         "@libyang//:MODULE.bazel": "libyang",
         "@libyang_python//:MODULE.bazel": "libyang-python",
         "@libnl3//:MODULE.bazel": "libnl3",
+        "@sonic-fib//:MODULE.bazel": "sonic-fib",
         "//:MODULE.bazel": "sonic-buildimage",
         "@image_gitlinks//:sonic-pins.MODULE.bazel": "sonic-pins",
         "@sonic_sysmgr//:MODULE.bazel": "sonic-sysmgr",
