@@ -71,6 +71,7 @@ DPU_NAME_PREFIX = "dpu"
 sonic_ver_info = {}
 hw_info_dict = {}
 hwsku_info = None
+is_chassis_info = None
 
 def get_localhost_info(field, config_db=None, use_tcp=True):
     try:
@@ -351,9 +352,19 @@ def get_asic_conf_file_path():
     return None
 
 
-def get_platform_env_conf_file_path():
+def _get_platform_from_metadata(localhost_metadata):
+    """Keep local platform precedence and reuse supplied metadata for the DB fallback."""
+    if localhost_metadata is None:
+        return get_platform()
+    return get_platform(config_db=None) or localhost_metadata.get('platform')
+
+
+def get_platform_env_conf_file_path(localhost_metadata=None):
     """
     Retrieves the path to the PLATFORM ENV configuration file on the device
+
+    Args:
+        localhost_metadata: optional localhost snapshot, used instead of reading CONFIG_DB.
 
     Returns:
         A string containing the path to the PLATFORM ENV configuration file on success,
@@ -363,7 +374,7 @@ def get_platform_env_conf_file_path():
 
     platform_env_conf_path_candidates.append(os.path.join(CONTAINER_PLATFORM_PATH, PLATFORM_ENV_CONF_FILENAME))
 
-    platform = get_platform()
+    platform = _get_platform_from_metadata(localhost_metadata)
     if platform:
         platform_env_conf_path_candidates.append(os.path.join(HOST_DEVICE_PATH, platform, PLATFORM_ENV_CONF_FILENAME))
 
@@ -374,9 +385,12 @@ def get_platform_env_conf_file_path():
     return None
 
 
-def get_chassis_db_conf_file_path():
+def get_chassis_db_conf_file_path(localhost_metadata=None):
     """
     Retrieves the path to the Chassis DB configuration file on the device
+
+    Args:
+        localhost_metadata: optional localhost snapshot, used instead of reading CONFIG_DB.
 
     Returns:
         A string containing the path to the Chassis DB configuration file on success,
@@ -386,7 +400,7 @@ def get_chassis_db_conf_file_path():
 
     chassis_db_conf_path_candidates.append(os.path.join(CONTAINER_PLATFORM_PATH, CHASSIS_DB_CONF_FILENAME))
 
-    platform = get_platform()
+    platform = _get_platform_from_metadata(localhost_metadata)
     if platform:
         chassis_db_conf_path_candidates.append(os.path.join(HOST_DEVICE_PATH, platform, CHASSIS_DB_CONF_FILENAME))
 
@@ -810,8 +824,8 @@ def is_multi_npu():
     return (num_npus > 1)
 
 
-def is_chassis_config_absent():
-    chassis_db_conf_file_path = get_chassis_db_conf_file_path()
+def is_chassis_config_absent(localhost_metadata=None):
+    chassis_db_conf_file_path = get_chassis_db_conf_file_path(localhost_metadata)
     if chassis_db_conf_file_path is None:
         return True
 
@@ -826,7 +840,7 @@ def _get_chassis_metadata_field(field, localhost_metadata):
 
 def is_voq_chassis(localhost_metadata=None):
     switch_type = _get_chassis_metadata_field('switch_type', localhost_metadata)
-    single_voq = is_chassis_config_absent()
+    single_voq = is_chassis_config_absent(localhost_metadata)
 
     return bool(switch_type and (switch_type == 'voq' or switch_type == 'fabric') and not single_voq)
 
@@ -836,8 +850,8 @@ def is_packet_chassis(localhost_metadata=None):
     return True if switch_type and switch_type == 'chassis-packet' else False
 
 
-def is_disaggregated_chassis():
-    platform_env_conf_file_path = get_platform_env_conf_file_path()
+def is_disaggregated_chassis(localhost_metadata=None):
+    platform_env_conf_file_path = get_platform_env_conf_file_path(localhost_metadata)
     if platform_env_conf_file_path is None:
         return False
     with open(platform_env_conf_file_path) as platform_env_conf_file:
@@ -857,18 +871,57 @@ def is_virtual_chassis(localhost_metadata=None):
     asic_type = (get_sonic_version_info() or {}).get('asic_type')
     # A single-asic "pizza box" VOQ vlab has switch_type=voq but no chassis_db
     # config (chassisdb.conf absent), so it is not a virtual chassis.
-    single_asic = is_chassis_config_absent()
+    single_asic = is_chassis_config_absent(localhost_metadata)
     if asic_type == "vs" and switch_type in ["dummy-sup", "voq", "chassis-packet"]  and not single_asic:
         return True
     else:
         return False
 
 
+def _get_localhost_metadata(use_tcp=True):
+    """Read localhost metadata once; return None on a missing entry or failure."""
+    try:
+        config_db = ConfigDBConnector(use_unix_socket_path=not use_tcp)
+        config_db.connect()
+        return config_db.get_table('DEVICE_METADATA').get('localhost')
+    except Exception:
+        return None
+
+
+def clear_is_chassis_cache():
+    """Forget the cached result so the next lookup reads CONFIG_DB again."""
+    global is_chassis_info
+    is_chassis_info = None
+
+
 def is_chassis(localhost_metadata=None):
-    if _get_chassis_metadata_field('type', localhost_metadata) == 'SpineRouter':
-        return True
-    return ((is_voq_chassis(localhost_metadata) and not is_disaggregated_chassis())
-            or is_packet_chassis(localhost_metadata) or is_virtual_chassis(localhost_metadata))
+    """Return chassis status, caching complete lookups without supplied metadata.
+
+    Supplied metadata bypasses the cache and does not update it. Tests patching
+    chassis helpers must call clear_is_chassis_cache() before and after each scenario.
+    Caching requires both a device type and a resolved platform.
+    """
+    global is_chassis_info
+
+    use_cache = localhost_metadata is None
+    if use_cache and is_chassis_info is not None:
+        return is_chassis_info
+
+    if localhost_metadata is None:
+        localhost_metadata = _get_localhost_metadata() or {}
+
+    device_type = localhost_metadata.get('type')
+    if device_type == 'SpineRouter':
+        result = True
+    else:
+        result = bool((is_voq_chassis(localhost_metadata) and not is_disaggregated_chassis(localhost_metadata))
+                      or is_packet_chassis(localhost_metadata)
+                      or is_virtual_chassis(localhost_metadata))
+
+    # An unresolved platform can hide host-device chassis files; retry instead of caching.
+    if use_cache and device_type and _get_platform_from_metadata(localhost_metadata):
+        is_chassis_info = result
+    return result
 
 
 def is_smartswitch():
