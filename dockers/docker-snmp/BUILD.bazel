@@ -100,8 +100,9 @@ tar(
     ],
 )
 
-# py-common, YAML and natsort are inherited from the source-built config-engine
-# image. Install the image-specific wheels with the same pins as Make.
+# py-common, YAML, natsort and jsonpointer are inherited from the source-built
+# config-engine image. Install the image-specific wheels with the same pins as
+# Make.
 wheel_layer(
     name = "python_runtime",
     headers = "/usr/local/include/python3.13",
@@ -110,10 +111,21 @@ wheel_layer(
         "@sonic_platform_common//:sonic_platform_common_wheel",
         "@sonic_snmpagent//:sonic_snmpagent_wheel",
     ] + [whl_requirement(name) for name in [
+        "backports-zstd",
+        "certifi",
+        "charset-normalizer",
         "hiredis",
+        "idna",
+        "jsonpatch",
+        "jsonpath-ng",
         "psutil",
         "python-arptable",
+        "redfish",
+        "requests",
+        "requests-toolbelt",
+        "requests-unixsocket",
         "smbus",
+        "urllib3",
     ]],
 )
 
