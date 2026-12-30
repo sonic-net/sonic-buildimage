@@ -24,9 +24,11 @@
         # of caution, giving us a bit of a cushion if a log grows quickly and passes its rotation size
         THRESHOLD_KB=$((USABLE_SPACE_KB - (NUM_LOGS_TO_ROTATE * LOG_FILE_ROTATE_SIZE_KB * 2)))
 
+{% if before_rotation %}
         # First, delete any *.1.gz files that might be left around from a prior incomplete
         # logrotate execution, otherwise logrotate will fail to do its job
         find /var/log/ -name '*.1.gz' -type f -exec rm -f {} +
+{% endif %}
 
         while true; do
             USED_KB=$(du -s /var/log | awk '{ print $1; }')
@@ -37,7 +39,11 @@
                 OLDEST_ARCHIVE_FILE=$(find /var/log -type f -printf '%T+ %p\n' | grep -E '.+\.[0-9]+(\.gz)?$' | sort  | awk 'NR == 1 {print $2}')
 
                 if [ -z "$OLDEST_ARCHIVE_FILE" ]; then
+{% if before_rotation %}
+                    logger -p syslog.info -t "logrotate" "No archives left before rotation; retrying cleanup after rotation"
+{% else %}
                     logger -p syslog.err -t "logrotate" "No archive file to delete -- potential for filling up /var/log partition!"
+{% endif %}
                     break
                 fi
 
