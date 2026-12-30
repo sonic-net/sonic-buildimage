@@ -1,0 +1,476 @@
+{
+    "REDFISH_TABLE_WITH_VALID_CONFIG": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                },
+                "config": {
+                    "port": 8443
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_PORT_ONLY": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "config": {
+                    "port": 443
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_PORT_MIN": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "config": {
+                    "port": 1
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_PORT_MAX": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "config": {
+                    "port": 65535
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_CERTS_ONLY": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_CLIENT_ONLY": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_PEM_PATHS": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/ca.pem",
+                    "server_crt": "/etc/sonic/credentials/server.pem",
+                    "server_key": "/etc/sonic/credentials/server-key.pem",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_WILDCARD_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "*.example.com"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_MULTIPLE_CLIENTS": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb,*.example.com,rack.manager.net"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_SPACED_CLIENTS": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb, *.example.com"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_AT_SIGN_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "ops@example.com,bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_RESTAPI_PATHS": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/restapica.crt",
+                    "server_crt": "/etc/sonic/credentials/restapiserver.crt",
+                    "server_key": "/etc/sonic/credentials/restapiserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_DOTTED_PATH_NAMES": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/ca..crt",
+                    "server_crt": "/etc/sonic/credentials/.redfish/server.v2.crt",
+                    "server_key": "/etc/sonic/credentials/redfish.d/..server.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_UNUSUAL_PATH_NAMES": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/ca+bundle.pem",
+                    "server_crt": "/etc/sonic/credentials/redfish@bmc1.crt",
+                    "server_key": "/etc/sonic//credentials/Redfish Server/.../server.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_EMPTY_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": ""
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_BLANK_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "  "
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_OUTER_SPACED_CLIENTS": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": " bmcweb , client.example.com "
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_TRAILING_NEWLINE_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb,\t*.example.com\r\n"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_EMPTY_CLIENT_ENTRY": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb,,client.example.com"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_TRAILING_COMMA_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb,"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_SPACE_IN_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "Rack Manager"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_COLON_IN_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "rack:manager-01, Rack Manager"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_SLASH_IN_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "/client"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_VALID_LITERAL_ASTERISK_CLIENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "client.*.example.com,cli*ent.example.com,client.example.com.*,*.*.client.example.com"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_PORT_ZERO": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "config": {
+                    "port": 0
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_PORT_TOO_HIGH": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "config": {
+                    "port": 65536
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_PORT_STRING": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "config": {
+                    "port": "https"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_SERVER_CRT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "a/b/c",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_SERVER_KEY": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_CA_CRT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_SERVER_CRT_OUTSIDE_ETC_SONIC": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/home/admin/redfish.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_SERVER_KEY_OUTSIDE_ETC_SONIC": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic2/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_CA_CRT_OUTSIDE_ETC_SONIC": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/ssl/certs/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_SERVER_CRT_PARENT_SEGMENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/../home/admin/redfish.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_SERVER_KEY_PARENT_SEGMENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/..",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_CA_CRT_DOT_SEGMENT": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/./x",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_1": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "*client.example.com"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_2": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "*"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_3": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "*."
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_4": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "**.example.com"
+                }
+            }
+        }
+    },
+    "REDFISH_TABLE_WITH_INCORRECT_WILDCARD_CLIENT_5": {
+        "sonic-redfish:sonic-redfish": {
+            "sonic-redfish:REDFISH": {
+                "certs": {
+                    "ca_crt": "/etc/sonic/credentials/redfishca.crt",
+                    "server_crt": "/etc/sonic/credentials/redfishserver.crt",
+                    "server_key": "/etc/sonic/credentials/redfishserver.key",
+                    "client_crt_cname": "bmcweb, *client.example.com"
+                }
+            }
+        }
+    }
+}

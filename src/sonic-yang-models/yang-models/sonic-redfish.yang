@@ -1,0 +1,86 @@
+module sonic-redfish {
+
+    yang-version 1.1;
+
+    namespace "http://github.com/sonic-net/sonic-redfish";
+    prefix redfish;
+
+    import ietf-inet-types {
+        prefix inet;
+    }
+
+    organization
+        "SONiC";
+
+    contact
+        "SONiC";
+
+    description "REDFISH YANG Module for SONiC OS";
+
+    revision 2026-12-16 {
+        description "First Revision";
+    }
+
+    typedef cert-path {
+        type string {
+            pattern '/etc/sonic(/+([^/.][^/]*|\.[^/.][^/]*|\.\.[^/]+))+';
+        }
+        description
+            "Absolute path of a file under /etc/sonic, where certificates are
+             delivered and which is mounted read-only into the redfish
+             container. A path segment of . or .. is not accepted.";
+    }
+
+    container sonic-redfish {
+
+        container REDFISH {
+
+            description "Redfish server certificate and connection configuration";
+
+            container certs {
+                description "TLS certificate paths and trusted client names for the Redfish server";
+
+                leaf ca_crt {
+                    type cert-path;
+                    description "Local path of the CA certificate used to verify client certificates.";
+                }
+
+                leaf server_crt {
+                    type cert-path;
+                    description "Local path of the server certificate.";
+                }
+
+                leaf server_key {
+                    type cert-path;
+                    description "Local path of the server private key.";
+                }
+
+                leaf client_crt_cname {
+                    type string {
+                        pattern '[ \t\r\n]*([^,* \t\r\n][^,]*|\*\.[^,]*[^, \t\r\n][ \t\r\n]*)?'
+                              + '(,[ \t\r\n]*([^,* \t\r\n][^,]*|\*\.[^,]*[^, \t\r\n][ \t\r\n]*)?)*';
+                    }
+                    description
+                        "Comma separated list of trusted client certificate common names.
+                         An entry is an exact name or a wildcard of the form *.example.com.
+                         An exact name may hold any character except a comma. Whitespace
+                         around an entry and empty entries are ignored. An entry that
+                         starts with * must be a wildcard, that is *. followed by a
+                         suffix. When the list is empty, every common name is refused.";
+                }
+            }
+
+            container config {
+                description "Redfish server runtime configuration";
+
+                leaf port {
+                    type inet:port-number {
+                        range "1..65535";
+                    }
+                    default 443;
+                    description "TCP port the Redfish server listens on.";
+                }
+            }
+        }
+    }
+}
