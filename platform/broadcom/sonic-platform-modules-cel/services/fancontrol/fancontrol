@@ -476,8 +476,9 @@ function UpdateFanSpeeds
         maxpwm=${AFCMAXPWM[$fcvcount]}
         let tHyst="${AFCTHYST[$fcvcount]}*1000"
 
+        # a reading that is not a whole number is no temperature either
         read tval < ${tsens}
-        if [ $? -ne 0 ]
+        if [ $? -ne 0 ] || ! [[ $tval =~ ^-?[0-9]+$ ]]
         then
             echo "Error reading temperature from $DIR/$tsens"
             restorefans 1
