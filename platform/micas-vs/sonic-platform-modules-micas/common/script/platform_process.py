@@ -204,6 +204,15 @@ def start_tty_console():
         if len(rets) == 0:
             log_os_system(cmd)
 
+
+def start_device_init_stage2():
+    if STARTMODULE.get('device_init_stage2', 0) == 1:
+        cmd = "nohup python3 /usr/local/bin/device_init_stage2.py > /dev/null 2>&1 &"
+        rets = getPid("device_init_stage2.py")
+        if len(rets) == 0:
+            log_os_system(cmd)
+
+
 def startDrvUpdate():
     if STARTMODULE.get('drv_update', 0) == 1:
         cmd = "nohup drv_update.py >/dev/null 2>&1 &"
@@ -324,6 +333,12 @@ def stop_tty_console():
             log_os_system(cmd)
 
 
+def stop_device_init_stage2():
+    rets = getPid("device_init_stage2.py")
+    for ret in rets:
+        log_os_system("kill " + ret)
+
+
 def otherinit():
     for index in GLOBALINITPARAM:
         write_sysfs_value(index["loc"], index["value"])
@@ -354,6 +369,7 @@ def unload_apps():
     stopSff_temp_polling()
     stopRebootCause()
     stop_tty_console()
+    stop_device_init_stage2()
     stopGenerate_air_flow()
 
 
@@ -397,6 +413,7 @@ def load_apps():
     startPMON_sys()
     startSff_polling()
     otherinit()
+    start_device_init_stage2()
     if STARTMODULE.get("macledreset", 0) == 1:
         MacLedSet("reset")
 

@@ -37,7 +37,7 @@
 
 #define PROXY_NAME "wb-pci-dev"
 #define MAX_NAME_SIZE            (20)
-#define MAX_PCIE_NUM             (256)
+#define MAX_PCIE_NUM             (1024)
 #define PCI_RDWR_MAX_LEN         (256)
 #define PCIE_BUS_WIDTH_1         (1)
 #define PCIE_BUS_WIDTH_2         (2)

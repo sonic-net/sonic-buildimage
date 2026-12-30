@@ -1,0 +1,14 @@
+KVERSION ?= $(shell uname -r)
+
+MAKEFILE_FILE_PATH = $(abspath $(lastword $(MAKEFILE_LIST)))
+COMMON_MODULES_DIR = $(abspath $(MAKEFILE_FILE_PATH)/../../../../common/modules)
+FIRMWARE_UPGRADE_PATH = $(abspath $(MAKEFILE_FILE_PATH)/../../../../common/app/firmware_upgrade/firmware_driver/include)
+
+EXTRA_CFLAGS += -I$(COMMON_MODULES_DIR)
+EXTRA_CFLAGS += -I$(FIRMWARE_UPGRADE_PATH)
+
+obj-m := fpga_pcie_uart.o
+obj-m += mc_cpld.o
+obj-m += wb_lpc_drv_device.o
+obj-m += wb_pcie_dev_device.o
+obj-m += wb_firmware_upgrade_device.o

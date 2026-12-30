@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     W5001 sensor topology is provided by BMC REST /api/sensor/info.
+     gettype="restful" uses location as the sensor name and value as the JSON field.
+-->
+<catalog>
+    <temps>
+        <temp id="INLET_TEMP">
+            <property name="temp1_input" gettype="restful" location="INLET_TEMP" value="Value"/>
+            <property name="temp1_max" gettype="restful" location="INLET_TEMP" value="Max"/>
+            <property name="temp1_max_hyst" gettype="restful" location="INLET_TEMP" value="Min"/>
+        </temp>
+        <temp id="OUTLET_TEMP">
+            <property name="temp1_input" gettype="restful" location="OUTLET_TEMP" value="Value"/>
+            <property name="temp1_max" gettype="restful" location="OUTLET_TEMP" value="Max"/>
+            <property name="temp1_max_hyst" gettype="restful" location="OUTLET_TEMP" value="Min"/>
+        </temp>
+        <temp id="CPU_TEMP">
+            <property name="temp1_input" gettype="restful" location="CPU_TEMP" value="Value"/>
+            <property name="temp1_max" gettype="restful" location="CPU_TEMP" value="Max"/>
+            <property name="temp1_max_hyst" gettype="restful" location="CPU_TEMP" value="Min"/>
+        </temp>
+    </temps>
+    <dcdcs>
+        <dcdc id="CTL_VDD3.3_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="CTL_VDD3.3_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="CTL_VDD3.3_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="CTL_VDD3.3_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="TEST1V24_V">
+            <property name="dcdc_input" gettype="restful" location="TEST1V24_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="TEST1V24_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="TEST1V24_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="P3V3_STBY_V">
+            <property name="dcdc_input" gettype="restful" location="P3V3_STBY_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P3V3_STBY_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P3V3_STBY_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="BMC_VDD1.15_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="BMC_VDD1.15_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="BMC_VDD1.15_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="BMC_VDD1.15_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="FPGA_VDD1.8_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="FPGA_VDD1.8_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="FPGA_VDD1.8_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="FPGA_VDD1.8_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="CLK_VDD3.8_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="CLK_VDD3.8_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="CLK_VDD3.8_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="CLK_VDD3.8_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="FPGA_VDD1.0_V">
+            <property name="dcdc_input" gettype="restful" location="FPGA_VDD1.0_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="FPGA_VDD1.0_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="FPGA_VDD1.0_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="SFP_VDD3.3_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="SFP_VDD3.3_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="SFP_VDD3.3_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="SFP_VDD3.3_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="FPGA_VDD1.2_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="FPGA_VDD1.2_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="FPGA_VDD1.2_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="FPGA_VDD1.2_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="BMC_VDD1.2_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="BMC_VDD1.2_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="BMC_VDD1.2_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="BMC_VDD1.2_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="VDD12_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="VDD12_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="VDD12_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="VDD12_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="P5V_AUX_V">
+            <property name="dcdc_input" gettype="restful" location="P5V_AUX_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P5V_AUX_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P5V_AUX_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="PORT_VDD3.3_V">
+            <property name="dcdc_input" gettype="restful" location="PORT_VDD3.3_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="PORT_VDD3.3_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="PORT_VDD3.3_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="PSU2_Output_V">
+            <property name="dcdc_input" gettype="restful" location="PSU2_Output_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="PSU2_Output_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="PSU2_Output_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="P0V6_VTT_V">
+            <property name="dcdc_input" gettype="restful" location="P0V6_VTT_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P0V6_VTT_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P0V6_VTT_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="USB_VDD5.0_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="USB_VDD5.0_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="USB_VDD5.0_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="USB_VDD5.0_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="P1V05_V">
+            <property name="dcdc_input" gettype="restful" location="P1V05_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P1V05_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P1V05_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="BMC_VDD2.5_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="BMC_VDD2.5_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="BMC_VDD2.5_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="BMC_VDD2.5_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="FPGA_VDD3.3_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="FPGA_VDD3.3_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="FPGA_VDD3.3_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="FPGA_VDD3.3_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="FPGA_VDD1.0_ADC_V">
+            <property name="dcdc_input" gettype="restful" location="FPGA_VDD1.0_ADC_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="FPGA_VDD1.0_ADC_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="FPGA_VDD1.0_ADC_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="SSD_VDD3.3_V">
+            <property name="dcdc_input" gettype="restful" location="SSD_VDD3.3_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="SSD_VDD3.3_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="SSD_VDD3.3_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="CTL_VDD3.3_V">
+            <property name="dcdc_input" gettype="restful" location="CTL_VDD3.3_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="CTL_VDD3.3_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="CTL_VDD3.3_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="VCCSCSUS_V">
+            <property name="dcdc_input" gettype="restful" location="VCCSCSUS_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="VCCSCSUS_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="VCCSCSUS_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="VCCD_V">
+            <property name="dcdc_input" gettype="restful" location="VCCD_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="VCCD_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="VCCD_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="VCCIN_V">
+            <property name="dcdc_input" gettype="restful" location="VCCIN_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="VCCIN_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="VCCIN_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="P1V5_VRM_V">
+            <property name="dcdc_input" gettype="restful" location="P1V5_VRM_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P1V5_VRM_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P1V5_VRM_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="P2V5_VPP_V">
+            <property name="dcdc_input" gettype="restful" location="P2V5_VPP_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P2V5_VPP_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P2V5_VPP_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="P1V3_VCCKRHV_V">
+            <property name="dcdc_input" gettype="restful" location="P1V3_VCCKRHV_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P1V3_VCCKRHV_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P1V3_VCCKRHV_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="P1V7_VCCSCFUSESUS_V">
+            <property name="dcdc_input" gettype="restful" location="P1V7_VCCSCFUSESUS_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P1V7_VCCSCFUSESUS_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P1V7_VCCSCFUSESUS_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="PSU1_Output_V">
+            <property name="dcdc_input" gettype="restful" location="PSU1_Output_V" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="PSU1_Output_V" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="PSU1_Output_V" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="V"/>
+        </dcdc>
+        <dcdc id="FPGA_VDD1.0_C">
+            <property name="dcdc_input" gettype="restful" location="FPGA_VDD1.0_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="FPGA_VDD1.0_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="FPGA_VDD1.0_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="P3V3_STBY_C">
+            <property name="dcdc_input" gettype="restful" location="P3V3_STBY_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P3V3_STBY_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P3V3_STBY_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="VCCSCSUS_C">
+            <property name="dcdc_input" gettype="restful" location="VCCSCSUS_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="VCCSCSUS_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="VCCSCSUS_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="PORT_VDD3.3_C">
+            <property name="dcdc_input" gettype="restful" location="PORT_VDD3.3_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="PORT_VDD3.3_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="PORT_VDD3.3_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="P5V_AUX_C">
+            <property name="dcdc_input" gettype="restful" location="P5V_AUX_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P5V_AUX_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P5V_AUX_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="PSU1_Output_C">
+            <property name="dcdc_input" gettype="restful" location="PSU1_Output_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="PSU1_Output_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="PSU1_Output_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="SSD_VDD3.3_C">
+            <property name="dcdc_input" gettype="restful" location="SSD_VDD3.3_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="SSD_VDD3.3_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="SSD_VDD3.3_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="VCCIN_C">
+            <property name="dcdc_input" gettype="restful" location="VCCIN_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="VCCIN_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="VCCIN_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="VCCD_C">
+            <property name="dcdc_input" gettype="restful" location="VCCD_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="VCCD_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="VCCD_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="P1V05_C">
+            <property name="dcdc_input" gettype="restful" location="P1V05_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P1V05_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P1V05_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="P1V7_VCCSCFUSESUS_C">
+            <property name="dcdc_input" gettype="restful" location="P1V7_VCCSCFUSESUS_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="P1V7_VCCSCFUSESUS_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="P1V7_VCCSCFUSESUS_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="CTL_VDD3.3_C">
+            <property name="dcdc_input" gettype="restful" location="CTL_VDD3.3_C" value="Value"/>
+            <property name="dcdc_max" gettype="restful" location="CTL_VDD3.3_C" value="Max"/>
+            <property name="dcdc_min" gettype="restful" location="CTL_VDD3.3_C" value="Min"/>
+            <property name="dcdc_unit" gettype="config" value="A"/>
+        </dcdc>
+        <dcdc id="PSU1_Output_P">
+            <property name="dcdc_input" gettype="restful" location="PSU1_Output_P" value="Value" format="%.3f"/>
+            <property name="dcdc_max" gettype="restful" location="PSU1_Output_P" value="Max" format="%.3f"/>
+            <property name="dcdc_min" gettype="restful" location="PSU1_Output_P" value="Min" format="%.3f"/>
+            <property name="dcdc_unit" gettype="config" value="W"/>
+        </dcdc>
+        <dcdc id="PSU2_Output_P">
+            <property name="dcdc_input" gettype="restful" location="PSU2_Output_P" value="Value" format="%.3f"/>
+            <property name="dcdc_max" gettype="restful" location="PSU2_Output_P" value="Max" format="%.3f"/>
+            <property name="dcdc_min" gettype="restful" location="PSU2_Output_P" value="Min" format="%.3f"/>
+            <property name="dcdc_unit" gettype="config" value="W"/>
+        </dcdc>
+    </dcdcs>
+</catalog>

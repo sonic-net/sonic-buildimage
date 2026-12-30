@@ -1,0 +1,14 @@
+[Unit]
+Description=Configuration eth0.4088 subnetwork
+Wants=network-online.target
+After=network.target network-online.target
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/subnetwork.py start
+ExecStop=/usr/local/bin/subnetwork.py stop
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

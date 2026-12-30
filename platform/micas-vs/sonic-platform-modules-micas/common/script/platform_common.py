@@ -41,6 +41,8 @@ __all__ = [
     "INIT_COMMAND_PRE",
     "INIT_PARAM",
     "INIT_COMMAND",
+    "INIT_COMMAND_STAGE2",
+    "IRQ_AFFINITY_CONFIG",
     "SET_MAC_CONF",
     "DRVIER_UPDATE_CONF",
     "MONITOR_TEMP_MIN",
@@ -148,6 +150,8 @@ INIT_PARAM_PRE = []
 INIT_COMMAND_PRE = []
 INIT_PARAM = []
 INIT_COMMAND = []
+INIT_COMMAND_STAGE2 = []
+IRQ_AFFINITY_CONFIG = []
 
 # Set eth mac address parameters
 SET_MAC_CONF = []
