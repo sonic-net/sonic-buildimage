@@ -115,7 +115,7 @@ stages:
         docker build --tag sonic-redis-auth-ci - <<'DOCKERFILE'
         FROM debian:trixie-20260918@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c
         RUN apt-get update \
-            && apt-get install -y --no-install-recommends jq python3-jinja2 python3-pytest redis-server \
+            && apt-get install -y --no-install-recommends jq python3-jinja2 python3-pytest python3-yaml redis-server \
             && rm -rf /var/lib/apt/lists/*
         DOCKERFILE
 
@@ -311,6 +311,7 @@ stages:
   - template: .azure-pipelines/pr_test_template.yml@sonic-mgmt
     parameters:
       CHECKOUT_SONIC_MGMT: ${{ parameters.CHECKOUT_SONIC_MGMT }}
+      MGMT_COMMIT_HASH: eb8603dd09a4aa50e2d5b7439378dbc3731cc297
       PTF_MODIFIED: $(PTF_MODIFIED)
       PTF_IMAGE_TAG: $(PTF_IMAGE_TAG)
 

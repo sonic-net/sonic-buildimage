@@ -12,9 +12,7 @@ diff --git a/Cargo.toml b/Cargo.toml
 index a2db894e..7484110a 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -64,7 +64,7 @@ itertools = "0.13"
- uuid = { version = "1.15", features = ["v4"] }
- 
+@@ -87,5 +87,5 @@
  # SONiC specific dependencies
 -swss-common = { git = "https://github.com/sonic-net/sonic-swss-common.git", branch = "master" }
 +swss-common = { path = "../sonic-swss-common/crates/swss-common" }

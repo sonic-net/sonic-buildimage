@@ -132,6 +132,7 @@ echo "to kill kvm:  sudo kill $kvm_pid"
 ./install_sonic.py
 
 kill $kvm_pid
+wait "$kvm_pid" || true
 
 if [ -n "${SONIC_IMAGE_TIMING_FILE:-}" ]; then
     python3 ./scripts/image_timing.py switch boot-checks "${SONIC_IMAGE_TIMING_CONTEXT:-}" 2>/dev/null || true
@@ -167,6 +168,7 @@ unset login_password
 set -x
 
 kill $kvm_pid
+wait "$kvm_pid" || true
 
 if [ -n "${SONIC_IMAGE_TIMING_FILE:-}" ]; then
     python3 ./scripts/image_timing.py switch assembly "${SONIC_IMAGE_TIMING_CONTEXT:-}" 2>/dev/null || true
