@@ -6,6 +6,21 @@
         "desc": "Configure an invalid MAC address format in SAG table.",
         "eStrKey" : "Pattern"
     },
+    "SAG_GLOBAL_WITH_UPPERCASE_UNICAST_MAC_TEST": {
+        "desc": "Configure an upper-case unicast MAC address in SAG table."
+    },
+    "SAG_GLOBAL_WITH_MULTICAST_MAC_TEST": {
+        "desc": "Configure a multicast MAC address in SAG table.",
+        "eStr": ["gateway_mac must be a unicast MAC address"]
+    },
+    "SAG_GLOBAL_WITH_BROADCAST_MAC_TEST": {
+        "desc": "Configure the broadcast MAC address in SAG table.",
+        "eStr": ["gateway_mac must be a unicast MAC address"]
+    },
+    "SAG_GLOBAL_WITH_ZERO_MAC_TEST": {
+        "desc": "Configure an all-zero MAC address in SAG table.",
+        "eStr": ["gateway_mac must not be all zeros"]
+    },
     "SAG_INVALID_NAME_TEST": {
         "desc": "Configure SAG with an invalid singleton name.",
         "eStr": "SAG entry name must be GLOBAL"

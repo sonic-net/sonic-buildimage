@@ -23,6 +23,54 @@
             }
         }
     },
+    "SAG_GLOBAL_WITH_UPPERCASE_UNICAST_MAC_TEST": {
+        "sonic-static-anycast-gateway:sonic-static-anycast-gateway": {
+            "sonic-static-anycast-gateway:SAG": {
+                "SAG_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "gateway_mac": "0E:AB:CD:00:30:91"
+                    }
+                ]
+            }
+        }
+    },
+    "SAG_GLOBAL_WITH_MULTICAST_MAC_TEST": {
+        "sonic-static-anycast-gateway:sonic-static-anycast-gateway": {
+            "sonic-static-anycast-gateway:SAG": {
+                "SAG_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "gateway_mac": "01:00:5e:00:00:01"
+                    }
+                ]
+            }
+        }
+    },
+    "SAG_GLOBAL_WITH_BROADCAST_MAC_TEST": {
+        "sonic-static-anycast-gateway:sonic-static-anycast-gateway": {
+            "sonic-static-anycast-gateway:SAG": {
+                "SAG_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "gateway_mac": "FF:FF:FF:FF:FF:FF"
+                    }
+                ]
+            }
+        }
+    },
+    "SAG_GLOBAL_WITH_ZERO_MAC_TEST": {
+        "sonic-static-anycast-gateway:sonic-static-anycast-gateway": {
+            "sonic-static-anycast-gateway:SAG": {
+                "SAG_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "gateway_mac": "00:00:00:00:00:00"
+                    }
+                ]
+            }
+        }
+    },
     "SAG_INVALID_NAME_TEST": {
         "sonic-static-anycast-gateway:sonic-static-anycast-gateway": {
             "sonic-static-anycast-gateway:SAG": {

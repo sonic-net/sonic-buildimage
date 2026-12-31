@@ -66,6 +66,16 @@
         "desc": "Configure invalid value for static anycast gateway",
         "eStrKey": "Pattern"
     },
+    "VLAN_INTERFACE_INVALID_STATIC_ANYCAST_GATEWAY_CAPITALIZED_TRUE": {
+        "desc": "Configure static anycast gateway with capitalized True",
+        "eStrKey": "Pattern",
+        "eStr": ["\"True\" does not conform to \"true|false\""]
+    },
+    "VLAN_INTERFACE_INVALID_STATIC_ANYCAST_GATEWAY_CAPITALIZED_FALSE": {
+        "desc": "Configure static anycast gateway with capitalized False",
+        "eStrKey": "Pattern",
+        "eStr": ["\"False\" does not conform to \"true|false\""]
+    },
     "DHCP_SERVER_VALID_FORMAT": {
         "desc": "Add dhcp_server in correct format."
     },
