@@ -164,6 +164,7 @@ class TestUsage(unittest.TestCase):
         self.assertIn("-v|--verbose", USAGE_ARGUMENTS)
         self.assertIn("-c|--config", USAGE_ARGUMENTS)
         self.assertIn("--debug-shell", USAGE_ARGUMENTS)
+        self.assertIn("--device-missing-retries", USAGE_ARGUMENTS)
         self.assertIn("-h|--help", USAGE_ARGUMENTS)
         self.assertNotIn("--rshim", USAGE_ARGUMENTS)
 
@@ -543,6 +544,7 @@ class TestInstallOnDpusDumpLifecycle(unittest.TestCase):
                 bfb_path="/tmp/x.bfb",
                 config_path="/tmp/combined.cfg",
                 verbose=False,
+                device_missing_retries=main.doca_install_core.DEVICE_MISSING_RETRIES,
             )
 
     def test_bridge_teardown_runs_even_when_install_fails(self):
