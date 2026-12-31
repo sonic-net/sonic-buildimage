@@ -65,6 +65,8 @@ py_library(
     deps = [
         "@sonic_swss_common//pyext:swsscommon",
         config_requirement("jinja2"),
+        # The relay image gets this module from config-engine's python3-redis.
+        config_requirement("redis"),
         requirement("psutil"),
     ],
 )

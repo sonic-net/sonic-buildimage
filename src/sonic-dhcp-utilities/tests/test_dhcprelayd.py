@@ -8,9 +8,9 @@ from common_utils import mock_get_config_db_table, MockProc, MockPopen, MockSubp
 from dhcp_utilities.common.utils import DhcpDbConnector
 from dhcp_utilities.common.dhcp_db_monitor import ConfigDbEventChecker, DhcpRelaydDbMonitor
 from dhcp_utilities.dhcprelayd.dhcprelayd import DhcpRelayd, KILLED_OLD, NOT_KILLED, NOT_FOUND_PROC, \
-    DHCP_SERVER_CHECKER, VLAN_CHECKERS
+    DHCP_SERVER_CHECKER, FEATURE_CHECKER, VLAN_CHECKERS
 from swsscommon import swsscommon
-from unittest.mock import patch, call, PropertyMock
+from unittest.mock import Mock, patch, call, PropertyMock
 
 
 @pytest.mark.parametrize("dhcp_server_enabled", [True, False])
@@ -38,6 +38,34 @@ def test_start(mock_swsscommon_dbconnector_init, dhcp_server_enabled):
 def test_refresh_dhcrelay(mock_swsscommon_dbconnector_init):
     expected_checkers = set(["VlanIntfTableEventChecker", "VlanTableEventChecker"])
     dhcprelayd_refresh_dhcrelay_test(expected_checkers, False, mock_get_config_db_table)
+
+
+@pytest.mark.parametrize("metadata,starts_isc", [
+    ({}, False),
+    ({"has_sonic_dhcpv4_relay": "False"}, True),
+    ({"has_sonic_dhcpv4_relay": "True"}, False),
+])
+def test_enable_dhcp_server_selects_relay(metadata, starts_isc):
+    tables = {
+        "DEVICE_METADATA": {"localhost": metadata},
+        "VLAN": {"Vlan1000": {}},
+        "DHCP_SERVER_IPV4": {"Vlan1000": {"state": "enabled"}},
+    }
+    connector = Mock()
+    connector.get_config_db_table.side_effect = lambda name: tables.get(name, {})
+    daemon = DhcpRelayd(connector, Mock())
+    with patch.object(daemon, "_execute_supervisor_dhcp_relay_process") as supervisor, \
+         patch.object(daemon, "_get_dhcp_server_ip", return_value="192.0.2.2") as server_ip, \
+         patch.object(daemon, "_start_dhcrelay_process") as start_isc:
+        daemon._proceed_with_check_res({FEATURE_CHECKER: True}, False)
+
+    supervisor.assert_called_once_with("stop")
+    if starts_isc:
+        server_ip.assert_called_once_with()
+        start_isc.assert_called_once_with({"Vlan1000"}, "192.0.2.2", False)
+    else:
+        server_ip.assert_not_called()
+        start_isc.assert_not_called()
 
 
 @pytest.mark.parametrize("new_dhcp_interfaces", [[], ["Vlan1000"], ["Vlan1000", "Vlan2000"]])

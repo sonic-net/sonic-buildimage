@@ -44,7 +44,9 @@ def wait_until(callback, message, timeout=45):
 
 def fixture(native, vlans=True, dualtor=False):
     metadata = {"hostname": "relay-probe", "type": "ToRRouter", "deployment_id": "1",
-                "mac": "02:00:00:00:00:01", "has_sonic_dhcpv4_relay": str(native)}
+                "mac": "02:00:00:00:00:01"}
+    if native is not None:
+        metadata["has_sonic_dhcpv4_relay"] = str(native)
     if dualtor:
         metadata["subtype"] = "DualToR"
     # Empty tables vanish in Redis; startup needs a real port for its alias map.
@@ -154,6 +156,17 @@ def installed_startup(name, data, programs, config_db, counter_db, state_db):
                 return observed
 
             observed = wait_until(pids, "supervisor did not start declared daemons: " + name)
+            if name == "native":
+                require(config_db.hget("DEVICE_METADATA|localhost", "has_sonic_dhcpv4_relay") == "True",
+                        "entrypoint did not record the native default")
+                require(config_db.hget("DHCPV4_RELAY|Vlan1000", "dhcpv4_servers@") == "198.51.100.2",
+                        "entrypoint did not migrate the saved IPv4 helper")
+                require(not config_db.hexists("VLAN|Vlan1000", "dhcp_servers@"),
+                        "entrypoint left a migrated IPv4 helper in the VLAN table")
+            elif name == "isc":
+                require(config_db.hget("VLAN|Vlan1000", "dhcp_servers@") == "198.51.100.2"
+                        and not config_db.exists("DHCPV4_RELAY|Vlan1000"),
+                        "entrypoint changed the legacy helper in ISC mode")
             require(Path("/tmp/port-name-alias-map.txt").read_text().split() == ["Ethernet0", "etp1"],
                     "entrypoint did not render the private port alias")
             for daemon, pid in observed.items():
@@ -248,7 +261,7 @@ def main():
 
     cases = [("no-vlan", fixture(False, False), set()),
              ("isc", fixture(False), {"isc-dhcpv4-relay-Vlan1000", "dhcp6relay", "dhcpmon-Vlan1000"}),
-             ("native", fixture(True), {"dhcp4relay", "dhcp6relay", "dhcpmon-Vlan1000"})]
+             ("native", fixture(None), {"dhcp4relay", "dhcp6relay", "dhcpmon-Vlan1000"})]
     rendered = {name: render_case(name, data, daemons) for name, data, daemons in cases}
     render_case("dualtor", fixture(True, dualtor=True), {"dhcp4relay", "dhcp6relay", "dhcpmon-Vlan1000"})
     database = Path("/run/redis/sonic-db/database_config.json")
