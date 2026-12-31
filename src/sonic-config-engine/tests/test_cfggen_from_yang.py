@@ -288,3 +288,57 @@ class TestCfgGen(object):
                 "forceUnisolateStatus": "0"
             }
         })
+
+    def run_cfggen_with_yang_list(self, tmp_path, module, table, key, names):
+        json_file = tmp_path / "config.json"
+        json_file.write_text(json.dumps({"DEVICE_METADATA": {
+            "localhost": {"hostname": "sonic"}}}))
+        yang_file = tmp_path / "yang_data.json"
+        yang_file.write_text(json.dumps({
+            "{0}:{0}".format(module): {
+                "{}:{}".format(module, table): {
+                    table + "_LIST": [{key: n} for n in names]
+                }
+            }
+        }))
+        return subprocess.run(
+            self.script_file + ["-j", str(json_file), "-Y",
+                                str(yang_file), "--print-data"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True)
+
+    @pytest.mark.parametrize("module, table, key, name", [
+        ("sonic-optical-amplifier", "OTN_OA", "name", "OA0-0"),
+        ("sonic-optical-attenuator", "OTN_ATTENUATOR", "name", "VOA0-0"),
+        ("sonic-optical-amplifier", "OTN_OSC", "interface", "Ethernet0"),
+    ])
+    def test_reject_config_db_key_separator(self, tmp_path, module, table,
+                                            key, name):
+        result = self.run_cfggen_with_yang_list(
+            tmp_path, module, table, key, [name])
+        assert result.returncode == 0
+        assert json.loads(result.stdout)[table] == {name: {}}
+
+        result = self.run_cfggen_with_yang_list(
+            tmp_path, module, table, key, [name, name + "|"])
+        assert result.returncode != 0
+        assert result.stdout == ""
+        assert "Config DB key separator" in result.stderr
+
+    @pytest.mark.parametrize("module, table", [
+        ("sonic-optical-amplifier", "OTN_OA"),
+        ("sonic-optical-attenuator", "OTN_ATTENUATOR"),
+    ])
+    def test_reject_name_over_32_bytes_with_trailing_space(self, tmp_path,
+                                                           module, table):
+        name = "A" * 32
+        result = self.run_cfggen_with_yang_list(
+            tmp_path, module, table, "name", [name])
+        assert result.returncode == 0
+        assert json.loads(result.stdout)[table] == {name: {}}
+
+        result = self.run_cfggen_with_yang_list(
+            tmp_path, module, table, "name", [name + " "])
+        assert result.returncode != 0
+        assert "DEVICE_METADATA" not in result.stdout
+        assert "Unsatisfied length" in result.stderr
