@@ -51,6 +51,10 @@ module sonic-vlan {
 
 	description "VLAN yang Module for SONiC OS";
 
+	revision 2026-12-31 {
+		description "Accept only true and false for static_anycast_gateway.";
+	}
+
 	revision 2026-12-02 {
 		description
 			"Add IPv6 ND Router Advertisement leaves and the VLAN_INTERFACE_ND_PREFIX table.";
@@ -169,7 +173,10 @@ module sonic-vlan {
 					description
 						"Enable/disable static anycast gateway for the vlan interface.
 						 Requires SAG GLOBAL gateway_mac to be configured when enabled.";
-					type stypes:boolean_type;
+					/* Only lower-case values are handled by intfmgrd, IntfsOrch and the CLI. */
+					type stypes:boolean_type {
+						pattern "true|false";
+					}
 					default "false";
 					/* SAG GLOBAL gateway_mac must exist before enabling static anycast gateway on a VLAN interface. */
 					must "current() = 'false' or /sag:sonic-static-anycast-gateway/sag:SAG/sag:SAG_LIST[sag:name='GLOBAL']/sag:gateway_mac" {

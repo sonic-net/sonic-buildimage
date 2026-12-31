@@ -638,6 +638,64 @@
             }
         }
     },
+    "VLAN_INTERFACE_INVALID_STATIC_ANYCAST_GATEWAY_CAPITALIZED_TRUE": {
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            },
+            "sonic-vlan:VLAN_INTERFACE": {
+                "VLAN_INTERFACE_LIST": [
+                    {
+                        "name": "Vlan100",
+                        "static_anycast_gateway": "True"
+                    }
+                ]
+            }
+        },
+        "sonic-static-anycast-gateway:sonic-static-anycast-gateway": {
+            "sonic-static-anycast-gateway:SAG": {
+                "SAG_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "gateway_mac": "00:11:22:33:44:55"
+                    }
+                ]
+            }
+        }
+    },
+    "VLAN_INTERFACE_INVALID_STATIC_ANYCAST_GATEWAY_CAPITALIZED_FALSE": {
+        "sonic-vlan:sonic-vlan": {
+            "sonic-vlan:VLAN": {
+                "VLAN_LIST": [
+                    {
+                        "name": "Vlan100"
+                    }
+                ]
+            },
+            "sonic-vlan:VLAN_INTERFACE": {
+                "VLAN_INTERFACE_LIST": [
+                    {
+                        "name": "Vlan100",
+                        "static_anycast_gateway": "False"
+                    }
+                ]
+            }
+        },
+        "sonic-static-anycast-gateway:sonic-static-anycast-gateway": {
+            "sonic-static-anycast-gateway:SAG": {
+                "SAG_LIST": [
+                    {
+                        "name": "GLOBAL",
+                        "gateway_mac": "00:11:22:33:44:55"
+                    }
+                ]
+            }
+        }
+    },
     "DHCP_SERVER_VALID_FORMAT": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {

@@ -17,6 +17,11 @@ module sonic-static-anycast-gateway {
 
     description "SAG yang Module for SONiC OS";
 
+    revision 2026-12-31 {
+        description
+            "Require a unicast, non-zero gateway_mac.";
+    }
+
     revision 2025-04-22 {
         description
             "Initial version";
@@ -41,7 +46,16 @@ module sonic-static-anycast-gateway {
                     mandatory true;
                     description
                         "Globally shared anycast gateway MAC address used by VLAN interfaces with static anycast gateway enabled.";
-                    type yang:mac-address;
+                    type yang:mac-address {
+                        pattern "[0-9a-fA-F][02468aceACE](:[0-9a-fA-F]{2}){5}" {
+                            error-message "gateway_mac must be a unicast MAC address";
+                            error-app-tag sag-gateway-mac-not-unicast;
+                        }
+                    }
+                    must "current() != '00:00:00:00:00:00'" {
+                        error-message "gateway_mac must not be all zeros";
+                        error-app-tag sag-gateway-mac-zero;
+                    }
                 }
             }
         }
