@@ -50,5 +50,12 @@
     "TACPLUS_SERVER_INVALID_VRF_TEST" : {
         "desc": "Tacplus server configuration with invalid VRF in TACPLUS_SERVER table.",
         "eStr": "Invalid VRF name"
+    },
+    "TACPLUS_SRC_INTF_VLAN_TEST": {
+        "desc": "Tacplus global src_intf on an existing VLAN is accepted."
+    },
+    "TACPLUS_SRC_INTF_VLAN_MISSING_TEST": {
+        "desc": "Tacplus global src_intf naming a VLAN that does not exist is refused.",
+        "eStrKey": "LeafRef"
     }
 }
