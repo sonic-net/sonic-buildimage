@@ -84,5 +84,32 @@
 				]
 			}
 		}
+	},
+	"STP_EXTERNAL_HOLD_ENABLED": {
+		"sonic-spanning-tree:sonic-spanning-tree": {
+			"sonic-spanning-tree:STP_EXTERNAL": {
+				"GLOBAL": {
+					"hold": "enabled"
+				}
+			}
+		}
+	},
+	"STP_EXTERNAL_HOLD_DISABLED": {
+		"sonic-spanning-tree:sonic-spanning-tree": {
+			"sonic-spanning-tree:STP_EXTERNAL": {
+				"GLOBAL": {
+					"hold": "disabled"
+				}
+			}
+		}
+	},
+	"STP_EXTERNAL_HOLD_INVALID": {
+		"sonic-spanning-tree:sonic-spanning-tree": {
+			"sonic-spanning-tree:STP_EXTERNAL": {
+				"GLOBAL": {
+					"hold": "true"
+				}
+			}
+		}
 	}
 }

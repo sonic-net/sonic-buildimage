@@ -23,6 +23,12 @@ module sonic-spanning-tree {
 	description
 		"YANG model for Spanning Tree Protocol (STP) in SONiC, supporting PVST and MSTP";
 
+	revision 2026-12-30 {
+		description
+			"STP_EXTERNAL: hold new VLANs in an STP instance that does not
+			 forward until an external spanning tree maps them.";
+	}
+
 	revision 2026-11-19 {
 		description
 			"STP_VLAN name names its VLAN by leafref to VLAN, so a row cannot
@@ -213,6 +219,37 @@ module sonic-spanning-tree {
 						"Spanning tree enabled/disabled on Vlan";
 				}
 				uses vlanModeAttr;
+			}
+		}
+
+		container STP_EXTERNAL {
+			description
+				"Settings for a spanning tree daemon outside SONiC that maps VLANs
+				 to STP instances through STP_VLAN_INSTANCE_TABLE in APPL_DB.
+				 Read by orchagent. Not for SONiC's own spanning tree (STP).";
+
+			container GLOBAL {
+				description
+					"Global settings";
+
+				leaf hold {
+					type enumeration {
+						enum enabled {
+							description
+								"Keep each new VLAN in an STP instance in which no port
+								 forwards until the external spanning tree maps it";
+						}
+						enum disabled {
+							description
+								"Create a VLAN in the default STP instance, in which its
+								 ports forward";
+						}
+					}
+					default disabled;
+					description
+						"Whether a VLAN that is not mapped yet is held. If the external
+						 spanning tree never maps it, a held VLAN does not forward.";
+				}
 			}
 		}
 
