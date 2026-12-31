@@ -1848,6 +1848,8 @@ $(addprefix $(TARGET_PATH)/, $(SONIC_INSTALLERS)) : $(TARGET_PATH)/% : \
         scripts/dbg_files.sh \
         $(INSTALLER_SBOM_SCRIPTS) \
         build_image.sh \
+        installer/install.sh installer/feature_preflight.py onie-mk-demo.sh files/Aboot/boot0.j2 \
+        src/sonic-py-common/sonic_py_common/feature_config.py \
         scripts/installer_rootfs_handoff.py \
         $$($$*_INSTALLER_SCRIPTS) \
         $$(addsuffix -install,$$(addprefix $(IMAGE_DISTRO_DEBS_PATH)/,$$($$*_DEPENDS))) \

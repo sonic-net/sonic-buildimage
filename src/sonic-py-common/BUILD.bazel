@@ -9,6 +9,7 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "requirements.in",
     "setup.py",
+    "sonic_py_common/feature_config.py",
 ])
 
 exports_files(

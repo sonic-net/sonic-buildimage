@@ -926,6 +926,19 @@ run_kexec() {
     kexec --exec
 }
 
+# Validate a SONiC-to-SONiC install before touching flash or boot configuration.
+run_feature_preflight() {
+    if [ -z "$install" ] || [ ! -d /etc/sonic ]; then
+        return 0
+    fi
+    (
+        preflight_dir=$(mktemp -d) || exit 1
+        trap 'rm -f -- "$preflight_dir/feature_preflight.py" "$preflight_dir/feature_config.py"; rmdir -- "$preflight_dir"' EXIT
+        unzip -q "$swipath" feature_preflight.py feature_config.py -d "$preflight_dir" || exit 1
+        python3 -B "$preflight_dir/feature_preflight.py"
+    )
+}
+
 secureboot_install() {
     if [ -e "$image_path" ]; then
         warn "Image folder $image_path already exist (likely regular install)"
@@ -1095,6 +1108,7 @@ if $do_install; then
     is_swi_installed "$swipath" || swi_installed=$?
 
     if [ "$swi_installed" -ne $SWI_ALREADY_INSTALLED ] || [ -n "$force" ]; then
+        run_feature_preflight || exit 1
         if [ "$swi_installed" -eq $SWI_VERSION_MISMATCH ] || [ -n "$force" ]; then
             warn "Removing existing installation folder $image_path"
             rm -rf $image_path

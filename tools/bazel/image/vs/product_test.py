@@ -145,6 +145,9 @@ with Path(a.image).open('rb') as source:
     with tarfile.open(fileobj=Region(source, start, size), mode='r:') as outer:
         script = outer.extractfile('installer/install.sh').read()
         assert ('image_version="' + version + '"').encode() in script
+        assert b'python3 -B ./feature_preflight.py' in script
+        assert 'installer/feature_preflight.py' in outer.getnames()
+        assert 'installer/feature_config.py' in outer.getnames()
         # onie-mk-demo.sh appends sonic_fips=1 only for ENABLE_FIPS=y.
         # The mainline default includes FIPS packages but leaves it disabled.
         assert re.search(rb'^extra_cmdline_linux=$', script, re.M)

@@ -187,6 +187,8 @@ elif [ "$install_env" = "sonic" ]; then
         echo "Not installing SONiC version $running_sonic_revision, as current running SONiC has the same version"
         exit 0
     fi
+    python3 -B ./feature_preflight.py
+
     # Remove extra SONiC images if any
     for f in $demo_mnt/image-* ; do
         if [ -d $f ] && [ "$f" != "$demo_mnt/image-$running_sonic_revision" ] && [ "$f" != "$demo_mnt/$image_dir" ]; then
