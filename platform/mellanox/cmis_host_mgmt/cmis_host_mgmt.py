@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 #
-# Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES.
+# SPDX-FileCopyrightText: NVIDIA CORPORATION & AFFILIATES
+# Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # Apache-2.0
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -107,6 +108,15 @@ class CMISHostMgmtActivator:
 
 
     @staticmethod
+    def copy_pmon_daemon_control_to_sku(platform_path, sku_path):
+        # pmon falls back to the platform file for every SKU that has no file of its own,
+        # so per-SKU changes must be made on a SKU copy and never on the platform file.
+        file_name = CMISHostMgmtActivator.PARAMS["pmon_daemon_control"]["file_name"]
+        if not os.path.isfile('{0}/{1}'.format(sku_path, file_name)):
+            CMISHostMgmtActivator.copy_file('{0}/{1}'.format(platform_path, file_name), sku_path)
+
+
+    @staticmethod
     def is_spc_supported(spc):
         return int(spc) >= 4000
 
@@ -117,11 +127,8 @@ class CMISHostMgmtActivator:
         platform_path = '/usr/share/sonic/device/{0}'.format(platform)
         CMISHostMgmtActivator.change_param("sai_profile", sku_path, 'disable')
         
-        if os.path.isfile('{0}/{1}'.format(platform_path, 'pmon_daemon_control.json')):
-            CMISHostMgmtActivator.change_param("pmon_daemon_control", platform_path, 'disable')
-            CMISHostMgmtActivator.remove_file('{0}/{1}'.format(sku_path, 'pmon_daemon_control.json'))
-        else:
-            CMISHostMgmtActivator.change_param("pmon_daemon_control", sku_path, 'disable')
+        CMISHostMgmtActivator.copy_pmon_daemon_control_to_sku(platform_path, sku_path)
+        CMISHostMgmtActivator.change_param("pmon_daemon_control", sku_path, 'disable')
 
         CMISHostMgmtActivator.remove_file('{0}/{1}'.format(sku_path, 'media_settings.json'))
         CMISHostMgmtActivator.remove_file('{0}/{1}'.format(sku_path,'optics_si_settings.json'))
@@ -155,7 +162,7 @@ class CMISHostMgmtActivator:
 
         CMISHostMgmtActivator.copy_file(args[0], sku_path)
         CMISHostMgmtActivator.copy_file(args[1], sku_path)
-        CMISHostMgmtActivator.copy_file('{0}/{1}'.format(platform_path, 'pmon_daemon_control.json'), sku_path)
+        CMISHostMgmtActivator.copy_pmon_daemon_control_to_sku(platform_path, sku_path)
 
         CMISHostMgmtActivator.change_param("sai_profile", sku_path, 'enable')
         CMISHostMgmtActivator.change_param("pmon_daemon_control", sku_path, 'enable')
