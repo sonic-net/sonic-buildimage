@@ -3,6 +3,10 @@
         "desc": "Configure valid global PVST settings",
         "eStr": []
     },
+    "RSTP_GLOBAL_VALID": {
+        "desc": "Configure valid global RSTP settings",
+        "eStr": []
+    },
     "PVST_VLAN_VALID": {
         "desc": "An STP_VLAN row naming an existing VLAN is accepted."
     },

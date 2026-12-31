@@ -21,7 +21,7 @@ module sonic-spanning-tree {
 		"SONiC";
 
 	description
-		"YANG model for Spanning Tree Protocol (STP) in SONiC, supporting PVST and MSTP";
+		"YANG model for Spanning Tree Protocol (STP) in SONiC, supporting PVST, RSTP, and MSTP";
 
 	revision 2026-11-19 {
 		description
@@ -147,6 +147,10 @@ module sonic-spanning-tree {
 						enum pvst {
 							description
 								"Per VLAN Spanning Tree Mode";
+						}
+						enum rstp {
+							description
+								"Rapid Spanning Tree Mode";
 						}
 						enum mst {
 							description
@@ -314,8 +318,8 @@ module sonic-spanning-tree {
 				// For MST
 				leaf edge_port {
 					type boolean;
-					must "current()='false' or ../../../STP/STP_LIST[keyleaf='GLOBAL']/mode='mst'" {
-						error-message "Mode must be MST, and EdgePort must be enabled for this configuration to be valid.";
+					must "current()='false' or ../../../STP/STP_LIST[keyleaf='GLOBAL']/mode='mst' or ../../../STP/STP_LIST[keyleaf='GLOBAL']/mode='rstp'" {
+						error-message "Mode must be MST or RSTP for edge_port configuration.";
 						/*error-app-tag stp-invalid;*/
 					}
 					default false;
@@ -338,8 +342,8 @@ module sonic-spanning-tree {
 								"Specifies the interface's link type as point-to-point";
 						}
 					}
-					must "../../../STP/STP_LIST[keyleaf='GLOBAL']/mode='mst'" {
-						error-message "Configuration allowed in MST mode only";
+					must "../../../STP/STP_LIST[keyleaf='GLOBAL']/mode='mst' or ../../../STP/STP_LIST[keyleaf='GLOBAL']/mode='rstp'" {
+						error-message "Configuration allowed in MST or RSTP mode only";
 					}
 					description
 						"Specifies the interface's link type: shared, point-to-point or auto";
