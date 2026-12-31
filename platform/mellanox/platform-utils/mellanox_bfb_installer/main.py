@@ -141,6 +141,7 @@ USAGE_ARGUMENTS = """Arguments:
 -v|--verbose\t\tVerbose installation result output
 -c|--config\t\tSingle config file applied to all selected DPUs
 --debug-shell\t\tOn DPU-side installer command failure, drop into an interactive recovery shell
+--device-missing-retries\tReinstall a DPU that did not detect its install disk, after a power cycle, up to this many times
 -h|--help\t\tHelp"""
 
 
@@ -292,6 +293,7 @@ def _install_on_dpus(
     debug_shell: bool = False,
     collect_dump_on_failure: bool = False,
     dump_output_dir: str = DUMP_OUTPUT_DIR_DEFAULT,
+    device_missing_retries: int = doca_install_core.DEVICE_MISSING_RETRIES,
 ) -> None:
     """Install a BFB image on the selected DPUs using DOCA Installer.
 
@@ -338,6 +340,7 @@ def _install_on_dpus(
             bfb_path=bfb_path,
             config_path=shared_config_path,
             verbose=verbose,
+            device_missing_retries=device_missing_retries,
         )
 
     # Stand up the tmfifo bridge + dump receiver only when feature is on and
@@ -378,6 +381,7 @@ def _main(
     debug_shell: bool,
     collect_dump_on_failure: bool,
     dump_output_dir: str,
+    device_missing_retries: int = doca_install_core.DEVICE_MISSING_RETRIES,
 ) -> None:
     set_logging_level(verbose=verbose)
     check_for_root()
@@ -409,6 +413,7 @@ def _main(
                 debug_shell=debug_shell,
                 collect_dump_on_failure=collect_dump_on_failure,
                 dump_output_dir=dump_output_dir,
+                device_missing_retries=device_missing_retries,
             )
         finally:
             try:
@@ -477,6 +482,16 @@ def _main(
     show_default=True,
     help="Where the dump receiver writes uploaded DPU dump files.",
 )
+@click.option(
+    "--device-missing-retries",
+    type=click.IntRange(min=0),
+    default=doca_install_core.DEVICE_MISSING_RETRIES,
+    show_default=True,
+    help=(
+        "How many times to reinstall, after a power cycle, a DPU whose installer did not "
+        "detect its install disk. 0 disables the retry."
+    ),
+)
 def main(
     bfb: Optional[str],
     rshim: Optional[str],
@@ -487,6 +502,7 @@ def main(
     debug_shell: bool,
     collect_dump_on_failure: bool,
     dump_output_dir: str,
+    device_missing_retries: int,
 ) -> None:
     """SONiC BFB Installer - install BFB image on DPUs connected to the host."""
     setup_log_handlers()
@@ -500,6 +516,7 @@ def main(
         debug_shell=debug_shell,
         collect_dump_on_failure=collect_dump_on_failure,
         dump_output_dir=dump_output_dir,
+        device_missing_retries=device_missing_retries,
     )
 
 

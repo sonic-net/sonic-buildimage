@@ -15,7 +15,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Dict, Iterator, List, Optional, Set
+from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from mellanox_bfb_installer import device_selection
 from mellanox_bfb_installer import install_executor
@@ -29,6 +29,13 @@ DOCA_INSTALLER_BINARY = "doca-installer"
 DOCA_INSTALL_TIMEOUT_SEC = 1200
 DOCA_KILL_WAIT_SEC = 5
 DOCA_TIMEOUT_EXIT_CODE = 124
+# Returned when DOCA Installer is stopped because only DPUs without an install disk are left.
+DOCA_STOPPED_EXIT_CODE = 1
+# How often to check whether DOCA Installer is only waiting on DPUs without an install disk.
+DOCA_STOP_CHECK_INTERVAL_SEC = 10
+# How long that has to hold before DOCA Installer is stopped, so that it can finish its own steps
+# for the DPUs that completed.
+DOCA_STOP_GRACE_SEC = 30
 INSTALL_PROGRESS_INTERVAL_SEC = 30
 MST_STOP_TIMEOUT_SEC = 30
 SYSTEMD_UNIT_START_TIMEOUT_SEC = 5
@@ -40,6 +47,19 @@ SYSTEMD_POLL_INTERVAL_SEC = 0.1
 # verification, so point the operator at them when an installation fails.
 DOCA_LOG_ROOT = "/var/log/doca_installer_logs"
 DOCA_LOG_DIR_GLOB = "doca_installer_*"
+# Inside a run directory DOCA Installer keeps each device's logs, including the RShim log
+# bfb-install collected from it, in a directory named after the device's PCI address.
+DOCA_DEVICE_LOG_DIR_FORMAT = "BF_{}_logs"
+# bfb-install's output for the device: the RShim log from the BFB push onwards, so it holds
+# nothing from an earlier boot of the DPU.
+DOCA_BFB_INSTALL_LOG_GLOB = "*bfb_install_output*.log"
+
+# Written by the DPU-side installer (install.sh.j2) to its RShim log when its install disk never
+# appears. A warm reset into the installer can leave the PCIe link to that disk down; a power
+# cycle from the host recovers it, so such a DPU is installed again after the cleanup reset.
+DEVICE_MISSING_MARKER = "CRITICAL ERROR: install device missing"
+DPU_READY_MARKER = "DPU is ready"
+DEVICE_MISSING_RETRIES = 1
 
 # Backoff (seconds) between RShim preflight retries. A previous failed deployment can leave the
 # RShim in a state where the first attempt does not expose the selected devices; stop the service
@@ -63,6 +83,25 @@ class _TransactionState:
     doca_started: bool = False
     doca_started_at: float = 0.0
     doca_status: int = 1
+    doca_log_dir: Optional[str] = None
+    # Active targets whose installer reported that the install disk never appeared.
+    device_missing_targets: List[device_selection.TargetInfo] = field(default_factory=list)
+    # Active targets whose installer reported completion, for a run DOCA Installer failed.
+    ready_targets: List[device_selection.TargetInfo] = field(default_factory=list)
+
+    def retryable_targets(self) -> List[device_selection.TargetInfo]:
+        """Return the targets to install again after the cleanup reset, if that is all it takes.
+
+        Only a run whose every failure is a missing install disk is retried: any other failure
+        is not known to be cured by a power cycle, so the run fails as before.
+        """
+        if not self.device_missing_targets or self.failed_preflight_rshims:
+            return []
+        if self.doca_status != 0:
+            explained = self.device_missing_targets + self.ready_targets
+            if any(target not in explained for target in self.active_targets):
+                return []
+        return list(self.device_missing_targets)
 
 
 def build_doca_command(
@@ -118,6 +157,94 @@ def _find_latest_doca_log_dir(
         logger.warning("Could not inspect DOCA Installer logs in %s: %s", log_root, error)
         return None
     return max(candidates) if candidates else None
+
+
+def _doca_device_log_dir(doca_log_dir: str, target: device_selection.TargetInfo) -> str:
+    """Return the directory DOCA Installer keeps one target's logs in.
+
+    DOCA Installer names the directory after the DPU's PCI function 0. Without a known CX
+    bus ID (isolated mode), derive it from the RShim function on the same device.
+    """
+    bus_id = target.dpu_pci_bus_id or target.rshim_pci_bus_id.rsplit(".", 1)[0] + ".0"
+    return os.path.join(
+        doca_log_dir, DOCA_DEVICE_LOG_DIR_FORMAT.format(bus_id.replace(":", "_"))
+    )
+
+
+def _device_logs_contain(
+    doca_log_dir: str, target: device_selection.TargetInfo, text: str
+) -> bool:
+    """Return whether the bfb-install output DOCA Installer kept for one target has ``text``."""
+    pattern = os.path.join(_doca_device_log_dir(doca_log_dir, target), DOCA_BFB_INSTALL_LOG_GLOB)
+    for path in glob.glob(pattern):
+        try:
+            with open(path, "r", errors="replace") as log_file:
+                if text in log_file.read():
+                    return True
+        except OSError as error:
+            logger.warning("Could not read DOCA Installer log %s: %s", path, error)
+    return False
+
+
+class _MissingDiskStopCheck:
+    """Tell when DOCA Installer is only waiting on DPUs that reported a missing install disk.
+
+    DOCA Installer waits for every DPU to report that it is ready, until its own timeout, even
+    after a DPU's bfb-install ended on a missing install disk. Its per-device bfb-install log is
+    written as soon as that DPU's bfb-install ends, so once every active DPU has one that shows
+    either completion or a missing disk, with at least one missing, nothing is left to wait for.
+    """
+
+    def __init__(self, state: _TransactionState, grace_secs: int = DOCA_STOP_GRACE_SEC):
+        self._state = state
+        self._grace_secs = grace_secs
+        self._since: Optional[float] = None
+
+    def _only_missing_disks_left(self) -> List[device_selection.TargetInfo]:
+        doca_log_dir = _find_latest_doca_log_dir(newer_than=self._state.doca_started_at)
+        if not doca_log_dir:
+            return []
+        missing = []
+        for target in self._state.active_targets:
+            if _device_logs_contain(doca_log_dir, target, DEVICE_MISSING_MARKER):
+                missing.append(target)
+            elif not _device_logs_contain(doca_log_dir, target, DPU_READY_MARKER):
+                return []
+        return missing
+
+    def __call__(self) -> bool:
+        """Return whether DOCA Installer should be stopped now.
+
+        - Any active DPU still installing: False.
+        - Every active DPU done and none missing its install disk: False.
+        - Every active DPU done, at least one missing its install disk, and that state held
+          for ``grace_secs``: True.
+        """
+        missing = self._only_missing_disks_left()
+        if not missing:
+            self._since = None
+            return False
+        now = time.monotonic()
+        if self._since is None:
+            self._since = now
+        if now - self._since < self._grace_secs:
+            return False
+        logger.warning(
+            "Stopping DOCA Installer: the remaining DPUs did not detect their install disk: %s",
+            ", ".join(target.dpu for target in missing),
+        )
+        return True
+
+
+def _classify_targets(state: _TransactionState) -> None:
+    """Record which active targets reported a missing install disk or completion."""
+    if not state.doca_log_dir:
+        return
+    for target in state.active_targets:
+        if _device_logs_contain(state.doca_log_dir, target, DEVICE_MISSING_MARKER):
+            state.device_missing_targets.append(target)
+        elif _device_logs_contain(state.doca_log_dir, target, DPU_READY_MARKER):
+            state.ready_targets.append(target)
 
 
 def _print_install_progress(
@@ -240,11 +367,41 @@ def _terminate_doca_on_signal() -> Iterator[None]:
             signal.signal(signum, previous_handler)
 
 
+class _WaitOrStopResult(NamedTuple):
+    """How :func:`_wait_or_stop` ended."""
+
+    timed_out: bool
+    stopped: bool
+
+
+def _wait_or_stop(
+    proc: subprocess.Popen, timeout_secs: int, stop_check: Callable[[], bool]
+) -> _WaitOrStopResult:
+    """Wait for DOCA Installer, checking ``stop_check`` between waits.
+
+    Returns:
+        Whether the timeout expired, and whether ``stop_check`` asked to stop.
+    """
+    deadline = time.monotonic() + timeout_secs
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return _WaitOrStopResult(timed_out=True, stopped=False)
+        try:
+            proc.wait(timeout=min(remaining, DOCA_STOP_CHECK_INTERVAL_SEC))
+            return _WaitOrStopResult(timed_out=False, stopped=False)
+        except subprocess.TimeoutExpired:
+            pass
+        if stop_check():
+            return _WaitOrStopResult(timed_out=False, stopped=True)
+
+
 def _run_doca_installer(
     cmd: List[str],
     *,
     timeout_secs: int,
     progress_interval_secs: int = INSTALL_PROGRESS_INTERVAL_SEC,
+    stop_check: Optional[Callable[[], bool]] = None,
 ) -> int:
     """Run DOCA Installer with its output inherited by the caller.
 
@@ -252,9 +409,12 @@ def _run_doca_installer(
         cmd: Command produced by :func:`build_doca_command`.
         timeout_secs: Maximum installer runtime, also reported by the progress output.
         progress_interval_secs: Console progress interval.
+        stop_check: Called periodically while DOCA Installer runs; DOCA Installer is stopped
+            when it returns True.
 
     Returns:
-        DOCA Installer exit status, 124 on timeout, or one when launch fails.
+        DOCA Installer exit status, 124 on timeout, one when stopped by ``stop_check`` or when
+        launch fails.
     """
     logger.info("Flashing BFB via: %s", " ".join(cmd))
     stop_progress = threading.Event()
@@ -280,6 +440,7 @@ def _run_doca_installer(
     ]
     proc = None
     timed_out = False
+    stopped = False
     previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, HANDLED_SIGNALS)
     try:
         try:
@@ -296,10 +457,14 @@ def _run_doca_installer(
         # Started inside the try so that a thread the runtime refuses to create still leaves
         # DOCA Installer killed rather than running without anything watching it.
         progress_thread.start()
-        try:
-            proc.wait(timeout=timeout_secs)
-        except subprocess.TimeoutExpired:
-            timed_out = True
+        if stop_check is None:
+            try:
+                proc.wait(timeout=timeout_secs)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+        else:
+            timed_out, stopped = _wait_or_stop(proc, timeout_secs, stop_check)
+        if timed_out:
             logger.error(
                 "DOCA Installer timed out after %d seconds",
                 timeout_secs,
@@ -314,6 +479,8 @@ def _run_doca_installer(
         if progress_thread.is_alive():
             progress_thread.join()
 
+    if stopped:
+        return DOCA_STOPPED_EXIT_CODE
     status = DOCA_TIMEOUT_EXIT_CODE if timed_out else proc.returncode
     if status != 0:
         logger.error("DOCA Installer failed with exit code %s", status)
@@ -478,9 +645,14 @@ def _flash_targets(
         state.doca_status = _run_doca_installer(
             cmd,
             timeout_secs=timeout_secs,
+            stop_check=_MissingDiskStopCheck(state),
         )
     except Exception as error:
         logger.error("DOCA Installer execution failed: %s", error)
+        return
+
+    state.doca_log_dir = _find_latest_doca_log_dir(newer_than=state.doca_started_at)
+    _classify_targets(state)
 
 
 def _stop_mst() -> bool:
@@ -519,16 +691,23 @@ def _finalize_transaction(
         Zero when the RShim service stopped, its configuration was removed and every reset
         that had to run succeeded.
     """
-    if state.doca_started and state.doca_status != 0:
+    if state.doca_started and (state.doca_status != 0 or state.device_missing_targets):
         logger.error(
             "Installation failed; attempting to stop RShim, remove its configuration "
             "and reset the active DPUs for recovery."
         )
-        doca_log_dir = _find_latest_doca_log_dir(newer_than=state.doca_started_at)
+        doca_log_dir = state.doca_log_dir or _find_latest_doca_log_dir(
+            newer_than=state.doca_started_at
+        )
         if doca_log_dir:
             logger.error(
                 "DOCA Installer's own logs, including each DPU's bfb-install output, are in %s",
                 doca_log_dir,
+            )
+        for target in state.device_missing_targets:
+            logger.error(
+                "%s: Installation aborted: the DPU did not detect its install disk",
+                _rshim_id(target.rshim),
             )
 
     if state.doca_started and state.doca_status == 0:
@@ -536,8 +715,18 @@ def _finalize_transaction(
             "DOCA Installer completed for active RShims: %s",
             ", ".join(target.rshim for target in state.active_targets),
         )
-        for target in state.active_targets:
-            logger.info("%s: Installation Successful", _rshim_id(target.rshim))
+    if state.doca_started:
+        # When DOCA Installer failed, report the DPUs that completed only if a missing install
+        # disk explains the failure; otherwise which DPUs are usable is not known.
+        if state.doca_status == 0:
+            succeeded = state.active_targets
+        elif state.retryable_targets():
+            succeeded = state.ready_targets
+        else:
+            succeeded = []
+        for target in succeeded:
+            if target not in state.device_missing_targets:
+                logger.info("%s: Installation Successful", _rshim_id(target.rshim))
 
     # DOCA Installer starts MST but does not stop it. Stop it before the reset changes the PCI
     # devices so the MST driver does not react to those expected changes as device errors.
@@ -602,6 +791,53 @@ def _set_dpu_auto_recovery(state: str) -> bool:
         return False
 
 
+def _install_once(
+    *,
+    targets: List[device_selection.TargetInfo],
+    all_mappings: Dict[str, str],
+    bfb_path: str,
+    config_path: Optional[str],
+    verbose: bool,
+    timeout_secs: int,
+) -> Tuple[int, List[device_selection.TargetInfo]]:
+    """Run one RShim transaction and DOCA Installer process for ``targets``.
+
+    Returns:
+        The run's status, and the targets to install again once it has been cleaned up.
+    """
+    selected_mappings = {target.rshim: target.rshim_pci_bus_id for target in targets}
+    transaction = rshim_daemon.RshimConfigTransaction(all_mappings, selected_mappings.keys())
+    state = _TransactionState()
+    apply_succeeded = False
+    cleanup_status = 0
+    try:
+        apply_succeeded = transaction.apply()
+        if apply_succeeded:
+            _flash_targets(
+                state,
+                targets=targets,
+                transaction=transaction,
+                all_mappings=all_mappings,
+                selected_mappings=selected_mappings,
+                bfb_path=bfb_path,
+                config_path=config_path,
+                timeout_secs=timeout_secs,
+            )
+    finally:
+        if apply_succeeded:
+            cleanup_status = _finalize_transaction(state, transaction, verbose)
+        elif not transaction.remove():
+            cleanup_status = 1
+
+    if not apply_succeeded:
+        return 1, []
+    if state.failed_preflight_rshims or state.doca_status != 0 or \
+            state.device_missing_targets or cleanup_status:
+        # A DPU that was not reset cannot have its install disk back.
+        return 1, state.retryable_targets() if cleanup_status == 0 else []
+    return 0, []
+
+
 def install_bfb_on_targets(
     *,
     targets: List[device_selection.TargetInfo],
@@ -609,18 +845,24 @@ def install_bfb_on_targets(
     config_path: Optional[str],
     verbose: bool,
     timeout_secs: int = DOCA_INSTALL_TIMEOUT_SEC,
+    device_missing_retries: int = DEVICE_MISSING_RETRIES,
 ) -> int:
     """Flash all selected targets with one DOCA Installer process.
+
+    DPUs whose installer reported a missing install disk are installed again, on their own,
+    after the cleanup reset of a run that failed only for that reason.
 
     Args:
         targets: Ordered selected DPU targets.
         bfb_path: BFB payload path.
         config_path: Optional shared installer configuration.
         verbose: Whether to print detailed DPU reset output.
-        timeout_secs: Installation timeout enforced on the DOCA Installer process.
+        timeout_secs: Installation timeout enforced on each DOCA Installer process.
+        device_missing_retries: How many more runs to make for DPUs whose install disk was
+            missing.
 
     Returns:
-        Zero when DOCA Installer reported success and cleanup and the resets succeeded. A
+        Zero when the last run succeeded, with cleanup and the resets of every run. A
         success that DOCA Installer could not verify through exported YAML also returns zero,
         because a missing results file is not evidence that BFB delivery failed.
     """
@@ -670,37 +912,29 @@ def install_bfb_on_targets(
                     auto_recovery_ready = False
 
             if auto_recovery_ready:
-                transaction = rshim_daemon.RshimConfigTransaction(
-                    all_mappings, selected_mappings.keys()
-                )
-                state = _TransactionState()
-                apply_succeeded = False
-                cleanup_status = 0
-                try:
-                    apply_succeeded = transaction.apply()
-                    if apply_succeeded:
-                        _flash_targets(
-                            state,
-                            targets=targets,
-                            transaction=transaction,
-                            all_mappings=all_mappings,
-                            selected_mappings=selected_mappings,
-                            bfb_path=bfb_path,
-                            config_path=config_path,
-                            timeout_secs=timeout_secs,
-                        )
-                finally:
-                    if apply_succeeded:
-                        cleanup_status = _finalize_transaction(state, transaction, verbose)
-                    elif not transaction.remove():
-                        cleanup_status = 1
-
-                if apply_succeeded:
-                    install_status = 1 if (
-                        state.failed_preflight_rshims or
-                        state.doca_status != 0 or
-                        cleanup_status
-                    ) else 0
+                pending = targets
+                retries_left = device_missing_retries
+                while True:
+                    install_status, retry_targets = _install_once(
+                        targets=pending,
+                        all_mappings=all_mappings,
+                        bfb_path=bfb_path,
+                        config_path=config_path,
+                        verbose=verbose,
+                        timeout_secs=timeout_secs,
+                    )
+                    if install_status == 0 or not retry_targets or retries_left <= 0:
+                        break
+                    retries_left -= 1
+                    # The cleanup of the failed run power-cycled these DPUs, which brings their
+                    # install disk back, so install them again on their own.
+                    logger.warning(
+                        "Retrying installation on DPUs that did not detect their install disk: "
+                        "%s (%d retries left)",
+                        ", ".join(target.dpu for target in retry_targets),
+                        retries_left,
+                    )
+                    pending = retry_targets
         finally:
             if restore_auto_recovery:
                 if _set_dpu_auto_recovery("enable"):

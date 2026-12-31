@@ -134,6 +134,16 @@ declare -r DUMP_UPLOAD_BASE_URL="${DUMP_UPLOAD_BASE_URL:-http://192.168.100.254:
 # before collecting a one-shot diagnostic dump (best-effort, only honoured when
 # COLLECT_DUMP_ON_FAILURE=true). The wait for the device continues afterwards.
 declare -r DEVICE_WAIT_DUMP_TIMEOUT="${DEVICE_WAIT_DUMP_TIMEOUT:-60}"
+# How long (seconds) to wait for the install target block device before giving
+# up on this DPU. The kernel has finished probing the NVMe before this script
+# runs, so a healthy device is already present; one still missing after this
+# long will not appear without a power cycle. Nothing has been written to the
+# device at that point, so the DPU keeps its previous image. 0 waits forever.
+declare -r DEVICE_WAIT_FAIL_TIMEOUT="${DEVICE_WAIT_FAIL_TIMEOUT:-20}"
+# Written to the RShim log when the install target device never appears.
+# "CRITICAL ERROR" ends this DPU's wait in bfb-install, and sonic-bfb-installer
+# matches the whole line to retry the installation on this DPU only.
+declare -r DEVICE_MISSING_MESSAGE="CRITICAL ERROR: install device missing"
 
 ex() {
     echo "Executing command: $@" > /dev/ttyAMA0
@@ -431,6 +441,20 @@ collect_dump_for_missing_device() {
     rm -f "$early_squashfs"
 }
 
+# Give up on an install target device that never appeared. A warm reset can
+# leave the PCIe link to the disk down, and only a power cycle from the host
+# brings it back, so report the failure over RShim and idle until the host
+# resets the DPU. Rebooting from here would hit the same fault again.
+abort_install_device_missing() {
+    log "ERROR: $device not ready after ${device_wait_secs}s; aborting installation"
+    if [ -n "$rshimlog" ]; then
+        $rshimlog "ERR: $DEVICE_MISSING_MESSAGE"
+    fi
+    while true; do
+        sleep 1
+    done
+}
+
 if (lspci -n -d 15b3: | grep -wq 'a2dc'); then
 	module=BF3
 	if [[ $DHCP_CLASS_ID != "" ]]; then
@@ -478,6 +502,9 @@ while [ ! -b $device ]; do
     if [[ "$early_dump_collected" == "false" ]] && [[ $device_wait_secs -ge $DEVICE_WAIT_DUMP_TIMEOUT ]]; then
         collect_dump_for_missing_device
         early_dump_collected=true
+    fi
+    if [[ $DEVICE_WAIT_FAIL_TIMEOUT -gt 0 ]] && [[ $device_wait_secs -ge $DEVICE_WAIT_FAIL_TIMEOUT ]]; then
+        abort_install_device_missing
     fi
 done
 

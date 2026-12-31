@@ -1052,7 +1052,7 @@ def test_repeated_signal_cannot_interrupt_transaction_cleanup(
     installed_handlers = {}
     cleanup_completed = False
 
-    def interrupt_doca(_cmd, *, timeout_secs):
+    def interrupt_doca(_cmd, *, timeout_secs, **_kwargs):
         del timeout_secs
         installed_handlers.update(
             call.args for call in set_signal.call_args_list
@@ -1323,6 +1323,7 @@ def test_doca_exit_zero_is_success_with_cleanup_and_reset(tmp_path):
     mocks["run_doca"].assert_called_once_with(
         mock.ANY,
         timeout_secs=doca_install_core.DOCA_INSTALL_TIMEOUT_SEC,
+        stop_check=mock.ANY,
     )
     transaction.remove.assert_called_once_with()
     mocks["reset"].assert_called_once_with(targets, False)
@@ -1487,3 +1488,308 @@ def test_post_install_cleanup(
 
     assert status == expected_status
     assert events == expected_events
+
+
+def _write_bfb_install_log(run_dir, bus_id, text, name="bfb_install_output_20261216_120000.log"):
+    device_dir = run_dir / doca_install_core.DOCA_DEVICE_LOG_DIR_FORMAT.format(
+        bus_id.replace(":", "_")
+    )
+    device_dir.mkdir(parents=True, exist_ok=True)
+    (device_dir / f"BF_{bus_id.replace(':', '_')}_{name}").write_text(text)
+
+
+def _doca_run(tmp_path, name, logs):
+    """Create one DOCA Installer run directory holding the given per-bus-ID bfb-install logs."""
+    run_dir = tmp_path / name
+    run_dir.mkdir()
+    for bus_id, text in logs.items():
+        _write_bfb_install_log(run_dir, bus_id, text)
+    return str(run_dir)
+
+
+_READY_LOG = " INFO[MISC]: Installation finished\n INFO[MISC]: DPU is ready\n"
+_MISSING_LOG = " INFO[UEFI]: exit Boot Service\n ERR[MISC]: CRITICAL ERROR: install device missing\n"
+
+
+def _select_requested(active_mappings, _excluded):
+    return set(active_mappings)
+
+
+def test_doca_device_log_dir_uses_function_zero_of_the_rshim_device_without_cx_bus_id():
+    target = device_selection.TargetInfo("dpu1", "rshim1", None, "0000:07:00.1")
+
+    assert doca_install_core._doca_device_log_dir("/logs", target) == "/logs/BF_0000_07_00.0_logs"
+
+
+def test_classify_targets_reads_only_the_bfb_install_output(tmp_path):
+    run_dir = tmp_path / "doca_installer_20261216_120000"
+    _write_bfb_install_log(run_dir, "0000:08:00.0", _READY_LOG)
+    _write_bfb_install_log(run_dir, "0000:0a:00.0", _MISSING_LOG)
+    # A stale RShim log snapshot must not decide anything.
+    _write_bfb_install_log(
+        run_dir, "0000:08:00.0", _MISSING_LOG, name="cat_rshim_misc_cmd_20261216_115900.log"
+    )
+    state = doca_install_core._TransactionState(
+        active_targets=_targets(), doca_log_dir=str(run_dir)
+    )
+
+    doca_install_core._classify_targets(state)
+
+    assert [t.dpu for t in state.ready_targets] == ["dpu0"]
+    assert [t.dpu for t in state.device_missing_targets] == ["dpu2"]
+
+
+def test_retryable_targets_requires_every_other_failure_to_be_explained():
+    dpu0, dpu2 = _targets()
+    state = doca_install_core._TransactionState(
+        active_targets=[dpu0, dpu2], doca_status=1, device_missing_targets=[dpu2]
+    )
+    assert state.retryable_targets() == []
+
+    state.ready_targets = [dpu0]
+    assert state.retryable_targets() == [dpu2]
+
+    state.failed_preflight_rshims = {"rshim0"}
+    assert state.retryable_targets() == []
+
+
+def test_missing_install_disk_is_retried_alone_after_the_cleanup_reset(tmp_path):
+    transaction = mock.MagicMock()
+    transaction.apply.return_value = True
+    transaction.remove.return_value = True
+    targets = _targets()
+    first = _doca_run(tmp_path, "doca_installer_1", {
+        "0000:08:00.0": _READY_LOG, "0000:0a:00.0": _MISSING_LOG,
+    })
+    second = _doca_run(tmp_path, "doca_installer_2", {"0000:0a:00.0": _READY_LOG})
+    with (
+        _patched_install(
+            transaction,
+            preflight_side_effect=_select_requested,
+            run_doca_side_effect=[1, 0],
+        ) as mocks,
+        mock.patch.object(
+            doca_install_core, "_find_latest_doca_log_dir", side_effect=[first, second]
+        ),
+        mock.patch.object(doca_install_core.logger, "warning") as log_warning,
+    ):
+        status = _install(tmp_path)
+
+    assert status == 0
+    commands = [call.args[0] for call in mocks["run_doca"].call_args_list]
+    assert commands[0][-2:] == ["rshim0", "rshim2"]
+    assert commands[1][-1:] == ["rshim2"] and "rshim0" not in commands[1]
+    assert mocks["reset"].call_args_list == [
+        mock.call(targets, False),
+        mock.call([targets[1]], False),
+    ]
+    assert transaction.apply.call_count == 2
+    assert transaction.remove.call_count == 2
+    assert _installation_success_ids(mocks["log_info"]) == ["0", "2"]
+    assert _logged(mocks["log_error"], "did not detect its install disk")
+    assert _logged(log_warning, "Retrying installation")
+
+
+def test_missing_install_disk_with_retries_disabled_fails_after_one_run(tmp_path):
+    transaction = mock.MagicMock()
+    transaction.apply.return_value = True
+    transaction.remove.return_value = True
+    run = _doca_run(tmp_path, "doca_installer_1", {
+        "0000:08:00.0": _READY_LOG, "0000:0a:00.0": _MISSING_LOG,
+    })
+    with (
+        _patched_install(transaction, run_doca_side_effect=[1]) as mocks,
+        mock.patch.object(doca_install_core, "_find_latest_doca_log_dir", return_value=run),
+    ):
+        status = doca_install_core.install_bfb_on_targets(
+            targets=_targets(),
+            bfb_path="/tmp/image.bfb",
+            config_path=None,
+            verbose=False,
+            device_missing_retries=0,
+        )
+
+    assert status == 1
+    assert mocks["run_doca"].call_count == 1
+    # The DPU that completed is still reported, because the failure is explained.
+    assert _installation_success_ids(mocks["log_info"]) == ["0"]
+
+
+def test_marker_fails_a_run_that_doca_installer_reported_as_successful(tmp_path):
+    transaction = mock.MagicMock()
+    transaction.apply.return_value = True
+    transaction.remove.return_value = True
+    run = _doca_run(tmp_path, "doca_installer_1", {
+        "0000:08:00.0": _READY_LOG, "0000:0a:00.0": _MISSING_LOG,
+    })
+    with (
+        _patched_install(transaction) as mocks,
+        mock.patch.object(doca_install_core, "_find_latest_doca_log_dir", return_value=run),
+    ):
+        status = doca_install_core.install_bfb_on_targets(
+            targets=_targets(),
+            bfb_path="/tmp/image.bfb",
+            config_path=None,
+            verbose=False,
+            device_missing_retries=0,
+        )
+
+    assert status == 1
+    assert _installation_success_ids(mocks["log_info"]) == ["0"]
+
+
+def test_unexplained_failure_is_not_retried(tmp_path):
+    transaction = mock.MagicMock()
+    transaction.apply.return_value = True
+    transaction.remove.return_value = True
+    # dpu0 neither completed nor reported a missing disk, e.g. it timed out.
+    run = _doca_run(tmp_path, "doca_installer_1", {
+        "0000:08:00.0": " INFO[UEFI]: exit Boot Service\n", "0000:0a:00.0": _MISSING_LOG,
+    })
+    with (
+        _patched_install(transaction, run_doca_side_effect=[124]) as mocks,
+        mock.patch.object(doca_install_core, "_find_latest_doca_log_dir", return_value=run),
+    ):
+        status = _install(tmp_path)
+
+    assert status == 1
+    assert mocks["run_doca"].call_count == 1
+    assert _installation_success_ids(mocks["log_info"]) == []
+
+
+def test_failed_cleanup_reset_prevents_the_retry(tmp_path):
+    transaction = mock.MagicMock()
+    transaction.apply.return_value = True
+    transaction.remove.return_value = True
+    run = _doca_run(tmp_path, "doca_installer_1", {
+        "0000:08:00.0": _READY_LOG, "0000:0a:00.0": _MISSING_LOG,
+    })
+    with (
+        _patched_install(transaction, run_doca_side_effect=[1]) as mocks,
+        mock.patch.object(doca_install_core, "_find_latest_doca_log_dir", return_value=run),
+    ):
+        mocks["reset"].return_value = 1
+        status = _install(tmp_path)
+
+    assert status == 1
+    assert mocks["run_doca"].call_count == 1
+
+
+def test_retry_stops_after_the_configured_number_of_runs(tmp_path):
+    transaction = mock.MagicMock()
+    transaction.apply.return_value = True
+    transaction.remove.return_value = True
+    first = _doca_run(tmp_path, "doca_installer_1", {
+        "0000:08:00.0": _READY_LOG, "0000:0a:00.0": _MISSING_LOG,
+    })
+    second = _doca_run(tmp_path, "doca_installer_2", {"0000:0a:00.0": _MISSING_LOG})
+    with (
+        _patched_install(
+            transaction,
+            preflight_side_effect=_select_requested,
+            run_doca_side_effect=[1, 1],
+        ) as mocks,
+        mock.patch.object(
+            doca_install_core, "_find_latest_doca_log_dir", side_effect=[first, second]
+        ),
+    ):
+        status = _install(tmp_path)
+
+    assert status == 1
+    assert mocks["run_doca"].call_count == 2
+
+
+def test_wait_or_stop_returns_when_doca_installer_exits():
+    proc = mock.MagicMock()
+    proc.wait.return_value = 0
+    stop_check = mock.MagicMock(return_value=True)
+
+    result = doca_install_core._wait_or_stop(proc, 1200, stop_check)
+
+    assert result == doca_install_core._WaitOrStopResult(timed_out=False, stopped=False)
+    stop_check.assert_not_called()
+
+
+def test_wait_or_stop_stops_when_the_check_asks_to():
+    proc = mock.MagicMock()
+    proc.wait.side_effect = doca_install_core.subprocess.TimeoutExpired("x", 1)
+    stop_check = mock.MagicMock(side_effect=[False, True])
+
+    result = doca_install_core._wait_or_stop(proc, 1200, stop_check)
+
+    assert result == doca_install_core._WaitOrStopResult(timed_out=False, stopped=True)
+    assert stop_check.call_count == 2
+    for call in proc.wait.call_args_list:
+        assert call.kwargs["timeout"] <= doca_install_core.DOCA_STOP_CHECK_INTERVAL_SEC
+
+
+def test_wait_or_stop_reports_the_timeout():
+    proc = mock.MagicMock()
+    proc.wait.side_effect = doca_install_core.subprocess.TimeoutExpired("x", 1)
+    clock = iter([0, 0, 2000])
+    with mock.patch.object(doca_install_core.time, "monotonic", side_effect=lambda: next(clock)):
+        result = doca_install_core._wait_or_stop(proc, 1200, lambda: False)
+
+    assert result == doca_install_core._WaitOrStopResult(timed_out=True, stopped=False)
+
+
+def test_run_doca_installer_kills_the_unit_when_stopped():
+    proc = mock.MagicMock()
+    proc.poll.return_value = None
+    with (
+        mock.patch.object(doca_install_core.subprocess, "Popen", return_value=proc),
+        mock.patch.object(doca_install_core, "_wait_for_doca_unit", return_value=True),
+        mock.patch.object(
+            doca_install_core,
+            "_wait_or_stop",
+            return_value=doca_install_core._WaitOrStopResult(timed_out=False, stopped=True),
+        ),
+        mock.patch.object(doca_install_core, "_kill_doca_unit") as kill_unit,
+        mock.patch.object(doca_install_core, "_print_install_progress"),
+    ):
+        status = doca_install_core._run_doca_installer(
+            ["doca-installer"], timeout_secs=1200, stop_check=lambda: True
+        )
+
+    assert status == doca_install_core.DOCA_STOPPED_EXIT_CODE
+    kill_unit.assert_called_once()
+
+
+def _stop_check_for(tmp_path, logs, grace_secs=30):
+    run_dir = _doca_run(tmp_path, "doca_installer_1", logs)
+    state = doca_install_core._TransactionState(active_targets=_targets())
+    check = doca_install_core._MissingDiskStopCheck(state, grace_secs=grace_secs)
+    patch = mock.patch.object(
+        doca_install_core, "_find_latest_doca_log_dir", return_value=run_dir
+    )
+    return check, patch
+
+
+def test_stop_check_waits_while_a_dpu_is_still_installing(tmp_path):
+    check, patch = _stop_check_for(tmp_path, {"0000:0a:00.0": _MISSING_LOG}, grace_secs=0)
+    with patch:
+        assert check() is False
+
+
+def test_stop_check_does_not_stop_a_run_without_a_missing_disk(tmp_path):
+    check, patch = _stop_check_for(
+        tmp_path, {"0000:08:00.0": _READY_LOG, "0000:0a:00.0": _READY_LOG}, grace_secs=0
+    )
+    with patch:
+        assert check() is False
+
+
+def test_stop_check_stops_after_the_grace_period(tmp_path):
+    check, patch = _stop_check_for(
+        tmp_path, {"0000:08:00.0": _READY_LOG, "0000:0a:00.0": _MISSING_LOG}, grace_secs=30
+    )
+    clock = iter([100, 120, 131])
+    with (
+        patch,
+        mock.patch.object(doca_install_core.time, "monotonic", side_effect=lambda: next(clock)),
+        mock.patch.object(doca_install_core.logger, "warning") as log_warning,
+    ):
+        assert check() is False
+        assert check() is False
+        assert check() is True
+    assert _logged(log_warning, "did not detect their install disk")
