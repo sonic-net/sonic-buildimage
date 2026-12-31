@@ -490,6 +490,83 @@ def test_bgp_neighbor_description_injection(run_cmd):
             assert any(injection_payload in arg for arg in cmd), \
                 "injection payload not found as literal arg: {}".format(cmd)
 
+
+def render_default_originate(table, vrf, peer, af, row):
+    """default-originate lines that the startup template renders for one AF row (None: no row)."""
+    import os
+    from jinja2 import Environment, FileSystemLoader
+    template_dir = os.path.join(os.path.dirname(__file__), '..', 'templates', 'bgpd')
+    env = Environment(loader=FileSystemLoader(template_dir))
+    tables = {} if row is None else {table: {(vrf, peer, af): row}}
+    out = env.get_template('bgpd.conf.db.addr_family.j2').render(vrf=vrf, **tables)
+    return [' '.join(line.split()) for line in out.splitlines() if 'default-originate' in line]
+
+
+DO = 'neighbor {} default-originate'
+DO_RM = 'neighbor {} default-originate route-map '
+NO_DO = 'no neighbor {} default-originate'
+NO_DO_RM = 'no neighbor {} default-originate route-map '
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+@pytest.mark.parametrize('table, vrf, peer, af', [
+    ('BGP_NEIGHBOR_AF', 'default', '10.0.0.1', 'ipv4_unicast'),
+    ('BGP_NEIGHBOR_AF', 'Vrf_red', '2001:db8::1', 'ipv6_unicast'),
+    ('BGP_PEER_GROUP_AF', 'default', 'PG_V4', 'ipv4_unicast'),
+    ('BGP_PEER_GROUP_AF', 'Vrf_red', 'PG_V6', 'ipv6_unicast'),
+])
+@pytest.mark.parametrize('steps', [
+    # default_rmap alone does not originate; send_default_route turns it on
+    [({'default_rmap': 'RM_DEF'}, []),
+     ({'default_rmap': 'RM_DEF', 'send_default_route': 'true'}, [DO_RM + 'RM_DEF']),
+     ({'send_default_route': 'true'}, [DO]),
+     (None, [NO_DO])],
+    # send_default_route false wins over default_rmap
+    [({'send_default_route': 'false', 'default_rmap': 'RM_DEF'}, [NO_DO_RM + 'RM_DEF']),
+     ({'send_default_route': 'false', 'default_rmap': 'RM_NEW'}, [NO_DO_RM + 'RM_NEW']),
+     ({'send_default_route': 'true', 'default_rmap': 'RM_NEW'}, [DO_RM + 'RM_NEW']),
+     ({'send_default_route': 'false', 'default_rmap': 'RM_NEW'}, [NO_DO_RM + 'RM_NEW'])],
+    # changing or removing the route map keeps default-originate on
+    [({'send_default_route': 'true', 'default_rmap': 'RM_DEF'}, [DO_RM + 'RM_DEF']),
+     ({'send_default_route': 'true', 'default_rmap': 'RM_NEW'}, [DO_RM + 'RM_NEW']),
+     ({'send_default_route': 'true'}, [DO]),
+     ({'send_default_route': 'true', 'default_rmap': 'RM_DEF'}, [DO_RM + 'RM_DEF']),
+     (None, [NO_DO_RM + 'RM_DEF'])],
+    # a default_rmap left without send_default_route stays inert and is not reused later
+    [({'send_default_route': 'true', 'default_rmap': 'RM_DEF'}, [DO_RM + 'RM_DEF']),
+     ({'default_rmap': 'RM_DEF'}, [NO_DO_RM + 'RM_DEF']),
+     ({'default_rmap': 'RM_NEW'}, []),
+     (None, []),
+     ({'send_default_route': 'true'}, [DO])],
+    # a send_default_route value that is not a boolean enables nothing
+    [({'send_default_route': 'yes', 'default_rmap': 'RM_DEF'}, [])],
+])
+def test_bgp_nbr_af_default_originate(run_cmd, table, vrf, peer, af, steps):
+    """Runtime default-originate matches the startup template after every row update."""
+    from frrcfgd.frrcfgd import BGPConfigDaemon
+    run_cmd.return_value = True
+    daemon = BGPConfigDaemon()
+    hdlr = dict(daemon.table_handler_list)
+    hdlr['BGP_GLOBALS']('BGP_GLOBALS', vrf, {'local_asn': '100'})
+    key = '|'.join([vrf, peer, af])
+    context = ['router bgp 100 vrf ' + vrf, 'address-family {} unicast'.format(af.split('_')[0])]
+    frr_line = None
+    sent = []
+    for row, _ in steps:
+        run_cmd.reset_mock()
+        hdlr[table](table, key, copy.deepcopy(row))
+        calls = [c[0][1] for c in run_cmd.call_args_list if 'default-originate' in c[0][1][-1]]
+        assert all(arg in call for call in calls for arg in context), calls
+        cmds = [' '.join(call[-1].split()) for call in calls]
+        sent.append(cmds)
+        # bgpd: the set form replaces the route map (none clears it), any 'no' form removes both
+        for cmd in cmds:
+            frr_line = None if cmd.startswith('no ') else cmd
+        assert render_default_originate(table, vrf, peer, af, row) == ([frr_line] if frr_line else []), (row, cmds)
+    assert sent == [[cmd.format(peer) for cmd in expected] for _, expected in steps]
+
+
 def test_evpn_mh_global():
     data_set_del_test(evpn_mh_global_data)
 
@@ -1132,6 +1209,93 @@ def test_bgp_neighbor_before_peer_group(run_cmd, peer):
     harness.load([('BGP_PEER_GROUP', 'default|PG', {'peer_type': 'external'})])
     assert bind_cmd in harness.sent
     assert harness.failed == []
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_bgp_neighbor_before_peer_group_without_remote_as(run_cmd):
+    """A neighbor with its own asn, processed before a group that has neither
+    asn nor peer_type, is bound when the group is created."""
+
+    harness = PeerGroupHarness(run_cmd)
+    bind_cmd = 'neighbor 10.0.0.1 peer-group PG'
+    harness.load([
+        ('BGP_NEIGHBOR', 'default|10.0.0.1', {'asn': '65001', 'peer_group_name': 'PG'}),
+        ('BGP_PEER_GROUP', 'default|PG', {'admin_status': 'up'}),
+    ])
+    assert harness.failed == [bind_cmd]
+    assert bind_cmd in harness.sent[harness.sent.index('neighbor PG peer-group'):]
+
+class PeerGroupMembershipHarness(PeerGroupHarness):
+    """PeerGroupHarness with a fake bgpd that tracks every peer-group and its
+    members. Like bgpd it refuses a bind to a missing group, and `no neighbor
+    <group>` deletes the group's members with it. It also records the
+    address-family of every AF command."""
+
+    def __init__(self, run_cmd):
+        self.groups = set()
+        self.member = {}  # neighbor -> peer-group
+        self.af_sent = []  # (index in sent, address-family line, command)
+        super().__init__(run_cmd)
+
+    def run_command(self, _table, command, *_args):
+        cmd = command[-1]
+        success = True
+        if m := re.fullmatch(r'neighbor (\S+) peer-group', cmd):
+            self.groups.add(m[1])
+        elif m := re.fullmatch(r'no neighbor (\S+)', cmd):
+            self.groups.discard(m[1])
+            self.member = {n: g for n, g in self.member.items() if m[1] not in (n, g)}
+        elif m := re.fullmatch(r'neighbor (\S+) peer-group (\S+)', cmd):
+            success = m[2] in self.groups
+            if success:
+                self.member[m[1]] = m[2]
+        if len(command) >= 3 and command[-3].startswith('address-family'):
+            self.af_sent.append((len(self.sent), command[-3], cmd))
+        self.sent.append(cmd)
+        if not success:
+            self.failed.append(cmd)
+        return success
+
+class PeerGroupBfdRejectedHarness(PeerGroupMembershipHarness):
+    def run_command(self, table, command, *args):
+        if command[-1] == 'neighbor PG bfd':
+            self.sent.append(command[-1])
+            self.failed.append(command[-1])
+            return False
+        return super().run_command(table, command, *args)
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_bgp_neighbor_bound_when_new_peer_group_attr_rejected(run_cmd):
+    """The group is created in bgpd even if all of its own attributes are
+    rejected; members processed before it must still be bound then, because a
+    later write to the group no longer sees it as new."""
+
+    harness = PeerGroupBfdRejectedHarness(run_cmd)
+    harness.load([
+        ('BGP_NEIGHBOR', 'default|10.0.0.1', {'asn': '65001', 'peer_group_name': 'PG'}),
+        ('BGP_PEER_GROUP', 'default|PG', {'bfd': 'true'}),
+    ])
+    assert harness.member == {'10.0.0.1': 'PG'}
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_bgp_neighbor_af_reapplied_when_peer_group_created(run_cmd):
+    """Every BGP_NEIGHBOR_AF row of a member, EVPN included, is re-sent once
+    the member is bound to its new group."""
+
+    harness = PeerGroupMembershipHarness(run_cmd)
+    harness.load([
+        ('BGP_NEIGHBOR', 'default|10.0.0.1', {'peer_group_name': 'PG'}),
+        ('BGP_NEIGHBOR_AF', 'default|10.0.0.1|ipv4_unicast', {'admin_status': 'true'}),
+        ('BGP_NEIGHBOR_AF', 'default|10.0.0.1|l2vpn_evpn', {'admin_status': 'true'}),
+        ('BGP_PEER_GROUP', 'default|PG', {'peer_type': 'external'}),
+    ])
+    assert harness.member == {'10.0.0.1': 'PG'}
+    bound_at = harness.sent.index('neighbor 10.0.0.1 peer-group PG', harness.sent.index('neighbor PG peer-group'))
+    after_bind = [(af, cmd) for idx, af, cmd in harness.af_sent if idx > bound_at]
+    assert ('address-family ipv4 unicast', 'neighbor 10.0.0.1 activate') in after_bind
+    assert ('address-family l2vpn evpn', 'neighbor 10.0.0.1 activate') in after_bind
 
 
 def test_bgp_confederation_template():

@@ -21,6 +21,15 @@
         "desc": "Invalid session and keepalive multiplier",
         "eStr" : "(keepalive interval * 3) <= session_timeout value"
     },
+    "MCLAG_KEEPALIVE_DEFAULT_SESSION_TIMEOUT_VALID_TEST": {
+        "desc": "keepalive interval 5 without session timeout is accepted (default session timeout 15)"
+    },
+    "MCLAG_INVALID_KEEPALIVE_DEFAULT_SESSION_TIMEOUT_TEST": {
+        "desc": "keepalive interval 10 without session timeout is refused (default session timeout 15)",
+        "eStr": [
+            "(keepalive interval * 3) <= session_timeout value"
+        ]
+    },
     "MCLAG_INTERFACE_DOMAIN_ABSENT_TEST": {
         "desc": "mclag interface configured without domain",
         "eStrKey" : "LeafRef"
