@@ -12,9 +12,9 @@ from sonic_py_common.logger import Logger
 from . import utils
 from sonic_py_common.task_base import ThreadTaskBase
 from sonic_py_common import device_info, multi_asic
+from sonic_py_common.feature_config import FeatureConfigError, resolve_feature_value
 from .config import Config
 import signal
-import jinja2
 
 SYSLOG_IDENTIFIER = "system#monitor"
 REDIS_TIMEOUT_MS = 0
@@ -210,26 +210,6 @@ class Sysmonitor(ThreadTaskBase):
         dir_list.sort()
         return dir_list
 
-    def get_render_value_for_field(self, configuration, device_config, expected_values):
-        """ Returns the target value by rendering the configuration as J2 template.
-
-        Args:
-            configuration (str): Table value from CONFIG_DB for given field
-            device_config (dict): DEVICE_METADATA section of CONFIG_DB and populated Device Running Metadata which is needed for rendering
-            expected_values (list): Expected set of values for given field
-        Returns:
-            (str): Target value for given key
-        """
-
-        if configuration is None:
-            return None
-
-        template = jinja2.Template(configuration)
-        target_value = template.render(device_config) # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
-        if target_value not in expected_values:
-            raise ValueError('Invalid value rendered for configuration {}: {}'.format(configuration, target_value))
-        return target_value
-
     def get_service_from_feature_table(self, dir_list):
         """Get service from CONFIG DB FEATURE table. During "config reload" command, filling FEATURE table
            is not an atomic operation, sonic-cfggen do it with two steps:
@@ -267,9 +247,11 @@ class Sysmonitor(ThreadTaskBase):
                             success = False
                             logger.log_warning("FEATURE table is not fully ready: {}, retrying".format(feature_table))
                             break
-                        state = self.get_render_value_for_field(
-                            fields["state"], device_config, ['enabled', 'disabled', 'always_enabled', 'always_disabled']
-                        )
+                        try:
+                            state = resolve_feature_value(srv, 'state', fields["state"], device_config)
+                        except FeatureConfigError as error:
+                            logger.log_error("Skipping FEATURE|{}: {}".format(srv, error))
+                            continue
                         if state not in ["disabled", "always_disabled"]:
                             srvext = srv + ".service"
                             if srvext not in dir_list:

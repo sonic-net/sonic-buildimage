@@ -1820,7 +1820,7 @@ def test_get_service_from_feature_table():
             }
         },
         {
-            'bgp': {'state': "{% if not (DEVICE_METADATA is defined and DEVICE_METADATA['localhost'] is defined and DEVICE_METADATA['localhost']['type'] is defined and DEVICE_METADATA['localhost']['type'] is not in ['ToRRouter', 'EPMS', 'MgmtTsToR', 'MgmtToRRouter', 'BmcMgmtToRRouter']) %}enabled{% else %}disabled{% endif %}"},
+            'dhcp_relay': {'state': "{% if not (DEVICE_METADATA is defined and DEVICE_METADATA['localhost'] is defined and DEVICE_METADATA['localhost']['type'] is defined and DEVICE_METADATA['localhost']['type'] is not in ['ToRRouter', 'EPMS', 'MgmtTsToR', 'MgmtToRRouter', 'BmcMgmtToRRouter']) %}enabled{% else %}disabled{% endif %}"},
             'swss': {'state': 'disabled'}
         },
         {
@@ -1831,8 +1831,20 @@ def test_get_service_from_feature_table():
     ]
     dir_list = []
     sysmon.get_service_from_feature_table(dir_list)
-    assert 'bgp.service' in dir_list
+    assert 'dhcp_relay.service' in dir_list
     assert 'swss.service' not in dir_list
+
+
+LEGACY_TEAMD_STATE = (
+    "{% if not DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
+    "disabled{% else %}enabled{% endif %}"
+)
+LEGACY_BGP_STATE = (
+    "{% if not DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] or "
+    "('CHASSIS_METADATA' in DEVICE_RUNTIME_METADATA and "
+    "DEVICE_RUNTIME_METADATA['CHASSIS_METADATA']['module_type'] in ['supervisor']) "
+    "%}disabled{% else %}enabled{% endif %}"
+)
 
 
 def test_feature_rendering_on_supervisor_with_tcp_disabled(tmp_path, monkeypatch):
@@ -1850,24 +1862,15 @@ def test_feature_rendering_on_supervisor_with_tcp_disabled(tmp_path, monkeypatch
 
     monitor = Sysmonitor()
     monitor.config_db = MagicMock()
-    port_service_state = (
-        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
-        "enabled{% else %}disabled{% endif %}"
-    )
-    supervisor_service_state = (
-        "{% if DEVICE_RUNTIME_METADATA.get('CHASSIS_METADATA', {}).get('module_type') == 'supervisor' %}"
-        "enabled{% else %}disabled{% endif %}"
-    )
     monitor.config_db.get_table.side_effect = [
-        {'port-service': {'state': port_service_state},
-         'supervisor-service': {'state': supervisor_service_state}},
+        {'teamd': {'state': LEGACY_TEAMD_STATE}, 'bgp': {'state': LEGACY_BGP_STATE}},
         {'localhost': {'type': 'LeafRouter', 'switch_type': 'voq', 'hwsku': hwsku.name}},
     ]
 
     services = []
     monitor.get_service_from_feature_table(services)
 
-    assert services == ['port-service.service', 'supervisor-service.service']
+    assert services == ['teamd.service']
     assert monitor.config_db.get_table.call_args_list == [call('FEATURE'), call('DEVICE_METADATA')]
     connector.assert_not_called()
 
@@ -1886,11 +1889,7 @@ def test_feature_rendering_retries_empty_startup_metadata(mock_sleep, tmp_path, 
 
     monitor = Sysmonitor()
     monitor.config_db = MagicMock()
-    state = (
-        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
-        "enabled{% else %}disabled{% endif %}"
-    )
-    feature_table = {'bgp': {'state': state}, 'teamd': {'state': state}}
+    feature_table = {'bgp': {'state': LEGACY_BGP_STATE}, 'teamd': {'state': LEGACY_TEAMD_STATE}}
     metadata = {'localhost': {'type': 'ToRRouter', 'switch_type': 'npu', 'hwsku': hwsku.name}}
     monitor.config_db.get_table.side_effect = [feature_table, {}, feature_table, metadata]
 
@@ -1917,11 +1916,7 @@ def test_feature_rendering_keeps_hwsku_during_reload(tmp_path, monkeypatch, hwsk
 
     monitor = Sysmonitor()
     monitor.config_db = MagicMock()
-    state = (
-        "{% if DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}"
-        "enabled{% else %}disabled{% endif %}"
-    )
-    feature_table = {'bgp': {'state': state}, 'teamd': {'state': state}}
+    feature_table = {'bgp': {'state': LEGACY_BGP_STATE}, 'teamd': {'state': LEGACY_TEAMD_STATE}}
     metadata = {'type': 'ToRRouter', 'switch_type': 'npu'}
     monitor.config_db.get_table.side_effect = [
         feature_table, {'localhost': dict(metadata, hwsku=hwsku.name)},
@@ -1935,6 +1930,37 @@ def test_feature_rendering_keeps_hwsku_during_reload(tmp_path, monkeypatch, hwsk
 
     assert monitor.config_db.get_table.call_args_list == [call('FEATURE'), call('DEVICE_METADATA')] * 2
     connector.assert_not_called()
+
+
+def test_unsupported_feature_state_is_skipped_without_evaluation(monkeypatch, tmp_path):
+    marker = tmp_path / 'evaluated'
+    payload = "{{ self.__init__.__globals__.__builtins__.open(%r, 'w').write('x') }}enabled" % str(marker)
+    monitor = Sysmonitor()
+    monitor.config_db = MagicMock()
+    monitor.config_db.get_table.side_effect = [
+        {
+            'bgp': {'state': 'enabled'},
+            'swss': {'state': payload},
+            'lldp': {'state': 'invalid'},
+            'teamd': {'state': 'disabled'},
+            'snmp': {'state': 'always_enabled'},
+        },
+        {'localhost': {'type': 'ToRRouter'}},
+    ]
+    monkeypatch.setattr(device_info, 'get_device_runtime_metadata', lambda **kwargs: {})
+    sleep = MagicMock()
+    monkeypatch.setattr(sysmonitor_module.time, 'sleep', sleep)
+    log_error = MagicMock()
+    monkeypatch.setattr(sysmonitor_module.logger, 'log_error', log_error)
+
+    services = []
+    monitor.get_service_from_feature_table(services)
+
+    assert not marker.exists()
+    assert services == ['bgp.service', 'snmp.service']
+    sleep.assert_not_called()
+    assert [c.args[0].split(':')[0] for c in log_error.call_args_list] == [
+        'Skipping FEATURE|swss', 'Skipping FEATURE|lldp']
 
 
 @patch('healthd.time.time')
