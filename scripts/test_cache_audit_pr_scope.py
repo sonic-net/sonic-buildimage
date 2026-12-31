@@ -97,9 +97,14 @@ class PackageEnableGuardTest(unittest.TestCase):
             $(eval $(call add_derived_package,$(EXAMPLE),$(EXAMPLE_DBG)))
             """)
         guard = "ifeq ($(INCLUDE_EXAMPLE), y)\n"
+        guarded_package = guard + declaration + "endif\n"
+        package_dep = "$(EXAMPLE)_DEP_FLAGS := $(SONIC_COMMON_FLAGS_LIST)\n"
         dependency = "$(EXAMPLE)_DEPENDS += $(LIBOPTIONAL_DEV)\n"
         cases = {
-            "complete declaration under a single guard": (guard + declaration + "endif\n", 0),
+            "complete declaration under a single guard": (guarded_package, 0),
+            "ifneq guard": (guarded_package.replace("ifeq", "ifneq", 1), 1),
+            "guard compares against n": (guarded_package.replace(", y)", ", n)", 1), 1),
+            "guard checks another flag": (guarded_package.replace("INCLUDE_EXAMPLE", "INCLUDE_OTHER", 1), 1),
             "dependency of an existing package": (declaration + guard + dependency + "endif\n", 1),
             "alternative branch": (guard + declaration + "else\n" + declaration + "endif\n", 1),
             "nested guard": (guard + declaration + guard + dependency + "endif\nendif\n", 1),
@@ -114,21 +119,31 @@ class PackageEnableGuardTest(unittest.TestCase):
             root = Path(directory)
             recipe = root / "example.mk"
             dep = root / "example.dep"
-            dep.write_text("$(EXAMPLE)_DEP_FLAGS := $(SONIC_COMMON_FLAGS_LIST)\n", encoding="utf-8")
             probe = root / "probe.sh"
             audit = AUDIT.rsplit('\nmain "$@"', 1)[0]
             probe.write_text(
                 audit + '\nflag_only_enables_package INCLUDE_EXAMPLE example.mk example.dep\n',
                 encoding="utf-8",
             )
-            for name, (contents, expected) in cases.items():
+
+            def check_case(name, contents, dep_contents, expected):
                 with self.subTest(name=name):
                     recipe.write_text(contents, encoding="utf-8")
+                    dep.write_text(dep_contents, encoding="utf-8")
                     result = subprocess.run(
                         [os.environ.get("BASH", "bash"), str(probe)],
                         cwd=root, capture_output=True, text=True,
                     )
                     self.assertEqual(result.returncode, expected, result.stderr)
+
+            for name, (contents, expected) in cases.items():
+                check_case(name, contents, package_dep, expected)
+            check_case(
+                "two packages in the .dep",
+                guarded_package,
+                package_dep + "$(OTHER)_DEP_FLAGS := $(SONIC_COMMON_FLAGS_LIST)\n",
+                1,
+            )
 
 
 class RecipeInvokedScriptsTest(unittest.TestCase):
