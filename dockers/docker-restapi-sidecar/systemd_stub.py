@@ -209,9 +209,15 @@ def ensure_sync() -> bool:
 
     branch_name = _resolve_branch(detected_branch)
     
-    # restapi.sh: per-branch when IS_V1_ENABLED, otherwise use common restapi.sh
+    # Use the host's native launcher on master when the image provides it.
+    restapi_branch = branch_name
+    if IS_V1_ENABLED and detected_branch == "master":
+        rc, _, _ = run_nsenter(["/usr/bin/test", "-x", "/usr/share/sonic/scripts/restapi-native.sh"])
+        if rc == 0:
+            restapi_branch = "master"
+
     restapi_src = (
-        f"/usr/share/sonic/systemd_scripts/v1/restapi.sh_{branch_name}"
+        f"/usr/share/sonic/systemd_scripts/v1/restapi.sh_{restapi_branch}"
         if IS_V1_ENABLED
         else "/usr/share/sonic/systemd_scripts/restapi.sh"
     )

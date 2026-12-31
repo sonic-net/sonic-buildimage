@@ -1406,6 +1406,10 @@ if [ -f $TARGET_MACHINE"_{{script}}" ]; then
 else
     sudo cp {{script}} $FILESYSTEM_ROOT/usr/bin/
 fi
+{% if script == "restapi.sh" %}
+# Keep the rendered launcher available when the REST API sidecar replaces /usr/bin/restapi.sh.
+sudo install -D -m 0755 "$FILESYSTEM_ROOT/usr/bin/restapi.sh" "$FILESYSTEM_ROOT_USR_SHARE_SONIC_SCRIPTS/restapi-native.sh"
+{% endif %}
 {% endfor %}
 {% for service in installer_services.split(' ') -%}
 if [ -f {{service}} ]; then

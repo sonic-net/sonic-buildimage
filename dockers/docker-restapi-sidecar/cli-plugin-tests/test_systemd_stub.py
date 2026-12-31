@@ -268,6 +268,34 @@ def test_sync_updates_and_post_actions(ss):
     assert ("sudo", "systemctl", "restart", "monit") in post_cmds
 
 
+@pytest.mark.parametrize("branch,v1,native_installed,launcher", [
+    ("master", True, True, "v1/restapi.sh_master"),
+    ("master", True, False, "v1/restapi.sh_202511"),
+    ("202511", True, True, "v1/restapi.sh_202511"),
+    ("master", False, True, "restapi.sh"),
+])
+def test_sync_installs_expected_launcher(ss, monkeypatch, branch, v1, native_installed, launcher):
+    stub, container_fs, host_fs, _, _ = ss
+    monkeypatch.setattr(stub, "_get_branch_name", lambda: branch)
+    monkeypatch.setattr(stub, "IS_V1_ENABLED", v1)
+    if v1:
+        def check_native_launcher(args):
+            assert args == ["/usr/bin/test", "-x", "/usr/share/sonic/scripts/restapi-native.sh"]
+            return (0 if native_installed else 1), "", ""
+
+        monkeypatch.setattr(stub, "run_nsenter", check_native_launcher)
+    else:
+        monkeypatch.setattr(stub, "cleanup_native_container", lambda *_: None)
+
+    for path in ("restapi.sh", "v1/restapi.sh_202511", "v1/restapi.sh_master"):
+        container_fs[f"/usr/share/sonic/systemd_scripts/{path}"] = path.encode()
+    container_fs["/usr/share/sonic/systemd_scripts/container_checker_202511"] = b"checker"
+    container_fs["/usr/share/sonic/scripts/k8s_pod_control.sh"] = b"pod control"
+
+    assert stub.ensure_sync()
+    assert host_fs["/usr/bin/restapi.sh"] == launcher.encode()
+
+
 def test_sync_missing_src_returns_false(ss):
     ss, container_fs, host_fs, commands, config_db = ss
     
