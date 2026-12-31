@@ -56,6 +56,9 @@ link-detect
 {% for pc in PORTCHANNEL %}
 interface {{ pc }}
 link-detect
+{% if BRIDGE_PORT_PROTECTION is defined and pc in BRIDGE_PORT_PROTECTION %}
+evpn mh bridge-port-protection
+{% endif %}
 !
 {% endfor %}
 {% from "zebra/zebra.nd.macros.j2" import render_nd_interfaces %}
