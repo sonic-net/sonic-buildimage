@@ -59,3 +59,8 @@
 0137-bgpd-zebra-lib-tools-EVPN-L3-multihoming-without-an-.patch
 0138-tests-add-EVPN-L3MH-no-L2VNI-topotest.patch
 0139-zebra-Support-no-advertise-for-ipv6-nd-prefix.patch
+# Requires the SONiC bridge-port VLAN fix (0132) and EVPN L3MH (0135-0138, FRR PR #23304)
+# EVPN bridge-port protection, FRR PR #24071
+0141-bgpd-zebra-lib-EVPN-bridge-port-protection.patch
+0142-tests-add-EVPN-bridge-port-protection-topotest.patch
+0143-tests-move-configuration-load-logic.patch

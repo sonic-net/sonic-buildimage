@@ -777,6 +777,7 @@ cc_library(
         "zebra/zebra_vxlan.c",
         "zebra/zebra_vxlan_if.c",
         "zebra/zebra_evpn_mh.c",
+        "zebra/zebra_evpn_bpp.c",
         "zebra/zebra_neigh.c",
         "zebra/zserv.c",
         "zebra/debug_nl.c",
