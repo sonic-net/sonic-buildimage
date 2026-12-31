@@ -1,0 +1,93 @@
+{%- set default_cable = '100m' %}
+{%- import 'buffer_ports.j2' as port_defs with context %}
+{%- set service_ports = port_defs.service_ports %}
+{%- set cable_by_speed = {'800000': '100m'} %}
+{%- set headroom_by_speed = {'800000': 1728720} %}
+{# The 800G draft assumes the recommended 4116 headroom units are 420-byte cells. #}
+
+{%- macro generate_qos_bypass_port_list(ports) %}
+    {{- port_defs.generate_qos_bypass_port_list(ports) }}
+{%- endmacro %}
+
+{%- macro generate_cable_length_config(ports) %}
+    "CABLE_LENGTH": {
+        "AZURE": {
+{%- for port in ports.split(',') if port and port not in service_ports %}
+            "{{ port }}": "{{ cable_by_speed[PORT[port].speed | string] }}"{% if not loop.last %},{% endif %}
+{%- endfor %}
+        }
+    },
+{%- endmacro %}
+
+{%- macro generate_buffer_pool_and_profiles() %}
+    "BUFFER_POOL": {
+        "ingress_lossless_pool": {
+            "size": "253916040",
+            "type": "ingress",
+            "mode": "dynamic",
+            "xoff": "115241280"
+        },
+        "egress_lossless_pool": {
+            "size": "253916040",
+            "type": "egress",
+            "mode": "static"
+        }
+    },
+    "BUFFER_PROFILE": {
+        "ingress_lossy_profile": {
+            "pool": "ingress_lossless_pool",
+            "size": "0",
+            "static_th": "273732060"
+        },
+        "egress_lossy_profile": {
+            "pool": "egress_lossless_pool",
+            "size": "0",
+            "dynamic_th": "0"
+        },
+        "egress_lossless_profile": {
+            "pool": "egress_lossless_pool",
+            "size": "0",
+            "static_th": "273732060"
+        },
+{%- for speed, headroom in headroom_by_speed.items() %}
+        "pg_lossless_{{ speed }}_{{ cable_by_speed[speed] }}_profile": {
+            "pool": "ingress_lossless_pool",
+            "size": "9660",
+            "xon": "0",
+            "xoff": "{{ headroom }}",
+            "dynamic_th": "0",
+            "xon_offset": "3360"
+        }{% if not loop.last %},{% endif %}
+{%- endfor %}
+    },
+{%- endmacro %}
+
+{%- macro generate_pg_profils(ports) %}
+    "BUFFER_PG": {
+{%- for port in ports.split(',') if port and port not in service_ports %}
+{%-     set speed = PORT[port].speed | string %}
+        "{{ port }}|0": {
+            "profile": "ingress_lossy_profile"
+        },
+        "{{ port }}|3-4": {
+            "profile": "pg_lossless_{{ speed }}_{{ cable_by_speed[speed] }}_profile"
+        }{% if not loop.last %},{% endif %}
+{%- endfor %}
+    },
+{%- endmacro %}
+
+{%- macro generate_queue_buffers(ports) %}
+    "BUFFER_QUEUE": {
+{%- for port in ports.split(',') if port and port not in service_ports %}
+        "{{ port }}|0-2": {
+            "profile": "egress_lossy_profile"
+        },
+        "{{ port }}|3-4": {
+            "profile": "egress_lossless_profile"
+        },
+        "{{ port }}|5-7": {
+            "profile": "egress_lossy_profile"
+        }{% if not loop.last %},{% endif %}
+{%- endfor %}
+    }
+{%- endmacro %}

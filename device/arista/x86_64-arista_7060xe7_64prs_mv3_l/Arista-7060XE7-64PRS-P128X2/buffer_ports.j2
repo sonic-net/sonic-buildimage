@@ -1,0 +1,18 @@
+{%- set service_ports = [] %}
+{%- for port, config in PORT.items() %}
+{%-     if config.speed | int == 25000 %}
+{%-         set _ = service_ports.append(port) %}
+{%-     endif %}
+{%- endfor %}
+
+{%- macro generate_qos_bypass_port_list(ports) %}
+{%-     for port in service_ports %}
+{%-         set _ = ports.append(port) %}
+{%-     endfor %}
+{%- endmacro %}
+
+{%- macro generate_service_port_list(ports) %}
+{%-     for port in service_ports %}
+{%-         set _ = ports.append(port) %}
+{%-     endfor %}
+{%- endmacro %}
