@@ -28,18 +28,20 @@ parameters:
   - name: BUILD_REASON
     type: string
     default: "BaselineTest"
+    values:
+    - BaselineTest
 
   - name: TEST_PLAN_NUM
     type: string
     default: $(BASELINE_MGMT_PUBLIC_MASTER_TEST_NUM)
 
   - name: RETRY_TIMES
-    type: string
-    default: "0"
+    type: number
+    default: 0
 
   - name: TEST_PLAN_STOP_ON_FAILURE
-    type: string
-    default: "False"
+    type: boolean
+    default: false
 
   - name: CHECKOUT_SONIC_MGMT
     type: boolean
@@ -86,8 +88,8 @@ stages:
     - template: .azure-pipelines/pr_test_template.yml@sonic-mgmt
       parameters:
         BUILD_REASON: ${{ parameters.BUILD_REASON }}
-        RETRY_TIMES: ${{ parameters.RETRY_TIMES }}
-        STOP_ON_FAILURE: ${{ parameters.TEST_PLAN_STOP_ON_FAILURE }}
+        RETRY_TIMES: ${{ format('{0}', parameters.RETRY_TIMES) }}
+        STOP_ON_FAILURE: ${{ format('{0}', parameters.TEST_PLAN_STOP_ON_FAILURE) }}
         TEST_PLAN_NUM: ${{ parameters.TEST_PLAN_NUM }}
         CHECKOUT_SONIC_MGMT: ${{ parameters.CHECKOUT_SONIC_MGMT }}
         INCLUDE_JOBS: ${{ parameters.INCLUDE_JOBS }}
@@ -100,8 +102,8 @@ stages:
     - template: .azure-pipelines/pr_test_template.yml@sonic-mgmt
       parameters:
         BUILD_REASON: ${{ parameters.BUILD_REASON }}
-        RETRY_TIMES: ${{ parameters.RETRY_TIMES }}
-        STOP_ON_FAILURE: ${{ parameters.TEST_PLAN_STOP_ON_FAILURE }}
+        RETRY_TIMES: ${{ format('{0}', parameters.RETRY_TIMES) }}
+        STOP_ON_FAILURE: ${{ format('{0}', parameters.TEST_PLAN_STOP_ON_FAILURE) }}
         TEST_PLAN_NUM: ${{ parameters.TEST_PLAN_NUM }}
         CHECKOUT_SONIC_MGMT: ${{ parameters.CHECKOUT_SONIC_MGMT }}
         INCLUDE_JOBS: ${{ parameters.INCLUDE_JOBS }}
@@ -114,8 +116,8 @@ stages:
     - template: .azure-pipelines/pr_test_template.yml@sonic-mgmt
       parameters:
         BUILD_REASON: ${{ parameters.BUILD_REASON }}
-        RETRY_TIMES: ${{ parameters.RETRY_TIMES }}
-        STOP_ON_FAILURE: ${{ parameters.TEST_PLAN_STOP_ON_FAILURE }}
+        RETRY_TIMES: ${{ format('{0}', parameters.RETRY_TIMES) }}
+        STOP_ON_FAILURE: ${{ format('{0}', parameters.TEST_PLAN_STOP_ON_FAILURE) }}
         TEST_PLAN_NUM: ${{ parameters.TEST_PLAN_NUM }}
         CHECKOUT_SONIC_MGMT: ${{ parameters.CHECKOUT_SONIC_MGMT }}
         INCLUDE_JOBS: ${{ parameters.INCLUDE_JOBS }}
@@ -128,8 +130,8 @@ stages:
     - template: .azure-pipelines/pr_test_template.yml@sonic-mgmt
       parameters:
         BUILD_REASON: ${{ parameters.BUILD_REASON }}
-        RETRY_TIMES: ${{ parameters.RETRY_TIMES }}
-        STOP_ON_FAILURE: ${{ parameters.TEST_PLAN_STOP_ON_FAILURE }}
+        RETRY_TIMES: ${{ format('{0}', parameters.RETRY_TIMES) }}
+        STOP_ON_FAILURE: ${{ format('{0}', parameters.TEST_PLAN_STOP_ON_FAILURE) }}
         TEST_PLAN_NUM: ${{ parameters.TEST_PLAN_NUM }}
         CHECKOUT_SONIC_MGMT: ${{ parameters.CHECKOUT_SONIC_MGMT }}
         INCLUDE_JOBS: ${{ parameters.INCLUDE_JOBS }}
