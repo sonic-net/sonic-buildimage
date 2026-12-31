@@ -94,7 +94,7 @@ module sonic-csig {
 
                 leaf inline {
                     description
-                        "Insert CSIG into the live packet when true, or into a clone when false.";
+                        "Process CSIG in the live packet when true, or in a clone when false.";
                     type boolean;
                     default true;
                 }
