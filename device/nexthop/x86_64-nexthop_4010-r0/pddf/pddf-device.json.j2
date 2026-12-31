@@ -4,10 +4,10 @@
     "num_fantrays": 4,
     "num_fans_pertray": 2,
     "num_ports": 66,
-    "num_temps": 12,
+    "num_temps": 18,
     "num_asic_temps": 56,
-    "num_voltage_sensors" : 24,
-    "num_current_sensors" : 8,
+    "num_voltage_sensors" : 30,
+    "num_current_sensors" : 14,
     "num_nexthop_fpga_asic_temp_sensors": 2,
     "num_components": 9,
     "nexthop_thermal_xcvr_setpoint_margin" : 8,
@@ -62,7 +62,8 @@
       "nh_isl68137",
       "nh_tda38740",
       "nh_adm1266",
-      "nh_tmp464"
+      "nh_tmp464",
+      "fs1603"
     ]
   },
   "COMPONENT1": {
@@ -2691,13 +2692,21 @@
         },
         {
           "chan": "2",
-          "dev": [],
+          "dev": [
+            "DCDC5",
+            "DCDC6",
+            "DCDC7"
+          ],
           "cpld_offset": "0x14",
           "cpld_sel": "0x2"
         },
         {
           "chan": "3",
-          "dev": [],
+          "dev": [
+            "DCDC8",
+            "DCDC9",
+            "DCDC10"
+          ],
           "cpld_offset": "0x14",
           "cpld_sel": "0x3"
         }
@@ -13381,6 +13390,504 @@
         {
           "attr_name": "current1_crit_high_threshold",
           "drv_attr_name": "curr4_crit"
+        }
+      ]
+    }
+  },
+  "DCDC5": {
+    "dev_info": {
+      "device_type": "DCDC",
+      "device_name": "DCDC5",
+      "device_parent": "CPLDMUX1"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0x5d",
+        "dev_addr": "0x8",
+        "dev_type": "fs1603"
+      }
+    }
+  },
+  "VOLTAGE25": {
+    "dev_info": {
+      "device_type": "VOLTAGE_SENSOR",
+      "device_name": "DCDC5",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC5"
+    },
+    "dev_attr": {
+      "display_name": "DCDC3V3"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "volt1_input",
+          "drv_attr_name": "in1_input"
+        },
+        {
+          "attr_name": "volt1_crit_high_threshold",
+          "drv_attr_name": "in1_crit"
+        }
+      ]
+    }
+  },
+  "CURRENT9": {
+    "dev_info": {
+      "device_type": "CURRENT_SENSOR",
+      "device_name": "DCDC5",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC5",
+      "high_threshold": 4000,
+      "high_crit_threshold": 6000
+    },
+    "dev_attr": {
+      "display_name": "DCDC3V3"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "current1_input",
+          "drv_attr_name": "curr1_input"
+        }
+      ]
+    }
+  },
+  "TEMP13": {
+    "dev_info": {
+      "device_type": "TEMP_SENSOR",
+      "device_name": "DCDC5_TEMP",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC5",
+      "high_threshold": 125.0,
+      "nexthop_thermal_pid_domain": null
+    },
+    "dev_attr": {
+      "display_name": "DCDC3V3"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "temp1_input",
+          "drv_attr_name": "temp1_input"
+        },
+        {
+          "attr_name": "temp1_high_crit_threshold",
+          "drv_attr_name": "temp1_crit"
+        }
+      ]
+    }
+  },
+  "DCDC6": {
+    "dev_info": {
+      "device_type": "DCDC",
+      "device_name": "DCDC6",
+      "device_parent": "CPLDMUX1"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0x5d",
+        "dev_addr": "0x9",
+        "dev_type": "fs1606_0600"
+      }
+    }
+  },
+  "VOLTAGE26": {
+    "dev_info": {
+      "device_type": "VOLTAGE_SENSOR",
+      "device_name": "DCDC6",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC6"
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V8"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "volt1_input",
+          "drv_attr_name": "in1_input"
+        },
+        {
+          "attr_name": "volt1_crit_high_threshold",
+          "drv_attr_name": "in1_crit"
+        }
+      ]
+    }
+  },
+  "CURRENT10": {
+    "dev_info": {
+      "device_type": "CURRENT_SENSOR",
+      "device_name": "DCDC6",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC6",
+      "high_threshold": 6000,
+      "high_crit_threshold": 9000
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V8"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "current1_input",
+          "drv_attr_name": "curr1_input"
+        }
+      ]
+    }
+  },
+  "TEMP14": {
+    "dev_info": {
+      "device_type": "TEMP_SENSOR",
+      "device_name": "DCDC6_TEMP",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC6",
+      "high_threshold": 125.0,
+      "nexthop_thermal_pid_domain": null
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V8"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "temp1_input",
+          "drv_attr_name": "temp1_input"
+        },
+        {
+          "attr_name": "temp1_high_crit_threshold",
+          "drv_attr_name": "temp1_crit"
+        }
+      ]
+    }
+  },
+  "DCDC7": {
+    "dev_info": {
+      "device_type": "DCDC",
+      "device_name": "DCDC7",
+      "device_parent": "CPLDMUX1"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0x5d",
+        "dev_addr": "0xa",
+        "dev_type": "fs1606_0600"
+      }
+    }
+  },
+  "VOLTAGE27": {
+    "dev_info": {
+      "device_type": "VOLTAGE_SENSOR",
+      "device_name": "DCDC7",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC7"
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V0"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "volt1_input",
+          "drv_attr_name": "in1_input"
+        },
+        {
+          "attr_name": "volt1_crit_high_threshold",
+          "drv_attr_name": "in1_crit"
+        }
+      ]
+    }
+  },
+  "CURRENT11": {
+    "dev_info": {
+      "device_type": "CURRENT_SENSOR",
+      "device_name": "DCDC7",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC7",
+      "high_threshold": 6000,
+      "high_crit_threshold": 9000
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V0"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "current1_input",
+          "drv_attr_name": "curr1_input"
+        }
+      ]
+    }
+  },
+  "TEMP15": {
+    "dev_info": {
+      "device_type": "TEMP_SENSOR",
+      "device_name": "DCDC7_TEMP",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC7",
+      "high_threshold": 125.0,
+      "nexthop_thermal_pid_domain": null
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V0"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "temp1_input",
+          "drv_attr_name": "temp1_input"
+        },
+        {
+          "attr_name": "temp1_high_crit_threshold",
+          "drv_attr_name": "temp1_crit"
+        }
+      ]
+    }
+  },
+  "DCDC8": {
+    "dev_info": {
+      "device_type": "DCDC",
+      "device_name": "DCDC8",
+      "device_parent": "CPLDMUX1"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0x5e",
+        "dev_addr": "0x8",
+        "dev_type": "fs1606_0600"
+      }
+    }
+  },
+  "VOLTAGE28": {
+    "dev_info": {
+      "device_type": "VOLTAGE_SENSOR",
+      "device_name": "DCDC8",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC8"
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V5"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "volt1_input",
+          "drv_attr_name": "in1_input"
+        },
+        {
+          "attr_name": "volt1_crit_high_threshold",
+          "drv_attr_name": "in1_crit"
+        }
+      ]
+    }
+  },
+  "CURRENT12": {
+    "dev_info": {
+      "device_type": "CURRENT_SENSOR",
+      "device_name": "DCDC8",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC8",
+      "high_threshold": 6000,
+      "high_crit_threshold": 9000
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V5"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "current1_input",
+          "drv_attr_name": "curr1_input"
+        }
+      ]
+    }
+  },
+  "TEMP16": {
+    "dev_info": {
+      "device_type": "TEMP_SENSOR",
+      "device_name": "DCDC8_TEMP",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC8",
+      "high_threshold": 125.0,
+      "nexthop_thermal_pid_domain": null
+    },
+    "dev_attr": {
+      "display_name": "DCDC1V5"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "temp1_input",
+          "drv_attr_name": "temp1_input"
+        },
+        {
+          "attr_name": "temp1_high_crit_threshold",
+          "drv_attr_name": "temp1_crit"
+        }
+      ]
+    }
+  },
+  "DCDC9": {
+    "dev_info": {
+      "device_type": "DCDC",
+      "device_name": "DCDC9",
+      "device_parent": "CPLDMUX1"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0x5e",
+        "dev_addr": "0x9",
+        "dev_type": "fs1603"
+      }
+    }
+  },
+  "VOLTAGE29": {
+    "dev_info": {
+      "device_type": "VOLTAGE_SENSOR",
+      "device_name": "DCDC9",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC9"
+    },
+    "dev_attr": {
+      "display_name": "DCDC5V0"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "volt1_input",
+          "drv_attr_name": "in1_input"
+        },
+        {
+          "attr_name": "volt1_crit_high_threshold",
+          "drv_attr_name": "in1_crit"
+        }
+      ]
+    }
+  },
+  "CURRENT13": {
+    "dev_info": {
+      "device_type": "CURRENT_SENSOR",
+      "device_name": "DCDC9",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC9",
+      "high_threshold": 3000,
+      "high_crit_threshold": 4000
+    },
+    "dev_attr": {
+      "display_name": "DCDC5V0"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "current1_input",
+          "drv_attr_name": "curr1_input"
+        }
+      ]
+    }
+  },
+  "TEMP17": {
+    "dev_info": {
+      "device_type": "TEMP_SENSOR",
+      "device_name": "DCDC9_TEMP",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC9",
+      "high_threshold": 125.0,
+      "nexthop_thermal_pid_domain": null
+    },
+    "dev_attr": {
+      "display_name": "DCDC5V0"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "temp1_input",
+          "drv_attr_name": "temp1_input"
+        },
+        {
+          "attr_name": "temp1_high_crit_threshold",
+          "drv_attr_name": "temp1_crit"
+        }
+      ]
+    }
+  },
+  "DCDC10": {
+    "dev_info": {
+      "device_type": "DCDC",
+      "device_name": "DCDC10",
+      "device_parent": "CPLDMUX1"
+    },
+    "i2c": {
+      "topo_info": {
+        "parent_bus": "0x5e",
+        "dev_addr": "0xa",
+        "dev_type": "fs1606_0600"
+      }
+    }
+  },
+  "VOLTAGE30": {
+    "dev_info": {
+      "device_type": "VOLTAGE_SENSOR",
+      "device_name": "DCDC10",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC10"
+    },
+    "dev_attr": {
+      "display_name": "DCDC0V8"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "volt1_input",
+          "drv_attr_name": "in1_input"
+        },
+        {
+          "attr_name": "volt1_crit_high_threshold",
+          "drv_attr_name": "in1_crit"
+        }
+      ]
+    }
+  },
+  "CURRENT14": {
+    "dev_info": {
+      "device_type": "CURRENT_SENSOR",
+      "device_name": "DCDC10",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC10",
+      "high_threshold": 6000,
+      "high_crit_threshold": 9000
+    },
+    "dev_attr": {
+      "display_name": "DCDC0V8"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "current1_input",
+          "drv_attr_name": "curr1_input"
+        }
+      ]
+    }
+  },
+  "TEMP18": {
+    "dev_info": {
+      "device_type": "TEMP_SENSOR",
+      "device_name": "DCDC10_TEMP",
+      "device_parent": "CPLDMUX1",
+      "virt_parent": "DCDC10",
+      "high_threshold": 125.0,
+      "nexthop_thermal_pid_domain": null
+    },
+    "dev_attr": {
+      "display_name": "DCDC0V8"
+    },
+    "i2c": {
+      "attr_list": [
+        {
+          "attr_name": "temp1_input",
+          "drv_attr_name": "temp1_input"
+        },
+        {
+          "attr_name": "temp1_high_crit_threshold",
+          "drv_attr_name": "temp1_crit"
         }
       ]
     }
