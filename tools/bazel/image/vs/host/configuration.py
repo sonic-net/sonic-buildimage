@@ -373,7 +373,8 @@ def build(spec):
         for path, (kind, content, _, _, _) in out.entries.items():
             if kind == "file" and path.startswith("usr/lib/systemd/system/") and path.endswith(".service"):
                 units[path.rsplit("/", 1)[-1]] = content.decode()
-        enable = ["sed-pw-tpm-recovery.service", "chrony.service", "set-epoch.timer", "rasdaemon.timer", "fstrim.timer",
+        enable = ["sed-pw-tpm-recovery.service", "chrony.service", "set-epoch.timer", "set-epoch-shutdown.service",
+                  "rasdaemon.timer", "fstrim.timer",
                   "config-setup.service", "config-chassisdb.service", "systemd-networkd-wait-online.service", "sonic.target"]
         for unit in enable:
             text = units.get(unit)

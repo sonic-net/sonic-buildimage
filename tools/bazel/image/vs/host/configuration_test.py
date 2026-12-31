@@ -103,6 +103,7 @@ class ConfigurationTest(unittest.TestCase):
                          "sed-pw-tpm-recovery.service": "files/image_config/sed_mgmt/sed-pw-tpm-recovery.service",
                          "chrony.service": "files/image_config/chrony/override.conf",
                          "set-epoch.timer": "files/image_config/systemd/set-epoch.timer",
+                         "set-epoch-shutdown.service": "files/image_config/systemd/set-epoch-shutdown.service",
                          "rasdaemon.timer": "files/image_config/rasdaemon/rasdaemon.timer",
                          "fstrim.timer": "files/image_config/fstrim/fstrim.timer", "sonic.target": "files/build_templates/sonic.target"}.items()},
                      "chrony_override": str(source / "files/image_config/chrony/override.conf"),
@@ -129,6 +130,10 @@ class ConfigurationTest(unittest.TestCase):
             self.assertEqual(read("etc/initramfs-tools/modules"), b"loop\noverlay\n")
             self.assertEqual(archive.getmember("etc/systemd/system/sonic.target.wants/chrony.service").linkname, "/usr/lib/systemd/system/chrony.service")
             self.assertNotIn("etc/systemd/system/multi-user.target.wants/chrony.service", archive.getnames())
+            self.assertEqual(
+                archive.getmember("etc/systemd/system/sysinit.target.wants/set-epoch-shutdown.service").linkname,
+                "/usr/lib/systemd/system/set-epoch-shutdown.service",
+            )
             self.assertEqual(archive.getmember("etc/systemd/system-generators/systemd-ssh-generator").linkname, "/dev/null")
             self.assertIn(b"AllowAgentForwarding no", read("etc/ssh/sshd_config"))
 

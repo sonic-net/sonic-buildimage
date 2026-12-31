@@ -3,6 +3,7 @@ Description=Update the epoch file with the current time
 
 [Service]
 Type=oneshot
+TimeoutStartSec=15s
 ExecStart=/usr/local/sbin/set-epoch.sh
 PrivateDevices=yes
 PrivateNetwork=yes
