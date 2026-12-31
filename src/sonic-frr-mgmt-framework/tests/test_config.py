@@ -1859,6 +1859,193 @@ def test_prm_failed_last_route_map_entry_delete_rebinds(run_cmd):
     assert daemon.protocol_route_map_pending == {}
 
 
+def _with_config_db_route_maps(daemon, rows):
+    """Back the daemon's CONFIG_DB ROUTE_MAP reads with rows, a dict of
+    (map, seq) -> fields. Tests add rows here before handling them, as
+    CONFIG_DB holds a whole patch before frrcfgd processes all of it."""
+    daemon.config_db.get_keys = lambda table: list(rows) if table == 'ROUTE_MAP' else []
+    daemon.config_db.get_entry = lambda table, key: dict(rows.get(key, {})) if table == 'ROUTE_MAP' else {}
+    return daemon
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_binding_waits_for_every_route_map_entry(run_cmd):
+    """A binding is applied only once every ROUTE_MAP entry of its map is in
+    FRR. Binding after 'deny 10' but before 'permit 20' would drop the
+    routes 'permit 20' keeps, until the second entry arrives."""
+    rows = {('RM', '10'): {'route_operation': 'deny', 'match_tag': '100'},
+            ('RM', '20'): {'route_operation': 'permit'}}
+    daemon = _with_config_db_route_maps(_make_prm_daemon(run_cmd, route_maps=()), rows)
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', 'default|IPv4|bgp', {'route_map': 'RM'})
+    rm_hdlr('ROUTE_MAP', 'RM|10', dict(rows[('RM', '10')]))
+    assert daemon.protocol_route_map_pending == {'default|IPv4|bgp': 'RM'}
+    rm_hdlr('ROUTE_MAP', 'RM|20', dict(rows[('RM', '20')]))
+    sent = [c[0][1][-1] for c in run_cmd.call_args_list]
+    assert sent == ['route-map RM deny 10', 'match tag 100', 'route-map RM permit 20',
+                    'ip protocol bgp route-map RM'], sent
+    assert daemon.protocol_route_map_state == {'default|IPv4|bgp': 'RM'}
+    assert daemon.protocol_route_map_pending == {}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_binding_ignores_entry_without_route_operation(run_cmd):
+    """A ROUTE_MAP row without route_operation does not create an entry,
+    so it does not hold the binding back."""
+    rows = {('RM', '10'): {'route_operation': 'permit'},
+            ('RM', '20'): {'description': 'no route_operation'}}
+    daemon = _with_config_db_route_maps(_make_prm_daemon(run_cmd, route_maps=()), rows)
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', 'default|IPv4|bgp', {'route_map': 'RM'})
+    rm_hdlr('ROUTE_MAP', 'RM|10', dict(rows[('RM', '10')]))
+    assert daemon.protocol_route_map_state == {'default|IPv4|bgp': 'RM'}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_switch_to_held_map_survives_old_map_delete(run_cmd):
+    """Switching from A to B while B has no entries keeps A bound and holds
+    B. Deleting A's last entry unbinds A but must keep B held, so B is bound
+    once its entries arrive."""
+    rows = {('A', '10'): {'route_operation': 'permit'}}
+    daemon = _with_config_db_route_maps(_make_prm_daemon(run_cmd, route_maps=()), rows)
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    key = 'default|IPv4|bgp'
+    rm_hdlr('ROUTE_MAP', 'A|10', {'route_operation': 'permit'})
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', key, {'route_map': 'A'})
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', key, {'route_map': 'B'})
+    assert daemon.protocol_route_map_state == {key: 'A'}
+    assert daemon.protocol_route_map_pending == {key: 'B'}
+
+    del rows[('A', '10')]
+    rm_hdlr('ROUTE_MAP', 'A|10', None)
+    assert daemon.protocol_route_map_state == {}
+    assert daemon.protocol_route_map_pending == {key: 'B'}
+
+    rows[('B', '10')] = {'route_operation': 'permit'}
+    run_cmd.reset_mock()
+    rm_hdlr('ROUTE_MAP', 'B|10', {'route_operation': 'permit'})
+    assert run_cmd.call_args_list[-1][0][1] == _prm_cmd('ip protocol bgp route-map B')
+    assert daemon.protocol_route_map_state == {key: 'B'}
+    assert daemon.protocol_route_map_pending == {}
+
+
+def _switch_a_to_held_b(run_cmd):
+    """A daemon with bgp bound to A and switched to B, which has no entries
+    yet, so A stays bound and B is held."""
+    rows = {('A', '10'): {'route_operation': 'permit'}}
+    daemon = _with_config_db_route_maps(_make_prm_daemon(run_cmd, route_maps=()), rows)
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    key = 'default|IPv4|bgp'
+    rm_hdlr('ROUTE_MAP', 'A|10', {'route_operation': 'permit'})
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', key, {'route_map': 'A'})
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', key, {'route_map': 'B'})
+    del rows[('A', '10')]
+    run_cmd.reset_mock()
+    return daemon, rm_hdlr, key
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_failed_old_map_delete_rebinds_old_and_keeps_new_held(run_cmd):
+    """If FRR refuses the delete of A's last entry while B is held, A is
+    still in FRR, so A is bound again and B stays held."""
+    daemon, rm_hdlr, key = _switch_a_to_held_b(run_cmd)
+    run_cmd.side_effect = lambda table, cmd, *a: 'no route-map A permit 10' not in cmd
+    rm_hdlr('ROUTE_MAP', 'A|10', None)
+    sent = [c[0][1] for c in run_cmd.call_args_list]
+    assert sent[-1] == _prm_cmd('ip protocol bgp route-map A'), sent
+    assert daemon.protocol_route_map_state == {key: 'A'}
+    assert daemon.protocol_route_map_pending == {key: 'B'}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_failed_old_map_unbind_keeps_new_held(run_cmd):
+    """If the unbind of A fails while B is held, A stays bound and B stays
+    held."""
+    daemon, rm_hdlr, key = _switch_a_to_held_b(run_cmd)
+    run_cmd.side_effect = lambda table, cmd, *a: table != 'PROTOCOL_ROUTE_MAP'
+    rm_hdlr('ROUTE_MAP', 'A|10', None)
+    assert daemon.protocol_route_map_state == {key: 'A'}
+    assert daemon.protocol_route_map_pending == {key: 'B'}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_failed_route_map_add_continues_batch(run_cmd):
+    """A route-map entry FRR refuses is logged and skipped; the rest of the
+    ROUTE_MAP batch is still pushed."""
+    daemon = _make_prm_daemon(run_cmd, route_maps=())
+    run_cmd.side_effect = lambda table, cmd, *a: 'route-map RM permit 10' not in cmd
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    rm_hdlr('ROUTE_MAP', 'RM|10', {'route_operation': 'permit'})
+    rm_hdlr('ROUTE_MAP', 'RM|20', {'route_operation': 'permit'})
+    assert daemon.route_map == {'RM': {'20': 'permit'}}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_binding_applied_after_refused_entry_is_deleted(run_cmd):
+    """An entry FRR refused keeps its route-map incomplete and the binding
+    held. Deleting that entry completes the route-map, so the binding is
+    applied."""
+    rows = {('RM', '10'): {'route_operation': 'permit'}, ('RM', '20'): {'route_operation': 'permit'}}
+    daemon = _with_config_db_route_maps(_make_prm_daemon(run_cmd, route_maps=()), rows)
+    run_cmd.side_effect = lambda table, cmd, *a: 'route-map RM permit 20' not in cmd
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    key = 'default|IPv4|bgp'
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', key, {'route_map': 'RM'})
+    rm_hdlr('ROUTE_MAP', 'RM|10', {'route_operation': 'permit'})
+    rm_hdlr('ROUTE_MAP', 'RM|20', {'route_operation': 'permit'})
+    assert daemon.protocol_route_map_pending == {key: 'RM'}
+
+    del rows[('RM', '20')]
+    rm_hdlr('ROUTE_MAP', 'RM|20', None)
+    assert daemon.protocol_route_map_state == {key: 'RM'}
+    assert daemon.protocol_route_map_pending == {}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_config_db_read_error_does_not_block_binding(run_cmd):
+    """A failed CONFIG_DB read while checking the route-map does not hold the
+    binding forever: it binds to what frrcfgd has pushed."""
+    daemon = _make_prm_daemon(run_cmd, route_maps=('RM',))
+    daemon.config_db.get_keys = lambda table: [('RM', '20')]
+    def broken(table, key):
+        raise RuntimeError('redis down')
+    daemon.config_db.get_entry = broken
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', 'default|IPv4|bgp', {'route_map': 'RM'})
+    assert daemon.protocol_route_map_state == {'default|IPv4|bgp': 'RM'}
+
+
+@patch.dict('sys.modules', **mockmapping)
+@patch('frrcfgd.frrcfgd.g_run_command')
+def test_prm_switch_to_held_map_then_fill_it_before_old_map_delete(run_cmd):
+    """The other order: B's entries arrive before A is deleted. B is bound
+    when its entries arrive, and deleting A leaves B alone."""
+    rows = {('A', '10'): {'route_operation': 'permit'}}
+    daemon = _with_config_db_route_maps(_make_prm_daemon(run_cmd, route_maps=()), rows)
+    rm_hdlr = dict(daemon.table_handler_list)['ROUTE_MAP']
+    key = 'default|IPv4|bgp'
+    rm_hdlr('ROUTE_MAP', 'A|10', {'route_operation': 'permit'})
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', key, {'route_map': 'A'})
+    daemon.protocol_route_map_handler('PROTOCOL_ROUTE_MAP', key, {'route_map': 'B'})
+    rows[('B', '10')] = {'route_operation': 'permit'}
+    rm_hdlr('ROUTE_MAP', 'B|10', {'route_operation': 'permit'})
+    assert daemon.protocol_route_map_state == {key: 'B'}
+
+    del rows[('A', '10')]
+    run_cmd.reset_mock()
+    rm_hdlr('ROUTE_MAP', 'A|10', None)
+    assert not [c for c in run_cmd.call_args_list if c[0][0] == 'PROTOCOL_ROUTE_MAP']
+    assert daemon.protocol_route_map_state == {key: 'B'}
+    assert daemon.protocol_route_map_pending == {}
+
+
 _PRM_TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), '..', '..', '..',
                                  'dockers', 'docker-fpm-frr', 'frr')
 
