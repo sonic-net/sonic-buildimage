@@ -21,6 +21,7 @@ filegroup(
     ],
     visibility = [
         "//src/sonic-bgpcfgd:__pkg__",
+        "//src/sonic-frr-mgmt-framework:__pkg__",
         "//tools/bazel/tests:__pkg__",
     ],
 )

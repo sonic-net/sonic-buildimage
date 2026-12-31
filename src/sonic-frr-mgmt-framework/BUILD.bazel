@@ -64,7 +64,7 @@ py_test(
     size = "large",
     srcs = ["//tools/bazel/tests:integration/component_pytest_runner.py"],
     args = ["--component-setup=$(rootpath :setup.py)"],
-    data = [":setup.py", ":test_sources"],
+    data = [":setup.py", ":test_sources", "//dockers:config_engine_test_data"],
     legacy_create_init = False,
     main = "//tools/bazel/tests:integration/component_pytest_runner.py",
     python_version = "3.13",
