@@ -108,6 +108,7 @@ yang_files = [
     'sonic-console.yang',
     'sonic-copp.yang',
     'sonic-crm.yang',
+    'sonic-csig.yang',
     'sonic-dash.yang',
     'sonic-debug-counter.yang',
     'sonic-default-lossless-buffer-parameter.yang',
