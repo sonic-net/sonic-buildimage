@@ -29,6 +29,8 @@
 {%- endmacro %}
 {% if STATIC_ROUTE is defined and STATIC_ROUTE|length > 0 %}
     {%- set vrf_rt_list = {} %}
+    {#- per-nexthop fields, the same as static_route_map in frrcfgd #}
+    {%- set nh_fld_list = ['blackhole', 'nexthop', 'ifname', 'track', 'tag', 'distance', 'nexthop-vrf'] %}
     {%- for key, val in STATIC_ROUTE.items() %}
         {#- ------------------------------ for each route - start ------------------------------ #}
         {%- set rt = namespace(vrf = 'default', ip_prefix = '', nh_num = 0, nh_list = [], valid = True) %}
@@ -40,7 +42,7 @@
         {%- endif %}
         {%- set nh_attr = {} %}
         {#- ------------------------------ get nh count - start ------------------------------ #}
-        {%- for fld_key, fld_val in val.items() if rt.valid %}
+        {%- for fld_key, fld_val in val.items() if rt.valid and fld_key in nh_fld_list %}
             {%- set attr_list = fld_val.split(',') %}
             {%- if rt.nh_num == 0 %}
                 {%- set rt.nh_num = attr_list|length %}
