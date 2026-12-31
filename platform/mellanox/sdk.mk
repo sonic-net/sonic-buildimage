@@ -52,16 +52,27 @@ SYSSDK_DBGSYM = sys-sdk_1.mlnx.$(MLNX_SDK_DEB_VERSION)_$(CONFIGURED_ARCH)-dbgsym
 
 #packages that are required for runtime only
 
+MLNX_SDK_KERNEL_FROM_SRC ?= $(SDK_FROM_SRC)
+SX_KERNEL_ASSETS_BASE_URL ?= $(if $(MLNX_SDK_ASSETS_BASE_URL),$(MLNX_SDK_ASSETS_BASE_URL),$(MLNX_ASSETS_GITHUB_URL)/releases/download/sdk-$(MLNX_SDK_VERSION)-$(BLDENV)-all)
+SX_KERNEL_DKMS = sx-kernel-dkms_1.mlnx.$(MLNX_SDK_DEB_VERSION)_all.deb
+$(SX_KERNEL_DKMS)_SRC_PATH = $(PLATFORM_PATH)/sdk-src/sx-kernel
+
 SX_KERNEL = sx-kernel_1.mlnx.$(MLNX_SDK_DEB_VERSION)_$(CONFIGURED_ARCH).deb
-$(SX_KERNEL)_DEPENDS += $(LINUX_HEADERS) $(LINUX_HEADERS_COMMON)
 $(SX_KERNEL)_SRC_PATH = $(PLATFORM_PATH)/sdk-src/sx-kernel
+$(SX_KERNEL)_DEPENDS += $(SX_KERNEL_DKMS) $(LINUX_HEADERS) $(LINUX_HEADERS_COMMON)
+SONIC_MAKE_DEBS += $(SX_KERNEL)
+
+ifeq ($(MLNX_SDK_KERNEL_FROM_SRC),y)
+SONIC_MAKE_DEBS += $(SX_KERNEL_DKMS)
+else
+$(SX_KERNEL_DKMS)_URL = $(SX_KERNEL_ASSETS_BASE_URL)/$(SX_KERNEL_DKMS)
+SONIC_ONLINE_DEBS += $(SX_KERNEL_DKMS)
+endif
 
 define make_url
 	$(1)_URL = $(MLNX_SDK_ASSETS_URL)/$(1)
 
 endef
-
-SONIC_MAKE_DEBS += $(SX_KERNEL)
 
 # Which extra artifacts exist (-dev headers, dbgsym) depends on how the SDK is
 # obtained, following the same strategy as mlnx-sai.mk: each branch declares
@@ -106,6 +117,6 @@ $(eval $(foreach deb,$(MLNX_SDK_RDEBS) $(SYSSDK_DEV) $(SYSSDK_DBGSYM),$(call mak
 MLNX_SDK_DBG_DEBS += $(SYSSDK_DBGSYM)
 endif
 
-mlnx-sdk-packages: $(addprefix $(DEBS_PATH)/, $(MLNX_SDK_RDEBS) $(SX_KERNEL))
+mlnx-sdk-packages: $(addprefix $(DEBS_PATH)/, $(MLNX_SDK_RDEBS) $(SX_KERNEL_DKMS) $(SX_KERNEL))
 
 SONIC_PHONY_TARGETS += mlnx-sdk-packages

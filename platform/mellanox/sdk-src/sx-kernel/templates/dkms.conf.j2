@@ -1,0 +1,10 @@
+PACKAGE_NAME="sx-kernel"
+PACKAGE_VERSION="{{ SX_KERNEL_VERSION }}"
+AUTOINSTALL="no"
+MAKE[0]="make -f .sonic-dkms/Makefile dkms-build KVERSION=\"${kernelver}\" KERNEL_SOURCE_DIR=\"${kernel_source_dir}\" SX_KERNEL_SOURCE_SUBDIR=\"{{ SX_KERNEL_SOURCE_SUBDIR }}\""
+POST_BUILD=".sonic-dkms/package"
+CLEAN="/bin/true"
+BUILT_MODULE_NAME=(sx_core sx_netdev sx_bfd sx_emad_dump sx_spice_dump)
+BUILT_MODULE_LOCATION=("{{ SX_KERNEL_MODULE_ROOT }}/mlx_sx" "{{ SX_KERNEL_MODULE_ROOT }}/sx_netdev" "{{ SX_KERNEL_MODULE_ROOT }}/sx_bfd" "{{ SX_KERNEL_MODULE_ROOT }}/sx_emad_dump" "{{ SX_KERNEL_MODULE_ROOT }}/sx_spice_dump")
+DEST_MODULE_LOCATION=(/kernel /kernel /kernel /kernel /kernel)
+STRIP=(no no no no no)
