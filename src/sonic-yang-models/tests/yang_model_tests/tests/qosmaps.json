@@ -101,6 +101,25 @@
         "eStrKey": "LeafRef"
     },
 
+    "PORT_QOS_MAP_APPLY_FC_AND_MPLS_TC_MAPS": {
+        "desc": "Configure DSCP to FC, EXP to FC and MPLS TC to TC maps on port."
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_DSCP_TO_FC_MAP": {
+        "desc": "Configure non exists DSCP to FC map on port.",
+        "eStrKey": "LeafRef"
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_EXP_TO_FC_MAP": {
+        "desc": "Configure non exists EXP to FC map on port.",
+        "eStrKey": "LeafRef"
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_MPLS_TC_TO_TC_MAP": {
+        "desc": "Configure non exists MPLS TC to TC map on port.",
+        "eStrKey": "LeafRef"
+    },
+
     "PORT_QOS_MAP_APPLY_NON_EXISTS_PORT": {
         "desc": "Configure port qos map entry on non exists port.",
         "eStr": "Invalid value"

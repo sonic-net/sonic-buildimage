@@ -10,6 +10,13 @@
     "desc": "Configure a DSCP to Forwarding class map with invalid value.",
     "eStr": "Invalid Forwarding Class"
   },
+  "DSCP_TO_FC_MAP_CREATE_LARGE_FC": {
+    "desc": "Configure a DSCP to Forwarding class map with forwarding classes above 7."
+  },
+  "DSCP_TO_FC_MAP_CREATE_EMPTY_FC": {
+    "desc": "Configure a DSCP to Forwarding class map with empty value.",
+    "eStr": ["Invalid Forwarding Class"]
+  },
   "EXP_TO_FC_MAP_CREATE": {
     "desc": "Configure a EXP to Forwarding class map."
   },
@@ -20,5 +27,12 @@
   "EXP_TO_FC_MAP_CREATE_INVALID_FC": {
     "desc": "Configure a EXP to Forwarding class map with invalid value.",
     "eStr": "Invalid Forwarding Class"
+  },
+  "EXP_TO_FC_MAP_CREATE_LARGE_FC": {
+    "desc": "Configure a EXP to Forwarding class map with forwarding classes above 7."
+  },
+  "EXP_TO_FC_MAP_CREATE_EMPTY_FC": {
+    "desc": "Configure a EXP to Forwarding class map with empty value.",
+    "eStr": ["Invalid Forwarding Class"]
   }
 }

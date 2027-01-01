@@ -30,6 +30,18 @@ module sonic-port-qos-map {
         prefix dtm;
     }
 
+    import sonic-dscp-fc-map {
+        prefix dfm;
+    }
+
+    import sonic-exp-fc-map {
+        prefix efm;
+    }
+
+    import sonic-mpls-tc-map {
+        prefix mtm;
+    }
+
     import sonic-dot1p-tc-map {
         prefix dot1ptm;
     }
@@ -131,6 +143,27 @@ module sonic-port-qos-map {
                         path "/dtm:sonic-dscp-tc-map/dtm:DSCP_TO_TC_MAP/dtm:DSCP_TO_TC_MAP_LIST/dtm:name";
                     }
                     description "Reference to a DSCP to traffic class map.";
+                }
+
+                leaf dscp_to_fc_map {
+                    type leafref {
+                        path "/dfm:sonic-dscp-fc-map/dfm:DSCP_TO_FC_MAP/dfm:DSCP_TO_FC_MAP_LIST/dfm:name";
+                    }
+                    description "Reference to a DSCP to forwarding class map.";
+                }
+
+                leaf exp_to_fc_map {
+                    type leafref {
+                        path "/efm:sonic-exp-fc-map/efm:EXP_TO_FC_MAP/efm:EXP_TO_FC_MAP_LIST/efm:name";
+                    }
+                    description "Reference to an MPLS EXP to forwarding class map.";
+                }
+
+                leaf mpls_tc_to_tc_map {
+                    type leafref {
+                        path "/mtm:sonic-mpls-tc-map/mtm:MPLS_TC_TO_TC_MAP/mtm:MPLS_TC_TO_TC_MAP_LIST/mtm:name";
+                    }
+                    description "Reference to an MPLS TC to traffic class map.";
                 }
 
                 leaf tc_to_dscp_map {

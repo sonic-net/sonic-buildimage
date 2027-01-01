@@ -61,12 +61,12 @@ module sonic-dscp-fc-map {
 
                     leaf fc {
                         type string {
-                            pattern "[0-7]?" {
+                            pattern "25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]" {
                                 error-message "Invalid Forwarding Class";
                                 error-app-tag fc-invalid;
                             }
                         }
-                        description "Target forwarding class (0-7) for Class-Based Forwarding.";
+                        description "Target forwarding class (0-254) for Class-Based Forwarding.";
                     }
                 }
             }
