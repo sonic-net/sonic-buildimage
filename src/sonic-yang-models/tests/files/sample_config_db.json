@@ -2674,6 +2674,9 @@
            "Ethernet0": {
                "dot1p_to_tc_map" : "Dot1p_to_tc_map1",
                "dscp_to_tc_map": "Dscp_to_tc_map1",
+               "dscp_to_fc_map": "Dscp_to_fc_map1",
+               "exp_to_fc_map": "Exp_to_fc_map1",
+               "mpls_tc_to_tc_map": "Mpls_tc_to_tc_map1",
                "tc_to_dscp_map": "tc_to_dscp_map1",
                "tc_to_queue_map": "tc_to_q_map1",
                "tc_to_pg_map": "tc_to_pg_map1",
@@ -2686,6 +2689,9 @@
             "Ethernet4": {
               "dot1p_to_tc_map" : "Dot1p_to_tc_map2",
               "dscp_to_tc_map": "Dscp_to_tc_map2",
+              "dscp_to_fc_map": "Dscp_to_fc_map2",
+              "exp_to_fc_map": "Exp_to_fc_map2",
+              "mpls_tc_to_tc_map": "Mpls_tc_to_tc_map2",
               "tc_to_dscp_map": "tc_to_dscp_map2",
               "tc_to_queue_map": "tc_to_q_map2",
               "tc_to_pg_map": "tc_to_pg_map2",

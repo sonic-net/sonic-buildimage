@@ -65,11 +65,63 @@
                         "DSCP_TO_FC_MAP": [
                             {
                                 "dscp": "1",
-                                "fc": "8"
+                                "fc": "255"
                             },
                             {
                                 "dscp":"2",
                                 "fc":"2"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "DSCP_TO_FC_MAP_CREATE_LARGE_FC": {
+        "sonic-dscp-fc-map:sonic-dscp-fc-map": {
+            "sonic-dscp-fc-map:DSCP_TO_FC_MAP": {
+                "DSCP_TO_FC_MAP_LIST": [
+                    {
+                        "name": "map4",
+                        "DSCP_TO_FC_MAP": [
+                            {
+                                "dscp": "1",
+                                "fc": "8"
+                            },
+                            {
+                                "dscp": "2",
+                                "fc": "63"
+                            },
+                            {
+                                "dscp": "3",
+                                "fc": "199"
+                            },
+                            {
+                                "dscp": "4",
+                                "fc": "249"
+                            },
+                            {
+                                "dscp": "5",
+                                "fc": "254"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "DSCP_TO_FC_MAP_CREATE_EMPTY_FC": {
+        "sonic-dscp-fc-map:sonic-dscp-fc-map": {
+            "sonic-dscp-fc-map:DSCP_TO_FC_MAP": {
+                "DSCP_TO_FC_MAP_LIST": [
+                    {
+                        "name": "map5",
+                        "DSCP_TO_FC_MAP": [
+                            {
+                                "dscp": "1",
+                                "fc": ""
                             }
                         ]
                     }
@@ -144,11 +196,63 @@
                         "EXP_TO_FC_MAP": [
                             {
                                 "exp": "1",
-                                "fc": "8"
+                                "fc": "255"
                             },
                             {
                                 "exp":"2",
                                 "fc":"2"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "EXP_TO_FC_MAP_CREATE_LARGE_FC": {
+        "sonic-exp-fc-map:sonic-exp-fc-map": {
+            "sonic-exp-fc-map:EXP_TO_FC_MAP": {
+                "EXP_TO_FC_MAP_LIST": [
+                    {
+                        "name": "map4",
+                        "EXP_TO_FC_MAP": [
+                            {
+                                "exp": "1",
+                                "fc": "8"
+                            },
+                            {
+                                "exp": "2",
+                                "fc": "63"
+                            },
+                            {
+                                "exp": "3",
+                                "fc": "199"
+                            },
+                            {
+                                "exp": "4",
+                                "fc": "249"
+                            },
+                            {
+                                "exp": "5",
+                                "fc": "254"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+
+    "EXP_TO_FC_MAP_CREATE_EMPTY_FC": {
+        "sonic-exp-fc-map:sonic-exp-fc-map": {
+            "sonic-exp-fc-map:EXP_TO_FC_MAP": {
+                "EXP_TO_FC_MAP_LIST": [
+                    {
+                        "name": "map5",
+                        "EXP_TO_FC_MAP": [
+                            {
+                                "exp": "1",
+                                "fc": ""
                             }
                         ]
                     }

@@ -823,6 +823,173 @@
         }
     },
 
+    "PORT_QOS_MAP_APPLY_FC_AND_MPLS_TC_MAPS": {
+        "sonic-dscp-fc-map:sonic-dscp-fc-map": {
+            "sonic-dscp-fc-map:DSCP_TO_FC_MAP": {
+                "DSCP_TO_FC_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "DSCP_TO_FC_MAP": [
+                            {
+                                "dscp": "1",
+                                "fc": "1"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+
+        "sonic-exp-fc-map:sonic-exp-fc-map": {
+            "sonic-exp-fc-map:EXP_TO_FC_MAP": {
+                "EXP_TO_FC_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "EXP_TO_FC_MAP": [
+                            {
+                                "exp": "1",
+                                "fc": "1"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+
+        "sonic-mpls-tc-map:sonic-mpls-tc-map": {
+            "sonic-mpls-tc-map:MPLS_TC_TO_TC_MAP": {
+                "MPLS_TC_TO_TC_MAP_LIST": [
+                    {
+                        "name": "map1",
+                        "MPLS_TC_TO_TC_MAP": [
+                            {
+                                "mpls": "1",
+                                "tc": "1"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                {
+                    "admin_status": "up",
+                    "alias": "eth0",
+                    "description": "Ethernet0",
+                    "lanes": "65",
+                    "mtu": "9000",
+                    "name": "Ethernet0",
+                    "tpid": "0x8100",
+                    "speed": "25000"
+                }
+                ]
+            }
+        },
+
+        "sonic-port-qos-map:sonic-port-qos-map": {
+            "sonic-port-qos-map:PORT_QOS_MAP": {
+                "PORT_QOS_MAP_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "dscp_to_fc_map": "map1",
+                        "exp_to_fc_map": "map1",
+                        "mpls_tc_to_tc_map": "map1"
+                    }
+                ]
+            }
+        }
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_DSCP_TO_FC_MAP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                {
+                    "admin_status": "up",
+                    "alias": "eth0",
+                    "description": "Ethernet0",
+                    "lanes": "65",
+                    "mtu": "9000",
+                    "name": "Ethernet0",
+                    "tpid": "0x8100",
+                    "speed": "25000"
+                }
+                ]
+            }
+        },
+        "sonic-port-qos-map:sonic-port-qos-map": {
+            "sonic-port-qos-map:PORT_QOS_MAP": {
+                "PORT_QOS_MAP_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "dscp_to_fc_map": "map2"
+                    }
+                ]
+            }
+        }
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_EXP_TO_FC_MAP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                {
+                    "admin_status": "up",
+                    "alias": "eth0",
+                    "description": "Ethernet0",
+                    "lanes": "65",
+                    "mtu": "9000",
+                    "name": "Ethernet0",
+                    "tpid": "0x8100",
+                    "speed": "25000"
+                }
+                ]
+            }
+        },
+        "sonic-port-qos-map:sonic-port-qos-map": {
+            "sonic-port-qos-map:PORT_QOS_MAP": {
+                "PORT_QOS_MAP_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "exp_to_fc_map": "map2"
+                    }
+                ]
+            }
+        }
+    },
+
+    "PORT_QOS_MAP_APPLY_NON_EXISTS_MPLS_TC_TO_TC_MAP": {
+        "sonic-port:sonic-port": {
+            "sonic-port:PORT": {
+                "PORT_LIST": [
+                {
+                    "admin_status": "up",
+                    "alias": "eth0",
+                    "description": "Ethernet0",
+                    "lanes": "65",
+                    "mtu": "9000",
+                    "name": "Ethernet0",
+                    "tpid": "0x8100",
+                    "speed": "25000"
+                }
+                ]
+            }
+        },
+        "sonic-port-qos-map:sonic-port-qos-map": {
+            "sonic-port-qos-map:PORT_QOS_MAP": {
+                "PORT_QOS_MAP_LIST": [
+                    {
+                        "ifname": "Ethernet0",
+                        "mpls_tc_to_tc_map": "map2"
+                    }
+                ]
+            }
+        }
+    },
+
      "PORT_QOS_MAP_APPLY_NON_EXISTS_PORT": {
         "sonic-port:sonic-port": {
             "sonic-port:PORT": {
