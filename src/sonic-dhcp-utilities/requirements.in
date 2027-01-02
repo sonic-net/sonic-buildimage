@@ -10,4 +10,4 @@ six
 python-dateutil==2.9.0.post0
 
 # Preserve the existing setup.cfg coverage gate.
-pytest-cov==7.0.0
+pytest-cov==7.1.0
