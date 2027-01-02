@@ -12,7 +12,7 @@ grpcio-tools==1.71.0
 # Source and installed-wheel tests use this same reviewed dependency set.
 # sonic-yang-mgmt's requirements.in pins ijson.
 ijson
-pytest==8.4.2
+pytest==9.0.3
 mock==3.0.5
 # Build tools: the lock records their versions.
 setuptools
