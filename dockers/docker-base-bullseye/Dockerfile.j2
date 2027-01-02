@@ -59,7 +59,7 @@ RUN pip3 install --upgrade pip
 RUN apt-get purge -y python3-pip
 
 # setuptools and wheel are necessary for installing some Python wheel packages
-RUN pip3 install --no-cache-dir setuptools==49.6.00
+RUN pip3 install --no-cache-dir setuptools==84.2.1
 RUN pip3 install --no-cache-dir wheel==0.35.1
 
 # For templating
