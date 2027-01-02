@@ -153,6 +153,9 @@ if [[ $RFS_SPLIT_LAST_STAGE != y ]]; then
 
 ## Prepare the file system directory
 if [[ -d $FILESYSTEM_ROOT ]]; then
+    ## Unmount anything left mounted under the chroot by an earlier run (e.g. the
+    ## rootfs bind mount or /proc) so rm -rf does not fail with EBUSY.
+    sudo umount -R "$FILESYSTEM_ROOT" 2>/dev/null || true
     sudo rm -rf $FILESYSTEM_ROOT || die "Failed to clean chroot directory"
 fi
 mkdir -p $FILESYSTEM_ROOT
@@ -769,6 +772,7 @@ if [[ $RFS_SPLIT_LAST_STAGE == y ]]; then
     pushd $FILESYSTEM_ROOT
     sudo mount --bind . .
     popd
+    trap_push 'sudo umount $FILESYSTEM_ROOT || true'
 
     trap_push 'sudo LANG=C chroot $FILESYSTEM_ROOT umount /proc || true'
     sudo LANG=C chroot $FILESYSTEM_ROOT mount proc /proc -t proc
