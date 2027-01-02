@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" version="2026-06-24-1.15" profile="Askpp" dsig="md5" sid="07a119ea-ffc8-46e0-92aa-a1b246d7feed">
+<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" version="2026-07-05-1.16" profile="Askpp" dsig="md5" sid="ffddc5dc-5f2d-4d19-b3dd-b850c6254285">
   <askppplt:ASK-PP xmlns:askppplt="urn:marvell:askpp:yang">
     <askppplt:typedefs>
       <askppplt:typedef>
